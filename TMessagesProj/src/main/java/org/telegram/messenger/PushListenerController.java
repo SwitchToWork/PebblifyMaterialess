@@ -48,8 +48,19 @@ public class PushListenerController {
     public static final int NOTIFICATION_ID = 1;
 
 
+    public static void pushDbg(String msg) {
+        try {
+            android.util.Log.e("PUSHDBG", msg);
+            java.io.File f = new java.io.File(ApplicationLoader.applicationContext.getFilesDir(), "pushdbg.txt");
+            try (java.io.FileWriter w = new java.io.FileWriter(f, true)) {
+                w.write(System.currentTimeMillis() + " " + msg + "\n");
+            }
+        } catch (Throwable ignore) {
+        }
+    }
+
     private static void sendRegistrationToServerInternal(@PushType int pushType, String token) {
-        android.util.Log.e("PUSHDBG", "sendRegistrationToServerInternal type=" + pushType + " tokenLen=" + (token == null ? -1 : token.length()) + " disabled=" + isPushTypeDisabled(pushType) + " svc=" + NaConfig.INSTANCE.getPushServiceType().Int());
+        pushDbg("sendRegistrationToServerInternal type=" + pushType + " tokenLen=" + (token == null ? -1 : token.length()) + " disabled=" + isPushTypeDisabled(pushType) + " svc=" + NaConfig.INSTANCE.getPushServiceType().Int());
         if (isPushTypeDisabled(pushType)) {
             return;
         }
