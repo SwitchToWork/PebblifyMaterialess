@@ -49,6 +49,7 @@ public class PushListenerController {
 
 
     private static void sendRegistrationToServerInternal(@PushType int pushType, String token) {
+        android.util.Log.e("PUSHDBG", "sendRegistrationToServerInternal type=" + pushType + " tokenLen=" + (token == null ? -1 : token.length()) + " disabled=" + isPushTypeDisabled(pushType) + " svc=" + NaConfig.INSTANCE.getPushServiceType().Int());
         if (isPushTypeDisabled(pushType)) {
             return;
         }
