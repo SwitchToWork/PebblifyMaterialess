@@ -17075,6 +17075,7 @@ public class MessagesController extends BaseController implements NotificationCe
         req.token = regid;
         req.no_muted = false;
         req.secret = SharedConfig.pushAuthKey;
+        android.util.Log.e("PUSHDBG", "registerDevice sending, type=" + pushType);
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             UserConfig userConfig = UserConfig.getInstance(a);
             if (a != currentAccount && userConfig.isClientActivated()) {
@@ -17087,6 +17088,7 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         getConnectionsManager().sendRequest(req, (response, error) -> {
             AndroidUtilities.runOnUIThread(() -> {
+                android.util.Log.e("PUSHDBG", "registerDevice type=" + pushType + " resp=" + (response == null ? "null" : response.getClass().getSimpleName()) + " err=" + (error == null ? "none" : (error.code + " " + error.text)));
                 if (registrationId != pushRegistrationId) {
                     return;
                 }
