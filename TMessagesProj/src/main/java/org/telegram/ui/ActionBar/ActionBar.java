@@ -271,6 +271,39 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return isSearchFieldVisible || searchFactor > 0f || (menu != null && menu.searchFieldVisible());
     }
 
+    /** Левая видимая граница подложки названия (левый край круга «назад», без тени) в координатах ActionBar. */
+    public float getTitlePlateVisibleLeft() {
+        return app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+    }
+
+    /**
+     * Правая видимая граница подложки названия чата (без тени) в координатах ActionBar: та же формула, что в dispatchDraw,
+     * но не зависит от анимации поиска. По ней строится подложка под текстом закрепа.
+     */
+    public float getTitlePlateVisibleRight() {
+        final int s = dp(46);
+        final int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+        final int gapL = app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap();
+        final int gapR = app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
+        final int w = getWidth() > 0 ? getWidth() : AndroidUtilities.displaySize.x;
+        float right = w - edge - s - gapL;
+        if (menu != null && menu.getVisibility() == VISIBLE) {
+            for (int i = 0, n = menu.getChildCount(); i < n; i++) {
+                final View item = menu.getChildAt(i);
+                if (!(item instanceof ActionBarMenuItem) || item.getVisibility() != VISIBLE
+                        || item.getWidth() <= 0 || item.getWidth() > dp(64)) continue;
+                final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
+                right = Math.min(right, cx - s / 2f - gapR);
+            }
+        }
+        return right;
+    }
+
+    /** Y центра круглых кнопок шапки (в координатах ActionBar). */
+    public float getMenuCircleCenterY() {
+        return getHeight() - extraHeight - getCurrentActionBarHeight() / 2f;
+    }
+
     /** X центра самой правой видимой кнопки меню в координатах ActionBar, либо -1. */
     public float getLastMenuItemCenterX() {
         if (menu == null || isSearchActive()) return -1;
@@ -2839,11 +2872,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final boolean separate = separateStyle && searchFactor == 0;
         int separateCount = 0;
         int separateMinLeft = Integer.MAX_VALUE;
-        if (separate) {
+        // круги меню собираем и пока поиск открывается/закрывается: раньше они появлялись только при searchFactor == 0,
+        // из-за чего подложка «⋮» выскакивала в самом конце, а правый край пилюли заголовка перескакивал
+        if (separateStyle) {
             for (int i = 0, n = menu.getChildCount(); i < n && separateCount < separateCx.length; i++) {
                 final View item = menu.getChildAt(i);
                 if (!(item instanceof ActionBarMenuItem) || item.getVisibility() != VISIBLE
                         || item.getWidth() <= 0 || item.getAlpha() <= 0f) continue;
+                if (searchFactor > 0f && item.getWidth() > dp(64)) continue; // растянутое поле поиска — не кнопка
                 final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
                 separateCx[separateCount] = cx;
                 separateAlpha[separateCount] = item.getAlpha();
@@ -2936,12 +2972,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
             }
         }
-        if (separate) {
+        if (separateStyle && separateCount > 0) {
             final float hasItems = animatorHasMenuItems.getFloatValue();
+            // подложка стоит на месте и плавно проявляется по мере закрытия поиска, а не выскакивает в конце
+            final float circleFade = 1f - searchFactor;
             for (int i = 0; i < separateCount; i++) {
                 final int cx = Math.round(separateCx[i]);
                 drawSolidShape(canvas, cx - s / 2 - p, t, cx + s / 2 + p, b, p,
-                        separateAlpha[i] * Math.max(hasItems, hasForcedMenuWidth ? 1f : 0f));
+                        separateAlpha[i] * circleFade * Math.max(hasItems, hasForcedMenuWidth ? 1f : 0f));
             }
         }
         if (!separate && glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !hideGlassPills && !isMenuPillInOverlay()) {
