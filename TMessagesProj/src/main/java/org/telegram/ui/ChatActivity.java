@@ -7932,6 +7932,11 @@ public class ChatActivity extends BaseFragment implements
             pendingRequestsDelegate.setChatInfo(chatInfo, false);
         }
 
+        if (pinnedRevealAnimator != null) {
+            pinnedRevealAnimator.cancel();
+            pinnedRevealAnimator = null;
+        }
+        pinnedReveal = 1f;
         pinnedMessageView = null;
 
         undoView = null;
@@ -13101,6 +13106,156 @@ public class ChatActivity extends BaseFragment implements
         canvas.drawCircle(cx, cy, dp(23) * button.getScaleX(), pinnedButtonPaint);
     }
 
+    // ===== materialless: подложка под текстом закрепа и выезд панели сверху вниз =====
+    private float pinnedReveal = 1f;
+    private ValueAnimator pinnedRevealAnimator;
+    private final Paint pinnedPlatePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF pinnedPlateRect = new RectF();
+    /** Ширина кнопки справа внутри панели (бот/звонок), 0 — кнопки нет. */
+    private int pinnedButtonWidthPx;
+
+    private boolean pinnedPlateStyle() {
+        return app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle() && actionBar != null;
+    }
+
+    /** Сдвиг содержимого панели вправо: линия закрепа встаёт внутрь подложки, а не на её скруглённый край. */
+    private int pinnedPlateShiftPx() {
+        return pinnedPlateStyle()
+                ? app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() + dp(18) - dp(13) : 0;
+    }
+
+    /** Сколько места справа от конца подложки до края панели (кнопка закрепа справа остаётся за подложкой). */
+    private int pinnedPlateRightInsetPx(int panelWidth) {
+        final int w = panelWidth > 0 ? panelWidth : AndroidUtilities.displaySize.x;
+        return Math.max(0, Math.round(w - actionBar.getTitlePlateVisibleRight()));
+    }
+
+    private int pinnedTextRightMarginPx(int panelWidth) {
+        if (!pinnedPlateStyle()) {
+            return pinnedButtonWidthPx == 0 ? dp(44) : pinnedButtonWidthPx + dp(14 + 8);
+        }
+        return pinnedPlateRightInsetPx(panelWidth) + dp(14) + (pinnedButtonWidthPx == 0 ? 0 : pinnedButtonWidthPx + dp(8));
+    }
+
+    /** Правые отступы текстов и кнопки внутри панели закрепа подгоняются под правый край подложки. */
+    private void applyPinnedPlateMargins(int panelWidth) {
+        if (!pinnedPlateStyle() || pinnedMessageView == null || pinnedNameTextView[0] == null || pinnedMessageTextView[0] == null) {
+            return;
+        }
+        final int right = pinnedTextRightMarginPx(panelWidth);
+        final int buttonRight = pinnedPlateStyle() ? pinnedPlateRightInsetPx(panelWidth) + dp(14) : dp(14);
+        final int shift = pinnedPlateShiftPx();
+        for (int a = 0; a < 2; a++) {
+            setPinnedMargins(pinnedNameTextView[a], -1, right);
+            setPinnedMargins(pinnedMessageTextView[a], -1, right);
+            if (pinnedMessageButton[a] != null) {
+                setPinnedMargins(pinnedMessageButton[a], -1, buttonRight);
+            }
+            if (pinnedMessageImageView[a] != null) {
+                setPinnedMargins(pinnedMessageImageView[a], dp(22) + shift, -1);
+            }
+        }
+        setPinnedMargins(pinnedCounterTextView, -1, right);
+        if (pinnedLineView != null) {
+            setPinnedMargins(pinnedLineView, dp(13) + shift, -1);
+        }
+    }
+
+    private void setPinnedMargins(View v, int left, int right) {
+        if (v == null || !(v.getLayoutParams() instanceof ViewGroup.MarginLayoutParams)) {
+            return;
+        }
+        final ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
+        boolean changed = false;
+        if (left >= 0 && lp.leftMargin != left) {
+            lp.leftMargin = left;
+            changed = true;
+        }
+        if (right >= 0 && lp.rightMargin != right) {
+            lp.rightMargin = right;
+            changed = true;
+        }
+        if (changed && pinnedMessageView != null && !pinnedMessageView.isLayoutRequested()) {
+            v.requestLayout();
+        }
+    }
+
+    /** Подложка под текстом закрепа: от левого края круга «назад» до правого края подложки названия. */
+    private void drawPinnedTextPlate(Canvas canvas, View panel) {
+        if (!pinnedPlateStyle() || pinnedReveal <= 0f) {
+            return;
+        }
+        final int[] a = new int[2];
+        final int[] p = new int[2];
+        actionBar.getLocationInWindow(a);
+        panel.getLocationInWindow(p);
+        final float dx = a[0] - p[0];
+        final float left = actionBar.getTitlePlateVisibleLeft() + dx;
+        final float right = actionBar.getTitlePlateVisibleRight() + dx;
+        if (right - left < dp(60)) {
+            return;
+        }
+        final int color = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(themeDelegate);
+        pinnedPlatePaint.setColor(color);
+        pinnedPlatePaint.setAlpha(Math.round(Color.alpha(color) * Math.min(1f, pinnedReveal * 1.6f)));
+        pinnedPlateRect.set(left, dp(1), right, dp(47));
+        canvas.save();
+        canvas.translate(0, -(1f - pinnedReveal) * dp(53));
+        canvas.drawRoundRect(pinnedPlateRect, dp(23), dp(23), pinnedPlatePaint);
+        canvas.restore();
+    }
+
+    /** Кнопка закрепа выезжает сверху вниз из-под кнопки «⋮»: в начале её центр совпадает с центром «⋮». */
+    private void applyPinnedRevealTranslation() {
+        if (pinnedMessageView == null || actionBar == null) {
+            return;
+        }
+        float ty = 0f;
+        if (pinnedPlateStyle() && pinnedReveal < 1f && pinnedMessageView.getHeight() > 0) {
+            final int[] a = new int[2];
+            final int[] p = new int[2];
+            actionBar.getLocationInWindow(a);
+            pinnedMessageView.getLocationInWindow(p);
+            final float dotsCy = a[1] + actionBar.getMenuCircleCenterY();
+            final float pinCy = p[1] + dp(1) + dp(23);
+            ty = -Math.max(0f, pinCy - dotsCy) * (1f - pinnedReveal);
+        }
+        for (View v : new View[]{pinnedListButton, closePinned, pinnedProgress}) {
+            if (v != null && v.getTranslationY() != ty) {
+                v.setTranslationY(ty);
+            }
+        }
+        pinnedMessageView.invalidate();
+    }
+
+    private void setPinnedRevealTarget(boolean show, boolean animated) {
+        if (pinnedMessageView == null) {
+            return;
+        }
+        if (pinnedRevealAnimator != null) {
+            pinnedRevealAnimator.cancel();
+            pinnedRevealAnimator = null;
+        }
+        if (!pinnedPlateStyle()) {
+            pinnedReveal = 1f;
+            return;
+        }
+        final float to = show ? 1f : 0f;
+        if (!animated || pinnedReveal == to) {
+            pinnedReveal = to;
+            applyPinnedRevealTranslation();
+            return;
+        }
+        pinnedRevealAnimator = ValueAnimator.ofFloat(pinnedReveal, to);
+        pinnedRevealAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        pinnedRevealAnimator.setDuration(320);
+        pinnedRevealAnimator.addUpdateListener(anm -> {
+            pinnedReveal = (float) anm.getAnimatedValue();
+            applyPinnedRevealTranslation();
+        });
+        pinnedRevealAnimator.start();
+    }
+
     /** Кнопка закрепа встаёт строго под правой кнопкой шапки («три точки»): общий центр по X. */
     private void alignPinnedButtonsWithActionBarMenu() {
         if (!app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()
@@ -13284,6 +13439,7 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                applyPinnedPlateMargins(MeasureSpec.getSize(widthMeasureSpec));
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
                 if (setPinnedTextTranslationX) {
                     for (int a = 0; a < pinnedNextAnimation.length; a++) {
@@ -13299,12 +13455,29 @@ public class ChatActivity extends BaseFragment implements
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
                 super.onLayout(changed, left, top, right, bottom);
                 alignPinnedButtonsWithActionBarMenu();
+                applyPinnedRevealTranslation();
+            }
+
+            @Override
+            protected void dispatchDraw(Canvas canvas) {
+                drawPinnedTextPlate(canvas, this);
+                super.dispatchDraw(canvas);
             }
 
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
                 if (child == pinnedListButton || (child == closePinned && pinnedListButton.getVisibility() != View.VISIBLE)) {
                     drawPinnedButtonGlass(canvas, child);
+                }
+                // подложка и текст выезжают сверху вниз; кнопки справа едут сами (из-под «⋮»)
+                final boolean sliding = pinnedPlateStyle() && pinnedReveal < 1f
+                        && child != pinnedListButton && child != closePinned && child != pinnedProgress;
+                int slideSave = -1;
+                if (sliding) {
+                    slideSave = canvas.save();
+                    canvas.translate(0, -(1f - pinnedReveal) * AndroidUtilities.dp(53));
+                    canvas.saveLayerAlpha(0, 0, getMeasuredWidth(), getMeasuredHeight(),
+                            Math.round(255 * Math.min(1f, pinnedReveal * 1.6f)));
                 }
                 if (child == pinnedLineView) {
                     canvas.save();
@@ -13322,12 +13495,21 @@ public class ChatActivity extends BaseFragment implements
                         canvas.restore();
                     }
                 }
+                if (slideSave >= 0) {
+                    canvas.restoreToCount(slideSave);
+                }
 
                 return result;
             }
         };
         pinnedMessageView.setTag(1);
         topPanelLayout.addView(pinnedMessageView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+        if (pinnedPlateStyle()) {
+            // кнопка закрепа выезжает из-под «⋮», то есть рисуется выше своей панели: родителю нельзя обрезать детей
+            pinnedReveal = 0f;
+            topPanelLayout.setClipChildren(false);
+            topPanelLayout.setClipToPadding(false);
+        }
         topPanelLayout.setPriority(pinnedMessageView, 1);
         topPanelLayout.setDebugName(pinnedMessageView, "pinned message view");
         pinnedMessageView.setOnClickListener(v -> {
@@ -31552,6 +31734,7 @@ public class ChatActivity extends BaseFragment implements
             if (topPanelLayout != null && pinnedMessageView != null) {
                 topPanelLayout.setViewVisible(pinnedMessageView, false, animated);
             }
+            setPinnedRevealTarget(false, animated);
 
             for (int a = 0; a < pinnedNextAnimation.length; a++) {
                 if (pinnedNextAnimation[a] != null) {
@@ -31743,6 +31926,7 @@ public class ChatActivity extends BaseFragment implements
                     if (topPanelLayout != null && pinnedMessageView != null) {
                         topPanelLayout.setViewVisible(pinnedMessageView, true, animated);
                     }
+                    setPinnedRevealTarget(true, animated);
                 }
                 for (int a = 0; a < pinnedNextAnimation.length; a++) {
                     if (pinnedNextAnimation[a] != null) {
@@ -31813,17 +31997,12 @@ public class ChatActivity extends BaseFragment implements
                     buttonTextView.setOnClickListener(null);
                 }
                 buttonTextView.measure(View.MeasureSpec.makeMeasureSpec(999999, View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(dp(28), View.MeasureSpec.EXACTLY));
+                pinnedButtonWidthPx = botButton == null && TextUtils.isEmpty(callLink) ? 0 : buttonTextView.getMeasuredWidth();
                 if (messageTextView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-                    ((ViewGroup.MarginLayoutParams) messageTextView.getLayoutParams()).rightMargin = (
-                         (botButton == null && TextUtils.isEmpty(callLink) ? dp(44) : buttonTextView.getMeasuredWidth() + dp(14 + 8)) +
-                         0 /*(isSideMenued() ? dp(SIDE_MENU_WIDTH) : 0)*/
-                    );
+                    ((ViewGroup.MarginLayoutParams) messageTextView.getLayoutParams()).rightMargin = pinnedTextRightMarginPx(pinnedMessageView.getWidth());
                 }
                 if (nameTextView.getLayoutParams() instanceof ViewGroup.MarginLayoutParams) {
-                    ((ViewGroup.MarginLayoutParams) nameTextView.getLayoutParams()).rightMargin = (
-                        (botButton == null && TextUtils.isEmpty(callLink) ? dp(44) : buttonTextView.getMeasuredWidth() + dp(14 + 8)) +
-                        0 /*(isSideMenued() ? dp(SIDE_MENU_WIDTH) : 0) */
-                    );
+                    ((ViewGroup.MarginLayoutParams) nameTextView.getLayoutParams()).rightMargin = pinnedTextRightMarginPx(pinnedMessageView.getWidth());
                 }
 
                 FrameLayout.LayoutParams layoutParams1 = (FrameLayout.LayoutParams) pinnedNameTextView[0].getLayoutParams();
@@ -31862,7 +32041,7 @@ public class ChatActivity extends BaseFragment implements
                         pinnedMessageImageView[0].setImageBitmap(null);
                         pinnedMessageImageView[0].setVisibility(View.INVISIBLE);
                     }
-                    layoutParams1.leftMargin = layoutParams2.leftMargin = layoutParams3.leftMargin = layoutParams4.leftMargin = layoutParams5.leftMargin = dp(23);
+                    layoutParams1.leftMargin = layoutParams2.leftMargin = layoutParams3.leftMargin = layoutParams4.leftMargin = layoutParams5.leftMargin = dp(23) + pinnedPlateShiftPx();
                 } else {
                     if (pinnedMessageObject.isRoundVideo()) {
                         pinnedMessageImageView[1].setRoundRadius(AndroidUtilities.dp(16));
@@ -31881,7 +32060,7 @@ public class ChatActivity extends BaseFragment implements
                     if (animateToNext != 0) {
                         pinnedMessageImageView[1].setAlpha(0.0f);
                     }
-                    layoutParams1.leftMargin = layoutParams2.leftMargin = layoutParams3.leftMargin = layoutParams4.leftMargin = layoutParams5.leftMargin = dp(60);
+                    layoutParams1.leftMargin = layoutParams2.leftMargin = layoutParams3.leftMargin = layoutParams4.leftMargin = layoutParams5.leftMargin = dp(60) + pinnedPlateShiftPx();
                 }
                 pinnedNameTextView[0].setLayoutParams(layoutParams1);
                 pinnedNameTextView[1].setLayoutParams(layoutParams2);
