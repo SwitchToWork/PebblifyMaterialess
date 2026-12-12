@@ -1,5 +1,15 @@
+[en.md](https://github.com/user-attachments/files/36267917/en.md)
 [en.md](https://github.com/user-attachments/files/36258876/en.md)
 [en.md](https://github.com/user-attachments/files/36256154/en.md)
+## 1.6.9
+**Changed**
+- Chat header search: the search field and the back arrow in it are now on solid plates of the same colour as the header buttons, not transparent glass
+- Chat header search: the back circle now stands exactly where the normal back button is (it used to be shifted to the screen edge), and the search plate starts after it with the same gap
+
+**Fixed**
+- Pinned message button no longer jumps to the left after closing the search; it stays under the “⋮” button
+- The “⋮” button no longer shifts to the right edge after closing the search
+
 ## 1.6.8
 **Changed**
 - Reply panel: the “Replying to…” texts now start on the left edge of the input pill and end on its right edge (they used to start under the circles); the message preview picture stands on the same left edge, and the texts sit to the right of it
