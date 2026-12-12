@@ -13107,9 +13107,13 @@ public class ChatActivity extends BaseFragment implements
                 || actionBar == null || pinnedMessageView == null) {
             return;
         }
-        final float menuCenter = actionBar.getLastMenuItemCenterX();
+        float menuCenter = actionBar.getLastMenuItemCenterX();
         if (menuCenter < 0) {
-            return;
+            if (!actionBar.isSearchActive() || actionBar.getWidth() <= 0) {
+                return;
+            }
+            // поиск: центр правого круга считаем по отступу от края, а не по кнопкам меню
+            menuCenter = actionBar.getWidth() - app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() - dp(23);
         }
         final int[] a = new int[2];
         final int[] p = new int[2];
@@ -52732,6 +52736,7 @@ public class ChatActivity extends BaseFragment implements
             checkUi_avatarContainerVisibility();
             if (actionBar != null) {
                 actionBar.setSearchFactor(factor);
+                alignPinnedButtonsWithActionBarMenu();
             }
         } else if (id == ANIMATOR_ID_SEARCH_HASHTAG_HISTORY_VISIBILITY) {
             checkUi_hashtagSearchHistoryVisibility();
@@ -52743,6 +52748,13 @@ public class ChatActivity extends BaseFragment implements
         if (id == ANIMATOR_ID_POLL_ADD_ANSWER_VISIBILITY) {
             if (finalFactor == 0) {
                 pollAddOptionModeDestroy();
+            }
+        } else if (id == ANIMATOR_ID_SEARCH_FIELD_VISIBILITY) {
+            if (actionBar != null) {
+                actionBar.post(() -> {
+                    alignPinnedButtonsWithActionBarMenu();
+                    alignTranslateMenuWithActionBarMenu();
+                });
             }
         }
     }
