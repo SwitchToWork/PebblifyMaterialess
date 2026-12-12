@@ -17046,6 +17046,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void registerForPush(@PushListenerController.PushType int pushType, String regid) {
+        android.util.Log.e("PUSHDBG", "registerForPush enter acc=" + currentAccount + " type=" + pushType + " regidLen=" + (regid == null ? -1 : regid.length()) + " uid=" + getUserConfig().getClientUserId() + " registering=" + registeringForPush + " registered=" + getUserConfig().registeredForPush + " spType=" + SharedConfig.pushType);
         if (TextUtils.isEmpty(regid) || getUserConfig().getClientUserId() == 0) {
             return;
         }
