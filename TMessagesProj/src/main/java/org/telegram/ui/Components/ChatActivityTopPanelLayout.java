@@ -68,9 +68,11 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
         final float bgHeight = getMetadata().getTotalHeight();
         final float bgAlpha = getMetadata().getTotalVisibility();
 
-        clipRectF.set(getPaddingLeft(), getPaddingTop(), getMeasuredWidth() - getPaddingRight(), getPaddingTop() + bgHeight);
+        // с общей подложкой шапки обрезка по верху отодвинута вверх: подложка и кнопка закрепа выезжают из-под кнопок шапки
+        final float topOverflow = hideBackground ? dp(60) : 0;
+        clipRectF.set(getPaddingLeft(), getPaddingTop() - topOverflow, getMeasuredWidth() - getPaddingRight(), getPaddingTop() + bgHeight);
 
-        final float r = Math.min(dp(18), Math.min(clipRectF.width(), clipRectF.height()) / 2f);
+        final float r = Math.min(dp(18), Math.min(clipRectF.width(), bgHeight) / 2f);
         clipPath.rewind();
         clipPath.addRoundRect(clipRectF, r, r, Path.Direction.CW);
 
