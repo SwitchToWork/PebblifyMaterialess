@@ -1,14 +1,18 @@
-[en.md](https://github.com/user-attachments/files/36267917/en.md)
+[en.md](https://github.com/user-attachments/files/36268817/en.md)
 [en.md](https://github.com/user-attachments/files/36258876/en.md)
 [en.md](https://github.com/user-attachments/files/36256154/en.md)
 ## 1.6.9
 **Changed**
 - Chat header search: the search field and the back arrow in it are now on solid plates of the same colour as the header buttons, not transparent glass
 - Chat header search: the back circle now stands exactly where the normal back button is (it used to be shifted to the screen edge), and the search plate starts after it with the same gap
+- Pinned message bar: the pinned text now sits on a solid plate of the same colour as the header buttons, from the left edge of the back circle to the right edge of the chat title plate, as tall as the circles; the pinned line and text are inside it
+- Pinned message bar: the plate with the text slides in from top to bottom when it appears and slides back up when it hides (for example, when search opens)
+- The pinned message button slides out from under the “⋮” button from top to bottom and slides back the same way
 
 **Fixed**
 - Pinned message button no longer jumps to the left after closing the search; it stays under the “⋮” button
 - The “⋮” button no longer shifts to the right edge after closing the search
+- When the search closes, the “⋮” button and its plate no longer slide away and come back: the plate stays in place and fades in smoothly, and the right edge of the title plate no longer jumps at the end of the animation
 
 ## 1.6.8
 **Changed**
