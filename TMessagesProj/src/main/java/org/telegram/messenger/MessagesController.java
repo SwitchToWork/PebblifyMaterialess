@@ -17046,7 +17046,7 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void registerForPush(@PushListenerController.PushType int pushType, String regid) {
-        android.util.Log.e("PUSHDBG", "registerForPush enter acc=" + currentAccount + " type=" + pushType + " regidLen=" + (regid == null ? -1 : regid.length()) + " uid=" + getUserConfig().getClientUserId() + " registering=" + registeringForPush + " registered=" + getUserConfig().registeredForPush + " spType=" + SharedConfig.pushType);
+        PushListenerController.pushDbg("registerForPush enter acc=" + currentAccount + " type=" + pushType + " regidLen=" + (regid == null ? -1 : regid.length()) + " uid=" + getUserConfig().getClientUserId() + " registering=" + registeringForPush + " registered=" + getUserConfig().registeredForPush + " spType=" + SharedConfig.pushType);
         if (TextUtils.isEmpty(regid) || getUserConfig().getClientUserId() == 0) {
             return;
         }
@@ -17076,7 +17076,7 @@ public class MessagesController extends BaseController implements NotificationCe
         req.token = regid;
         req.no_muted = false;
         req.secret = SharedConfig.pushAuthKey;
-        android.util.Log.e("PUSHDBG", "registerDevice sending, type=" + pushType);
+        PushListenerController.pushDbg("registerDevice sending, type=" + pushType);
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             UserConfig userConfig = UserConfig.getInstance(a);
             if (a != currentAccount && userConfig.isClientActivated()) {
@@ -17089,7 +17089,7 @@ public class MessagesController extends BaseController implements NotificationCe
         }
         getConnectionsManager().sendRequest(req, (response, error) -> {
             AndroidUtilities.runOnUIThread(() -> {
-                android.util.Log.e("PUSHDBG", "registerDevice type=" + pushType + " resp=" + (response == null ? "null" : response.getClass().getSimpleName()) + " err=" + (error == null ? "none" : (error.code + " " + error.text)));
+                PushListenerController.pushDbg("registerDevice type=" + pushType + " resp=" + (response == null ? "null" : response.getClass().getSimpleName()) + " err=" + (error == null ? "none" : (error.code + " " + error.text)));
                 if (registrationId != pushRegistrationId) {
                     return;
                 }
