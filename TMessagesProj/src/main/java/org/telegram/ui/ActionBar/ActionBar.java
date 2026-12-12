@@ -266,9 +266,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         invalidate();
     }
 
+    /** Поиск открыт, открывается или закрывается: меню в это время лежит по-другому. */
+    public boolean isSearchActive() {
+        return isSearchFieldVisible || searchFactor > 0f || (menu != null && menu.searchFieldVisible());
+    }
+
     /** X центра самой правой видимой кнопки меню в координатах ActionBar, либо -1. */
     public float getLastMenuItemCenterX() {
-        if (menu == null) return -1;
+        if (menu == null || isSearchActive()) return -1;
         float best = -1;
         for (int i = 0, n = menu.getChildCount(); i < n; i++) {
             final View item = menu.getChildAt(i);
@@ -1601,7 +1606,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
 
             if (glassMode && menu != null) {
-                menu.setTranslationX(-lerp((float) dp(10), dp(5), searchFieldVisibleAlpha));
+                if (separateGlassButtons) {
+                    menu.setTranslationX(dp(3) - app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin());
+                } else {
+                    menu.setTranslationX(-lerp((float) dp(10), dp(5), searchFieldVisibleAlpha));
+                }
             }
             if (backgroundUpdateListener != null) {
                 backgroundUpdateListener.run();
@@ -2824,8 +2833,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int b = t + s + p * 2;
 
         // --- отдельные круглые подложки под кнопки меню ---
-        final boolean separate = separateGlassButtons && menu != null && searchFactor == 0 && actionModeFactor == 0
+        // стиль отдельных кнопок: подложки сплошные и в поиске тоже; круги меню рисуются только вне поиска
+        final boolean separateStyle = separateGlassButtons && menu != null && actionModeFactor == 0
                 && !glassOnlyBack && !doNotDrawGlassMenu && !hideGlassPills;
+        final boolean separate = separateStyle && searchFactor == 0;
         int separateCount = 0;
         int separateMinLeft = Integer.MAX_VALUE;
         if (separate) {
@@ -2867,7 +2878,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int leftDefault = lerp(hasBackButton ? s + p : 0, s + p, chatAvatarContainer == null? 0f : 1f - animatorAvatarContainerHasAvatar.getFloatValue());
                 final int rightDefault = getWidth() - rightOffset;
                 final int widthDefault = rightDefault - leftDefault;
-                final int left, right;
+                int left, right;
                 if (!separate && chatAvatarContainer != null && chatAvatarContainer.isAvatarCentered()) {
                     final int width = lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2 + Math.round(glassAvatarGap)), widthDefault, Math.max(searchFactor, actionModeFactor));
                     final float titleCenter = chatAvatarContainer.getTitleCenterX();
@@ -2900,9 +2911,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     }
                 }
 
+                if (separateStyle && searchFactor > 0f) {
+                    // поиск: плашка от круга «назад» до правого отступа, как круг ⋮ в обычной шапке
+                    left = stretchedLeft;
+                    right = lerp(stretchedRight, getWidth() - edgeMargin + p, searchFactor);
+                }
                 glassDrawable.setBounds(left, t, right, b);
                 if (!doNotDrawCenterGlass) {
-                    if (separate) {
+                    if (separateStyle) {
                         drawSolidShape(canvas, left, t, right, b, p, 1f);
                     } else {
                         glassDrawable.draw(canvas);
@@ -2911,9 +2927,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
         }
         if (glassDrawableBack != null && hasBackButton) {
-            glassDrawableBack.setBounds(separate ? edgeMargin - p : 0, t, (separate ? edgeMargin - p : 0) + s + p * 2, b);
+            glassDrawableBack.setBounds(separateStyle ? edgeMargin - p : 0, t, (separateStyle ? edgeMargin - p : 0) + s + p * 2, b);
             if (!hideGlassPills) {
-                if (separate) {
+                if (separateStyle) {
                     drawSolidShape(canvas, edgeMargin - p, t, edgeMargin - p + s + p * 2, b, p, 1f);
                 } else {
                     glassDrawableBack.draw(canvas);
