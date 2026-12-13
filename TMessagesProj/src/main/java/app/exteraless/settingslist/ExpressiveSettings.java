@@ -37,12 +37,13 @@ import org.telegram.ui.Components.UItem;
 import java.util.ArrayList;
 
 import app.exteraless.appearance.FloatingDockConfig;
+import app.exteraless.features.BuiltInFeatures;
 import app.exteraless.updater.GitHubUpdater;
 
 /**
  * Главный экран настроек в стиле Material 3 Expressive: заголовок, карточка профиля
- * (аватар в волнистой рамке, «Аккаунты» и карандаш), баннер «Доступна версия», две плитки
- * и карточка «О приложении». Включается переключателем в настройках materialless
+ * (аватар в волнистой рамке, «Аккаунты» и карандаш), постоянная строка «Обновления», квадратные
+ * плитки 1:1 (materialless, exteraless, ayugram, «Плагины») и карточка «О приложении». Включается переключателем в настройках materialless
  * ({@link app.exteraless.features.BuiltInFeatures#expressiveSettings()}).
  * Все блоки отдаются в список как кастомные элементы фиксированной высоты (dp).
  */
@@ -63,6 +64,10 @@ public final class ExpressiveSettings {
 
         void openExteraless();
 
+        void openAyugram();
+
+        void openPlugins();
+
         void openUpdate();
 
         void openAbout();
@@ -71,8 +76,7 @@ public final class ExpressiveSettings {
     }
 
     private static final int H_CARD = 156;
-    private static final int H_BANNER = 108;
-    private static final int H_TILES = 192;
+    private static final int H_BANNER = 96;
     private static final int H_ABOUT = 116;
 
     private final Context context;
@@ -82,7 +86,9 @@ public final class ExpressiveSettings {
     public final FrameLayout titleBlock;
     public final FrameLayout profileBlock;
     public final FrameLayout bannerBlock;
+    /** Ряды квадратных плиток: в каждом по две. */
     public final FrameLayout tilesBlock;
+    public final FrameLayout tilesBlock2;
     public final FrameLayout aboutBlock;
 
     public final AvatarDrawable avatarDrawable = new AvatarDrawable();
@@ -106,14 +112,15 @@ public final class ExpressiveSettings {
     private final TextView bannerTitle;
     private final TextView bannerSub;
 
-    private final LinearLayout tileMl;
-    private final Badge tileMlBadge;
-    private final TextView tileMlTitle;
-    private final TextView tileMlSub;
-    private final LinearLayout tileExtra;
-    private final Badge tileExtraBadge;
-    private final TextView tileExtraTitle;
-    private final TextView tileExtraSub;
+    private final TextView bannerAction;
+    private boolean bannerHasRelease;
+
+    private final Tile tileMl;
+    private final Tile tileExtra;
+    private final Tile tileAyu;
+    private final Tile tilePlugins;
+    private final FrameLayout[] slots = new FrameLayout[4];
+    private int contentWidthPx;
 
     private final LinearLayout aboutSurface;
     private final Badge aboutBadge;
@@ -212,47 +219,27 @@ public final class ExpressiveSettings {
         bannerSub = text(15, false, 2);
         bannerSub.setText(tr("Нажмите, чтобы посмотреть изменения", "Tap to see what’s new"));
         bannerColumn.addView(bannerSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
+        bannerAction = text(16, true, 1);
+        bannerAction.setText(tr("Открыть", "Open"));
+        bannerAction.setPadding(dp(8), dp(8), dp(4), dp(8));
+        bannerSurface.addView(bannerAction, ll(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(8), 0, 0, 0));
         bannerSurface.setOnClickListener(v -> actions.openUpdate());
         ScaleStateListAnimator.apply(bannerSurface);
 
-        // ------------------------------------------------------------ плитки
+        // ------------------------------------------------------------ плитки (квадратные 1:1)
+        tileMl = new Tile(R.drawable.ml_tile_materialless, 12, 0.07f, "materialless",
+                tr("Dock, уведомления, функции", "Dock, notifications, features"), actions::openMaterialless);
+        tileExtra = new Tile(R.drawable.ml_tile_exteraless, 4, 0.12f, "exteraless",
+                tr("Родные настройки exteraless", "Native exteraless settings"), actions::openExteraless);
+        tileAyu = new Tile(R.drawable.ml_tile_ayu_settings, 8, 0.08f, "ayugram",
+                tr("Настройки Ayumoments", "Ayumoments settings"), actions::openAyugram);
+        tilePlugins = new Tile(R.drawable.msg_plugins, 6, 0.10f, tr("Плагины", "Plugins"),
+                tr("Оформление, безопасность и т.д.", "Appearance, security, etc."), actions::openPlugins);
+
         tilesBlock = new FrameLayout(context);
-        final LinearLayout tiles = new LinearLayout(context);
-        tiles.setOrientation(LinearLayout.HORIZONTAL);
-        tilesBlock.addView(tiles, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
-                Gravity.TOP, dp(8), dp(4), dp(8), dp(4)));
-
-        tileMl = new LinearLayout(context);
-        tileMl.setOrientation(LinearLayout.VERTICAL);
-        tileMl.setPadding(dp(18), dp(16), dp(18), dp(16));
-        tileMlBadge = new Badge(R.drawable.ml_tile_materialless, 12, 0.07f);
-        tileMl.addView(tileMlBadge.view, ll(dp(60), dp(60), 0, 0, 0, 0, 0));
-        tileMl.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f, 0, 0, 0, 0));
-        tileMlTitle = text(20, true, 1);
-        tileMlTitle.setText("materialless");
-        tileMl.addView(tileMlTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
-        tileMlSub = text(15, false, 3);
-        tileMlSub.setText(tr("Dock, уведомления, функции", "Dock, notifications, features"));
-        tileMl.addView(tileMlSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
-        tiles.addView(tileMl, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(4), 0, dp(4), 0));
-        tileMl.setOnClickListener(v -> actions.openMaterialless());
-        ScaleStateListAnimator.apply(tileMl);
-
-        tileExtra = new LinearLayout(context);
-        tileExtra.setOrientation(LinearLayout.VERTICAL);
-        tileExtra.setPadding(dp(18), dp(16), dp(18), dp(16));
-        tileExtraBadge = new Badge(R.drawable.ml_tile_exteraless, 4, 0.12f);
-        tileExtra.addView(tileExtraBadge.view, ll(dp(60), dp(60), 0, 0, 0, 0, 0));
-        tileExtra.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f, 0, 0, 0, 0));
-        tileExtraTitle = text(20, true, 1);
-        tileExtraTitle.setText("exteraless");
-        tileExtra.addView(tileExtraTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
-        tileExtraSub = text(15, false, 3);
-        tileExtraSub.setText(tr("Родные настройки exteraless", "Native exteraless settings"));
-        tileExtra.addView(tileExtraSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
-        tiles.addView(tileExtra, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(4), 0, dp(4), 0));
-        tileExtra.setOnClickListener(v -> actions.openExteraless());
-        ScaleStateListAnimator.apply(tileExtra);
+        tilesBlock2 = new FrameLayout(context);
+        buildRow(tilesBlock, 0);
+        buildRow(tilesBlock2, 2);
 
         // ------------------------------------------------------------ «О приложении»
         aboutBlock = new FrameLayout(context);
@@ -284,16 +271,75 @@ public final class ExpressiveSettings {
     }
 
     // ---------------------------------------------------------------- элементы списка
+    /** Ширина списка в пикселях, если она не равна ширине экрана (планшет, разделённый экран). */
+    public void setContentWidthPx(int px) {
+        contentWidthPx = px;
+    }
+
     public void addTo(ArrayList<UItem> items) {
         items.add(UItem.asCustomShadow(titleBlock, titleHeightDp));
         items.add(UItem.asCustomShadow(profileBlock, H_CARD));
+
+        // строка обновлений есть всегда: при новом релизе она заметнее и пишет версию
         final GitHubUpdater.Release release = GitHubUpdater.available();
+        bannerHasRelease = release != null;
         if (release != null) {
             bannerTitle.setText(tr("Доступна версия ", "Version ") + release.displayVersion() + tr("", " available"));
-            items.add(UItem.asCustomShadow(bannerBlock, H_BANNER));
+            bannerSub.setText(tr("Нажмите, чтобы обновить", "Tap to update"));
+            bannerSub.setVisibility(View.VISIBLE);
+        } else {
+            bannerTitle.setText(tr("Обновления", "Updates"));
+            bannerSub.setVisibility(View.GONE);
         }
-        items.add(UItem.asCustomShadow(tilesBlock, H_TILES));
+        applyBannerColors();
+        items.add(UItem.asCustomShadow(bannerBlock, H_BANNER));
+
+        // плитки: порядок materialless, exteraless, ayugram, «Плагины»; выключенные клиенты не показываем
+        final ArrayList<Tile> visible = new ArrayList<>();
+        visible.add(tileMl);
+        if (BuiltInFeatures.separateExteralessSettings()) {
+            visible.add(tileExtra);
+        }
+        if (BuiltInFeatures.separateAyuSettings()) {
+            visible.add(tileAyu);
+        }
+        visible.add(tilePlugins);
+        for (Tile tile : new Tile[]{tileMl, tileExtra, tileAyu, tilePlugins}) {
+            if (tile.view.getParent() instanceof ViewGroup) {
+                ((ViewGroup) tile.view.getParent()).removeView(tile.view);
+            }
+        }
+        for (int i = 0; i < slots.length; i++) {
+            slots[i].removeAllViews();
+            if (i < visible.size()) {
+                slots[i].addView(visible.get(i).view, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
+            }
+        }
+        final int rowDp = tileRowDp();
+        items.add(UItem.asCustomShadow(tilesBlock, rowDp));
+        if (visible.size() > 2) {
+            items.add(UItem.asCustomShadow(tilesBlock2, rowDp));
+        }
         items.add(UItem.asCustomShadow(aboutBlock, H_ABOUT));
+    }
+
+    /** Высота ряда в dp: плитка квадратная, поэтому равна её ширине плюс вертикальные отступы. */
+    private int tileRowDp() {
+        final int width = contentWidthPx > 0 ? contentWidthPx : AndroidUtilities.displaySize.x;
+        final int tilePx = (width - dp(8) * 2 - dp(4) * 4) / 2;
+        return Math.round((tilePx + dp(4) * 2) / AndroidUtilities.density);
+    }
+
+    private void buildRow(FrameLayout block, int firstSlot) {
+        final LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        block.addView(row, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.TOP, dp(8), dp(4), dp(8), dp(4)));
+        for (int i = 0; i < 2; i++) {
+            final FrameLayout slot = new FrameLayout(context);
+            slots[firstSlot + i] = slot;
+            row.addView(slot, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(4), 0, dp(4), 0));
+        }
     }
 
     public void setTexts(CharSequence name, CharSequence subtitle, String version) {
@@ -332,25 +378,19 @@ public final class ExpressiveSettings {
         cameraButton.setBackground(round(buttonBg, 20));
         tint(cameraIcon, onButton);
 
-        // баннер
-        final int bannerBg = blend(bg, tertiary, dark ? 0.42f : 0.20f);
-        final int bannerBadgeColor = dark ? blend(tertiary, 0xFFFFFFFF, 0.38f) : tertiary;
-        bannerSurface.setBackground(round(bannerBg, 28));
-        bannerTitle.setTextColor(on(bannerBg));
-        bannerSub.setTextColor(on(bannerBg));
-        bannerBadge.setColors(bannerBadgeColor, on(bannerBadgeColor));
+        // строка обновлений
+        applyBannerColors();
 
         // плитки
-        final int tileMlColor = blend(surface, primary, dark ? 0.55f : 0.28f);
-        final int tileExtraColor = blend(surface, tertiary, dark ? 0.50f : 0.28f);
-        tileMl.setBackground(round(surface, 28));
-        tileExtra.setBackground(round(surface, 28));
-        tileMlBadge.setColors(tileMlColor, on(tileMlColor));
-        tileExtraBadge.setColors(tileExtraColor, on(tileExtraColor));
-        tileMlTitle.setTextColor(text);
-        tileExtraTitle.setTextColor(text);
-        tileMlSub.setTextColor(textVar);
-        tileExtraSub.setTextColor(textVar);
+        final int[] bases = {primary, tertiary, rotate(primary, -55f), rotate(primary, 110f)};
+        final Tile[] all = {tileMl, tileExtra, tileAyu, tilePlugins};
+        for (int i = 0; i < all.length; i++) {
+            final int badgeColor = blend(surface, bases[i], dark ? 0.50f : 0.28f);
+            all[i].view.setBackground(round(surface, 28));
+            all[i].badge.setColors(badgeColor, on(badgeColor));
+            all[i].title.setTextColor(text);
+            all[i].sub.setTextColor(textVar);
+        }
 
         // «О приложении»
         final int aboutBadgeColor = blend(surface, primary, dark ? 0.35f : 0.20f);
@@ -360,6 +400,59 @@ public final class ExpressiveSettings {
         aboutSub.setTextColor(textVar);
         chevronButton.setBackground(round(blend(surface, text, 0.08f), 24));
         tint(chevronIcon, text);
+    }
+
+    /** Строка «Обновления»: обычная плашка, а при новом релизе яркая, с версией. */
+    private void applyBannerColors() {
+        final boolean dark = Theme.isCurrentThemeDark();
+        final int bg = colors.get(Theme.key_windowBackgroundGray);
+        final int surface = colors.get(Theme.key_windowBackgroundWhite);
+        final int text = colors.get(Theme.key_windowBackgroundWhiteBlackText);
+        final int textVar = colors.get(Theme.key_windowBackgroundWhiteGrayText);
+        final int primary = colors.get(Theme.getActiveTheme().isMonetNight()
+                ? Theme.key_featuredStickers_unread : Theme.key_featuredStickers_addButton);
+        final int tertiary = rotate(primary, 55f);
+        if (bannerHasRelease) {
+            final int bannerBg = blend(bg, tertiary, dark ? 0.42f : 0.20f);
+            final int badgeColor = dark ? blend(tertiary, 0xFFFFFFFF, 0.38f) : tertiary;
+            bannerSurface.setBackground(round(bannerBg, 28));
+            bannerTitle.setTextColor(on(bannerBg));
+            bannerSub.setTextColor(on(bannerBg));
+            bannerAction.setTextColor(on(bannerBg));
+            bannerBadge.setColors(badgeColor, on(badgeColor));
+        } else {
+            final int badgeColor = blend(surface, primary, dark ? 0.35f : 0.20f);
+            bannerSurface.setBackground(round(surface, 28));
+            bannerTitle.setTextColor(text);
+            bannerSub.setTextColor(textVar);
+            bannerAction.setTextColor(dark ? blend(primary, 0xFFFFFFFF, 0.45f) : primary);
+            bannerBadge.setColors(badgeColor, on(badgeColor));
+        }
+    }
+
+    /** Квадратная плитка: значок-«печенька», название и подпись. */
+    private final class Tile {
+        final LinearLayout view;
+        final Badge badge;
+        final TextView title;
+        final TextView sub;
+
+        Tile(int iconRes, int lobes, float amp, String name, String subtitle, Runnable click) {
+            view = new LinearLayout(context);
+            view.setOrientation(LinearLayout.VERTICAL);
+            view.setPadding(dp(16), dp(14), dp(16), dp(14));
+            badge = new Badge(iconRes, lobes, amp);
+            view.addView(badge.view, ll(dp(52), dp(52), 0, 0, 0, 0, 0));
+            view.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f, 0, 0, 0, 0));
+            title = text(19, true, 1);
+            title.setText(name);
+            view.addView(title, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+            sub = text(14, false, 3);
+            sub.setText(subtitle);
+            view.addView(sub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
+            view.setOnClickListener(v -> click.run());
+            ScaleStateListAnimator.apply(view);
+        }
     }
 
     private static int blend(int a, int b, float t) {
