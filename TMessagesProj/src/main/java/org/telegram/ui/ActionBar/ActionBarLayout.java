@@ -4391,7 +4391,11 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 float bgAlpha = 1f - (bgActionBar.getY() / -(bgActionBar.getHeight() - AndroidUtilities.statusBarHeight));
                 float fgAlpha = 1f - (fgActionBar.getY() / -(fgActionBar.getHeight() - AndroidUtilities.statusBarHeight));
                 canvas.saveLayerAlpha(AndroidUtilities.rectTmp, (int) (AndroidUtilities.lerp(bgAlpha, fgAlpha, 1f - swipeProgress) * 0xFF), Canvas.ALL_SAVE_FLAG);
-                canvas.translate(AndroidUtilities.dp(16 - 0.5f), AndroidUtilities.dp(16) + (fgActionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0));
+                // стрелка рисуется здесь, а не самой кнопкой, поэтому берём у шапок их реальный сдвиг стрелки (круглые подложки
+                // смещают её): иначе в конце перехода она прыгает на настоящее место
+                final float backShiftX = AndroidUtilities.lerp(bgActionBar.getBackButtonShiftX(), fgActionBar.getBackButtonShiftX(), 1f - swipeProgress);
+                final float backShiftY = AndroidUtilities.lerp(bgActionBar.getBackButtonShiftY(), fgActionBar.getBackButtonShiftY(), 1f - swipeProgress);
+                canvas.translate(AndroidUtilities.dp(16 - 0.5f) + backShiftX, AndroidUtilities.dp(16) + backShiftY + (fgActionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0));
                 int color = ColorUtils.blendARGB(bgActionBar.getItemsColor(), fgActionBar.getItemsColor(), backDrawableReverse ? swipeProgress : 1f - swipeProgress);
                 menuDrawable.setIconColor(color);
                 menuDrawable.setRotation(backDrawableReverse ? progress : 1f - progress, false);
