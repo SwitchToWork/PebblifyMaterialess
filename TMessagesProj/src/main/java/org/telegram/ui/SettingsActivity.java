@@ -910,6 +910,25 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         return top;
     }
 
+
+    /**
+     * После смены отступов списка (статус-бар, подложка) первый элемент остаётся там, где стоял до этого:
+     * RecyclerView не сдвигает уже выложенные элементы. Возвращаем начало списка на новый верхний отступ.
+     */
+    private void snapListToTop() {
+        if (listView == null || listView.getChildCount() == 0) {
+            return;
+        }
+        final androidx.recyclerview.widget.RecyclerView.LayoutManager manager = listView.getLayoutManager();
+        if (!(manager instanceof androidx.recyclerview.widget.LinearLayoutManager)) {
+            return;
+        }
+        if (listView.getChildAdapterPosition(listView.getChildAt(0)) != 0) {
+            return;
+        }
+        ((androidx.recyclerview.widget.LinearLayoutManager) manager).scrollToPositionWithOffset(0, 0);
+    }
+
     /** Низ подложки: панель плюс небольшой запас под кнопками. */
     private int plateBottomPx() {
         return plateInsetTop + ActionBar.getCurrentActionBarHeight() + dp(10);
@@ -1431,6 +1450,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (expressive != null) {
             // отступ списка меняется вместе с отступами окна: пересчитываем место под подложкой
             scheduleItemsUpdate(false);
+            listView.post(this::snapListToTop);
         }
         return WindowInsetsCompat.CONSUMED;
     }
