@@ -1,3 +1,10 @@
+[en.md](https://github.com/user-attachments/files/36288980/en.md)
+## 1.7.2
+**Added**
+- Text animation in the chat input field (a port of the “Text Animation” plugin): letters appear from a blur with a slight slide from above, the cursor moves smoothly, letters scatter when deleted (dust, sparks, snowflakes, sakura petals, the letters themselves or falling letters), and when you send, particles fly to the send button. Enabled by default.
+- materialless settings now have a text animation section: a main switch, letter appearance speed, blur, slide from above, smooth cursor, scattering on delete and its style, particle burst on send, and haptic feedback.
+
+
 ## 1.7.1
 **Fixed**
 - Fixed a crash when opening the “Update” screen.
