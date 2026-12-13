@@ -1,0 +1,285 @@
+package app.exteraless.components;
+
+import android.app.AlertDialog;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.PorterDuff;
+import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.Drawable;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.PopupWindow;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
+
+import app.exteraless.appearance.FloatingDockConfig;
+import app.exteraless.appearance.InputPlate;
+import tw.nekomimi.nekogram.NekoConfig;
+
+/** Left composer control with a hold-and-slide alternate action. */
+public final class ComposerActionButton extends View {
+    public interface Delegate {
+        void onPrimary(ComposerActionState.Action action);
+        void onSilentToggle();
+        void onSelectionChanged();
+    }
+
+    private final ComposerActionState state = new ComposerActionState();
+    private final Delegate delegate;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.text.TextPaint labelPaint = new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final Drawable attachIcon;
+    private final Drawable bellIcon;
+    private final int slop;
+    private String botTitle = "Open";
+    private boolean silent;
+    private int diameter;
+    private float downX, downY;
+    private boolean tracking, held, moved;
+    private PopupWindow popup;
+    private AlternateView alternateView;
+    private final Rect alternateBounds = new Rect();
+    private final Runnable longPress = this::showAlternate;
+
+    public ComposerActionButton(Context context, Delegate delegate) {
+        super(context);
+        this.delegate = delegate;
+        slop = ViewConfiguration.get(context).getScaledTouchSlop();
+        attachIcon = context.getDrawable(R.drawable.msg_input_attach2).mutate();
+        bellIcon = context.getDrawable(R.drawable.input_notify_on).mutate();
+        textPaint.setTypeface(AndroidUtilities.bold());
+        textPaint.setTextSize(AndroidUtilities.dp(15));
+        setClickable(true);
+        setFocusable(true);
+        setOnClickListener(v -> delegate.onPrimary(state.primary()));
+        // TalkBack and keyboard users can choose the same action without dragging.
+        setOnLongClickListener(v -> {
+            if (state.alternate() == null) return false;
+            new AlertDialog.Builder(getContext()).setItems(new String[]{alternateLabel()}, (dialog, which) -> selectAlternate()).show();
+            return true;
+        });
+    }
+
+    public void configure(boolean bot, boolean channel, String title, boolean silent, int diameter) {
+        ComposerActionState.Action before = state.primary();
+        ComposerActionState.Action oldAlternate = state.alternate();
+        state.configure(bot, channel);
+        String caption = title == null || title.isEmpty() ? "Open" : title;
+        boolean changed = before != state.primary() || oldAlternate != state.alternate()
+                || !botTitle.equals(caption) || this.silent != silent || this.diameter != diameter;
+        botTitle = caption;
+        this.silent = silent;
+        this.diameter = diameter;
+        if (changed) {
+            cancelGesture();
+            updateDescription();
+            requestLayout();
+            invalidate();
+        }
+    }
+
+    public int desiredWidth() {
+        return actionWidth(state.primary());
+    }
+
+    private int actionWidth(ComposerActionState.Action action) {
+        return action == ComposerActionState.Action.BOT
+                ? Math.min(Math.round(diameter * 1.95f), Math.max(diameter,
+                Math.round(textPaint.measureText(botTitle) + Math.min(diameter / 2f, AndroidUtilities.dp(24))
+                        + AndroidUtilities.dp(23) * .65f) + AndroidUtilities.dp(10))) : diameter;
+    }
+
+    public void reset() {
+        cancelGesture();
+        state.reset();
+        updateDescription();
+        requestLayout();
+        invalidate();
+    }
+
+    @Override
+    protected void onMeasure(int width, int height) {
+        setMeasuredDimension(desiredWidth(), diameter);
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        drawAction(canvas, state.primary(), getWidth(), getHeight(), isPressed());
+    }
+
+    private void drawAction(Canvas canvas, ComposerActionState.Action action, int width, int height, boolean selected) {
+        paint.setColor(selected ? InputPlate.circleLightIconColor() : InputPlate.circleColor());
+        canvas.drawRoundRect(0, 0, width, height, height / 2f, height / 2f, paint);
+        int color = selected ? InputPlate.circleOnLightColor() : InputPlate.circleIconColor();
+        float cx = action == ComposerActionState.Action.BOT ? Math.min(height / 2f, AndroidUtilities.dp(24)) : width / 2f;
+        float cy = height / 2f;
+        int icon = AndroidUtilities.dp(23);
+        paint.setColor(color);
+        if (action == ComposerActionState.Action.BOT) {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(AndroidUtilities.dp(2));
+            float half = icon * .34f;
+            canvas.drawRoundRect(cx - half, cy - half, cx + half, cy + half, AndroidUtilities.dp(3), AndroidUtilities.dp(3), paint);
+            paint.setStyle(Paint.Style.FILL);
+            textPaint.setColor(color);
+            float left = cx + icon * .65f;
+            float available = Math.max(0, width - left - AndroidUtilities.dp(10));
+            labelPaint.set(textPaint);
+            String label = android.text.TextUtils.ellipsize(botTitle, labelPaint, available,
+                    android.text.TextUtils.TruncateAt.END).toString();
+            canvas.drawText(label, left, cy - (textPaint.ascent() + textPaint.descent()) / 2f, textPaint);
+        } else {
+            Drawable drawable = action == ComposerActionState.Action.ATTACH ? attachIcon : bellIcon;
+            drawable.setColorFilter(color, PorterDuff.Mode.SRC_IN);
+            drawable.setBounds(Math.round(cx - icon / 2f), Math.round(cy - icon / 2f), Math.round(cx + icon / 2f), Math.round(cy + icon / 2f));
+            drawable.draw(canvas);
+            if (action == ComposerActionState.Action.TOGGLE_SILENT && !silent) {
+                paint.setStrokeWidth(AndroidUtilities.dp(2));
+                canvas.drawLine(cx - icon / 2f, cy - icon / 2f, cx + icon / 2f, cy + icon / 2f, paint);
+            }
+        }
+    }
+
+    private String alternateLabel() {
+        if (state.alternate() == ComposerActionState.Action.BOT) return botTitle;
+        if (state.alternate() == ComposerActionState.Action.ATTACH) return LocaleController.getString(R.string.AccDescrAttachButton);
+        return silent ? FloatingDockConfig.tr("Отправлять с уведомлением", "Send with notification")
+                : FloatingDockConfig.tr("Отправлять без уведомления", "Send silently");
+    }
+
+    private void showAlternate() {
+        if (!tracking || moved || state.alternate() == null || !isAttachedToWindow()) return;
+        held = true;
+        setPressed(false);
+        int[] screen = new int[2], window = new int[2];
+        getLocationOnScreen(screen);
+        getLocationInWindow(window);
+        Rect visible = new Rect();
+        getWindowVisibleDisplayFrame(visible);
+        int x = screen[0];
+        int y = screen[1] - diameter - AndroidUtilities.dp(8);
+        if (y < visible.top) y = screen[1] + getHeight() + AndroidUtilities.dp(8);
+        final int width = actionWidth(state.alternate());
+        alternateBounds.set(x, y, x + width, y + diameter);
+        alternateView = new AlternateView(getContext());
+        popup = new PopupWindow(alternateView, width, diameter, false);
+        popup.setTouchable(false);
+        popup.setBackgroundDrawable(new ColorDrawable(0));
+        popup.setElevation(AndroidUtilities.dp(6));
+        popup.showAtLocation(this, Gravity.TOP | Gravity.LEFT,
+                x - screen[0] + window[0], y - screen[1] + window[1]);
+        alternateView.setAlpha(0f);
+        alternateView.setTranslationY(AndroidUtilities.dp(10));
+        alternateView.animate().alpha(1f).translationY(0).setDuration(140).start();
+        if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+    }
+
+    private void selectAlternate() {
+        ComposerActionState.Action action = state.selectAlternate();
+        if (action == ComposerActionState.Action.TOGGLE_SILENT) delegate.onSilentToggle();
+        updateDescription();
+        requestLayout();
+        invalidate();
+        delegate.onSelectionChanged();
+    }
+
+    private void updateDescription() {
+        setContentDescription(state.primary() == ComposerActionState.Action.BOT ? botTitle
+                : LocaleController.getString(R.string.AccDescrAttachButton));
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        if (!isEnabled()) return false;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                cancelGesture();
+                tracking = true;
+                downX = event.getX();
+                downY = event.getY();
+                setPressed(true);
+                getParent().requestDisallowInterceptTouchEvent(true);
+                postDelayed(longPress, ViewConfiguration.getLongPressTimeout());
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                if (!tracking) return true;
+                if (!held && Math.hypot(event.getX() - downX, event.getY() - downY) > slop) {
+                    moved = true;
+                    removeCallbacks(longPress);
+                    setPressed(false);
+                }
+                if (held && alternateView != null) {
+                    alternateView.setPressed(alternateBounds.contains((int) event.getRawX(), (int) event.getRawY()));
+                    alternateView.invalidate();
+                }
+                return true;
+            case MotionEvent.ACTION_UP:
+                boolean select = tracking && held && alternateBounds.contains((int) event.getRawX(), (int) event.getRawY());
+                boolean click = tracking && !held && !moved && event.getX() >= 0 && event.getX() < getWidth()
+                        && event.getY() >= 0 && event.getY() < getHeight();
+                cancelGesture();
+                if (select) selectAlternate();
+                else if (click) performClick();
+                return true;
+            case MotionEvent.ACTION_POINTER_DOWN:
+            case MotionEvent.ACTION_CANCEL:
+                cancelGesture();
+                return true;
+        }
+        return true;
+    }
+
+    public void cancelGesture() {
+        removeCallbacks(longPress);
+        if (tracking && getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+        tracking = held = moved = false;
+        setPressed(false);
+        if (popup != null) {
+            popup.dismiss();
+            popup = null;
+            alternateView = null;
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        cancelGesture();
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        if (visibility != VISIBLE) cancelGesture();
+    }
+
+    @Override
+    public CharSequence getAccessibilityClassName() {
+        return android.widget.Button.class.getName();
+    }
+
+    @Override
+    public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        info.setLongClickable(state.alternate() != null);
+        if (state.alternate() != null) info.addAction(new AccessibilityNodeInfo.AccessibilityAction(
+                AccessibilityNodeInfo.ACTION_LONG_CLICK, alternateLabel()));
+    }
+
+    private final class AlternateView extends View {
+        AlternateView(Context context) { super(context); }
+        @Override
+        protected void onDraw(Canvas canvas) {
+            drawAction(canvas, state.alternate(), getWidth(), getHeight(), isPressed());
+        }
+    }
+}

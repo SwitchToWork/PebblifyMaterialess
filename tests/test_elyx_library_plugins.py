@@ -40,9 +40,9 @@ LIBRARY_FILES = {
         "        if PLUGINS_DIR not in path:\n"
         "            continue\n"
         "        if 'ElyxPlugins' in path:\n"
-        "            plugin_id = path.split('ElyxPlugins/')[1].split('/')[0]\n"
+        "            plugin_id = path.split('ElyxPlugins' + os.sep)[1].split(os.sep)[0]\n"
         "        else:\n"
-        "            plugin_id = os.path.splitext(path)[0].split('/')[-1]\n"
+        "            plugin_id = os.path.splitext(os.path.basename(path))[0]\n"
         "        if plugin_id == LIBRARY_ID:\n"
         "            continue\n"
         "        return plugin_id\n"
@@ -125,5 +125,6 @@ def test_code_under_the_elyx_reference_dir_belongs_to_its_plugin(tmp_path):
     resolve = _owner_resolver(plugins_dir)
     assert resolve(os.path.join(plugins_dir, "ElyxPlugins", "zwylib", "src", "main.py")) == "zwylib"
     assert resolve(os.path.join(plugins_dir, ".elyx_extracted", "zwylib", "0f", "src", "main.py")) == "zwylib"
+    assert resolve(os.path.join(plugins_dir, "ElyxPlugins", "MixedCasePlugin", "src", "api.py")) == "MixedCasePlugin"
     assert resolve(os.path.join(plugins_dir, "LocalEdictor.py")) == "LocalEdictor"
     assert resolve(os.path.join(str(tmp_path), "site", "json", "__init__.py")) is None

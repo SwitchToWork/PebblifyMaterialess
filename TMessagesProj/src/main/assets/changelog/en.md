@@ -8,6 +8,15 @@
 - Settings: tiles use the actual window width, including split screen.
 - Update: the screen no longer claims the installed version is current before a successful check; release lookup errors appear in the status card.
 - Update: fixed an exception when formatting notes with multiple Markdown links.
+- exteraless, AyuGram and materialless settings now share one materialless section, grouped into appearance, chats, notifications, privacy and history, plugins and general options.
+- Expressive settings use smaller avatars, icons and text. Cards and tiles follow their content height, keeping long labels visible in narrow windows.
+- Settings search includes appearance, dock, list, notification, animation, sticker and cloud options. Fixed result titles and matching section names.
+- About shows materialless, current versions and project links. It uses a standard list when Expressive is disabled.
+- In bots, Open takes the attachment slot. Hold it, slide to the paperclip above and release to make attachment the primary action; repeat to restore Open.
+- In a channel you can post to, holding attachment reveals the notification-mode toggle.
+- The sticker expansion arrow has a round background matching the composer.
+- The updater rejects APKs for incompatible architectures and does not start installation after a canceled download.
+- Plugin path and owner checks handle Windows correctly. Updated README and test instructions.
 
 ## 1.7.3
 **Changed**

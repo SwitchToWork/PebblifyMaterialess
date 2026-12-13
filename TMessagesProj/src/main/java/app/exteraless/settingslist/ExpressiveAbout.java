@@ -30,6 +30,7 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.UItem;
+import org.telegram.ui.Components.LayoutHelper;
 
 import java.util.ArrayList;
 
@@ -38,13 +39,12 @@ import app.exteraless.appearance.FloatingDockConfig;
 /**
  * Экран «О приложении» в том же языке, что и {@link ExpressiveSettings}: заголовок в контенте,
  * большая карточка-герой с «печенькой», секции «Информация», «Ссылки», сетка 2×2 «Проект» и
- * список людей. Как и ExpressiveSettings, отдаёт себя в список блоками фиксированной высоты
- * через {@link #addTo(ArrayList)}, поэтому вставляется в любой экран на UItem.
+ * список авторов. Блоки измеряются по содержимому и добавляются в список через {@link #addTo(ArrayList)}.
  *
  * <pre>
  * ExpressiveAbout about = new ExpressiveAbout(context, url -&gt; Browser.openUrl(getParentActivity(), url),
  *         key -&gt; getThemedColor(key));
- * about.setVersions(AndroidUtil.getVersionText(), tdlib, pluginsApi, build);
+ * about.setVersions(appVersion, telegramLayer, pluginsSdk, versionCode);
  * about.addTo(items);
  * </pre>
  */
@@ -59,20 +59,18 @@ public final class ExpressiveAbout {
     }
 
     // ------------------------------------------------------------------ ссылки
-    /** Замени на свои. */
     public static final String URL_FAQ = "https://telegram.org/faq";
     public static final String URL_PRIVACY = "https://telegram.org/privacy";
-    public static final String URL_SOURCE = "https://github.com/julfy-0/yougram";
-    public static final String URL_CHANNEL = "https://t.me/yougramclient";
-    public static final String URL_DISCORD = "https://discord.gg/xzd2mpJWU";
-    public static final String URL_TIKTOK = "https://www.tiktok.com/@julfiy0";
+    public static final String URL_SOURCE = "https://github.com/bodyaga1/materialless";
+    public static final String URL_CHANNEL = "https://t.me/oppochatt";
+    public static final String URL_ISSUES = URL_SOURCE + "/issues";
+    public static final String URL_RELEASES = URL_SOURCE + "/releases";
 
     // ------------------------------------------------------------------ высоты блоков, dp
-    private static final int H_HERO = 176;
-    private static final int H_HEADER = 46;
-    private static final int H_ROW = 76;
-    private static final int H_ROW_TALL = 92;
-    private static final int H_TILES = 138;
+    private static final int H_HERO = 144;
+    private static final int H_ROW = 64;
+    private static final int H_ROW_TALL = 72;
+    private static final int H_TILES = 112;
     private static final int H_GAP = 24;
 
     private final Context context;
@@ -95,12 +93,12 @@ public final class ExpressiveAbout {
     private final TextView heroName;
     private final TextView heroTagline;
     private final TextView pillVersion;
-    private final TextView pillTdlib;
+    private final TextView pillTelegram;
     private final TextView pillApi;
     private final Badge heroBadge;
 
     private final TextView versionValue;
-    private final TextView tdlibValue;
+    private final TextView telegramValue;
     private final TextView pluginsValue;
     private TextView pluginsSub;
     private final TextView buildValue;
@@ -114,70 +112,78 @@ public final class ExpressiveAbout {
         this.actions = actions;
         this.colors = colors;
 
-        final int actionBarDp = Math.round(ActionBar.getCurrentActionBarHeight() / AndroidUtilities.density);
-        final int titleHeightDp = actionBarDp + 44;
-
         // ------------------------------------------------------------ заголовок
         titleBlock = new FrameLayout(context);
-        titleText = text(32, true, 1);
+        titleText = text(24, true, 2);
         titleText.setText(tr("О приложении", "About"));
         titleBlock.addView(titleText, fl(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.LEFT, dp(24), ActionBar.getCurrentActionBarHeight(), dp(24), 0));
-        add(titleBlock, titleHeightDp);
+                Gravity.TOP | Gravity.LEFT, dp(24), dp(16), dp(24), dp(12)));
+        add(titleBlock, LayoutHelper.WRAP_CONTENT);
 
         // ------------------------------------------------------------ карточка-герой
         heroBlock = new FrameLayout(context);
         heroSurface = new FrameLayout(context);
-        heroBlock.addView(heroSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
-                Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
+        heroBlock.addView(heroSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                 Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
+
+        final LinearLayout heroContent = new LinearLayout(context);
+        heroContent.setOrientation(LinearLayout.VERTICAL);
+        heroContent.setPadding(dp(16), dp(16), dp(16), dp(16));
+        heroContent.setMinimumHeight(dp(H_HERO - 8));
+        heroSurface.addView(heroContent, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP, 0, 0, 0, 0));
+        final LinearLayout heroHeader = new LinearLayout(context);
+        heroHeader.setOrientation(LinearLayout.HORIZONTAL);
+        heroContent.addView(heroHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
         heroBadge = badge(R.drawable.msg_info, 8, 0.06f, 0);
-        heroSurface.addView(heroBadge.view, fl(dp(72), dp(72), Gravity.LEFT | Gravity.TOP, dp(20), dp(20), 0, 0));
+        heroHeader.addView(heroBadge.view, ll(dp(48), dp(48), 0, 0, 0, dp(12), 0));
+        final LinearLayout heroText = new LinearLayout(context);
+        heroText.setOrientation(LinearLayout.VERTICAL);
+        heroHeader.addView(heroText, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
 
-        heroName = text(26, true, 1);
-        heroName.setText("Yougram");
-        heroSurface.addView(heroName, fl(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.LEFT | Gravity.TOP, dp(108), dp(22), dp(20), 0));
+        heroName = text(22, true, 2);
+        heroName.setText("materialless");
+        heroText.addView(heroName, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
-        heroTagline = text(14, false, 3);
+        heroTagline = text(13, false, 4);
         heroTagline.setText(tr("Современный и быстрый клиент Telegram для Android",
                 "A modern, fast Telegram client for Android"));
-        heroSurface.addView(heroTagline, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.LEFT | Gravity.TOP, dp(108), dp(60), dp(20), 0));
+        heroText.addView(heroTagline, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(6), 0, 0));
 
         final LinearLayout pills = new LinearLayout(context);
         pills.setOrientation(LinearLayout.HORIZONTAL);
-        heroSurface.addView(pills, fl(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.LEFT | Gravity.BOTTOM, dp(20), 0, dp(20), dp(18)));
+        pills.setBaselineAligned(false);
+        heroContent.addView(pills, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(16), 0, 0));
 
         pillVersion = pill(15, true);
         pillVersion.setText("v0");
-        pills.addView(pillVersion, ll(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, dp(8), 0));
-        pillTdlib = pill(14, false);
-        pillTdlib.setText("TDLib");
-        pills.addView(pillTdlib, ll(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, dp(8), 0));
+        pills.addView(pillVersion, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, dp(6), 0));
+        pillTelegram = pill(14, false);
+        pillTelegram.setText("Telegram API");
+        pills.addView(pillTelegram, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, dp(6), 0));
         pillApi = pill(14, false);
-        pillApi.setText("API");
-        pills.addView(pillApi, ll(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+        pillApi.setText("Python SDK");
+        pills.addView(pillApi, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
 
-        add(heroBlock, H_HERO);
+        add(heroBlock, LayoutHelper.WRAP_CONTENT);
 
         // ------------------------------------------------------------ информация
         header(tr("Информация", "Information"));
 
         final Row versionRow = row(R.drawable.msg_info, 6, 0.10f, 0,
-                tr("Версия Yougram", "Yougram version"), tr("Текущий релиз", "Current release"),
+                tr("Версия materialless", "materialless version"), tr("Текущий релиз", "Current release"),
                 null, H_ROW, -1);
         versionValue = versionRow.value;
 
-        final Row tdlibRow = row(R.drawable.msg_info, 6, 0.10f, 1,
-                tr("Версия API", "API version"), "Telegram API (TDLib)",
+        final Row telegramRow = row(R.drawable.msg_info, 6, 0.10f, 1,
+                tr("Версия API", "API version"), tr("Слой Telegram API", "Telegram API layer"),
                 null, H_ROW, -1);
-        tdlibValue = tdlibRow.value;
+        telegramValue = telegramRow.value;
 
         final Row pluginsRow = row(R.drawable.msg_plugins, 4, 0.12f, 0,
                 tr("Версия API плагинов", "Plugins API version"),
-                tr("Поддерживаются плагины 2.1-2.4", "Plugins 2.1-2.4 supported"),
+                tr("Python SDK exteraless", "exteraless Python SDK"),
                 null, H_ROW_TALL, 22);
         pluginsValue = pluginsRow.value;
         pluginsSub = pluginsRow.sub;
@@ -203,16 +209,19 @@ public final class ExpressiveAbout {
                         tr("Официальный канал", "Official channel"), tr("Новости, опросы и релизы", "News, polls and releases"), URL_CHANNEL));
         tilesRow(
                 tile(R.drawable.settings_folders, 5, 0.12f, 2,
-                        "Discord", tr("Сообщество и поддержка", "Community and support"), URL_DISCORD),
+                         tr("Сообщить об ошибке", "Report a bug"), "GitHub Issues", URL_ISSUES),
                 tile(R.drawable.msg_language, 6, 0.10f, 0,
-                        "TikTok", tr("Видео и новости проекта", "Videos and project news"), URL_TIKTOK));
+                         tr("Обновления", "Releases"), tr("APK и заметки к версиям", "APKs and release notes"), URL_RELEASES));
 
         // ------------------------------------------------------------ разработчики
         header(tr("Разработчики и благодарности", "Developers and credits"));
-        row(R.drawable.msg_openprofile, 6, 0.10f, 0, "julfy", tr("Разработка", "Development"), null, H_ROW, -1);
-        row(R.drawable.msg_edit, 8, 0.07f, 1, tr("Дизайнер", "Designer"), tr("Дизайн интерфейса", "Interface design"), null, H_ROW, -1);
-        row(R.drawable.msg_language, 6, 0.10f, 2, tr("Переводчик", "Translator"), tr("Локализация", "Localization"), null, H_ROW, -1);
-        row(R.drawable.msg_info, 8, 0.06f, 0, "TDLib", "Telegram Database Library", null, H_ROW, -1);
+        row(R.drawable.msg_openprofile, 6, 0.10f, 0, "bodyaga1", "materialless", "https://github.com/bodyaga1", H_ROW, -1);
+        row(R.drawable.msg_info, 8, 0.06f, 1, "exteraless", tr("Основа форка и плагины", "Fork base and plugins"),
+                "https://github.com/exteraless/exteraless", H_ROW, -1);
+        row(R.drawable.msg_edit, 8, 0.07f, 1, "@the8055u · @BlueprintDsgn", tr("Дизайн exteraGram", "exteraGram design"),
+                URL_SOURCE + "#credits", H_ROW, -1);
+        row(R.drawable.msg_info, 8, 0.06f, 0, "Telegram", "Telegram for Android",
+                "https://github.com/DrKLO/Telegram", H_ROW, -1);
 
         add(new FrameLayout(context), H_GAP);
 
@@ -226,10 +235,12 @@ public final class ExpressiveAbout {
         }
     }
 
-    public void setVersions(CharSequence appVersion, CharSequence tdlibVersion, CharSequence pluginsApi, CharSequence build) {
+    public void setVersions(CharSequence appVersion, CharSequence telegramLayer, CharSequence pluginsApi, CharSequence build) {
         pillVersion.setText(appVersion);
+        pillTelegram.setText("API " + telegramLayer);
+        pillApi.setText("SDK " + pluginsApi);
         versionValue.setText(appVersion);
-        tdlibValue.setText(tdlibVersion);
+        telegramValue.setText(telegramLayer);
         pluginsValue.setText(pluginsApi);
         buildValue.setText(build);
     }
@@ -274,8 +285,8 @@ public final class ExpressiveAbout {
         pillVersion.setBackground(round(pillMain, 20));
         pillVersion.setTextColor(on(pillMain));
         final int pillRest = blend(heroBg, 0xFF000000, 0.20f);
-        pillTdlib.setBackground(round(pillRest, 20));
-        pillTdlib.setTextColor(on(pillRest));
+        pillTelegram.setBackground(round(pillRest, 20));
+        pillTelegram.setTextColor(on(pillRest));
         pillApi.setBackground(round(pillRest, 20));
         pillApi.setTextColor(on(pillRest));
 
@@ -317,12 +328,14 @@ public final class ExpressiveAbout {
 
     private void header(CharSequence title) {
         final FrameLayout block = new FrameLayout(context);
-        final TextView view = text(14, true, 1);
+        final TextView view = text(14, true, 2);
+        block.setMinimumHeight(dp(46));
+        view.setPadding(0, dp(16), 0, 0);
         view.setText(title);
         block.addView(view, fl(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.LEFT | Gravity.BOTTOM, dp(26), 0, dp(24), dp(10)));
         headers.add(view);
-        add(block, H_HEADER);
+        add(block, LayoutHelper.WRAP_CONTENT);
     }
 
     private Row row(int iconRes, int lobes, float amp, int tone, CharSequence title, CharSequence sub,
@@ -330,28 +343,29 @@ public final class ExpressiveAbout {
         final Row row = new Row();
         final FrameLayout block = new FrameLayout(context);
         row.surface = new FrameLayout(context);
-        block.addView(row.surface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+        block.addView(row.surface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
 
         final LinearLayout line = new LinearLayout(context);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setPadding(dp(14), 0, dp(14), 0);
-        row.surface.addView(line, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+        line.setPadding(dp(12), dp(12), dp(12), dp(12));
+        line.setMinimumHeight(dp(heightDp - 8));
+        row.surface.addView(line, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, 0, 0, 0, 0));
 
         row.badge = badge(iconRes, lobes, amp, tone);
-        line.addView(row.badge.view, ll(dp(48), dp(48), 0, 0, 0, dp(16), 0));
+        line.addView(row.badge.view, ll(dp(36), dp(36), 0, 0, 0, dp(12), 0));
 
         final LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         line.addView(column, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
 
-        row.title = text(17, true, 1);
+        row.title = text(16, true, 3);
         row.title.setText(title);
         column.addView(row.title, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
-        row.sub = text(14, false, 2);
+        row.sub = text(13, false, 3);
         if (sub != null && sub.length() > 0) {
             row.sub.setText(sub);
         } else {
@@ -374,7 +388,7 @@ public final class ExpressiveAbout {
         ScaleStateListAnimator.apply(row.surface);
 
         rows.add(row);
-        add(block, heightDp);
+        add(block, LayoutHelper.WRAP_CONTENT);
         return row;
     }
 
@@ -385,14 +399,15 @@ public final class ExpressiveAbout {
         final LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         column.setPadding(dp(16), dp(16), dp(16), dp(16));
-        tile.surface.addView(column, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+        column.setMinimumHeight(dp(H_TILES - 8));
+        tile.surface.addView(column, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, 0, 0, 0, 0));
 
         tile.badge = badge(iconRes, lobes, amp, tone);
-        column.addView(tile.badge.view, ll(dp(48), dp(48), 0, 0, 0, 0, 0));
-        column.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f, 0, 0, 0, 0));
+        column.addView(tile.badge.view, ll(dp(36), dp(36), 0, 0, 0, 0, 0));
+        column.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), 0, 0, 0, 0, 0));
 
-        tile.title = text(18, true, 2);
+        tile.title = text(16, true, 3);
         tile.title.setText(title);
         column.addView(tile.title, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
@@ -413,16 +428,17 @@ public final class ExpressiveAbout {
         final FrameLayout block = new FrameLayout(context);
         final LinearLayout line = new LinearLayout(context);
         line.setOrientation(LinearLayout.HORIZONTAL);
-        block.addView(line, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+        block.addView(line, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, 0, 0, 0, 0));
         line.addView(left.surface, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(12), dp(4), dp(4), dp(4)));
         line.addView(right.surface, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(4), dp(4), dp(12), dp(4)));
-        add(block, H_TILES);
+        add(block, LayoutHelper.WRAP_CONTENT);
     }
 
     private TextView pill(float sp, boolean bold) {
-        final TextView view = text(sp, bold, 1);
-        view.setPadding(dp(14), dp(7), dp(14), dp(7));
+        final TextView view = text(sp, bold, 2);
+        view.setGravity(Gravity.CENTER);
+        view.setPadding(dp(10), dp(7), dp(10), dp(7));
         return view;
     }
 
@@ -481,7 +497,7 @@ public final class ExpressiveAbout {
 
     private TextView text(float sp, boolean bold, int lines) {
         final TextView view = new TextView(context);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sp);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         view.setTypeface(bold ? AndroidUtilities.bold() : AndroidUtilities.regular());
         view.setMaxLines(lines);
         view.setEllipsize(TextUtils.TruncateAt.END);

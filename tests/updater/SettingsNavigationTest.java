@@ -1,0 +1,94 @@
+import java.util.*;
+import java.util.function.BooleanSupplier;
+import org.telegram.messenger.R;
+
+public class SettingsNavigationTest {
+    static class Fragment { int page; }
+    static class BaseNekoSettingsActivity extends Fragment {
+        static final int TYPE_SHADOW=1, TYPE_HEADER=4, TYPE_CHECK=3, TYPE_DETAIL_SETTINGS=6;
+        final Map<String,Integer> rowMap = new HashMap<>();
+        Fragment opened;
+        void updateRows() { rowMap.clear(); }
+        int addRow() { return rowMap.size(); }
+        int addRow(String key) { rowMap.put(key, rowMap.size()); return rowMap.size()-1; }
+        void presentFragment(Fragment target) { opened=target; }
+        Object getParentLayout() { return null; }
+        Controller getMessagesController() { return new Controller(); }
+        Object getParentActivity() { return null; }
+        BaseNekoSettingsActivity layout() { return this; }
+        void rebuildAllFragmentViews(boolean a, boolean b) {}
+    }
+    static class Controller { void openByUserName(String name, Object screen, int type) {} }
+    static class Flag {
+        boolean value;
+        boolean Bool() { return value; }
+        void toggleConfigBool() { value=!value; }
+    }
+    static class FloatingDockConfig { static String tr(String ru,String en) { return en; } }
+    static class AppearanceConfig { static Flag floatingDock=new Flag(); }
+    static class ChatsConfig { static Flag textAnimation=new Flag(); }
+    static class NekoConfig { static Flag unlimitedFavedStickers=new Flag(); }
+    static class NewYearHat { static boolean value; static boolean enabled(){return value;} static void setEnabled(boolean v){value=v;} }
+    static class MslConfig { static final String KEY_ENABLED="list"; static boolean value; static boolean enabled(){return value;} static void setBool(String k,boolean v){value=v;} }
+    static class BuiltInFeatures {
+        static final String EXPRESSIVE_SETTINGS="expressive",INPUT_PLATE="input",INPUT_PLATE_BLUR="blur",HEADER_PLATE="header",HIDE_SHORTCUTS="shortcuts",UNLINKED_STICKERS="unlinked",IN_APP="notifications";
+        static final Map<String,Boolean> values=new HashMap<>();
+        static boolean bool(String k){return values.getOrDefault(k,false);}
+        static void setBool(String k,boolean v){values.put(k,v);}
+        static boolean expressiveSettings(){return bool(EXPRESSIVE_SETTINGS);} static boolean inputPlate(){return bool(INPUT_PLATE);} static boolean inputPlateBlur(){return bool(INPUT_PLATE_BLUR);} static boolean headerPlate(){return bool(HEADER_PLATE);} static boolean hideShortcuts(){return bool(HIDE_SHORTCUTS);} static boolean unlinkedStickers(){return bool(UNLINKED_STICKERS);} static boolean inAppEnabled(){return bool(IN_APP);} static int splashSpeed(){return 1;}
+    }
+    static class MessageMotion { static final String ENABLED="motion"; static boolean enabled(){return BuiltInFeatures.bool(ENABLED);} }
+    static class QuickStickers { static final String ENABLED="stickers"; static boolean enabled(){return BuiltInFeatures.bool(ENABLED);} }
+    static class Browser { static void openUrl(Object a,String u){} }
+    static class AndroidUtilities { static void runOnUIThread(Runnable r){r.run();} }
+    static class OpenExteraAppearanceActivity extends Fragment {}
+    static class FloatingDockSettingsActivity extends Fragment {}
+    static class MaterialSettingsListActivity extends Fragment {}
+    static class OpenExteraChatsActivity extends Fragment { static final int SCREEN_MENUS=1,SCREEN_MEDIA=2,SCREEN_HIDING=3;OpenExteraChatsActivity(){}OpenExteraChatsActivity(int p){page=p;} }
+    static class MessageMotionSettingsActivity extends Fragment {}
+    static class QuickStickersSettingsActivity extends Fragment {}
+    static class InAppNotificationsSettingsActivity extends Fragment {}
+    static class OpenExteraGeneralActivity extends Fragment { String row;void scrollToRow(String k,Object o){row=k;} }
+    static class OpenExteraGlyphActivity extends Fragment {}
+    static class OpenExteraAyuMomentsActivity extends Fragment {}
+    static class OpenExteraCloudActivity extends Fragment {}
+    static class OpenExteraOtherActivity extends Fragment {}
+    static class BadgesAdminActivity extends Fragment {}
+    static class MateriallessUpdateActivity extends Fragment {}
+    static class MateriallessAboutActivity extends Fragment {}
+    static class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
+        // PRODUCTION_ROWS
+        @Override BaseNekoSettingsActivity getParentLayout(){return null;}
+        void changePlate(String key,boolean value){BuiltInFeatures.setBool(key,value);}
+        void showRestartHint(){} void chooseSplashSpeed(){}
+        Row find(String key){for(Row row:rows)if(key.equals(row.key))return row;throw new AssertionError("Missing setting "+key+" on page "+page);}
+        Fragment open(String key){opened=null;find(key).action.run();return opened;}
+        void verifyRows(){Set<String> seen=new HashSet<>();for(Row row:rows){if(row.key==null)continue;if(!seen.add(row.key))throw new AssertionError("Duplicate key "+row.key);if(row.title==null||row.title.isEmpty()||row.action==null)throw new AssertionError("Unusable setting "+row.key);}}
+    }
+    static void expect(boolean result,String message){if(!result)throw new AssertionError(message);}
+    public static void main(String[] args) {
+        MateriallessSettingsActivity root=new MateriallessSettingsActivity();root.updateRows();root.verifyRows();
+        MateriallessSettingsActivity appearance=(MateriallessSettingsActivity)root.open("interface");appearance.updateRows();appearance.verifyRows();
+        MateriallessSettingsActivity chats=(MateriallessSettingsActivity)root.open("messages");chats.updateRows();chats.verifyRows();
+        MateriallessSettingsActivity notifications=(MateriallessSettingsActivity)root.open("notifications");notifications.updateRows();notifications.verifyRows();
+        expect(root.open("privacy") instanceof OpenExteraAyuMomentsActivity,"Ayu privacy features remain reachable");
+        expect(root.open("general") instanceof OpenExteraGeneralActivity,"exteraless general features remain reachable");
+        expect(root.open("plugins") instanceof app.exteraless.plugins.ui.PluginsActivity,"plugin manager remains reachable");
+        expect(appearance.open("appearance") instanceof OpenExteraAppearanceActivity,"original appearance settings remain reachable");
+        expect(appearance.open("floatingDockSettings") instanceof FloatingDockSettingsActivity,"disabled dock can still be configured");
+        expect(appearance.open("materialSettingsList") instanceof MaterialSettingsListActivity,"disabled list can still be configured");
+        expect(chats.open("chats") instanceof OpenExteraChatsActivity,"original chat options remain reachable");
+        expect(chats.open("media").page==OpenExteraChatsActivity.SCREEN_MEDIA,"media route opens its own page");
+        expect(chats.open("menus").page==OpenExteraChatsActivity.SCREEN_MENUS,"menu route opens its own page");
+        expect(chats.open("hiding").page==OpenExteraChatsActivity.SCREEN_HIDING,"hidden elements open their own page");
+        expect(notifications.open("pushServiceType") instanceof OpenExteraGeneralActivity,"push settings open general options");
+        expect("pushServiceType".equals(((OpenExteraGeneralActivity)notifications.opened).row),"push settings highlight the right row");
+        appearance.find("expressiveSettings").action.run();
+        expect(BuiltInFeatures.expressiveSettings(),"Expressive switch enables the actual preference");
+        appearance.find("expressiveSettings").action.run();
+        expect(!BuiltInFeatures.expressiveSettings(),"Expressive switch can restore the standard layout");
+        chats.find("textAnimation").action.run();expect(ChatsConfig.textAnimation.Bool(),"typing animation controls the real configuration flag");
+        for(String key:new String[]{"messageMotion","quickStickers"}){chats.find(key).action.run();expect(chats.find(key).checked.getAsBoolean(),key+" enabled");chats.updateRows();expect(chats.find(key).checked.getAsBoolean(),key+" persists across rebuilding");}
+        System.out.println("Unified settings navigation: all checks passed");
+    }
+}

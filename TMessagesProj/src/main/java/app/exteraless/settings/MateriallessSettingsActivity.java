@@ -1,236 +1,272 @@
 package app.exteraless.settings;
 
-import static org.telegram.messenger.LocaleController.getString;
-
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
-import android.widget.FrameLayout;
 
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.ActionBarMenu;
-import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Cells.TextCheckCell;
-import org.telegram.ui.Cells.TextInfoPrivacyCell;
+import org.telegram.ui.Cells.TextDetailSettingsCell;
 import org.telegram.ui.Components.BulletinFactory;
-import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.LaunchActivity;
+
+import java.util.ArrayList;
+import java.util.function.BooleanSupplier;
 
 import app.exteraless.appearance.AppearanceConfig;
 import app.exteraless.appearance.FloatingDockConfig;
 import app.exteraless.appearance.NewYearHat;
+import app.exteraless.chats.ChatsConfig;
 import app.exteraless.features.BuiltInFeatures;
+import app.exteraless.features.MessageMotion;
+import app.exteraless.features.QuickStickers;
 import app.exteraless.settingslist.MslConfig;
+import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.AppRestartHelper;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.ui.cells.HeaderCell;
 
-/**
- * Корневой экран materialless. Устроен так же, как корневой экран exteraless
- * ({@link OpenExteraSettingsActivity}): About-шапка, затем карточки с иконками.
- * Здесь только то, что добавлено в форке: плавающий dock, список настроек и бейджи.
- * Настройки дока и списка настроек видны, только пока включён их выключатель.
- */
+/** One entry for all client settings, grouped by what they change. */
 public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
-
+    public static final int PAGE_MAIN = 0;
+    public static final int PAGE_INTERFACE = 1;
+    public static final int PAGE_CHATS = 2;
+    public static final int PAGE_NOTIFICATIONS = 3;
     private static final int MENU_SEARCH = 2;
 
-    private static final int TYPE_ABOUT = 100;
+    private static final class Row {
+        int type, icon;
+        String key, title, subtitle;
+        Runnable action;
+        BooleanSupplier checked;
+    }
 
-    private int aboutRow;
+    private final int page;
+    private final ArrayList<Row> rows = new ArrayList<>();
 
-    private int dockHeaderRow;
-    private int dockRow;
-    private int dockSettingsRow;
-    private int dockDividerRow;
+    public MateriallessSettingsActivity() {
+        this(PAGE_MAIN);
+    }
 
-    private int listHeaderRow;
-    private int listRow;
-    private int listSettingsRow;
-    private int expressiveRow;
-    private int listDividerRow;
-
-    private int exteralessLinkRow;
-    private int exteralessLinkDividerRow;
-
-    private int splashSpeedRow;
-    private int clientsHeaderRow;
-    private int separateAyuRow;
-    private int separateExteralessRow;
-    private int clientsDividerRow;
-
-    private int hatRow;
-
-    private int pluginsHeaderRow;
-    private int hideShortcutsRow;
-    private int favStickersRow;
-    private int pinnedRow;
-    private int unlinkedStickersRow;
-    private int inputPlateRow;
-    private int inputPlateBlurRow;
-    private int headerPlateRow;
-    private int inAppHeaderRow;
-    private int inAppRow;
-    private int inAppSettingsRow;
-    private int inAppDividerRow;
-    private int motionHeaderRow;
-    private int motionRow;
-    private int motionSettingsRow;
-    private int motionDividerRow;
-    private int stickersHeaderRow;
-    private int quickStickersRow;
-    private int quickStickersSettingsRow;
-    private int quickStickersDividerRow;
-    private int pluginsDividerRow;
-
-    private int badgesRow;
-    private int badgesDividerRow;
-
-    private int linksHeaderRow;
-    private int channelRow;
-    private int sourceRow;
-    private int linksDividerRow;
+    public MateriallessSettingsActivity(int page) {
+        this.page = page;
+    }
 
     private static String tr(String ru, String en) {
         return FloatingDockConfig.tr(ru, en);
     }
 
+    private Row row(int type, String key, String title, String subtitle, int icon, Runnable action) {
+        Row row = new Row();
+        row.type = type;
+        row.key = key;
+        row.title = title;
+        row.subtitle = subtitle;
+        row.icon = icon;
+        row.action = action;
+        rows.add(row);
+        if (key == null) addRow(); else addRow(key);
+        return row;
+    }
+
+    private void header(String ru, String en) {
+        if (!rows.isEmpty()) row(TYPE_SHADOW, null, null, null, 0, null);
+        row(TYPE_HEADER, null, tr(ru, en), null, 0, null);
+    }
+
+    private void link(String key, String title, String subtitle, int icon, Runnable action) {
+        row(TYPE_DETAIL_SETTINGS, key, title, subtitle, icon, action);
+    }
+
+    private void toggle(String key, String title, int icon, BooleanSupplier checked, Runnable action) {
+        row(TYPE_CHECK, key, title, null, icon, action).checked = checked;
+    }
+
     @Override
     protected void updateRows() {
         super.updateRows();
+        rows.clear();
+        if (page == PAGE_INTERFACE) {
+            header("Оформление", "Appearance");
+            link("appearance", tr("Темы и элементы интерфейса", "Themes and interface"),
+                    tr("Material, аватары, шрифты и значки", "Material, avatars, fonts and icons"), R.drawable.msg_theme,
+                    () -> presentFragment(new OpenExteraAppearanceActivity()));
+            toggle("expressiveSettings", "Material 3 Expressive", R.drawable.msg_customize,
+                    BuiltInFeatures::expressiveSettings, () -> {
+                        BuiltInFeatures.setBool(BuiltInFeatures.EXPRESSIVE_SETTINGS, !BuiltInFeatures.expressiveSettings());
+                        if (getParentLayout() != null) getParentLayout().rebuildAllFragmentViews(false, false);
+                    });
+            toggle("inputPlate", tr("Подложка панели ввода", "Input plate"), R.drawable.msg_customize,
+                    BuiltInFeatures::inputPlate, () -> changePlate(BuiltInFeatures.INPUT_PLATE, !BuiltInFeatures.inputPlate()));
+            toggle("inputPlateBlur", tr("Блюр панели ввода", "Input plate blur"), R.drawable.msg_customize,
+                    BuiltInFeatures::inputPlateBlur, () -> changePlate(BuiltInFeatures.INPUT_PLATE_BLUR, !BuiltInFeatures.inputPlateBlur()));
+            toggle("headerPlate", tr("Подложка шапки чата", "Chat header plate"), R.drawable.msg_customize,
+                    BuiltInFeatures::headerPlate, () -> changePlate(BuiltInFeatures.HEADER_PLATE, !BuiltInFeatures.headerPlate()));
 
-        aboutRow = addRow("about");
-
-        // Когда exteraless не вынесен вкладкой в главные настройки, вход в него здесь.
-        exteralessLinkRow = -1;
-        exteralessLinkDividerRow = -1;
-        if (!BuiltInFeatures.separateExteralessSettings()) {
-            exteralessLinkRow = addRow("exteralessLink");
-            exteralessLinkDividerRow = addRow();
+            header("Навигация и настройки", "Navigation and settings");
+            toggle("floatingDock", tr("Плавающая панель навигации", "Floating navigation dock"), R.drawable.msg_home,
+                    () -> AppearanceConfig.floatingDock.Bool(), () -> {
+                        AppearanceConfig.floatingDock.toggleConfigBool();
+                        showRestartHint();
+                    });
+            link("floatingDockSettings", tr("Настройки dock", "Dock settings"),
+                    tr("Кнопки, порядок, размеры и цвета", "Buttons, order, size and colors"), R.drawable.msg_home,
+                    () -> presentFragment(new FloatingDockSettingsActivity()));
+            toggle("materialSettingsListSwitch", tr("Настраиваемый список настроек", "Custom settings list"), R.drawable.msg_reorder,
+                    MslConfig::enabled, () -> MslConfig.setBool(MslConfig.KEY_ENABLED, !MslConfig.enabled()));
+            link("materialSettingsList", tr("Настройки списка", "List settings"),
+                    tr("Группы, порядок и скрытые пункты", "Groups, order and hidden items"), R.drawable.msg_reorder,
+                    () -> presentFragment(new MaterialSettingsListActivity()));
+            toggle("hideShortcuts", tr("Скрыть ярлыки чатов", "Hide chat shortcuts"), R.drawable.msg_customize,
+                    BuiltInFeatures::hideShortcuts, () -> {
+                        BuiltInFeatures.setBool(BuiltInFeatures.HIDE_SHORTCUTS, !BuiltInFeatures.hideShortcuts());
+                        for (int a = 0; a < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                            if (org.telegram.messenger.UserConfig.getInstance(a).isClientActivated()) {
+                                org.telegram.messenger.MediaDataController.getInstance(a).buildShortcuts();
+                            }
+                        }
+                    });
+            header("Запуск и украшения", "Launch and decoration");
+            link("splashSpeed", tr("Анимация запуска", "Launch animation"),
+                    new String[]{tr("Быстро", "Fast"), tr("Обычно", "Normal"), tr("Медленно", "Slow")}[BuiltInFeatures.splashSpeed()],
+                    R.drawable.msg_autodelete, this::chooseSplashSpeed);
+            toggle("newYearHat", tr("Новогодняя шапочка", "New Year hat"), R.drawable.msg_emoji_smiles,
+                    NewYearHat::enabled, () -> NewYearHat.setEnabled(!NewYearHat.enabled()));
+        } else if (page == PAGE_CHATS) {
+            header("Чаты и сообщения", "Chats and messages");
+            link("chats", tr("Поведение чатов", "Chat behavior"),
+                    tr("Сообщения, поиск и поле ввода", "Messages, search and composer"), R.drawable.msg_discussion,
+                    () -> presentFragment(new OpenExteraChatsActivity()));
+            link("menus", tr("Меню и действия", "Menus and actions"),
+                    tr("Команды чата и меню сообщений", "Chat actions and message menus"), R.drawable.msg_list,
+                    () -> presentFragment(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_MENUS)));
+            link("media", tr("Фото, видео и голосовые", "Photos, video and voice"),
+                    tr("Камера, качество и воспроизведение", "Camera, quality and playback"), R.drawable.msg_media,
+                    () -> presentFragment(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_MEDIA)));
+            link("hiding", tr("Скрытие элементов", "Hidden interface elements"),
+                    tr("Истории, кнопки и предложения", "Stories, buttons and suggestions"), R.drawable.msg_customize,
+                    () -> presentFragment(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_HIDING)));
+            header("Анимации", "Animations");
+            toggle("messageMotion", tr("Анимации сообщений", "Message animations"), R.drawable.msg_message,
+                    MessageMotion::enabled, () -> BuiltInFeatures.setBool(MessageMotion.ENABLED, !MessageMotion.enabled()));
+            link("messageMotionSettings", tr("Настройки анимаций", "Animation settings"),
+                    tr("Появление сообщений и прокрутка", "Message appearance and scrolling"), R.drawable.msg_message,
+                    () -> presentFragment(new MessageMotionSettingsActivity()));
+            toggle("textAnimation", tr("Анимация текста при вводе", "Typing animation"), R.drawable.msg_edit,
+                    () -> ChatsConfig.textAnimation.Bool(), () -> ChatsConfig.textAnimation.toggleConfigBool());
+            header("Стикеры", "Stickers");
+            toggle("quickStickers", tr("Быстрые стикеры", "Quick stickers"), R.drawable.msg_sticker,
+                    QuickStickers::enabled, () -> BuiltInFeatures.setBool(QuickStickers.ENABLED, !QuickStickers.enabled()));
+            link("quickStickersSettings", tr("Настройки быстрых стикеров", "Quick sticker settings"),
+                    tr("Подложка и скорость появления", "Background and appearance speed"), R.drawable.msg_sticker,
+                    () -> presentFragment(new QuickStickersSettingsActivity()));
+            toggle("favStickers", tr("Безлимитные избранные стикеры", "Unlimited favorite stickers"), R.drawable.msg_fave,
+                    () -> NekoConfig.unlimitedFavedStickers.Bool(), () -> NekoConfig.unlimitedFavedStickers.toggleConfigBool());
+            toggle("unlinkedStickers", tr("Стикеры без привязки к паку", "Unlinked stickers"), R.drawable.msg_sticker,
+                    BuiltInFeatures::unlinkedStickers, () -> BuiltInFeatures.setBool(BuiltInFeatures.UNLINKED_STICKERS, !BuiltInFeatures.unlinkedStickers()));
+        } else if (page == PAGE_NOTIFICATIONS) {
+            header("В приложении", "In the app");
+            toggle("inAppNotifications", tr("Уведомления в приложении", "In-app notifications"), R.drawable.msg_notifications,
+                    BuiltInFeatures::inAppEnabled, () -> BuiltInFeatures.setBool(BuiltInFeatures.IN_APP, !BuiltInFeatures.inAppEnabled()));
+            link("inAppNotificationsSettings", tr("Настройки уведомлений", "Notification settings"),
+                    tr("Источники, положение, звук и вибрация", "Sources, position, sound and vibration"), R.drawable.msg_notifications,
+                    () -> presentFragment(new InAppNotificationsSettingsActivity()));
+            header("Доставка уведомлений", "Notification delivery");
+            link("pushServiceType", tr("Системные уведомления", "System notifications"),
+                    tr("Push-служба и работа в фоне", "Push service and background operation"), R.drawable.msg_notifications, () -> {
+                        OpenExteraGeneralActivity target = new OpenExteraGeneralActivity();
+                        presentFragment(target);
+                        AndroidUtilities.runOnUIThread(() -> target.scrollToRow("pushServiceType", null));
+                    });
+            if (android.os.Build.MANUFACTURER.equalsIgnoreCase("Nothing")) {
+                link("glyph", "Nothing Glyph", tr("Подсветка при сообщениях и звонках", "Lights for messages and calls"),
+                        R.drawable.deproko_baseline_lamp_filled_24, () -> presentFragment(new OpenExteraGlyphActivity()));
+            }
+        } else {
+            header("Настройки клиента", "Client settings");
+            link("interface", tr("Оформление и навигация", "Appearance and navigation"),
+                    tr("Темы, Material, dock и список настроек", "Themes, Material, dock and settings list"), R.drawable.msg_theme,
+                    () -> presentFragment(new MateriallessSettingsActivity(PAGE_INTERFACE)));
+            link("messages", tr("Чаты и сообщения", "Chats and messages"),
+                    tr("Поле ввода, анимации, медиа и стикеры", "Composer, animations, media and stickers"), R.drawable.msg_discussion,
+                    () -> presentFragment(new MateriallessSettingsActivity(PAGE_CHATS)));
+            link("notifications", tr("Уведомления", "Notifications"),
+                    tr("Всплывающие сообщения, звук и push", "In-app alerts, sound and push"), R.drawable.msg_notifications,
+                    () -> presentFragment(new MateriallessSettingsActivity(PAGE_NOTIFICATIONS)));
+            link("privacy", tr("Приватность и история", "Privacy and history"),
+                    tr("Режим призрака, удалённые сообщения и правки", "Ghost mode, deleted messages and edits"), R.drawable.ayu_ghost,
+                    () -> presentFragment(new OpenExteraAyuMomentsActivity()));
+            header("Инструменты", "Tools");
+            link("plugins", tr("Плагины", "Plugins"), tr("Установка, разрешения и журнал", "Install, permissions and activity log"),
+                    R.drawable.msg_plugins, () -> presentFragment(new app.exteraless.plugins.ui.PluginsActivity()));
+            link("general", tr("Сеть и общие параметры", "Network and general"),
+                    tr("Перевод, загрузки, архив и карты", "Translation, downloads, archive and maps"), R.drawable.msg_media,
+                    () -> presentFragment(new OpenExteraGeneralActivity()));
+            link("cloud", tr("Облако настроек", "Settings cloud"),
+                    tr("Копия в Telegram и восстановление", "Back up to Telegram and restore"), R.drawable.cloud_sync,
+                    () -> presentFragment(new OpenExteraCloudActivity()));
+            link("other", tr("Дополнительно", "Advanced"),
+                    tr("Эксперименты, импорт и сброс", "Experiments, import and reset"), R.drawable.msg_settings,
+                    () -> presentFragment(new OpenExteraOtherActivity()));
+            link("badges", org.telegram.messenger.LocaleController.getString(R.string.OpenExteraBadges),
+                    tr("Управление бейджами", "Manage badges"), R.drawable.msg_emoji_gem,
+                    () -> presentFragment(new BadgesAdminActivity()));
+            header("О проекте", "Project");
+            link("updates", tr("Обновления", "Updates"), tr("Версия, загрузка и список изменений", "Version, download and changelog"),
+                    R.drawable.msg_download, () -> presentFragment(new MateriallessUpdateActivity()));
+            link("about", tr("О приложении", "About"), "materialless", R.drawable.msg_info,
+                    () -> presentFragment(new MateriallessAboutActivity()));
+            link("source", tr("Исходный код", "Source code"), "GitHub · bodyaga1/materialless", R.drawable.msg_link,
+                    () -> Browser.openUrl(getParentActivity(), "https://github.com/bodyaga1/materialless"));
+            link("channel", tr("Канал проекта", "Project channel"), "@oppochatt", R.drawable.msg_channel,
+                    () -> getMessagesController().openByUserName("oppochatt", this, 1));
         }
-
-        dockHeaderRow = addRow("dockHeader");
-        dockRow = addRow("floatingDock");
-        dockSettingsRow = -1;
-        if (AppearanceConfig.floatingDock.Bool()) {
-            dockSettingsRow = addRow("floatingDockSettings");
-        }
-        dockDividerRow = addRow();
-
-        listHeaderRow = addRow("settingsHeader");
-        listRow = addRow("materialSettingsListSwitch");
-        listSettingsRow = -1;
-        if (MslConfig.enabled()) {
-            listSettingsRow = addRow("materialSettingsList");
-        }
-        expressiveRow = addRow("expressiveSettings");
-        listDividerRow = addRow();
-
-        inAppHeaderRow = addRow("notificationsHeader");
-        inAppRow = addRow("inAppNotifications");
-        inAppSettingsRow = -1;
-        if (BuiltInFeatures.inAppEnabled()) {
-            inAppSettingsRow = addRow("inAppNotificationsSettings");
-        }
-        inAppDividerRow = addRow();
-
-        motionHeaderRow = addRow("messagesHeader");
-        motionRow = addRow("messageMotion");
-        motionSettingsRow = -1;
-        if (app.exteraless.features.MessageMotion.enabled()) {
-            motionSettingsRow = addRow("messageMotionSettings");
-        }
-        motionDividerRow = addRow();
-
-        stickersHeaderRow = addRow("stickersHeader");
-        quickStickersRow = addRow("quickStickers");
-        quickStickersSettingsRow = -1;
-        if (app.exteraless.features.QuickStickers.enabled()) {
-            quickStickersSettingsRow = addRow("quickStickersSettings");
-        }
-        favStickersRow = addRow("favStickers");
-        unlinkedStickersRow = addRow("unlinkedStickers");
-        quickStickersDividerRow = addRow();
-
-        clientsHeaderRow = addRow("clientsHeader");
-        separateAyuRow = addRow("separateAyuSettings");
-        separateExteralessRow = addRow("separateExteralessSettings");
-        clientsDividerRow = addRow();
-
-        pluginsHeaderRow = addRow("pluginsHeader");
-        hatRow = addRow("newYearHat");
-        hideShortcutsRow = addRow("hideShortcuts");
-        pinnedRow = addRow("unlimitedPinnedDialogs");
-        inputPlateRow = addRow("inputPlate");
-        inputPlateBlurRow = addRow("inputPlateBlur");
-        headerPlateRow = addRow("headerPlate");
-        splashSpeedRow = addRow("splashSpeed");
-        pluginsDividerRow = addRow();
-
-        badgesRow = addRow("badges");
-        badgesDividerRow = addRow();
-
-        linksHeaderRow = addRow("linksHeader");
-        channelRow = addRow("channel");
-        sourceRow = addRow("source");
-        linksDividerRow = addRow();
+        row(TYPE_SHADOW, null, null, null, 0, null);
     }
 
-    /** Шапка прозрачная и не занимает места, как на корневом экране exteraless. */
+    private void changePlate(String key, boolean value) {
+        BuiltInFeatures.setBool(key, value);
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
+                tr("Переоткройте чат, чтобы применить", "Reopen the chat to apply")).show();
+    }
+
+    private void chooseSplashSpeed() {
+        showDialog(org.telegram.ui.Components.AlertsCreator.createSingleChoiceDialog(getParentActivity(),
+                new String[]{tr("Быстро", "Fast"), tr("Обычно", "Normal"), tr("Медленно", "Slow")},
+                tr("Анимация запуска", "Launch animation"), BuiltInFeatures.splashSpeed(), (d, which) -> {
+                    BuiltInFeatures.setInt(BuiltInFeatures.SPLASH_SPEED, which);
+                    updateRows();
+                    if (listAdapter != null) listAdapter.notifyDataSetChanged();
+                }));
+    }
+
+    private void showRestartHint() {
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
+                org.telegram.messenger.LocaleController.getString(R.string.OEAppearanceNeedRestart),
+                org.telegram.messenger.LocaleController.getString(R.string.OEAppearanceRestartNow), () -> {
+                    Activity activity = getParentActivity();
+                    if (activity != null) AppRestartHelper.triggerRebirth(activity, new Intent(activity, LaunchActivity.class));
+                }).show();
+    }
+
     @Override
     public View createView(Context context) {
         View view = super.createView(context);
-        if (actionBar != null && fragmentView instanceof FrameLayout) {
-            actionBar.setBackground(null);
-            actionBar.setCastShadows(false);
-            actionBar.setAddToContainer(false);
-            if (actionBar.getTitleTextView() != null) {
-                actionBar.getTitleTextView().setAlpha(0f);
+        actionBar.createMenu().addItem(MENU_SEARCH, R.drawable.outline_header_search, getResourceProvider());
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override
+            public void onItemClick(int id) {
+                if (id == -1) finishFragment();
+                else if (id == MENU_SEARCH) showSettingsSearchDialog();
             }
-            ((FrameLayout) fragmentView).addView(actionBar,
-                    LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
-        }
-        if (actionBar != null) {
-            final ActionBarMenu menu = actionBar.createMenu();
-            menu.addItem(MENU_SEARCH, R.drawable.outline_header_search, getResourceProvider());
-            actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
-                @Override
-                public void onItemClick(int id) {
-                    if (id == -1) {
-                        finishFragment();
-                    } else if (id == MENU_SEARCH) {
-                        showSettingsSearchDialog();
-                    }
-                }
-            });
-        }
+        });
         return view;
-    }
-
-    @Override
-    protected void setupAdaptiveBackground() {
-    }
-
-    @Override
-    protected boolean needActionBarBlur() {
-        return false;
-    }
-
-    @Override
-    public void onInsets(int left, int top, int right, int bottom) {
-        if (listView != null) {
-            listView.setPadding(0, top, 0, bottom);
-            listView.setClipToPadding(false);
-        }
     }
 
     @Override
@@ -241,443 +277,71 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
 
     @Override
     protected String getActionBarTitle() {
-        return getString(R.string.OpenExtera);
-    }
-
-    @Override
-    public int getSearchGuid() {
-        return 29500;
-    }
-
-    @Override
-    public int getSearchIcon() {
-        return R.drawable.msg_settings_old;
-    }
-
-    @Override
-    public String getSearchPrefix() {
-        // «floatingDock» находится по строке OEAppearanceFloatingDock
-        return "OEAppearance";
-    }
-
-    @Override
-    protected String getKey() {
+        if (page == PAGE_INTERFACE) return tr("Оформление и навигация", "Appearance and navigation");
+        if (page == PAGE_CHATS) return tr("Чаты и сообщения", "Chats and messages");
+        if (page == PAGE_NOTIFICATIONS) return tr("Уведомления", "Notifications");
         return "materialless";
     }
 
     @Override
-    protected BaseListAdapter createAdapter(Context context) {
-        return new ListAdapter(context);
+    protected String getKey() { return "materialless"; }
+    @Override
+    public int getSearchGuid() { return page == PAGE_MAIN ? 29500 : 32000 + page * 100; }
+    @Override
+    public int getSearchIcon() { return R.drawable.msg_settings_old; }
+    @Override
+    public String getSearchRowTitle(String key) {
+        for (Row row : rows) if (key.equals(row.key)) return row.title;
+        return null;
+    }
+
+    @Override
+    public void scrollToRow(String key, Runnable unknown) {
+        if (page == PAGE_MAIN && !rowMap.containsKey(key)) {
+            for (int candidate = PAGE_INTERFACE; candidate <= PAGE_NOTIFICATIONS; candidate++) {
+                MateriallessSettingsActivity target = new MateriallessSettingsActivity(candidate);
+                target.buildRowsForSearch();
+                if (target.rowMap.containsKey(key)) {
+                    presentFragment(target);
+                    AndroidUtilities.runOnUIThread(() -> target.scrollToRow(key, unknown));
+                    return;
+                }
+            }
+        }
+        super.scrollToRow(key, unknown);
     }
 
     @Override
     protected void onItemClick(View view, int position, float x, float y) {
-        if (position == dockRow) {
-            boolean value = AppearanceConfig.floatingDock.toggleConfigBool();
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-            rebuildAfterToggle(dockRow, value);
-            showRestartHint();
-        } else if (position == dockSettingsRow) {
-            presentFragment(new FloatingDockSettingsActivity(FloatingDockSettingsActivity.PAGE_MAIN));
-        } else if (position == listRow) {
-            boolean value = !MslConfig.enabled();
-            MslConfig.setBool(MslConfig.KEY_ENABLED, value);
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-            rebuildAfterToggle(listRow, value);
-        } else if (position == listSettingsRow) {
-            presentFragment(new MaterialSettingsListActivity());
-        } else if (position == expressiveRow) {
-            boolean value = !BuiltInFeatures.expressiveSettings();
-            BuiltInFeatures.setBool(BuiltInFeatures.EXPRESSIVE_SETTINGS, value);
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-            // главный экран настроек уже построен: пересобираем вьюхи всего стека
-            if (getParentLayout() != null) {
-                getParentLayout().rebuildAllFragmentViews(false, false);
-            }
-        } else if (position == splashSpeedRow) {
-            final String[] options = {
-                    tr("Быстро", "Fast"), tr("Обычно", "Normal"), tr("Медленно", "Slow")};
-            showDialog(org.telegram.ui.Components.AlertsCreator.createSingleChoiceDialog(getParentActivity(),
-                    options, tr("Скорость анимации запуска", "Launch animation speed"),
-                    BuiltInFeatures.splashSpeed(), (d, which) -> {
-                        BuiltInFeatures.setInt(BuiltInFeatures.SPLASH_SPEED, which);
-                        if (listAdapter != null) {
-                            listAdapter.notifyItemChanged(splashSpeedRow);
-                        }
-                    }));
-        } else if (position == exteralessLinkRow) {
-            presentFragment(new OpenExteraSettingsActivity());
-        } else if (position == separateExteralessRow) {
-            boolean value = !BuiltInFeatures.separateExteralessSettings();
-            BuiltInFeatures.setBool(BuiltInFeatures.SEPARATE_EXTERALESS, value);
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-            // вкладка в главных настройках и строка входа здесь меняются местами
-            updateRows();
-            if (listAdapter != null) {
-                listAdapter.notifyDataSetChanged();
-            }
-            if (getParentLayout() != null) {
-                getParentLayout().rebuildAllFragmentViews(false, false);
-            }
-        } else if (position == separateAyuRow) {
-            boolean value = !BuiltInFeatures.separateAyuSettings();
-            BuiltInFeatures.setBool(BuiltInFeatures.SEPARATE_AYU, value);
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-            // пункт появляется или исчезает в главных настройках и в «Other»,
-            // а они уже построены: пересобираем вьюхи всего стека
-            if (getParentLayout() != null) {
-                getParentLayout().rebuildAllFragmentViews(false, false);
-            }
-        } else if (position == hatRow) {
-            boolean value = !NewYearHat.enabled();
-            NewYearHat.setEnabled(value);
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-            if (listAdapter != null) {
-                listAdapter.notifyItemChanged(aboutRow);
-            }
-        } else if (position == hideShortcutsRow) {
-            boolean value = !BuiltInFeatures.hideShortcuts();
-            BuiltInFeatures.setBool(BuiltInFeatures.HIDE_SHORTCUTS, value);
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-            // сразу пересобираем ярлыки: контакты уходят или возвращаются
-            for (int a = 0; a < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                if (org.telegram.messenger.UserConfig.getInstance(a).isClientActivated()) {
-                    org.telegram.messenger.MediaDataController.getInstance(a).buildShortcuts();
-                }
-            }
-        } else if (position == pinnedRow) {
-            boolean value = tw.nekomimi.nekogram.NekoConfig.unlimitedPinnedDialogs.toggleConfigBool();
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-        } else if (position == unlinkedStickersRow) {
-            // стикеры без привязки к паку: бывший плагин unlinked_stickers
-            boolean value = !BuiltInFeatures.unlinkedStickers();
-            BuiltInFeatures.setBool(BuiltInFeatures.UNLINKED_STICKERS, value);
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-        } else if (position == inputPlateRow) {
-            // подложка под панелью ввода: бывший плагин input_plate
-            boolean value = !BuiltInFeatures.inputPlate();
-            BuiltInFeatures.setBool(BuiltInFeatures.INPUT_PLATE, value);
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-            BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
-                    tr("Переоткройте чат, чтобы применить", "Reopen the chat to apply")).show();
-        } else if (position == headerPlateRow) {
-            // общая подложка с блюром под всей шапкой чата
-            boolean value = !BuiltInFeatures.headerPlate();
-            BuiltInFeatures.setBool(BuiltInFeatures.HEADER_PLATE, value);
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-            BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
-                    tr("Переоткройте чат, чтобы применить", "Reopen the chat to apply")).show();
-        } else if (position == inputPlateBlurRow) {
-            // блюр под прозрачной подложкой панели ввода
-            boolean value = !BuiltInFeatures.inputPlateBlur();
-            BuiltInFeatures.setBool(BuiltInFeatures.INPUT_PLATE_BLUR, value);
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-            BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
-                    tr("Переоткройте чат, чтобы применить", "Reopen the chat to apply")).show();
-        } else if (position == favStickersRow) {
-            // безлимитные избранные стикеры: бывший плагин favstickers
-            boolean value = tw.nekomimi.nekogram.NekoConfig.unlimitedFavedStickers.toggleConfigBool();
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-        } else if (position == inAppRow) {
-            boolean value = !BuiltInFeatures.inAppEnabled();
-            BuiltInFeatures.setBool(BuiltInFeatures.IN_APP, value);
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-            rebuildAfterToggle(inAppRow, value);
-        } else if (position == inAppSettingsRow) {
-            presentFragment(new InAppNotificationsSettingsActivity());
-        } else if (position == motionRow) {
-            boolean value = !app.exteraless.features.MessageMotion.enabled();
-            BuiltInFeatures.setBool(app.exteraless.features.MessageMotion.ENABLED, value);
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-            rebuildAfterToggle(motionRow, value);
-        } else if (position == motionSettingsRow) {
-            presentFragment(new MessageMotionSettingsActivity());
-        } else if (position == quickStickersRow) {
-            boolean value = !app.exteraless.features.QuickStickers.enabled();
-            BuiltInFeatures.setBool(app.exteraless.features.QuickStickers.ENABLED, value);
-            if (view instanceof TextCheckCell) {
-                ((TextCheckCell) view).setChecked(value);
-            }
-            rebuildAfterToggle(quickStickersRow, value);
-        } else if (position == quickStickersSettingsRow) {
-            presentFragment(new QuickStickersSettingsActivity());
-        } else if (position == badgesRow) {
-            presentFragment(new BadgesAdminActivity());
-        } else if (position == channelRow) {
-            getMessagesController().openByUserName("oppochatt", this, 1);
-        } else if (position == sourceRow) {
-            Browser.openUrl(getParentActivity(), "https://github.com/bodyaga1/materialless");
-        }
+        if (position < 0 || position >= rows.size()) return;
+        Row row = rows.get(position);
+        if (row.action == null) return;
+        row.action.run();
+        if (row.checked != null && view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(row.checked.getAsBoolean());
     }
 
-    /** Пересобирает строки: пункт настроек под выключателем появляется или исчезает. */
-    private void rebuildAfterToggle(int switchRow, boolean enabled) {
-        updateRows();
-        if (listAdapter == null) {
-            return;
-        }
-        if (enabled) {
-            listAdapter.notifyItemInserted(switchRow + 1);
-        } else {
-            listAdapter.notifyItemRemoved(switchRow + 1);
-        }
-        listAdapter.notifyItemChanged(switchRow);
-    }
+    @Override
+    protected BaseListAdapter createAdapter(Context context) { return new ListAdapter(context); }
 
-    private void showRestartHint() {
-        if (getParentActivity() == null) {
-            return;
-        }
-        BulletinFactory.of(this)
-                .createSimpleBulletin(R.raw.info, getString(R.string.OEAppearanceNeedRestart),
-                        getString(R.string.OEAppearanceRestartNow),
-                        () -> {
-                            Activity activity = getParentActivity();
-                            if (activity != null) {
-                                AppRestartHelper.triggerRebirth(activity,
-                                        new Intent(activity, LaunchActivity.class));
-                            }
-                        })
-                .show();
-    }
-
-    private class ListAdapter extends BaseListAdapter {
-
-        public ListAdapter(Context context) {
-            super(context);
-        }
-
+    private final class ListAdapter extends BaseListAdapter {
+        ListAdapter(Context context) { super(context); }
         @Override
-        public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
-            if (viewType == TYPE_ABOUT) {
-                AboutHeaderCell view = new AboutHeaderCell(mContext, false);
-                view.setOnLogoClickListener(v -> showDialog(
-                        new app.exteraless.updater.UpdaterSheet(MateriallessSettingsActivity.this)));
-                view.setTag(RecyclerListView.TAG_NOT_SECTION);
-                view.setLayoutParams(new RecyclerView.LayoutParams(
-                        RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
-                return new RecyclerListView.Holder(view);
-            }
-            return super.onCreateViewHolder(parent, viewType);
-        }
-
+        public int getItemViewType(int position) { return rows.get(position).type; }
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
-            switch (holder.getItemViewType()) {
-                case TYPE_ABOUT: {
-                    if (holder.itemView instanceof AboutHeaderCell) {
-                        ((AboutHeaderCell) holder.itemView).refreshHat();
-                    }
-                    break;
-                }
-                case TYPE_HEADER: {
-                    HeaderCell cell = (HeaderCell) holder.itemView;
-                    if (position == linksHeaderRow) {
-                        cell.setText(getString(R.string.OpenExteraLinks));
-                    } else if (position == pluginsHeaderRow) {
-                        cell.setText(tr("Функции", "Features"));
-                    } else if (position == dockHeaderRow) {
-                        cell.setText("Dock");
-                    } else if (position == listHeaderRow) {
-                        cell.setText(tr("Настройки", "Settings"));
-                    } else if (position == inAppHeaderRow) {
-                        cell.setText(tr("Уведомления", "Notifications"));
-                    } else if (position == motionHeaderRow) {
-                        cell.setText(tr("Сообщения", "Messages"));
-                    } else if (position == stickersHeaderRow) {
-                        cell.setText(tr("Стикеры", "Stickers"));
-                    } else if (position == clientsHeaderRow) {
-                        cell.setText(tr("Клиенты", "Clients"));
-                    }
-                    break;
-                }
-                case TYPE_CHECK: {
-                    TextCheckCell cell = (TextCheckCell) holder.itemView;
-                    cell.setEnabled(true, null);
-                    if (position == dockRow) {
-                        cell.setTextAndCheck(getString(R.string.OEAppearanceFloatingDock),
-                                AppearanceConfig.floatingDock.Bool(), dockSettingsRow != -1);
-                        cell.setIcon(R.drawable.msg_home);
-                    } else if (position == listRow) {
-                        cell.setTextAndCheck(tr("Список настроек", "Settings list"),
-                                MslConfig.enabled(), true);
-                        cell.setIcon(R.drawable.msg_reorder);
-                    } else if (position == expressiveRow) {
-                        cell.setTextAndValueAndCheck(tr("Material 3 Expressive", "Material 3 Expressive"),
-                                tr("Карточка профиля, плитки и баннер обновления на главном экране настроек",
-                                        "Profile card, tiles and update banner on the main settings screen"),
-                                BuiltInFeatures.expressiveSettings(), true, false);
-                        cell.setIcon(R.drawable.msg_customize);
-                    } else if (position == separateAyuRow) {
-                        cell.setTextAndValueAndCheck(tr("Настройки Ayugram отдельно", "Separate Ayugram settings"),
-                                tr("Вынести Ayumoments в отдельную вкладку «Настройки ayugram»",
-                                        "Move Ayumoments to a separate “Ayugram settings” tab"),
-                                BuiltInFeatures.separateAyuSettings(), true, true);
-                        cell.setIcon(R.drawable.ayu_ghost);
-                    } else if (position == separateExteralessRow) {
-                        cell.setTextAndValueAndCheck(tr("Настройки exteraless отдельно", "Separate exteraless settings"),
-                                tr("Показывать «Настройки exteraless» отдельной вкладкой в главных настройках",
-                                        "Show “exteraless settings” as a separate tab in the main settings"),
-                                BuiltInFeatures.separateExteralessSettings(), true, false);
-                        cell.setIcon(R.drawable.msg_settings);
-                    } else if (position == hatRow) {
-                        cell.setTextAndCheck(tr("Новогодняя шапочка", "New Year hat"),
-                                NewYearHat.enabled(), true);
-                        cell.setIcon(R.drawable.msg_emoji_smiles);
-                    } else if (position == hideShortcutsRow) {
-                        cell.setTextAndCheck(tr("Скрыть ярлыки", "Hide shortcuts"),
-                                BuiltInFeatures.hideShortcuts(), true);
-                        cell.setIcon(R.drawable.msg_customize);
-                    } else if (position == pinnedRow) {
-                        cell.setTextAndCheck(tr("Безлимитные закреплённые чаты", "Unlimited pinned chats"),
-                                tw.nekomimi.nekogram.NekoConfig.unlimitedPinnedDialogs.Bool(), true);
-                        cell.setIcon(R.drawable.msg_pin);
-                    } else if (position == unlinkedStickersRow) {
-                        cell.setTextAndCheck(tr("Стикеры без привязки к паку", "Unlinked stickers"),
-                                BuiltInFeatures.unlinkedStickers(), false);
-                        cell.setIcon(R.drawable.msg_sticker);
-                    } else if (position == inputPlateRow) {
-                        cell.setTextAndCheck(tr("Подложка панели ввода", "Input plate"),
-                                BuiltInFeatures.inputPlate(), true);
-                        cell.setIcon(R.drawable.msg_customize);
-                    } else if (position == headerPlateRow) {
-                        cell.setTextAndCheck(tr("Подложка шапки чата", "Chat header plate"),
-                                BuiltInFeatures.headerPlate(), true);
-                        cell.setIcon(R.drawable.msg_customize);
-                    } else if (position == inputPlateBlurRow) {
-                        cell.setTextAndCheck(tr("Блюр подложки", "Input plate blur"),
-                                BuiltInFeatures.inputPlateBlur(), true);
-                        cell.setIcon(R.drawable.msg_customize);
-                    } else if (position == favStickersRow) {
-                        cell.setTextAndCheck(tr("Безлимитные избранные стикеры", "Unlimited favorite stickers"),
-                                tw.nekomimi.nekogram.NekoConfig.unlimitedFavedStickers.Bool(), true);
-                        cell.setIcon(R.drawable.msg_fave);
-                    } else if (position == inAppRow) {
-                        cell.setTextAndCheck(tr("Уведомления в приложении", "In-app notifications"),
-                                BuiltInFeatures.inAppEnabled(), inAppSettingsRow != -1);
-                        cell.setIcon(R.drawable.msg_notifications);
-                    } else if (position == motionRow) {
-                        cell.setTextAndCheck(tr("Анимации сообщений", "Message animations"),
-                                app.exteraless.features.MessageMotion.enabled(), motionSettingsRow != -1);
-                        cell.setIcon(R.drawable.msg_message);
-                    } else if (position == quickStickersRow) {
-                        cell.setTextAndCheck(tr("Быстрые стикеры", "Quick stickers"),
-                                app.exteraless.features.QuickStickers.enabled(), true);
-                        cell.setIcon(R.drawable.msg_sticker);
-                    }
-                    break;
-                }
-                case TYPE_TEXT: {
-                    TextCell cell = (TextCell) holder.itemView;
-                    if (position == exteralessLinkRow) {
-                        cell.setTextAndIcon(tr("Настройки exteraless", "exteraless settings"),
-                                R.drawable.msg_settings, false);
-                    } else if (position == splashSpeedRow) {
-                        final String[] names = {tr("Быстро", "Fast"), tr("Обычно", "Normal"), tr("Медленно", "Slow")};
-                        cell.setTextAndValueAndIcon(tr("Скорость анимации запуска", "Launch animation speed"),
-                                names[BuiltInFeatures.splashSpeed()], R.drawable.msg_autodelete, false);
-                    } else if (position == dockSettingsRow) {
-                        cell.setTextAndIcon(tr("Настройки dock", "Dock settings"),
-                                R.drawable.msg_settings, false);
-                    } else if (position == listSettingsRow) {
-                        cell.setTextAndIcon(tr("Настройки списка", "List settings"),
-                                R.drawable.msg_settings, true);
-                    } else if (position == inAppSettingsRow) {
-                        cell.setTextAndIcon(tr("Настройки уведомлений", "Notification settings"),
-                                R.drawable.msg_settings, false);
-                    } else if (position == motionSettingsRow) {
-                        cell.setTextAndIcon(tr("Настройки анимаций", "Animation settings"),
-                                R.drawable.msg_settings, false);
-                    } else if (position == quickStickersSettingsRow) {
-                        cell.setTextAndIcon(tr("Настройки стикеров", "Sticker settings"),
-                                R.drawable.msg_settings, true);
-                    } else if (position == badgesRow) {
-                        cell.setTextAndIcon(getString(R.string.OpenExteraBadges),
-                                R.drawable.msg_emoji_gem, false);
-                    } else if (position == channelRow) {
-                        cell.setTextAndValueAndIcon(getString(R.string.ProfileChannel),
-                                "@oppochatt", R.drawable.msg_channel, true);
-                    } else if (position == sourceRow) {
-                        cell.setTextAndValueAndIcon(getString(R.string.OpenExteraSource),
-                                "GitHub", R.drawable.msg_language, false);
-                    }
-                    // Метрики как у корневого экрана exteraless: иконка 21dp, текст 71dp.
-                    cell.setImageLeft(21);
-                    cell.setOffsetFromImage(71);
-                    break;
-                }
-                case TYPE_INFO_PRIVACY: {
-                    TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
-                    if (position == linksDividerRow) {
-                        cell.setText(null);
-                        cell.setBackground(Theme.getThemedDrawable(mContext,
-                                R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow));
-                    }
-                    break;
-                }
+            Row row = rows.get(position);
+            boolean divider = position + 1 < rows.size() && rows.get(position + 1).key != null;
+            if (holder.itemView instanceof HeaderCell) {
+                ((HeaderCell) holder.itemView).setText(row.title);
+            } else if (holder.itemView instanceof TextCheckCell) {
+                TextCheckCell cell = (TextCheckCell) holder.itemView;
+                cell.setTextAndCheck(row.title, row.checked.getAsBoolean(), divider);
+                cell.setIcon(row.icon);
+            } else if (holder.itemView instanceof TextDetailSettingsCell) {
+                TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;
+                cell.setMultilineDetail(true);
+                cell.setTextAndValueAndIcon(row.title, row.subtitle, row.icon, divider);
             }
-        }
-
-        @Override
-        public boolean isEnabled(RecyclerView.ViewHolder holder) {
-            int type = holder.getItemViewType();
-            return type == TYPE_TEXT || type == TYPE_CHECK;
-        }
-
-        @Override
-        public int getItemViewType(int position) {
-            if (position == aboutRow) {
-                return TYPE_ABOUT;
-            } else if (position == linksHeaderRow || position == pluginsHeaderRow || position == dockHeaderRow
-                    || position == listHeaderRow || position == inAppHeaderRow || position == motionHeaderRow
-                    || position == stickersHeaderRow || position == clientsHeaderRow) {
-                return TYPE_HEADER;
-            } else if (position == splashSpeedRow || position == exteralessLinkRow) {
-                return TYPE_TEXT;
-            } else if (position == dockRow || position == listRow || position == expressiveRow || position == hatRow || position == separateAyuRow || position == separateExteralessRow
-                    || position == hideShortcutsRow || position == favStickersRow || position == pinnedRow || position == inAppRow
-                    || position == motionRow || position == quickStickersRow
-                    || position == unlinkedStickersRow || position == inputPlateRow || position == inputPlateBlurRow || position == headerPlateRow) {
-                return TYPE_CHECK;
-            } else if (position == dockDividerRow || position == listDividerRow
-                    || position == inAppDividerRow || position == motionDividerRow || position == quickStickersDividerRow
-                    || position == exteralessLinkDividerRow || position == pluginsDividerRow || position == clientsDividerRow
-                    || position == badgesDividerRow) {
-                return TYPE_SHADOW;
-            } else if (position == linksDividerRow) {
-                return TYPE_INFO_PRIVACY;
-            }
-            return TYPE_TEXT;
         }
     }
 }

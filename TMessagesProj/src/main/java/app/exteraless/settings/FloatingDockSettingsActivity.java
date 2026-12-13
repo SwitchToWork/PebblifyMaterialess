@@ -162,6 +162,28 @@ public class FloatingDockSettingsActivity extends BaseFragment {
         }
     }
 
+    public void addSearchResults(ArrayList<tw.nekomimi.nekogram.helpers.SettingsSearchResult> results,
+                                 tw.nekomimi.nekogram.helpers.SettingsHelper.Callback callback) {
+        buildRows();
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
+            if (row.type != T_SWITCH && row.type != T_VALUE) continue;
+            final int position = i;
+            results.add(new tw.nekomimi.nekogram.helpers.SettingsSearchResult(30000 + page * 100 + i,
+                    row.title, "materialless", "Floating Dock", R.drawable.msg_home, () -> {
+                resetFragment();
+                callback.presentFragment(this);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (listView == null) return;
+                    listView.highlightRow(() -> {
+                        ((LinearLayoutManager) listView.getLayoutManager()).scrollToPositionWithOffset(position, AndroidUtilities.dp(60));
+                        return position;
+                    });
+                });
+            }));
+        }
+    }
+
     private void buildMain() {
         header("Floating Dock");
         action(tr("Кнопки и порядок", "Buttons and order"), null,

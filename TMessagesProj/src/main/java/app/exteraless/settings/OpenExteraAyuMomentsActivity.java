@@ -210,7 +210,7 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
 
     @Override
     protected String getActionBarTitle() {
-        return getString(R.string.OEGeneralAyuMoments);
+        return app.exteraless.appearance.FloatingDockConfig.tr("Приватность и история", "Privacy and history");
     }
 
     /** Шапка прозрачная и не занимает места: сверху About-шапка, как у экранов materialless и exteraless. */

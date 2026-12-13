@@ -637,16 +637,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 }
 
                 @Override
-                public void openExteraless() {
-                    presentFragment(new OpenExteraSettingsActivity());
-                }
-
-                @Override
-                public void openAyugram() {
-                    presentFragment(new app.exteraless.settings.OpenExteraAyuMomentsActivity());
-                }
-
-                @Override
                 public void openPlugins() {
                     presentFragment(new app.exteraless.plugins.ui.PluginsActivity());
                 }
@@ -1020,7 +1010,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             final ViewGroup.LayoutParams listParams = listView.getLayoutParams();
             final int listTopMargin = listParams instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) listParams).topMargin : 0;
             expressive.setTopSpacePx(plateBottomPx() + dp(6) - listTopMargin - listView.getPaddingTop());
-            expressive.setContentWidthPx(listView.getMeasuredWidth());
             expressive.addTo(items);
         } else {
             items.add(UItem.asCustomShadow(topView, 200 - 12));
@@ -1111,16 +1100,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         // в Expressive-режиме вместо этой строки плитка «materialless» наверху
         if (expressive == null) {
             items.add(SettingCell.Factory.of(-1, 0xFF993C38, 0xFF993C38, R.drawable.ml_tile_materialless, getString(R.string.OpenExteraPreferences), getString(R.string.OpenExteraInfo)));
-        }
-        // в Expressive-режиме «Настройки exteraless» — плитка справа от materialless
-        if (expressive == null && app.exteraless.features.BuiltInFeatures.separateExteralessSettings()) {
-            items.add(SettingCell.Factory.of(-2, 0xFF993C38, 0xFF993C38, R.drawable.ml_tile_exteraless, getString(R.string.ExteralessPreferences)));
-        }
-        // в Expressive-режиме «Настройки ayugram» и «Плагины» — плитки наверху
-        if (expressive == null && app.exteraless.features.BuiltInFeatures.separateAyuSettings()) {
-            // «Настройки ayugram»: Ayumoments отдельной вкладкой под настройками exteraless
-            items.add(SettingCell.Factory.of(-3, 0xFF993C38, 0xFF993C38, R.drawable.ml_tile_ayu_settings,
-                    app.exteraless.appearance.FloatingDockConfig.tr("Настройки ayugram", "Ayugram settings")));
         }
         items.add(UItem.asShadow(null));
         final boolean walletAbove = getConnectionsManager().getCurrentTime() - 1791538462 < 4 * 7 * 24 * 60 * 60;
@@ -1348,7 +1327,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 break;
             }
             case -1: {
-                // «Настройки materialless»: только то, что добавлено в форке
+                // Все настройки клиента собраны в materialless.
                 presentFragment(new MateriallessSettingsActivity());
                 break;
             }
@@ -1859,7 +1838,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             large = false;
             final boolean clientTile = !mini && isClientTile(icon);
             final boolean circleTile = iconBackground.isCircle() && !mini;
-            final int tileDp = expressiveMode ? 56 : circleTile ? 36 : 28;
+            final int tileDp = expressiveMode ? 40 : circleTile ? 36 : 28;
             final int iconSize = dp(tileDp);
             final ViewGroup.LayoutParams iconParams = iconLayout.getLayoutParams();
             if (iconParams != null && iconParams.width != iconSize) {
@@ -1867,7 +1846,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 iconParams.height = iconSize;
                 iconLayout.setLayoutParams(iconParams);
             }
-            final int glyph = dp(expressiveMode ? (clientTile ? 38 : 28) : clientTile ? (circleTile ? 32 : 27) : 24);
+            final int glyph = dp(expressiveMode ? (clientTile ? 28 : 24) : clientTile ? (circleTile ? 32 : 27) : 24);
             final ViewGroup.LayoutParams glyphParams = iconView.getLayoutParams();
             if (glyphParams != null && glyphParams.width != glyph) {
                 glyphParams.width = glyph;
@@ -1876,9 +1855,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
             // стиль Expressive: печенька вместо круга, крупный жирный заголовок, подпись в 2 строки
             iconBackground.setCookie(expressiveMode ? COOKIE_LOBES[Math.abs(icon) % COOKIE_LOBES.length] : 0, 0.07f);
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, expressiveMode ? 18 : 16);
+            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
             titleView.setTypeface(expressiveMode ? AndroidUtilities.bold() : AndroidUtilities.regular());
-            subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, expressiveMode ? 15 : 13);
+            subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             subtitleView.setMaxLines(expressiveMode ? 2 : 1);
             subtitleView.setEllipsize(TextUtils.TruncateAt.END);
             setPadding(0, expressiveMode ? dp(10) : 0, 0, expressiveMode ? dp(10) : 0);
@@ -1946,7 +1925,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
                 );
-                setMeasuredDimension(getMeasuredWidth(), Math.max(dp(80), getMeasuredHeight()));
+                setMeasuredDimension(getMeasuredWidth(), Math.max(dp(64), getMeasuredHeight()));
                 return;
             }
             super.onMeasure(

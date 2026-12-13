@@ -904,6 +904,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     private LinearLayout attachLayout;
     private ViewPropertyAnimator attachButtonAnimator;
     private ImageView attachButton;
+    private app.exteraless.components.ComposerActionButton plateComposerAction;
     private AiButtonDrawable aiButtonIcon;
     private ImageView aiButton;
     private ImageView richButton;
@@ -4374,7 +4375,8 @@ public class ChatActivityEnterView extends FrameLayout implements
             ThemeBind.selectorBackground(attachButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
             messageEditTextContainer.addView(attachButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
             attachButton.setOnClickListener(v -> {
-                if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress() || attachLayoutPaddingAlpha == 0f) {
+                if (adjustPanLayoutHelper != null && adjustPanLayoutHelper.animationInProgress()
+                        || attachLayoutPaddingAlpha == 0f && !app.exteraless.appearance.InputPlate.styled(this)) {
                     return;
                 }
                 delegate.didPressAttachButton();
@@ -4477,6 +4479,22 @@ public class ChatActivityEnterView extends FrameLayout implements
         textFieldContainer.addView(sendOutlineView, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
 
         sendButtonContainer = new FrameLayout(context) {
+            private final Paint stickerPlatePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            protected void dispatchDraw(Canvas canvas) {
+                final float radius = app.exteraless.appearance.InputPlate.sendCircleRadius(ChatActivityEnterView.this);
+                if (radius > 0 && expandStickersButton != null && expandStickersButton.getVisibility() == VISIBLE
+                        && expandStickersButton.getAlpha() > 0f) {
+                    stickerPlatePaint.setColor(app.exteraless.appearance.InputPlate.circleColor());
+                    stickerPlatePaint.setAlpha(Math.round(255 * expandStickersButton.getAlpha()));
+                    float scale = Math.min(expandStickersButton.getScaleX(), expandStickersButton.getScaleY());
+                    canvas.drawCircle(expandStickersButton.getX() + expandStickersButton.getWidth() / 2f,
+                            expandStickersButton.getY() + expandStickersButton.getHeight() / 2f, radius * scale, stickerPlatePaint);
+                }
+                super.dispatchDraw(canvas);
+            }
+
             @Override
             protected void onSizeChanged(int w, int h, int oldw, int oldh) {
                 super.onSizeChanged(w, h, oldw, oldh);
@@ -5639,6 +5657,21 @@ public class ChatActivityEnterView extends FrameLayout implements
             return;
         }
         expandStickersButton = new ImageView(getContext()) {
+            private int plateIconColor;
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                final float radius = app.exteraless.appearance.InputPlate.sendCircleRadius(ChatActivityEnterView.this);
+                if (radius > 0) {
+                    final int color = app.exteraless.appearance.InputPlate.circleIconColor();
+                    if (color != plateIconColor) {
+                        plateIconColor = color;
+                        setColorFilter(color, PorterDuff.Mode.SRC_IN);
+                    }
+                }
+                super.onDraw(canvas);
+            }
+
             @Override
             public void setAlpha(float alpha) {
                 super.setAlpha(alpha);
@@ -11442,6 +11475,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void onDestroy() {
+        if (plateComposerAction != null) plateComposerAction.cancelGesture();
         aiAlwaysCancel(false); // [AI-ALWAYS]
         if (voiceLive != null) { // [VOICE-LIVE]
             voiceLive.onDestroy();
@@ -11620,6 +11654,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public void onPause() {
         isPaused = true;
+        if (plateComposerAction != null) plateComposerAction.cancelGesture();
         if (voiceLive != null) voiceLive.dispose("chat paused"); // [VOICE-LIVE]
         if (dictHold() && recordingAudioVideo) dictRecordingStop(); // [DICT-VOICE] nothing records: the text stays
         if (senderSelectPopupWindow != null) {
@@ -11704,6 +11739,9 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void setDialogId(long id, int account) {
+        if ((id != dialog_id || account != currentAccount) && plateComposerAction != null) {
+            plateComposerAction.reset();
+        }
         app.exteraless.appearance.InputPlate.onHook(this); // materialless: подложка под панелью ввода
         dialog_id = id;
         AndroidUtilities.runOnUIThread(this::updateAiAlways); // [AI-ALWAYS] after the account switch below
@@ -20836,6 +20874,61 @@ public class ChatActivityEnterView extends FrameLayout implements
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         app.exteraless.appearance.InputPlate.onHook(this); // materialless: подложка под панелью ввода
+    }
+
+    public app.exteraless.components.ComposerActionButton updatePlateComposerAction(int diameter, boolean visible) {
+        visible = visible && !destroyed && !isPaused && dictationButtonsHidden == 0f;
+        final boolean bot = hasBotWebView() && dialog_id > 0;
+        final boolean channel = DialogObject.isChatDialog(dialog_id) && canWriteToChannel
+                && notifyButton != null && !isInScheduleMode();
+        if (visible && bot) createBotCommandsMenuButton();
+        if (visible && plateComposerAction == null) {
+            plateComposerAction = new app.exteraless.components.ComposerActionButton(getContext(),
+                    new app.exteraless.components.ComposerActionButton.Delegate() {
+                        @Override
+                        public void onPrimary(app.exteraless.components.ComposerActionState.Action action) {
+                            if (action == app.exteraless.components.ComposerActionState.Action.BOT) {
+                                if (botCommandsMenuButton != null) botCommandsMenuButton.performClick();
+                            } else if (attachButton != null) {
+                                attachButton.performClick();
+                            }
+                        }
+
+                        @Override
+                        public void onSilentToggle() {
+                            if (notifyButton != null) notifyButton.performClick();
+                        }
+
+                        @Override
+                        public void onSelectionChanged() {
+                            app.exteraless.appearance.InputPlate.place(ChatActivityEnterView.this);
+                        }
+                    });
+            messageEditTextContainer.addView(plateComposerAction,
+                    new FrameLayout.LayoutParams(diameter, diameter, Gravity.BOTTOM | Gravity.LEFT));
+        }
+        if (plateComposerAction != null) {
+            plateComposerAction.configure(bot, channel, botMenuWebViewTitle, silent, diameter);
+            int visibility = visible ? VISIBLE : GONE;
+            if (plateComposerAction.getVisibility() != visibility) {
+                plateComposerAction.setVisibility(visibility);
+                if (!visible) plateComposerAction.cancelGesture();
+            }
+        }
+        final boolean replaceBot = visible && bot;
+        if (botCommandsMenuButton != null) {
+            botCommandsMenuButton.setAlpha(replaceBot ? 0f : 1f);
+            botCommandsMenuButton.setEnabled(!replaceBot);
+            botCommandsMenuButton.setImportantForAccessibility(replaceBot ? IMPORTANT_FOR_ACCESSIBILITY_NO
+                    : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        }
+        if (notifyButton != null) {
+            notifyButton.setAlpha(visible ? 0f : 1f);
+            notifyButton.setEnabled(!visible);
+            notifyButton.setImportantForAccessibility(visible ? IMPORTANT_FOR_ACCESSIBILITY_NO
+                    : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+        }
+        return plateComposerAction;
     }
 
     public Drawable getStickersArrowDrawable() {

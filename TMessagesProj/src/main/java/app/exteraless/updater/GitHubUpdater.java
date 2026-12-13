@@ -59,6 +59,7 @@ public final class GitHubUpdater {
     private static final String KEY_AUTO_HOURS = "auto_hours";
     private static final String KEY_SKIPPED = "skipped_tag";
     private static final Pattern VERSION = Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)");
+    private static final Pattern APK_ABI = Pattern.compile("(?:^|[^a-z0-9])(arm64-v8a|armeabi-v7a|armeabi|x86_64|x86)(?=$|[^a-z0-9])");
 
     private static volatile OkHttpClient client;
     private static volatile boolean checking;
@@ -489,14 +490,8 @@ public final class GitHubUpdater {
             if (zip && (name.contains("mapping") || name.contains("symbols") || name.contains("source"))) {
                 continue;
             }
-            int score;
-            if (!abi.isEmpty() && name.contains(abi)) {
-                score = 3;
-            } else if (name.contains("universal")) {
-                score = 2;
-            } else if (!name.contains("armeabi") && !name.contains("x86")) {
-                score = 1;
-            } else {
+            int score = apkScore(name, abi);
+            if (score < 0) {
                 continue;
             }
             // APK напрямую лучше архива: не нужна распаковка
@@ -507,6 +502,18 @@ public final class GitHubUpdater {
             }
         }
         return best;
+    }
+
+    private static int apkScore(String name, String abi) {
+        Matcher architectures = APK_ABI.matcher(name);
+        boolean namedArchitecture = false;
+        while (architectures.find()) {
+            namedArchitecture = true;
+            if (architectures.group(1).equals(abi)) {
+                return 3;
+            }
+        }
+        return name.contains("universal") ? 2 : namedArchitecture ? -1 : 1;
     }
 
     /** Достаёт из ZIP нужный APK (своя архитектура, потом universal, потом любой) в dir и возвращает его. */
@@ -522,16 +529,7 @@ public final class GitHubUpdater {
                 if (entry.isDirectory() || !name.endsWith(".apk") || name.contains("__macosx")) {
                     continue;
                 }
-                int score;
-                if (!abi.isEmpty() && name.contains(abi)) {
-                    score = 3;
-                } else if (name.contains("universal")) {
-                    score = 2;
-                } else if (!name.contains("armeabi") && !name.contains("x86")) {
-                    score = 1;
-                } else {
-                    score = 0;
-                }
+                int score = apkScore(name, abi);
                 if (score > bestScore) {
                     bestScore = score;
                     best = entry;
@@ -732,15 +730,19 @@ public final class GitHubUpdater {
             final boolean success = ok;
             final File apk = result;
             AndroidUtilities.runOnUIThread(() -> {
+                final boolean canceled = call.isCanceled();
                 download = null;
                 notifyChanged();
-                if (success) {
+                if (success && !canceled) {
                     listener.onFinished(true, false);
                     install(activity, apk);
                 } else {
                     target.delete();
-                    listener.onFinished(false, call.isCanceled());
-                    if (!call.isCanceled()) {
+                    if (!apk.equals(target)) {
+                        apk.delete();
+                    }
+                    listener.onFinished(false, canceled);
+                    if (!canceled) {
                         bulletin(LocaleController.getString(R.string.OEUpdateDownloadFailed), true);
                     }
                 }

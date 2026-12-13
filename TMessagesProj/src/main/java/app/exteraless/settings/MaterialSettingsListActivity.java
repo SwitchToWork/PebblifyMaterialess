@@ -114,6 +114,29 @@ public class MaterialSettingsListActivity extends BaseFragment {
         return MslConfig.bool(r.key, false);
     }
 
+    public void addSearchResults(ArrayList<tw.nekomimi.nekogram.helpers.SettingsSearchResult> results,
+                                 tw.nekomimi.nekogram.helpers.SettingsHelper.Callback callback) {
+        buildRows();
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
+            if (row.type != T_SWITCH && row.type != T_VALUE && row.type != T_ORDER) continue;
+            final int position = i;
+            String title = row.type == T_ORDER ? tr("Порядок кнопок", "Items order") : row.title;
+            results.add(new tw.nekomimi.nekogram.helpers.SettingsSearchResult(31000 + i,
+                    title, "materialless", tr("Список настроек", "Settings list"), R.drawable.msg_reorder, () -> {
+                resetFragment();
+                callback.presentFragment(this);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (listView == null) return;
+                    listView.highlightRow(() -> {
+                        ((LinearLayoutManager) listView.getLayoutManager()).scrollToPositionWithOffset(position, AndroidUtilities.dp(60));
+                        return position;
+                    });
+                });
+            }));
+        }
+    }
+
     private static String styleValue() {
         return AppearanceConfig.m3ListItems.Bool() ? "Material 3" : tr("Компактный", "Compact");
     }
