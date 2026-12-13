@@ -25,20 +25,28 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildVars;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.ScaleStateListAnimator;
+import org.telegram.ui.Components.SizeNotifierFrameLayout;
 
 import java.text.DateFormat;
 import java.util.Date;
 
 import app.exteraless.appearance.FloatingDockConfig;
 import app.exteraless.settingslist.ExpressiveSettings;
+import app.exteraless.appearance.HeaderPlate;
 import app.exteraless.updater.GitHubUpdater;
 
 /**
@@ -76,17 +84,47 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
     private TextView installButton;
     private TextView checkButton;
-    private View root;
+    private SizeNotifierFrameLayout contentView;
+    private HeaderPlate headerPlate;
+    private ScrollView scroll;
+    private int insetTop;
+    private int insetBottom;
 
     private int downloadPercent;
     private boolean destroyed;
 
+    /** Верхняя панель в том же стекле, что у экрана настроек: кнопка-пилюля и надпись по центру. */
+    @Override
+    protected boolean useSimpleActionBar() {
+        return true;
+    }
+
     @Override
     public View createView(Context context) {
-        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setAllowOverlayTitle(true);
-        actionBar.setTitle(tr("Обновление", "Update"));
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+        setHasOwnBackground(true);
+
+        contentView = new SizeNotifierFrameLayout(context) {
+            @Override
+            protected void dispatchDraw(Canvas canvas) {
+                super.dispatchDraw(canvas);
+                glassEngine.invalidate();
+            }
+
+            @Override
+            public void updateColors() {
+                try {
+                    super.updateColors();
+                    refresh();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+            }
+        };
+        fragmentView = contentView;
+
+        simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        simpleActionBar.setTitle(tr("Обновление", "Update"));
+        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
@@ -94,21 +132,30 @@ public class MateriallessUpdateActivity extends BaseFragment {
                 }
             }
         });
+        simpleActionBar.setBackground(null);
+        simpleActionBar.setTitlesAlpha(1f);
 
         final LinearLayout page = new LinearLayout(context);
         page.setOrientation(LinearLayout.VERTICAL);
-        root = page;
-        fragmentView = page;
+        contentView.addView(page, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
-        final ScrollView scroll = new ScrollView(context);
+        scroll = new ScrollView(context);
         scroll.setVerticalScrollBarEnabled(false);
-        scroll.setFillViewport(false);
+        scroll.setClipToPadding(false);
         page.addView(scroll, ll(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f, 0, 0, 0, 0));
 
         content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(dp(12), dp(8), dp(12), dp(16));
+        content.setPadding(dp(12), dp(8), dp(12), dp(12));
         scroll.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // подложка и панель поверх списка, как на экране настроек
+        final org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory plateFactory =
+                new org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory(getBaseSimpleGlass().getGlassSource());
+        plateFactory.setGlassEngine(glassEngine);
+        headerPlate = new HeaderPlate(context, plateFactory);
+        contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
+        contentView.addView(simpleActionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP));
 
         // ------------------------------------------------------------ карточка статуса
         statusCard = new FrameLayout(context);
@@ -116,23 +163,23 @@ public class MateriallessUpdateActivity extends BaseFragment {
         final LinearLayout statusColumn = new LinearLayout(context);
         statusColumn.setOrientation(LinearLayout.HORIZONTAL);
         statusColumn.setGravity(Gravity.CENTER_VERTICAL);
-        statusColumn.setPadding(dp(24), dp(28), dp(24), dp(28));
+        statusColumn.setPadding(dp(18), dp(14), dp(18), dp(14));
         statusCard.addView(statusColumn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         statusBadge = new Badge(context, 8, 0.06f);
-        statusColumn.addView(statusBadge.view, ll(dp(84), dp(84), 0, 0, 0, dp(20), 0));
+        statusColumn.addView(statusBadge.view, ll(dp(60), dp(60), 0, 0, 0, dp(16), 0));
         final LinearLayout statusText = new LinearLayout(context);
         statusText.setOrientation(LinearLayout.VERTICAL);
         statusColumn.addView(statusText, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
-        statusTitle = text(context, 26, true, 4);
+        statusTitle = text(context, 20, true, 3);
         statusText.addView(statusTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
-        statusSub = text(context, 16, false, 3);
-        statusText.addView(statusSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(6), 0, 0));
-        statusChecked = text(context, 14, false, 2);
-        statusText.addView(statusChecked, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(4), 0, 0));
+        statusSub = text(context, 14, false, 2);
+        statusText.addView(statusSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
+        statusChecked = text(context, 13, false, 1);
+        statusText.addView(statusChecked, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
 
         // ------------------------------------------------------------ что нового (только при новом релизе)
         notesHeader = header(context, tr("Что нового", "What’s new"));
-        content.addView(notesHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(22), 0, dp(8)));
+        content.addView(notesHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(16), 0, dp(6)));
         notesCard = new LinearLayout(context);
         notesCard.setOrientation(LinearLayout.VERTICAL);
         notesCard.setPadding(dp(20), dp(16), dp(20), dp(16));
@@ -142,23 +189,23 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
         // ------------------------------------------------------------ о клиенте
         infoHeader = header(context, tr("О клиенте", "About the client"));
-        content.addView(infoHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(22), 0, dp(8)));
+        content.addView(infoHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(16), 0, dp(6)));
         infoRows[0] = new Row(context, 8, 0.06f, tr("Версия клиента", "Client version"), null);
-        infoRows[1] = new Row(context, 4, 0.12f, tr("Версия API", "API version"), "Telegram API (TDLib)");
+        infoRows[1] = new Row(context, 4, 0.12f, tr("Версия API", "API version"), tr("Слой Telegram API", "Telegram API layer"));
         infoRows[2] = new Row(context, 6, 0.10f, tr("Номер сборки", "Build number"), null);
         for (int i = 0; i < infoRows.length; i++) {
-            content.addView(infoRows[i].view, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, i == 0 ? 0 : dp(6), 0, 0));
+            content.addView(infoRows[i].view, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, i == 0 ? 0 : dp(4), 0, 0));
         }
         infoRows[0].value.setText(BuildVars.BUILD_VERSION_STRING);
-        infoRows[1].value.setText(tdlibVersion());
+        infoRows[1].value.setText(String.valueOf(TLRPC.LAYER));
         infoRows[2].value.setText(buildNumber(context));
 
         // ------------------------------------------------------------ автопроверка
         autoHeader = header(context, tr("Автопроверка", "Auto-check"));
-        content.addView(autoHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(22), 0, dp(8)));
+        content.addView(autoHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(16), 0, dp(6)));
         autoCard = new LinearLayout(context);
         autoCard.setOrientation(LinearLayout.VERTICAL);
-        autoCard.setPadding(dp(20), dp(16), dp(20), dp(18));
+        autoCard.setPadding(dp(18), dp(12), dp(18), dp(14));
         autoTitle = text(context, 17, true, 1);
         autoTitle.setText(tr("Как часто проверять", "How often to check"));
         autoCard.addView(autoTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
@@ -166,7 +213,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         autoCard.addView(autoSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
         final LinearLayout chipRow = new LinearLayout(context);
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
-        autoCard.addView(chipRow, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(44), 0, 0, dp(14), 0, 0));
+        autoCard.addView(chipRow, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(42), 0, 0, dp(10), 0, 0));
         for (int i = 0; i < chips.length; i++) {
             final int hours = GitHubUpdater.AUTO_HOURS[i];
             final TextView chip = text(context, 15, true, 1);
@@ -185,7 +232,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         // ------------------------------------------------------------ кнопки внизу
         bottomBar = new LinearLayout(context);
         bottomBar.setOrientation(LinearLayout.VERTICAL);
-        bottomBar.setPadding(dp(16), dp(8), dp(16), dp(16));
+        bottomBar.setPadding(dp(16), dp(8), dp(16), dp(12));
         page.addView(bottomBar, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
         installButton = button(context);
@@ -195,8 +242,46 @@ public class MateriallessUpdateActivity extends BaseFragment {
         checkButton.setOnClickListener(v -> onCheckClick());
         bottomBar.addView(checkButton, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(56), 0, 0, dp(8), 0, 0));
 
+        insetTop = mSystemInsets.top;
+        insetBottom = mSystemInsets.bottom;
+        applyInsets();
+        ViewCompat.setOnApplyWindowInsetsListener(contentView, this::onApplyWindowInsets);
         refresh();
         return fragmentView;
+    }
+
+    private WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
+        final Insets systemInsets = AndroidUtilities.getDefaultWindowInsets(insets, false);
+        insetTop = systemInsets.top;
+        insetBottom = systemInsets.bottom;
+        applyInsets();
+        return WindowInsetsCompat.CONSUMED;
+    }
+
+    /** Подложка закрывает статус-бар и панель; список начинается под ней, кнопки не уходят под жесты. */
+    private void applyInsets() {
+        if (headerPlate == null) {
+            return;
+        }
+        final int plateBottom = insetTop + ActionBar.getCurrentActionBarHeight() + dp(10);
+        final ViewGroup.LayoutParams params = headerPlate.getLayoutParams();
+        if (params != null && params.height != plateBottom) {
+            params.height = plateBottom;
+            headerPlate.setLayoutParams(params);
+        }
+        headerPlate.setPlateBottom(plateBottom);
+        scroll.setPadding(0, plateBottom + dp(4), 0, 0);
+        bottomBar.setPadding(dp(16), dp(8), dp(16), dp(12) + insetBottom);
+    }
+
+    @Override
+    public boolean isSupportEdgeToEdge() {
+        return true;
+    }
+
+    @Override
+    public boolean drawEdgeNavigationBar() {
+        return false;
     }
 
     // ---------------------------------------------------------------- действия
@@ -266,7 +351,8 @@ public class MateriallessUpdateActivity extends BaseFragment {
         final int tertiary = rotate(primary, 55f);
         final int accent = release != null ? tertiary : primary;
 
-        root.setBackgroundColor(bg);
+        contentView.setBackgroundColor(bg);
+        headerPlate.updateColors();
 
         // карточка статуса
         final int heroBg = blend(bg, accent, dark ? 0.45f : 0.22f);
@@ -372,7 +458,6 @@ public class MateriallessUpdateActivity extends BaseFragment {
         styleButton(checkButton, checkBg, canInstall ? text : on(buttonMain), !(checking || downloading));
         checkButton.setAlpha(checking || downloading ? 0.6f : 1f);
         ((LinearLayout.LayoutParams) checkButton.getLayoutParams()).topMargin = canInstall ? dp(8) : 0;
-        bottomBar.setBackgroundColor(bg);
     }
 
     @Override
@@ -396,20 +481,6 @@ public class MateriallessUpdateActivity extends BaseFragment {
         } catch (Throwable e) {
             return "—";
         }
-    }
-
-    /** Версия TDLib: источник в проекте задаётся одним местом, при неудаче показывается прочерк. */
-    private static String tdlibVersion() {
-        for (String name : new String[]{"TDLIB_VERSION", "TD_VERSION", "TDLIB_VERSION_STRING"}) {
-            try {
-                final Object value = BuildVars.class.getField(name).get(null);
-                if (value != null) {
-                    return String.valueOf(value);
-                }
-            } catch (Throwable ignore) {
-            }
-        }
-        return "—";
     }
 
     // ---------------------------------------------------------------- виджеты
@@ -443,14 +514,14 @@ public class MateriallessUpdateActivity extends BaseFragment {
             view = new LinearLayout(context);
             view.setOrientation(LinearLayout.HORIZONTAL);
             view.setGravity(Gravity.CENTER_VERTICAL);
-            view.setPadding(dp(14), dp(14), dp(18), dp(14));
+            view.setPadding(dp(12), dp(10), dp(16), dp(10));
             badge = new Badge(context, lobes, amp);
             badge.setIcon(R.drawable.msg_info);
-            view.addView(badge.view, ll(dp(48), dp(48), 0, 0, 0, dp(16), 0));
+            view.addView(badge.view, ll(dp(42), dp(42), 0, 0, 0, dp(14), 0));
             final LinearLayout column = new LinearLayout(context);
             column.setOrientation(LinearLayout.VERTICAL);
             view.addView(column, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
-            title = text(context, 17, true, 1);
+            title = text(context, 16, true, 1);
             title.setText(name);
             column.addView(title, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
             sub = text(context, 14, false, 1);
@@ -521,12 +592,12 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
         @Override
         public int getIntrinsicWidth() {
-            return dp(84);
+            return dp(60);
         }
 
         @Override
         public int getIntrinsicHeight() {
-            return dp(84);
+            return dp(60);
         }
 
         @Override
