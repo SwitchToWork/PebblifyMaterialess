@@ -579,7 +579,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     @Override
     public void onParentBecomeFullyVisible() {
-        syncExpressive();
+        // плитки и строка обновлений зависят от настроек клиентов и найденного релиза: обновляем при возврате
+        if (!syncExpressive() && expressive != null) {
+            scheduleItemsUpdate(true);
+        }
     }
 
     /** Создаёт или убирает Expressive-шапку по переключателю в настройках materialless. */
@@ -613,8 +616,18 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 }
 
                 @Override
+                public void openAyugram() {
+                    presentFragment(new app.exteraless.settings.OpenExteraAyuMomentsActivity());
+                }
+
+                @Override
+                public void openPlugins() {
+                    presentFragment(new app.exteraless.plugins.ui.PluginsActivity());
+                }
+
+                @Override
                 public void openUpdate() {
-                    app.exteraless.updater.GitHubUpdater.showAvailable();
+                    presentFragment(new app.exteraless.settings.MateriallessUpdateActivity());
                 }
 
                 @Override
@@ -988,16 +1001,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (expressive == null && app.exteraless.features.BuiltInFeatures.separateExteralessSettings()) {
             items.add(SettingCell.Factory.of(-2, 0xFF993C38, 0xFF993C38, R.drawable.ml_tile_exteraless, getString(R.string.ExteralessPreferences)));
         }
-        if (app.exteraless.features.BuiltInFeatures.separateAyuSettings()) {
+        // в Expressive-режиме «Настройки ayugram» и «Плагины» — плитки наверху
+        if (expressive == null && app.exteraless.features.BuiltInFeatures.separateAyuSettings()) {
             // «Настройки ayugram»: Ayumoments отдельной вкладкой под настройками exteraless
             items.add(SettingCell.Factory.of(-3, 0xFF993C38, 0xFF993C38, R.drawable.ml_tile_ayu_settings,
                     app.exteraless.appearance.FloatingDockConfig.tr("Настройки ayugram", "Ayugram settings")));
-        }
-        // в Expressive-режиме «Плагины» — обычный пункт рядом с «Настройками ayugram»
-        if (expressive != null) {
-            items.add(SettingCell.Factory.of(app.exteraless.settingslist.SettingsListTweaks.ID_PLUGINS, 0xFF993C38, 0xFF993C38, R.drawable.msg_plugins,
-                    app.exteraless.appearance.FloatingDockConfig.tr("Плагины", "Plugins"),
-                    app.exteraless.appearance.FloatingDockConfig.tr("Оформление, безопасность и т.д.", "Appearance, security, etc.")));
         }
         items.add(UItem.asShadow(null));
         final boolean walletAbove = getConnectionsManager().getCurrentTime() - 1791538462 < 4 * 7 * 24 * 60 * 60;
