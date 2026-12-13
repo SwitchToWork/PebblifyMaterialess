@@ -7,12 +7,17 @@
 - The pinned message button slides out from under the “⋮” button from top to bottom and slides back the same way
 - Chat header search: the word “Search” and the cursor are no longer pressed against the left edge of the plate; the text now has padding inside it
 - Header paperclip removed: when the input field has text, the “⋮” button no longer turns into a paperclip and always stays “⋮”
+- Pinned message bar: the pin button now stands on its own round plate under “⋮”, and the text plate runs from the back circle to the right edge of the chat title plate; in comments, where there is no pin button, the plate runs the whole length from the back circle to the end of the search button
+- Pinned messages screen (“N pinned messages”): the title plate now stretches to the right edge (there are no buttons on the right to leave room for), and “Unpin all messages” sits on one long plate
 
 **Fixed**
 - Pinned message button no longer jumps to the left after closing the search; it stays under the “⋮” button
 - The “⋮” button no longer shifts to the right edge after closing the search
 - When the search closes, the “⋮” button and its plate no longer slide away and come back: the plate stays in place and fades in smoothly, and the right edge of the title plate no longer jumps at the end of the animation
 - When the search closes, the two buttons on the right no longer flash in the default glass style for a moment and no longer slide away: the default menu plate is not drawn, and the circles under the buttons fade in smoothly as the search closes
+- Comments: the search button and the button next to it work again (touches on them were being dropped)
+- The back arrow no longer jumps at the end of a transition into or out of a section: during the transition it is now drawn exactly where the real arrow stands
+- Pinned message bar: the line and text no longer start outside the plate (the plate used to start after the back circle)
 
 ## 1.6.8
 **Changed**
