@@ -1,0 +1,630 @@
+package app.exteraless.settings;
+
+import android.app.Activity;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.BuildVars;
+import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.ScaleStateListAnimator;
+
+import java.text.DateFormat;
+import java.util.Date;
+
+import app.exteraless.appearance.FloatingDockConfig;
+import app.exteraless.settingslist.ExpressiveSettings;
+import app.exteraless.updater.GitHubUpdater;
+
+/**
+ * Экран «Обновление» в стиле Material 3 Expressive: карточка статуса, сведения о клиенте,
+ * выбор частоты автопроверки и кнопки «Проверить» / «Скачать и установить» внизу.
+ * Открывается строкой «Обновления» в настройках ({@link ExpressiveSettings}).
+ */
+public class MateriallessUpdateActivity extends BaseFragment {
+
+    private static String tr(String ru, String en) {
+        return FloatingDockConfig.tr(ru, en);
+    }
+
+    private LinearLayout content;
+    private LinearLayout bottomBar;
+
+    private FrameLayout statusCard;
+    private Badge statusBadge;
+    private TextView statusTitle;
+    private TextView statusSub;
+    private TextView statusChecked;
+
+    private LinearLayout notesCard;
+    private TextView notesHeader;
+    private TextView notesText;
+
+    private final Row[] infoRows = new Row[3];
+    private TextView infoHeader;
+
+    private TextView autoHeader;
+    private LinearLayout autoCard;
+    private TextView autoTitle;
+    private TextView autoSub;
+    private final TextView[] chips = new TextView[GitHubUpdater.AUTO_HOURS.length];
+
+    private TextView installButton;
+    private TextView checkButton;
+    private View root;
+
+    private int downloadPercent;
+    private boolean destroyed;
+
+    @Override
+    public View createView(Context context) {
+        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        actionBar.setAllowOverlayTitle(true);
+        actionBar.setTitle(tr("Обновление", "Update"));
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override
+            public void onItemClick(int id) {
+                if (id == -1) {
+                    finishFragment();
+                }
+            }
+        });
+
+        final LinearLayout page = new LinearLayout(context);
+        page.setOrientation(LinearLayout.VERTICAL);
+        root = page;
+        fragmentView = page;
+
+        final ScrollView scroll = new ScrollView(context);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setFillViewport(false);
+        page.addView(scroll, ll(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f, 0, 0, 0, 0));
+
+        content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(12), dp(8), dp(12), dp(16));
+        scroll.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // ------------------------------------------------------------ карточка статуса
+        statusCard = new FrameLayout(context);
+        content.addView(statusCard, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+        final LinearLayout statusColumn = new LinearLayout(context);
+        statusColumn.setOrientation(LinearLayout.HORIZONTAL);
+        statusColumn.setGravity(Gravity.CENTER_VERTICAL);
+        statusColumn.setPadding(dp(24), dp(28), dp(24), dp(28));
+        statusCard.addView(statusColumn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        statusBadge = new Badge(context, 8, 0.06f);
+        statusColumn.addView(statusBadge.view, ll(dp(84), dp(84), 0, 0, 0, dp(20), 0));
+        final LinearLayout statusText = new LinearLayout(context);
+        statusText.setOrientation(LinearLayout.VERTICAL);
+        statusColumn.addView(statusText, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
+        statusTitle = text(context, 26, true, 4);
+        statusText.addView(statusTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+        statusSub = text(context, 16, false, 3);
+        statusText.addView(statusSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(6), 0, 0));
+        statusChecked = text(context, 14, false, 2);
+        statusText.addView(statusChecked, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(4), 0, 0));
+
+        // ------------------------------------------------------------ что нового (только при новом релизе)
+        notesHeader = header(context, tr("Что нового", "What’s new"));
+        content.addView(notesHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(22), 0, dp(8)));
+        notesCard = new LinearLayout(context);
+        notesCard.setOrientation(LinearLayout.VERTICAL);
+        notesCard.setPadding(dp(20), dp(16), dp(20), dp(16));
+        notesText = text(context, 15, false, 14);
+        notesCard.addView(notesText, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+        content.addView(notesCard, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+
+        // ------------------------------------------------------------ о клиенте
+        infoHeader = header(context, tr("О клиенте", "About the client"));
+        content.addView(infoHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(22), 0, dp(8)));
+        infoRows[0] = new Row(context, 8, 0.06f, tr("Версия клиента", "Client version"), null);
+        infoRows[1] = new Row(context, 4, 0.12f, tr("Версия API", "API version"), "Telegram API (TDLib)");
+        infoRows[2] = new Row(context, 6, 0.10f, tr("Номер сборки", "Build number"), null);
+        for (int i = 0; i < infoRows.length; i++) {
+            content.addView(infoRows[i].view, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, i == 0 ? 0 : dp(6), 0, 0));
+        }
+        infoRows[0].value.setText(BuildVars.BUILD_VERSION_STRING);
+        infoRows[1].value.setText(tdlibVersion());
+        infoRows[2].value.setText(String.valueOf(BuildVars.BUILD_VERSION));
+
+        // ------------------------------------------------------------ автопроверка
+        autoHeader = header(context, tr("Автопроверка", "Auto-check"));
+        content.addView(autoHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(22), 0, dp(8)));
+        autoCard = new LinearLayout(context);
+        autoCard.setOrientation(LinearLayout.VERTICAL);
+        autoCard.setPadding(dp(20), dp(16), dp(20), dp(18));
+        autoTitle = text(context, 17, true, 1);
+        autoTitle.setText(tr("Как часто проверять", "How often to check"));
+        autoCard.addView(autoTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+        autoSub = text(context, 14, false, 3);
+        autoCard.addView(autoSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
+        final LinearLayout chipRow = new LinearLayout(context);
+        chipRow.setOrientation(LinearLayout.HORIZONTAL);
+        autoCard.addView(chipRow, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(44), 0, 0, dp(14), 0, 0));
+        for (int i = 0; i < chips.length; i++) {
+            final int hours = GitHubUpdater.AUTO_HOURS[i];
+            final TextView chip = text(context, 15, true, 1);
+            chip.setGravity(Gravity.CENTER);
+            chip.setText(hours == 0 ? tr("Выкл", "Off") : hours == 24 ? tr("Сутки", "Day") : hours + tr(" ч", " h"));
+            chip.setOnClickListener(v -> {
+                GitHubUpdater.setAutoHours(hours);
+                refresh();
+            });
+            ScaleStateListAnimator.apply(chip);
+            chips[i] = chip;
+            chipRow.addView(chip, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, i == 0 ? 0 : dp(6), 0, 0, 0));
+        }
+        content.addView(autoCard, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+
+        // ------------------------------------------------------------ кнопки внизу
+        bottomBar = new LinearLayout(context);
+        bottomBar.setOrientation(LinearLayout.VERTICAL);
+        bottomBar.setPadding(dp(16), dp(8), dp(16), dp(16));
+        page.addView(bottomBar, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+
+        installButton = button(context);
+        installButton.setOnClickListener(v -> onInstallClick());
+        bottomBar.addView(installButton, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(56), 0, 0, 0, 0, 0));
+        checkButton = button(context);
+        checkButton.setOnClickListener(v -> onCheckClick());
+        bottomBar.addView(checkButton, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(56), 0, 0, dp(8), 0, 0));
+
+        refresh();
+        return fragmentView;
+    }
+
+    // ---------------------------------------------------------------- действия
+    private void onCheckClick() {
+        if (GitHubUpdater.isChecking() || GitHubUpdater.isDownloading()) {
+            return;
+        }
+        GitHubUpdater.checkNow(() -> {
+            if (!destroyed) {
+                refresh();
+            }
+        });
+        refresh();
+    }
+
+    private void onInstallClick() {
+        final GitHubUpdater.Release release = GitHubUpdater.available();
+        final Activity activity = getParentActivity();
+        if (activity == null || release == null) {
+            return;
+        }
+        if (GitHubUpdater.isDownloading()) {
+            // повторное нажатие во время загрузки отменяет её
+            GitHubUpdater.cancelDownload();
+            return;
+        }
+        downloadPercent = 0;
+        GitHubUpdater.download(activity, release, new GitHubUpdater.DownloadListener() {
+            @Override
+            public void onProgress(long done, long total) {
+                if (total > 0) {
+                    downloadPercent = (int) (done * 100 / total);
+                }
+                if (!destroyed) {
+                    refresh();
+                }
+            }
+
+            @Override
+            public void onFinished(boolean success, boolean canceled) {
+                if (!destroyed) {
+                    refresh();
+                }
+            }
+        });
+        refresh();
+    }
+
+    // ---------------------------------------------------------------- состояние
+    private void refresh() {
+        if (content == null) {
+            return;
+        }
+        final boolean checking = GitHubUpdater.isChecking();
+        final boolean downloading = GitHubUpdater.isDownloading();
+        final GitHubUpdater.Release release = GitHubUpdater.available();
+        final boolean failed = GitHubUpdater.lastCheckFailed();
+        final String current = "v" + BuildVars.BUILD_VERSION_STRING;
+        final boolean dark = Theme.isCurrentThemeDark();
+
+        final int bg = getThemedColor(Theme.key_windowBackgroundGray);
+        final int surface = getThemedColor(Theme.key_windowBackgroundWhite);
+        final int text = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+        final int textVar = getThemedColor(Theme.key_windowBackgroundWhiteGrayText);
+        final int primary = getThemedColor(Theme.getActiveTheme().isMonetNight()
+                ? Theme.key_featuredStickers_unread : Theme.key_featuredStickers_addButton);
+        final int tertiary = rotate(primary, 55f);
+        final int accent = release != null ? tertiary : primary;
+
+        root.setBackgroundColor(bg);
+
+        // карточка статуса
+        final int heroBg = blend(bg, accent, dark ? 0.45f : 0.22f);
+        final int onHero = on(heroBg);
+        statusCard.setBackground(round(heroBg, 32));
+        statusTitle.setTextColor(onHero);
+        statusSub.setTextColor(blend(onHero, heroBg, 0.22f));
+        statusChecked.setTextColor(blend(onHero, heroBg, 0.40f));
+        final int badgeColor = dark ? blend(heroBg, 0xFFFFFFFF, 0.45f) : accent;
+        statusBadge.setColors(badgeColor, on(badgeColor));
+
+        if (downloading) {
+            statusBadge.setIcon(R.drawable.msg_download);
+            statusTitle.setText(tr("Загрузка обновления", "Downloading update"));
+            statusSub.setText(release != null ? release.displayVersion() + " · " + downloadPercent + "%" : downloadPercent + "%");
+        } else if (checking) {
+            statusBadge.setIcon(R.drawable.msg_info);
+            statusTitle.setText(tr("Проверяем обновления…", "Checking for updates…"));
+            statusSub.setText(tr("Сейчас установлена ", "Currently installed ") + current);
+        } else if (failed) {
+            statusBadge.setIcon(R.drawable.msg_info);
+            statusTitle.setText(tr("Не удалось проверить", "Couldn’t check"));
+            statusSub.setText(TextUtils.isEmpty(GitHubUpdater.problem())
+                    ? tr("Проверьте подключение и повторите", "Check your connection and try again")
+                    : GitHubUpdater.problem());
+        } else if (release != null) {
+            statusBadge.setIcon(R.drawable.msg_download);
+            statusTitle.setText(tr("Доступна версия ", "Version ") + release.displayVersion() + tr("", " available"));
+            final String size = release.apkSize > 0 ? " · " + AndroidUtilities.formatFileSize(release.apkSize) : "";
+            statusSub.setText(tr("Сейчас установлена ", "Currently installed ") + current + size);
+        } else {
+            statusBadge.setCheck();
+            statusTitle.setText(tr("Установлена последняя версия", "You’re on the latest version"));
+            statusSub.setText(tr("Сейчас установлена ", "Currently installed ") + current);
+        }
+        final long last = GitHubUpdater.lastCheck();
+        if (last > 0) {
+            statusChecked.setVisibility(View.VISIBLE);
+            statusChecked.setText(tr("Проверено: ", "Checked: ")
+                    + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(last)));
+        } else {
+            statusChecked.setVisibility(View.GONE);
+        }
+
+        // что нового
+        final boolean showNotes = release != null && !TextUtils.isEmpty(release.body) && !downloading;
+        notesHeader.setVisibility(showNotes ? View.VISIBLE : View.GONE);
+        notesCard.setVisibility(showNotes ? View.VISIBLE : View.GONE);
+        if (showNotes) {
+            notesText.setText(release.body.trim());
+        }
+
+        final int headerColor = blend(textVar, primary, dark ? 0.55f : 0.35f);
+        notesHeader.setTextColor(headerColor);
+        infoHeader.setTextColor(headerColor);
+        autoHeader.setTextColor(headerColor);
+        notesCard.setBackground(round(surface, 24));
+        notesText.setTextColor(text);
+
+        // строки «О клиенте»
+        final int valueColor = dark ? blend(primary, 0xFFFFFFFF, 0.45f) : primary;
+        final int[] bases = {primary, tertiary, rotate(primary, 110f)};
+        for (int i = 0; i < infoRows.length; i++) {
+            final int c = blend(surface, bases[i], dark ? 0.45f : 0.25f);
+            infoRows[i].view.setBackground(round(surface, 24));
+            infoRows[i].badge.setColors(c, on(c));
+            infoRows[i].title.setTextColor(text);
+            infoRows[i].sub.setTextColor(textVar);
+            infoRows[i].value.setTextColor(valueColor);
+        }
+
+        // автопроверка
+        autoCard.setBackground(round(surface, 24));
+        autoTitle.setTextColor(text);
+        autoSub.setTextColor(textVar);
+        final int hours = GitHubUpdater.autoHours();
+        autoSub.setText(hours == 0
+                ? tr("Только по кнопке «Проверить»", "Only when you tap “Check”")
+                : tr("Проверка при запуске раз в ", "Checked on launch every ") + hours + tr(" ч", " h"));
+        final int chipOn = dark ? blend(primary, 0xFFFFFFFF, 0.35f) : primary;
+        final int chipOff = blend(surface, text, 0.08f);
+        for (int i = 0; i < chips.length; i++) {
+            final boolean selected = GitHubUpdater.AUTO_HOURS[i] == hours;
+            chips[i].setBackground(round(selected ? chipOn : chipOff, 22));
+            chips[i].setTextColor(selected ? on(chipOn) : text);
+        }
+
+        // кнопки
+        final int buttonMain = dark ? blend(primary, 0xFFFFFFFF, 0.28f) : primary;
+        final int buttonTonal = blend(surface, primary, dark ? 0.35f : 0.18f);
+        final boolean canInstall = release != null || downloading;
+        installButton.setVisibility(canInstall ? View.VISIBLE : View.GONE);
+        if (downloading) {
+            installButton.setText(tr("Отменить загрузку · ", "Cancel download · ") + downloadPercent + "%");
+        } else if (release != null) {
+            installButton.setText(tr("Скачать и установить", "Download and install"));
+        }
+        styleButton(installButton, buttonMain, on(buttonMain), true);
+
+        checkButton.setText(checking ? tr("Проверка…", "Checking…") : tr("Проверить", "Check"));
+        // без новой версии «Проверить» главная кнопка внизу, при новой версии — второстепенная
+        final int checkBg = canInstall ? buttonTonal : buttonMain;
+        styleButton(checkButton, checkBg, canInstall ? text : on(buttonMain), !(checking || downloading));
+        checkButton.setAlpha(checking || downloading ? 0.6f : 1f);
+        ((LinearLayout.LayoutParams) checkButton.getLayoutParams()).topMargin = canInstall ? dp(8) : 0;
+        bottomBar.setBackgroundColor(bg);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        refresh();
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        destroyed = true;
+        super.onFragmentDestroy();
+    }
+
+    /** Версия TDLib: источник в проекте задаётся одним местом, при неудаче показывается прочерк. */
+    private static String tdlibVersion() {
+        for (String name : new String[]{"TDLIB_VERSION", "TD_VERSION", "TDLIB_VERSION_STRING"}) {
+            try {
+                final Object value = BuildVars.class.getField(name).get(null);
+                if (value != null) {
+                    return String.valueOf(value);
+                }
+            } catch (Throwable ignore) {
+            }
+        }
+        return "—";
+    }
+
+    // ---------------------------------------------------------------- виджеты
+    private TextView header(Context context, CharSequence title) {
+        final TextView view = text(context, 14, true, 1);
+        view.setText(title);
+        return view;
+    }
+
+    private TextView button(Context context) {
+        final TextView view = text(context, 18, true, 1);
+        view.setGravity(Gravity.CENTER);
+        ScaleStateListAnimator.apply(view);
+        return view;
+    }
+
+    private void styleButton(TextView view, int bg, int fg, boolean enabled) {
+        view.setBackground(round(bg, 28));
+        view.setTextColor(fg);
+        view.setEnabled(enabled);
+    }
+
+    private final class Row {
+        final LinearLayout view;
+        final Badge badge;
+        final TextView title;
+        final TextView sub;
+        final TextView value;
+
+        Row(Context context, int lobes, float amp, String name, String subtitle) {
+            view = new LinearLayout(context);
+            view.setOrientation(LinearLayout.HORIZONTAL);
+            view.setGravity(Gravity.CENTER_VERTICAL);
+            view.setPadding(dp(14), dp(14), dp(18), dp(14));
+            badge = new Badge(context, lobes, amp);
+            badge.setIcon(R.drawable.msg_info);
+            view.addView(badge.view, ll(dp(48), dp(48), 0, 0, 0, dp(16), 0));
+            final LinearLayout column = new LinearLayout(context);
+            column.setOrientation(LinearLayout.VERTICAL);
+            view.addView(column, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
+            title = text(context, 17, true, 1);
+            title.setText(name);
+            column.addView(title, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+            sub = text(context, 14, false, 1);
+            if (subtitle != null) {
+                sub.setText(subtitle);
+            } else {
+                sub.setVisibility(View.GONE);
+            }
+            column.addView(sub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
+            value = text(context, 16, true, 1);
+            view.addView(value, ll(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(10), 0, 0, 0));
+        }
+    }
+
+    /** Значок в «печеньке»: иконка или галочка по центру. */
+    private final class Badge {
+        final FrameLayout view;
+        final CookieDrawable shape;
+        final ImageView icon;
+        private boolean check;
+
+        Badge(Context context, int lobes, float amp) {
+            view = new FrameLayout(context);
+            shape = new CookieDrawable(lobes, amp);
+            view.setBackground(shape);
+            icon = new ImageView(context);
+            icon.setScaleType(ImageView.ScaleType.CENTER);
+            view.addView(icon, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
+        }
+
+        void setIcon(int res) {
+            check = false;
+            icon.setImageResource(res);
+        }
+
+        void setCheck() {
+            check = true;
+            icon.setImageDrawable(new CheckDrawable());
+        }
+
+        void setColors(int background, int iconColor) {
+            shape.setColor(background);
+            icon.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
+        }
+    }
+
+    private static final class CheckDrawable extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+
+        CheckDrawable() {
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeJoin(Paint.Join.ROUND);
+            paint.setColor(0xFFFFFFFF);
+        }
+
+        @Override
+        protected void onBoundsChange(@NonNull Rect b) {
+            final float w = b.width();
+            final float h = b.height();
+            paint.setStrokeWidth(Math.min(w, h) * 0.09f);
+            path.reset();
+            path.moveTo(b.left + w * 0.28f, b.top + h * 0.52f);
+            path.lineTo(b.left + w * 0.44f, b.top + h * 0.68f);
+            path.lineTo(b.left + w * 0.73f, b.top + h * 0.34f);
+        }
+
+        @Override
+        public int getIntrinsicWidth() {
+            return dp(84);
+        }
+
+        @Override
+        public int getIntrinsicHeight() {
+            return dp(84);
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            canvas.drawPath(path, paint);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            paint.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+            paint.setColorFilter(colorFilter);
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    private static final class CookieDrawable extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final int lobes;
+        private final float amp;
+
+        CookieDrawable(int lobes, float amp) {
+            this.lobes = lobes;
+            this.amp = amp;
+        }
+
+        void setColor(int color) {
+            paint.setColor(color);
+            invalidateSelf();
+        }
+
+        @Override
+        protected void onBoundsChange(@NonNull Rect bounds) {
+            ExpressiveSettings.cookie(path, bounds.exactCenterX(), bounds.exactCenterY(),
+                    Math.min(bounds.width(), bounds.height()) / 2f, lobes, amp);
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            canvas.drawPath(path, paint);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            paint.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+            paint.setColorFilter(colorFilter);
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    // ---------------------------------------------------------------- утилиты
+    private static int blend(int a, int b, float t) {
+        return ColorUtils.blendARGB(a, b, t);
+    }
+
+    private static int on(int color) {
+        return ColorUtils.calculateLuminance(color) > 0.5 ? 0xFF10151C : 0xFFFFFFFF;
+    }
+
+    private static int rotate(int color, float degrees) {
+        final float[] hsl = new float[3];
+        ColorUtils.colorToHSL(color, hsl);
+        hsl[0] = (hsl[0] + degrees) % 360f;
+        if (hsl[0] < 0) {
+            hsl[0] += 360f;
+        }
+        return ColorUtils.HSLToColor(hsl);
+    }
+
+    private static GradientDrawable round(int color, float radiusDp) {
+        final GradientDrawable drawable = new GradientDrawable();
+        drawable.setColor(color);
+        drawable.setCornerRadius(dp(radiusDp));
+        return drawable;
+    }
+
+    private static int dp(float value) {
+        return AndroidUtilities.dp(value);
+    }
+
+    private static LinearLayout.LayoutParams ll(int w, int h, float weight, int l, int t, int r, int b) {
+        final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h, weight);
+        lp.setMargins(l, t, r, b);
+        return lp;
+    }
+
+    private static TextView text(Context context, float sp, boolean bold, int lines) {
+        final TextView view = new TextView(context);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sp);
+        view.setTypeface(bold ? AndroidUtilities.bold() : AndroidUtilities.regular());
+        view.setMaxLines(lines);
+        view.setEllipsize(TextUtils.TruncateAt.END);
+        view.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        return view;
+    }
+}
