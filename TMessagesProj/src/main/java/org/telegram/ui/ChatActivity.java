@@ -13139,8 +13139,21 @@ public class ChatActivity extends BaseFragment implements
     /** Сколько места справа от края подложки (она идёт до правого края последней кнопки шапки) до конца текста. */
     private int pinnedPlateRightInsetPx(int panelWidth) {
         lastPinnedHasRightCircle = pinnedHasRightCircle();
-        return app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() + (lastPinnedHasRightCircle ? dp(46 + 4) : 0);
+        final int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+        if (!lastPinnedHasRightCircle) {
+            // справа круга нет (например, комментарии): подложка идёт до самого края шапки
+            return edge;
+        }
+        if (actionBar != null && actionBar.getWidth() > 0 && panelWidth > 0) {
+            // круг закрепа стоит отдельно под «⋮», а подложка кончается там же, где подложка названия чата
+            lastPinnedTitleRight = actionBar.getTitlePlateVisibleRight();
+            return Math.max(edge, panelWidth - Math.round(lastPinnedTitleRight));
+        }
+        return edge + dp(46 + 4);
     }
+
+    /** Правый край подложки названия, под который в последний раз подгоняли текст закрепа. */
+    private float lastPinnedTitleRight = -1f;
 
     private int pinnedTextRightMarginPx(int panelWidth) {
         if (!pinnedPlateStyle()) {
@@ -13202,9 +13215,12 @@ public class ChatActivity extends BaseFragment implements
         actionBar.getLocationInWindow(a);
         panel.getLocationInWindow(p);
         final float dx = a[0] - p[0];
-        final float left = actionBar.getTitlePlateVisibleLeft() + dx;
-        // подложка идёт по всей длине кнопок шапки: от круга «назад» до правого края последней кнопки
-        final float right = actionBar.getWidth() - app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() + dx;
+        final int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+        // подложка начинается от левого края круга «назад»
+        final float left = edge + dx;
+        // с отдельным кругом закрепа она кончается там же, где подложка названия чата;
+        // без круга (комментарии) идёт по всей длине шапки до конца последней кнопки
+        final float right = (pinnedHasRightCircle() ? actionBar.getTitlePlateVisibleRight() : actionBar.getWidth() - edge) + dx;
         if (right - left < dp(60)) {
             return;
         }
@@ -13414,6 +13430,57 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    /** Одна длинная сплошная подложка под кнопкой «Открепить все сообщения» / «Скрыть закреплённые»: цвет и скругление как у кругов шапки. */
+    private void applyPinnedBottomPlate() {
+        if (bottomOverlayChatText == null || !app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()) {
+            return;
+        }
+        final int fill = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(themeDelegate);
+        final int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+        final Drawable content = new PinnedBottomPlateDrawable(fill, edge);
+        final Drawable mask = new PinnedBottomPlateDrawable(Color.WHITE, edge);
+        bottomOverlayChatText.setBackground(new android.graphics.drawable.RippleDrawable(
+                android.content.res.ColorStateList.valueOf(getThemedColor(Theme.key_listSelector)), content, mask));
+    }
+
+    /** Скруглённая плашка высотой с круги шапки (46dp, либо во всю высоту, если места меньше), по центру и с отступами от краёв. */
+    private static class PinnedBottomPlateDrawable extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF rect = new RectF();
+        private final int sideInset;
+
+        PinnedBottomPlateDrawable(int color, int sideInset) {
+            this.sideInset = sideInset;
+            paint.setColor(color);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            final android.graphics.Rect b = getBounds();
+            final float h = Math.min(b.height(), dp(46));
+            final float cy = b.exactCenterY();
+            rect.set(b.left + sideInset, cy - h / 2f, b.right - sideInset, cy + h / 2f);
+            canvas.drawRoundRect(rect, h / 2f, h / 2f, paint);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            paint.setAlpha(alpha);
+            invalidateSelf();
+        }
+
+        @Override
+        public void setColorFilter(android.graphics.ColorFilter colorFilter) {
+            paint.setColorFilter(colorFilter);
+            invalidateSelf();
+        }
+
+        @Override
+        public int getOpacity() {
+            return android.graphics.PixelFormat.TRANSLUCENT;
+        }
+    }
+
     private void createPinnedMessageView() {
         if (currentEncryptedChat != null || pinnedMessageView != null || getContext() == null) {
             return;
@@ -13474,7 +13541,9 @@ public class ChatActivity extends BaseFragment implements
             @Override
             protected void dispatchDraw(Canvas canvas) {
                 drawPinnedTextPlate(canvas, this);
-                if (pinnedPlateStyle() && pinnedHasRightCircle() != lastPinnedHasRightCircle) {
+                if (pinnedPlateStyle() && (pinnedHasRightCircle() != lastPinnedHasRightCircle
+                        || lastPinnedHasRightCircle && actionBar != null && actionBar.getWidth() > 0
+                        && Math.abs(actionBar.getTitlePlateVisibleRight() - lastPinnedTitleRight) > 1f)) {
                     post(this::requestLayout);
                 }
                 super.dispatchDraw(canvas);
@@ -13482,8 +13551,11 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-                // в стиле подложки кнопки закрепа лежат на общей подложке, отдельного круга под ними нет
-                if (!pinnedPlateStyle() && (child == pinnedListButton || (child == closePinned && pinnedListButton.getVisibility() != View.VISIBLE))) {
+                // кнопка закрепа справа стоит на своём отдельном круге (под «⋮»), текст закрепа лежит на длинной подложке
+                if (child == pinnedListButton
+                        || (child == closePinned && pinnedListButton.getVisibility() != View.VISIBLE)
+                        || (pinnedPlateStyle() && child == pinnedProgress
+                        && pinnedListButton.getVisibility() != View.VISIBLE && closePinned.getVisibility() != View.VISIBLE)) {
                     drawPinnedButtonGlass(canvas, child);
                 }
                 // подложка и текст выезжают сверху вниз; кнопки справа едут сами (из-под «⋮»)
@@ -31298,6 +31370,7 @@ public class ChatActivity extends BaseFragment implements
                 bottomOverlayChatText.setTag(null);
                 bottomOverlayChatText.setText(LocaleController.getString(R.string.HidePinnedMessagesNoCaps));
             }
+            applyPinnedBottomPlate();
             showBottomOverlayProgress(false, false);
         } else if (currentUser != null && currentUser.id == UserObject.VERIFY) {
             if (!getMessagesController().isDialogMuted(dialog_id, getTopicId())) {
