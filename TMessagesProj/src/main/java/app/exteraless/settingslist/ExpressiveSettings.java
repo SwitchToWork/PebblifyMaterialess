@@ -121,6 +121,7 @@ public final class ExpressiveSettings {
     private final Tile tilePlugins;
     private final FrameLayout[] slots = new FrameLayout[4];
     private int contentWidthPx;
+    private int topSpacePx;
 
     private final LinearLayout aboutSurface;
     private final Badge aboutBadge;
@@ -138,14 +139,13 @@ public final class ExpressiveSettings {
         this.colors = colors;
 
         final int actionBarDp = Math.round(ActionBar.getCurrentActionBarHeight() / AndroidUtilities.density);
-        titleHeightDp = actionBarDp + 44;
+        titleHeightDp = actionBarDp + 10;
 
         // ------------------------------------------------------------ заголовок
         titleBlock = new FrameLayout(context);
+        // заголовок «Настройки» живёт в верхней панели, здесь только отступ под подложку
         titleText = text(32, true, 1);
         titleText.setText(LocaleController.getString(R.string.Settings));
-        titleBlock.addView(titleText, fl(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.LEFT, dp(24), ActionBar.getCurrentActionBarHeight(), dp(24), 0));
 
         // ------------------------------------------------------------ карточка профиля
         profileBlock = new FrameLayout(context);
@@ -276,8 +276,14 @@ public final class ExpressiveSettings {
         contentWidthPx = px;
     }
 
+    /** Отступ над карточкой профиля в пикселях: экран считает его по низу подложки и отступу списка. */
+    public void setTopSpacePx(int px) {
+        topSpacePx = px;
+    }
+
     public void addTo(ArrayList<UItem> items) {
-        items.add(UItem.asCustomShadow(titleBlock, titleHeightDp));
+        final int topDp = topSpacePx > 0 ? Math.max(4, Math.round(topSpacePx / AndroidUtilities.density)) : titleHeightDp;
+        items.add(UItem.asCustomShadow(titleBlock, topDp));
         items.add(UItem.asCustomShadow(profileBlock, H_CARD));
 
         // строка обновлений есть всегда: при новом релизе она заметнее и пишет версию
