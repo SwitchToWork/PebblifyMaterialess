@@ -224,6 +224,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     /** Подложка под верхней панелью в Expressive-режиме (вместо градиента-затухания). */
     private app.exteraless.appearance.HeaderPlate headerPlate;
     private int plateInsetTop;
+    /** Плотность заливки подложки шапки (0..1): больше — слабее просвечивает карточка профиля. */
+    private static final float PLATE_FILL_ALPHA = 0.88f;
 
     private int versionViewPressCount = 0;
 
@@ -427,10 +429,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         actionBarFadeView = new View(context);
         actionBarFadeView.setBackground(getBaseSimpleGlass().createActionBarFadeDrawable(actionBarFadeView));
         contentView.addView(actionBarFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
-        final org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory plateFactory =
-                new org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory(getBaseSimpleGlass().getGlassSource());
-        plateFactory.setGlassEngine(glassEngine);
-        headerPlate = new app.exteraless.appearance.HeaderPlate(context, plateFactory);
+        // матовое стекло экрана (как подложка под шапкой чата): сильнее размывает карточку профиля под собой
+        headerPlate = new app.exteraless.appearance.HeaderPlate(context, getBaseSimpleGlass().frostedFactory);
+        headerPlate.setFillAlpha(PLATE_FILL_ALPHA);
         contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         contentView.addView(simpleActionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP));
 
@@ -665,6 +666,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             headerPlate.setVisibility(expressive != null ? View.VISIBLE : View.GONE);
             headerPlate.updateColors();
         }
+        // как в шапке чата: у каждой кнопки своя сплошная подложка, отступы по краям одинаковые
+        simpleActionBar.setSolidButtons(expressive != null);
         if (searchItem != null && listView != null) {
             updateActionBarVisible(true, false);
         }
@@ -952,9 +955,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         ((androidx.recyclerview.widget.LinearLayoutManager) manager).scrollToPositionWithOffset(0, 0);
     }
 
-    /** Низ подложки: панель плюс небольшой запас под кнопками. */
+    /**
+     * Низ подложки: от нижнего края кругов кнопок до низа подложки тот же отступ, что от кругов до краёв экрана
+     * (getEdgeMargin()), как в шапке чата. Круг 46dp стоит по центру панели.
+     */
     private int plateBottomPx() {
-        return plateInsetTop + ActionBar.getCurrentActionBarHeight() + dp(10);
+        final int buttonsBottom = plateInsetTop + (ActionBar.getCurrentActionBarHeight() + dp(46)) / 2;
+        return buttonsBottom + app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
     }
 
     private void updateActionBarFadeHeight(int insetTop) {
@@ -986,7 +993,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         if (expressive != null) {
             // карточка профиля начинается сразу под подложкой: отступ считаем от реального отступа списка
-            expressive.setTopSpacePx(plateBottomPx() + dp(10) - dp(4) - listView.getPaddingTop());
+            // список выступает за верх экрана (отрицательный верхний margin, см. setListViewParams), поэтому
+            // карточка стоит на paddingTop + topMargin ниже верха экрана: без этого она заезжает под подложку
+            final ViewGroup.LayoutParams listParams = listView.getLayoutParams();
+            final int listTopMargin = listParams instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) listParams).topMargin : 0;
+            expressive.setTopSpacePx(plateBottomPx() + dp(6) - listTopMargin - listView.getPaddingTop());
             expressive.addTo(items);
         } else {
             items.add(UItem.asCustomShadow(topView, 200 - 12));
