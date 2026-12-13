@@ -9,6 +9,7 @@
 package org.telegram.ui.Components;
 
 import app.exteraless.math.InlineMathController;
+import app.exteraless.textanimation.TextAnimationCore;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.animation.AnimatorSet;
@@ -476,6 +477,15 @@ public class EditTextBoldCursor extends EditTextEffects {
         invalidate();
     }
 
+    public boolean isAllowDrawCursor() {
+        return allowDrawCursor;
+    }
+
+    /** Анимация текста и плавный курсор (app.exteraless.textanimation). Включается в поле ввода чата. */
+    protected boolean wantsTextAnimation() {
+        return false;
+    }
+
     public void setForceCursorEnd(boolean cursorEnd) {
         this.forceCursorEnd = cursorEnd;
         invalidate();
@@ -746,6 +756,9 @@ public class EditTextBoldCursor extends EditTextEffects {
             FileLog.e(e);
         }
         checkHeaderVisibility(true);
+        if (wantsTextAnimation()) {
+            TextAnimationCore.onFocusChanged(this);
+        }
     }
 
     private void checkHeaderVisibility(boolean animated) {
@@ -819,7 +832,11 @@ public class EditTextBoldCursor extends EditTextEffects {
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
             lastTouchX = (int) event.getX();
         }
-        return super.onTouchEvent(event);
+        final boolean handled = super.onTouchEvent(event);
+        if (wantsTextAnimation()) {
+            TextAnimationCore.onTouch(this);
+        }
+        return handled;
     }
 
     public void invalidateForce() {
@@ -946,6 +963,26 @@ public class EditTextBoldCursor extends EditTextEffects {
 
     @Override
     protected void onDraw(Canvas canvas) {
+        if (!wantsTextAnimation()) {
+            onDrawInternal(canvas);
+            return;
+        }
+        final InlineMathController math = getInlineMath();
+        if (math != null && math.hasCursorShift()) {
+            // inline math сдвигает курсор, а плавный курсор об этом не знает: в такие кадры рисуем как раньше
+            TextAnimationCore.onDrawSkipped(this);
+            onDrawInternal(canvas);
+            return;
+        }
+        TextAnimationCore.onDrawBefore(this, canvas);
+        try {
+            onDrawInternal(canvas);
+        } finally {
+            TextAnimationCore.onDrawAfter(this, canvas);
+        }
+    }
+
+    private void onDrawInternal(Canvas canvas) {
         drawHint(canvas);
 
         if (ellipsizeByGradient) {
