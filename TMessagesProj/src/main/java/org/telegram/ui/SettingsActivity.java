@@ -221,6 +221,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     private View navigationBar;
     private View actionBarFadeView;
+    /** Подложка под верхней панелью в Expressive-режиме (вместо градиента-затухания). */
+    private app.exteraless.appearance.HeaderPlate headerPlate;
+    private int plateInsetTop;
 
     private int versionViewPressCount = 0;
 
@@ -423,6 +426,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         actionBarFadeView = new View(context);
         actionBarFadeView.setBackground(getBaseSimpleGlass().createActionBarFadeDrawable(actionBarFadeView));
         contentView.addView(actionBarFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
+        final org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory plateFactory =
+                new org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory(getBaseSimpleGlass().getGlassSource());
+        plateFactory.setGlassEngine(glassEngine);
+        headerPlate = new app.exteraless.appearance.HeaderPlate(context, plateFactory);
+        contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         contentView.addView(simpleActionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP));
 
         imageUpdater = new ImageUpdater(true, ImageUpdater.FOR_TYPE_USER, true);
@@ -650,6 +658,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             cameraButton.setVisibility(View.VISIBLE);
             updateAvatarHide();
         }
+        if (headerPlate != null) {
+            headerPlate.setVisibility(expressive != null ? View.VISIBLE : View.GONE);
+            headerPlate.updateColors();
+        }
+        if (searchItem != null && listView != null) {
+            updateActionBarVisible(true, false);
+        }
     }
 
     @Override
@@ -738,6 +753,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (expressive != null) {
             expressive.applyColors();
         }
+        if (headerPlate != null) {
+            headerPlate.updateColors();
+        }
 
         listView.invalidate();
     }
@@ -800,9 +818,11 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     }
 
     private void setActionBarVisibilityFactor(float factor) {
-        simpleActionBar.setTitlesAlpha(factor);
+        // в Expressive-режиме надпись «Настройки» всегда в панели, а вместо затухания рисуется подложка
+        final boolean plate = expressive != null;
+        simpleActionBar.setTitlesAlpha(plate ? 1f : factor);
         if (actionBarFadeView != null) {
-            actionBarFadeView.setAlpha(factor);
+            actionBarFadeView.setAlpha(plate ? 0f : factor);
         }
     }
 
@@ -888,7 +908,22 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         return top;
     }
 
+    /** Низ подложки: панель плюс небольшой запас под кнопками. */
+    private int plateBottomPx() {
+        return plateInsetTop + ActionBar.getCurrentActionBarHeight() + dp(10);
+    }
+
     private void updateActionBarFadeHeight(int insetTop) {
+        plateInsetTop = insetTop;
+        if (headerPlate != null) {
+            final int plateHeight = plateBottomPx();
+            final ViewGroup.LayoutParams plateParams = headerPlate.getLayoutParams();
+            if (plateParams != null && plateParams.height != plateHeight) {
+                plateParams.height = plateHeight;
+                headerPlate.setLayoutParams(plateParams);
+            }
+            headerPlate.setPlateBottom(plateHeight);
+        }
         if (actionBarFadeView == null) return;
         int height = insetTop + ActionBar.getCurrentActionBarHeight();
         ViewGroup.LayoutParams params = actionBarFadeView.getLayoutParams();
@@ -906,6 +941,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
 
         if (expressive != null) {
+            // карточка профиля начинается сразу под подложкой: отступ считаем от реального отступа списка
+            expressive.setTopSpacePx(plateBottomPx() + dp(10) - dp(4) - listView.getPaddingTop());
             expressive.addTo(items);
         } else {
             items.add(UItem.asCustomShadow(topView, 200 - 12));
@@ -1387,8 +1424,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
         final Insets systemInsets = AndroidUtilities.getDefaultWindowInsets(insets, false);
         navigationBarHeight = systemInsets.bottom;
+        final boolean insetChanged = plateInsetTop != systemInsets.top;
         updateActionBarFadeHeight(systemInsets.top);
         BaseFragmentSimpleGlass.setListViewParams(listView, systemInsets.top, systemInsets.bottom, dp(12), additionNavigationBarHeight + miniPlayerPadding);
+        if (insetChanged && expressive != null) {
+            scheduleItemsUpdate(false);
+        }
         return WindowInsetsCompat.CONSUMED;
     }
 
