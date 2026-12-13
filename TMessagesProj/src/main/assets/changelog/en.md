@@ -1,9 +1,11 @@
 ## 1.7.0
 **Added**
-- Settings: the “Updates” row is now always shown (Expressive style). When a new release is out it is highlighted and shows the version.
-- New “Update” screen: status, client version, API version, build number, a “Check” button (checks right away) and “Download and install” with progress.
+- Settings: the “Settings” label now always sits in the top bar between the buttons, the big heading is gone and the whole interface moved up. A blurred plate like the chat header’s now sits under the bar.
+- The “Updates” row is now always shown (Expressive style). When a new release is out it is highlighted and shows the version.
+- New “Update” screen with the same bar and plate: a compact status card, client version, API version, build number, a “Check” button (checks right away) and “Download and install” with progress.
 - Auto-check frequency: off, 1, 6, 12 hours or once a day.
 - Settings tiles are now square (1:1): materialless, exteraless, ayugram and “Plugins”. Tiles of disabled clients are hidden.
+
 
 ## 1.6.9
 **Changed**
