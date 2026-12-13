@@ -123,6 +123,7 @@ import org.telegram.ui.recyclerview.ChatListItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import app.exteraless.chats.LinkedCustomEmoji;
+import app.exteraless.textanimation.TextAnimationCore;
 import app.exteraless.components.ChatActivityEnterViewStaticIconView;
 
 import org.jetbrains.annotations.NotNull;
@@ -8449,6 +8450,11 @@ public class ChatActivityEnterView extends FrameLayout implements
             super(context, resourcesProvider);
         }
 
+        @Override
+        protected boolean wantsTextAnimation() {
+            return true;
+        }
+
         CanvasButton canvasButton;
 
         @Override
@@ -12513,6 +12519,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     protected boolean sendMessageInternal(boolean notify, int scheduleDate, int scheduleRepeatPeriod, long payStars, boolean allowConfirm, SendMessageInternalParams internalParams) {
         if (app.exteraless.privacy.BotAccountRouter.guardComposer(parentFragment, currentAccount, dialog_id)) return true;
+        TextAnimationCore.onSendMessage(messageEditText, sendButtonContainer);
         final boolean allowConfirmFinal = allowConfirm && !animatorEphemeralMessageVisibility.getValue();
 
         final Runnable send = () -> {
