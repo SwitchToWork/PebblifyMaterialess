@@ -125,6 +125,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         contentView = new SizeNotifierFrameLayout(context) {
             @Override
             protected void dispatchDraw(Canvas canvas) {
+                watchListPadding();
                 super.dispatchDraw(canvas);
                 glassEngine.invalidate();
             }
@@ -189,23 +190,23 @@ public class MateriallessUpdateActivity extends BaseFragment {
         final LinearLayout statusColumn = new LinearLayout(context);
         statusColumn.setOrientation(LinearLayout.HORIZONTAL);
         statusColumn.setGravity(Gravity.CENTER_VERTICAL);
-        statusColumn.setPadding(dp(18), dp(14), dp(18), dp(14));
+        statusColumn.setPadding(dp(22), dp(22), dp(22), dp(22));
         statusCard.addView(statusColumn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         statusBadge = new Badge(context, 8, 0.06f);
-        statusColumn.addView(statusBadge.view, ll(dp(60), dp(60), 0, 0, 0, dp(16), 0));
+        statusColumn.addView(statusBadge.view, ll(dp(72), dp(72), 0, 0, 0, dp(18), 0));
         final LinearLayout statusText = new LinearLayout(context);
         statusText.setOrientation(LinearLayout.VERTICAL);
         statusColumn.addView(statusText, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
-        statusTitle = text(context, 20, true, 3);
+        statusTitle = text(context, 24, true, 3);
         statusText.addView(statusTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
-        statusSub = text(context, 14, false, 2);
-        statusText.addView(statusSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
-        statusChecked = text(context, 13, false, 1);
-        statusText.addView(statusChecked, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
+        statusSub = text(context, 15, false, 3);
+        statusText.addView(statusSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(4), 0, 0));
+        statusChecked = text(context, 13, false, 2);
+        statusText.addView(statusChecked, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(4), 0, 0));
 
         // ------------------------------------------------------------ что нового (только при новом релизе)
         notesHeader = header(context, tr("Что нового", "What’s new"));
-        content.addView(notesHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(16), 0, dp(6)));
+        content.addView(notesHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(22), 0, dp(8)));
         notesCard = new LinearLayout(context);
         notesCard.setOrientation(LinearLayout.VERTICAL);
         notesCard.setPadding(dp(20), dp(16), dp(20), dp(16));
@@ -215,12 +216,12 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
         // ------------------------------------------------------------ о клиенте
         infoHeader = header(context, tr("О клиенте", "About the client"));
-        content.addView(infoHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(16), 0, dp(6)));
+        content.addView(infoHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(22), 0, dp(8)));
         infoRows[0] = new Row(context, 8, 0.06f, tr("Версия клиента", "Client version"), null);
         infoRows[1] = new Row(context, 4, 0.12f, tr("Версия API", "API version"), tr("Слой Telegram API", "Telegram API layer"));
         infoRows[2] = new Row(context, 6, 0.10f, tr("Номер сборки", "Build number"), null);
         for (int i = 0; i < infoRows.length; i++) {
-            content.addView(infoRows[i].view, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, i == 0 ? 0 : dp(4), 0, 0));
+            content.addView(infoRows[i].view, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, i == 0 ? 0 : dp(6), 0, 0));
         }
         infoRows[0].value.setText(BuildVars.BUILD_VERSION_STRING);
         infoRows[1].value.setText(String.valueOf(TLRPC.LAYER));
@@ -228,10 +229,10 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
         // ------------------------------------------------------------ автопроверка
         autoHeader = header(context, tr("Автопроверка", "Auto-check"));
-        content.addView(autoHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(16), 0, dp(6)));
+        content.addView(autoHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(22), 0, dp(8)));
         autoCard = new LinearLayout(context);
         autoCard.setOrientation(LinearLayout.VERTICAL);
-        autoCard.setPadding(dp(18), dp(12), dp(18), dp(14));
+        autoCard.setPadding(dp(20), dp(16), dp(20), dp(18));
         autoTitle = text(context, 17, true, 1);
         autoTitle.setText(tr("Как часто проверять", "How often to check"));
         autoCard.addView(autoTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
@@ -239,7 +240,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         autoCard.addView(autoSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
         final LinearLayout chipRow = new LinearLayout(context);
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
-        autoCard.addView(chipRow, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(42), 0, 0, dp(10), 0, 0));
+        autoCard.addView(chipRow, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(44), 0, 0, dp(14), 0, 0));
         for (int i = 0; i < chips.length; i++) {
             final int hours = GitHubUpdater.AUTO_HOURS[i];
             final TextView chip = text(context, 15, true, 1);
@@ -258,7 +259,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         // ------------------------------------------------------------ кнопки внизу
         bottomBar = new LinearLayout(context);
         bottomBar.setOrientation(LinearLayout.VERTICAL);
-        bottomBar.setPadding(dp(16), dp(8), dp(16), dp(12));
+        bottomBar.setPadding(dp(16), dp(8), dp(16), dp(16));
         page.addView(bottomBar, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
         installButton = button(context);
@@ -285,6 +286,33 @@ public class MateriallessUpdateActivity extends BaseFragment {
     }
 
     /** Подложка закрывает статус-бар и панель; список начинается под ней, кнопки не уходят под жесты. */
+    private int lastListPad = -1;
+
+    /** Отступ списка меняется и без нас (стекло панели): пересчитываем место под подложкой и возвращаем начало списка. */
+    private void watchListPadding() {
+        if (listView == null) {
+            return;
+        }
+        final int pad = listView.getPaddingTop();
+        if (pad == lastListPad) {
+            return;
+        }
+        lastListPad = pad;
+        listView.post(() -> {
+            if (listView.adapter != null) {
+                listView.adapter.update(false);
+            }
+            snapListToTop();
+        });
+    }
+
+    private void snapListToTop() {
+        final androidx.recyclerview.widget.RecyclerView.LayoutManager manager = listView.getLayoutManager();
+        if (manager instanceof androidx.recyclerview.widget.LinearLayoutManager) {
+            ((androidx.recyclerview.widget.LinearLayoutManager) manager).scrollToPositionWithOffset(0, 0);
+        }
+    }
+
     private void applyInsets() {
         if (headerPlate == null) {
             return;
@@ -297,17 +325,12 @@ public class MateriallessUpdateActivity extends BaseFragment {
         }
         headerPlate.setPlateBottom(plateBottom);
         BaseFragmentSimpleGlass.setListViewParams(listView, insetTop, 0, dp(12), 0);
-        bottomBar.setPadding(dp(16), dp(8), dp(16), dp(12) + insetBottom);
+        bottomBar.setPadding(dp(16), dp(8), dp(16), dp(16));
         if (listView.adapter != null) {
             listView.adapter.update(false);
         }
         // RecyclerView не сдвигает уже выложенные элементы при смене отступа: ставим начало списка на новое место
-        listView.post(() -> {
-            final androidx.recyclerview.widget.RecyclerView.LayoutManager manager = listView.getLayoutManager();
-            if (manager instanceof androidx.recyclerview.widget.LinearLayoutManager) {
-                ((androidx.recyclerview.widget.LinearLayoutManager) manager).scrollToPositionWithOffset(0, 0);
-            }
-        });
+        listView.post(this::snapListToTop);
     }
 
     @Override
@@ -374,7 +397,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         }
         // верхний отступ: содержимое начинается сразу под подложкой, что бы ни добавил список сверху
         final int plateBottom = insetTop + ActionBar.getCurrentActionBarHeight() + dp(10);
-        final int topPad = Math.max(dp(8), plateBottom + dp(8) - listView.getPaddingTop());
+        final int topPad = Math.max(dp(8), plateBottom + dp(12) - listView.getPaddingTop());
         content.setPadding(dp(12), topPad, dp(12), dp(12));
         final int width = listView.getMeasuredWidth() > 0 ? listView.getMeasuredWidth() : AndroidUtilities.displaySize.x;
         content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
@@ -571,14 +594,14 @@ public class MateriallessUpdateActivity extends BaseFragment {
             view = new LinearLayout(context);
             view.setOrientation(LinearLayout.HORIZONTAL);
             view.setGravity(Gravity.CENTER_VERTICAL);
-            view.setPadding(dp(12), dp(10), dp(16), dp(10));
+            view.setPadding(dp(14), dp(14), dp(18), dp(14));
             badge = new Badge(context, lobes, amp);
             badge.setIcon(R.drawable.msg_info);
-            view.addView(badge.view, ll(dp(42), dp(42), 0, 0, 0, dp(14), 0));
+            view.addView(badge.view, ll(dp(48), dp(48), 0, 0, 0, dp(16), 0));
             final LinearLayout column = new LinearLayout(context);
             column.setOrientation(LinearLayout.VERTICAL);
             view.addView(column, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
-            title = text(context, 16, true, 1);
+            title = text(context, 17, true, 1);
             title.setText(name);
             column.addView(title, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
             sub = text(context, 14, false, 1);
@@ -649,12 +672,12 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
         @Override
         public int getIntrinsicWidth() {
-            return dp(60);
+            return dp(72);
         }
 
         @Override
         public int getIntrinsicHeight() {
-            return dp(60);
+            return dp(72);
         }
 
         @Override
