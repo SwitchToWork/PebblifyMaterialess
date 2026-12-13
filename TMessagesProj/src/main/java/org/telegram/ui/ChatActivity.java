@@ -13127,10 +13127,19 @@ public class ChatActivity extends BaseFragment implements
                 ? app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() + dp(18) - dp(13) : 0;
     }
 
-    /** Сколько места справа от конца подложки до края панели (кнопка закрепа справа остаётся за подложкой). */
+    /** Есть ли справа в панели закрепа круглая кнопка (список закрепов, закрыть, загрузка): тогда текст кончается до неё. */
+    private boolean pinnedHasRightCircle() {
+        return pinnedListButton != null && pinnedListButton.getVisibility() == View.VISIBLE
+                || closePinned != null && closePinned.getVisibility() == View.VISIBLE
+                || pinnedProgress != null && pinnedProgress.getVisibility() == View.VISIBLE;
+    }
+
+    private boolean lastPinnedHasRightCircle;
+
+    /** Сколько места справа от края подложки (она идёт до правого края последней кнопки шапки) до конца текста. */
     private int pinnedPlateRightInsetPx(int panelWidth) {
-        final int w = panelWidth > 0 ? panelWidth : AndroidUtilities.displaySize.x;
-        return Math.max(0, Math.round(w - actionBar.getTitlePlateVisibleRight()));
+        lastPinnedHasRightCircle = pinnedHasRightCircle();
+        return app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() + (lastPinnedHasRightCircle ? dp(46 + 4) : 0);
     }
 
     private int pinnedTextRightMarginPx(int panelWidth) {
@@ -13194,7 +13203,8 @@ public class ChatActivity extends BaseFragment implements
         panel.getLocationInWindow(p);
         final float dx = a[0] - p[0];
         final float left = actionBar.getTitlePlateVisibleLeft() + dx;
-        final float right = actionBar.getTitlePlateVisibleRight() + dx;
+        // подложка идёт по всей длине кнопок шапки: от круга «назад» до правого края последней кнопки
+        final float right = actionBar.getWidth() - app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() + dx;
         if (right - left < dp(60)) {
             return;
         }
@@ -13464,12 +13474,16 @@ public class ChatActivity extends BaseFragment implements
             @Override
             protected void dispatchDraw(Canvas canvas) {
                 drawPinnedTextPlate(canvas, this);
+                if (pinnedPlateStyle() && pinnedHasRightCircle() != lastPinnedHasRightCircle) {
+                    post(this::requestLayout);
+                }
                 super.dispatchDraw(canvas);
             }
 
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-                if (child == pinnedListButton || (child == closePinned && pinnedListButton.getVisibility() != View.VISIBLE)) {
+                // в стиле подложки кнопки закрепа лежат на общей подложке, отдельного круга под ними нет
+                if (!pinnedPlateStyle() && (child == pinnedListButton || (child == closePinned && pinnedListButton.getVisibility() != View.VISIBLE))) {
                     drawPinnedButtonGlass(canvas, child);
                 }
                 // подложка и текст выезжают сверху вниз; кнопки справа едут сами (из-под «⋮»)
@@ -13489,7 +13503,7 @@ public class ChatActivity extends BaseFragment implements
                 boolean result;
                 if (child == pinnedMessageTextView[0] || child == pinnedMessageTextView[1]) {
                     canvas.save();
-                    canvas.clipRect(0,0,getMeasuredWidth() - AndroidUtilities.dp(38),getMeasuredHeight());
+                    canvas.clipRect(0,0,getMeasuredWidth() - (pinnedPlateStyle() ? 0 : AndroidUtilities.dp(38)),getMeasuredHeight());
                     result = super.drawChild(canvas, child, drawingTime);
                     canvas.restore();
                 } else {
