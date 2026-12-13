@@ -13,6 +13,7 @@ import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
+import android.text.method.LinkMovementMethod;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -53,7 +54,9 @@ import java.util.Date;
 import app.exteraless.appearance.FloatingDockConfig;
 import app.exteraless.settingslist.ExpressiveSettings;
 import app.exteraless.appearance.HeaderPlate;
+import app.exteraless.appearance.ChatHeaderUiHelper;
 import app.exteraless.updater.GitHubUpdater;
+import app.exteraless.updater.UpdateSheet;
 
 /**
  * Экран «Обновление» в стиле Material 3 Expressive: карточка статуса, сведения о клиенте,
@@ -65,9 +68,6 @@ public class MateriallessUpdateActivity extends BaseFragment {
     private static String tr(String ru, String en) {
         return FloatingDockConfig.tr(ru, en);
     }
-
-    /** Отступ кнопки от нижнего края экрана, dp. Чем меньше, тем ниже кнопка. */
-    private static final int BUTTON_BOTTOM_GAP_DP = 6;
 
     private LinearLayout content;
     private LinearLayout bottomBar;
@@ -95,6 +95,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
     private TextView checkButton;
     private SizeNotifierFrameLayout contentView;
     private HeaderPlate headerPlate;
+    private HeaderPlate bottomPlate;
     private UniversalRecyclerView listView;
     private FrameLayout contentHost;
     private int insetTop;
@@ -102,6 +103,12 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
     private int downloadPercent;
     private boolean destroyed;
+    private int lastBottomHeight = -1;
+    private final Runnable updaterListener = () -> {
+        if (!destroyed) {
+            refresh();
+        }
+    };
 
     /** Верхняя панель в том же стекле, что у экрана настроек: кнопка-пилюля и надпись по центру. */
     @Override
@@ -124,6 +131,8 @@ public class MateriallessUpdateActivity extends BaseFragment {
     @Override
     public View createView(Context context) {
         setHasOwnBackground(true);
+        lastBottomHeight = -1;
+        lastListPad = Integer.MIN_VALUE;
 
         contentView = new SizeNotifierFrameLayout(context) {
             @Override
@@ -157,6 +166,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         });
         simpleActionBar.setBackground(null);
         simpleActionBar.setTitlesAlpha(1f);
+        simpleActionBar.setSolidButtons(true);
 
         final LinearLayout page = new LinearLayout(context);
         page.setOrientation(LinearLayout.VERTICAL);
@@ -181,9 +191,9 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
         // подложка и панель поверх списка, как на экране настроек
         final org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory plateFactory =
-                new org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory(getBaseSimpleGlass().getGlassSource());
-        plateFactory.setGlassEngine(glassEngine);
+                getBaseSimpleGlass().frostedFactory;
         headerPlate = new HeaderPlate(context, plateFactory);
+        headerPlate.setFillAlpha(0.88f);
         contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         contentView.addView(simpleActionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP));
 
@@ -214,6 +224,9 @@ public class MateriallessUpdateActivity extends BaseFragment {
         notesCard.setOrientation(LinearLayout.VERTICAL);
         notesCard.setPadding(dp(20), dp(16), dp(20), dp(16));
         notesText = text(context, 15, false, 14);
+        notesText.setMaxLines(Integer.MAX_VALUE);
+        notesText.setEllipsize(null);
+        notesText.setMovementMethod(LinkMovementMethod.getInstance());
         notesCard.addView(notesText, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
         content.addView(notesCard, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
@@ -243,36 +256,48 @@ public class MateriallessUpdateActivity extends BaseFragment {
         autoCard.addView(autoSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
         final LinearLayout chipRow = new LinearLayout(context);
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
-        autoCard.addView(chipRow, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(44), 0, 0, dp(14), 0, 0));
+        autoCard.addView(chipRow, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(14), 0, 0));
         for (int i = 0; i < chips.length; i++) {
             final int hours = GitHubUpdater.AUTO_HOURS[i];
             final TextView chip = text(context, 15, true, 1);
             chip.setGravity(Gravity.CENTER);
+            chip.setMinHeight(dp(48));
+            chip.setPadding(dp(2), dp(8), dp(2), dp(8));
             chip.setText(hours == 0 ? tr("Выкл", "Off") : hours == 24 ? tr("Сутки", "Day") : hours + tr(" ч", " h"));
             chip.setOnClickListener(v -> {
                 GitHubUpdater.setAutoHours(hours);
                 refresh();
             });
             ScaleStateListAnimator.apply(chip);
+            chip.setContentDescription(hours == 0 ? tr("Автопроверка выключена", "Automatic checks off")
+                    : hours == 24 ? tr("Раз в сутки", "Every day") : hours + tr(" ч", " h"));
             chips[i] = chip;
             chipRow.addView(chip, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, i == 0 ? 0 : dp(6), 0, 0, 0));
         }
         content.addView(autoCard, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
         // ------------------------------------------------------------ кнопки внизу
+        bottomPlate = new HeaderPlate(context, plateFactory);
+        bottomPlate.setRoundedTop(true);
+        bottomPlate.setFillAlpha(0.88f);
+        contentView.addView(bottomPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM));
         bottomBar = new LinearLayout(context);
         bottomBar.setOrientation(LinearLayout.VERTICAL);
-        bottomBar.setPadding(dp(16), 0, dp(16), dp(BUTTON_BOTTOM_GAP_DP));
-        // без подложки: кнопки просто лежат поверх списка у самого низа, список прокручивается под ними
-        bottomBar.setBackground(null);
         contentView.addView(bottomBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
+        bottomBar.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            final int height = b - t;
+            if (height != lastBottomHeight) {
+                lastBottomHeight = height;
+                updateBottomPanel(height);
+            }
+        });
 
         installButton = button(context);
         installButton.setOnClickListener(v -> onInstallClick());
-        bottomBar.addView(installButton, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(56), 0, 0, 0, 0, 0));
+        bottomBar.addView(installButton, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
         checkButton = button(context);
         checkButton.setOnClickListener(v -> onCheckClick());
-        bottomBar.addView(checkButton, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(56), 0, 0, dp(8), 0, 0));
+        bottomBar.addView(checkButton, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(8), 0, 0));
 
         insetTop = mSystemInsets.top;
         insetBottom = mSystemInsets.bottom;
@@ -280,6 +305,22 @@ public class MateriallessUpdateActivity extends BaseFragment {
         ViewCompat.setOnApplyWindowInsetsListener(contentView, this::onApplyWindowInsets);
         refresh();
         return fragmentView;
+    }
+
+    @Override
+    protected void onViewCreated(View view) {
+        super.onViewCreated(view);
+        // BaseFragment installs glass and resets list padding after createView returns.
+        applyInsets();
+    }
+
+    @Override
+    public void onInsets(int left, int top, int right, int bottom) {
+        insetTop = top;
+        insetBottom = bottom;
+        if (bottomBar != null) {
+            applyInsets();
+        }
     }
 
     private WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
@@ -291,23 +332,25 @@ public class MateriallessUpdateActivity extends BaseFragment {
     }
 
     /** Подложка закрывает статус-бар и панель; список начинается под ней, кнопки не уходят под жесты. */
-    private int lastListPad = -1;
+    private int lastListPad = Integer.MIN_VALUE;
 
     /** Отступ списка меняется и без нас (стекло панели): пересчитываем место под подложкой и возвращаем начало списка. */
     private void watchListPadding() {
-        if (listView == null) {
+        if (listView == null || content == null || destroyed) {
             return;
         }
-        final int pad = listView.getPaddingTop();
+        final int pad = listView.getPaddingTop() + listTopMargin();
         if (pad == lastListPad) {
             return;
         }
         lastListPad = pad;
         listView.post(() -> {
-            if (listView.adapter != null) {
-                listView.adapter.update(false);
+            if (!destroyed && listView.adapter != null) {
+                updateContentPadding();
+                if (!listView.canScrollVertically(-1)) {
+                    snapListToTop();
+                }
             }
-            snapListToTop();
         });
     }
 
@@ -322,20 +365,52 @@ public class MateriallessUpdateActivity extends BaseFragment {
         if (headerPlate == null) {
             return;
         }
-        final int plateBottom = insetTop + ActionBar.getCurrentActionBarHeight() + dp(10);
+        final int plateBottom = plateBottomPx();
         final ViewGroup.LayoutParams params = headerPlate.getLayoutParams();
         if (params != null && params.height != plateBottom) {
             params.height = plateBottom;
             headerPlate.setLayoutParams(params);
         }
         headerPlate.setPlateBottom(plateBottom);
-        BaseFragmentSimpleGlass.setListViewParams(listView, insetTop, 0, dp(12), 0);
-        bottomBar.setPadding(dp(16), 0, dp(16), dp(BUTTON_BOTTOM_GAP_DP));
-        if (listView.adapter != null) {
+        final int edge = ChatHeaderUiHelper.getEdgeMargin();
+        bottomBar.setPadding(edge, edge, edge, insetBottom + edge);
+        updateListInsets();
+        updateContentPadding();
+        if (listView.adapter != null && listView.adapter.getItemCount() == 0) {
             listView.adapter.update(false);
         }
-        // RecyclerView не сдвигает уже выложенные элементы при смене отступа: ставим начало списка на новое место
-        listView.post(this::snapListToTop);
+    }
+
+    private int plateBottomPx() {
+        return insetTop + (ActionBar.getCurrentActionBarHeight() + dp(46)) / 2
+                + ChatHeaderUiHelper.getEdgeMargin();
+    }
+
+    private int listTopMargin() {
+        final ViewGroup.LayoutParams params = listView.getLayoutParams();
+        return params instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) params).topMargin : 0;
+    }
+
+    private void updateListInsets() {
+        final int bottom = Math.max(0, bottomBar.getMeasuredHeight() - insetBottom);
+        BaseFragmentSimpleGlass.setListViewParams(listView, insetTop, insetBottom, 0, bottom + dp(12));
+    }
+
+    private void updateContentPadding() {
+        final int top = Math.max(0, plateBottomPx() + dp(12) - listTopMargin() - listView.getPaddingTop());
+        if (content.getPaddingTop() != top) {
+            content.setPadding(dp(12), top, dp(12), dp(12));
+        }
+    }
+
+    private void updateBottomPanel(int height) {
+        final ViewGroup.LayoutParams params = bottomPlate.getLayoutParams();
+        if (params.height != height) {
+            params.height = height;
+            bottomPlate.setLayoutParams(params);
+        }
+        bottomPlate.setPlateBottom(height);
+        updateListInsets();
     }
 
     @Override
@@ -362,33 +437,22 @@ public class MateriallessUpdateActivity extends BaseFragment {
     }
 
     private void onInstallClick() {
+        if (GitHubUpdater.isDownloading()) {
+            GitHubUpdater.cancelDownload();
+            return;
+        }
         final GitHubUpdater.Release release = GitHubUpdater.available();
         final Activity activity = getParentActivity();
         if (activity == null || release == null) {
             return;
         }
-        if (GitHubUpdater.isDownloading()) {
-            // повторное нажатие во время загрузки отменяет её
-            GitHubUpdater.cancelDownload();
-            return;
-        }
-        downloadPercent = 0;
         GitHubUpdater.download(activity, release, new GitHubUpdater.DownloadListener() {
             @Override
             public void onProgress(long done, long total) {
-                if (total > 0) {
-                    downloadPercent = (int) (done * 100 / total);
-                }
-                if (!destroyed) {
-                    refresh();
-                }
             }
 
             @Override
             public void onFinished(boolean success, boolean canceled) {
-                if (!destroyed) {
-                    refresh();
-                }
             }
         });
         refresh();
@@ -401,16 +465,9 @@ public class MateriallessUpdateActivity extends BaseFragment {
             return;
         }
         // верхний отступ: содержимое начинается сразу под подложкой, что бы ни добавил список сверху
-        final int plateBottom = insetTop + ActionBar.getCurrentActionBarHeight() + dp(10);
-        final int topPad = Math.max(dp(8), plateBottom + dp(12) - listView.getPaddingTop());
-        final boolean installShown = installButton != null && installButton.getVisibility() == View.VISIBLE;
-        final int buttonsHeight = dp(56) + (installShown ? dp(56) + dp(8) : 0) + dp(BUTTON_BOTTOM_GAP_DP) + dp(16);
-        content.setPadding(dp(12), topPad, dp(12), dp(12) + buttonsHeight);
-        final int width = listView.getMeasuredWidth() > 0 ? listView.getMeasuredWidth() : AndroidUtilities.displaySize.x;
-        content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
-                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
-        final int heightDp = Math.round(content.getMeasuredHeight() / AndroidUtilities.density) + 4;
-        items.add(UItem.asCustomShadow(contentHost, heightDp));
+        updateContentPadding();
+        // Let Android remeasure this row when notes or the download state change.
+        items.add(UItem.asCustomShadow(contentHost, LayoutHelper.WRAP_CONTENT));
     }
 
     private void refresh() {
@@ -421,6 +478,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         final boolean downloading = GitHubUpdater.isDownloading();
         final GitHubUpdater.Release release = GitHubUpdater.available();
         final boolean failed = GitHubUpdater.lastCheckFailed();
+        downloadPercent = GitHubUpdater.downloadPercent();
         final String current = "v" + BuildVars.BUILD_VERSION_STRING;
         final boolean dark = Theme.isCurrentThemeDark();
 
@@ -435,6 +493,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
         contentView.setBackgroundColor(bg);
         headerPlate.updateColors();
+        bottomPlate.updateColors();
 
         // карточка статуса
         final int heroBg = blend(bg, accent, dark ? 0.45f : 0.22f);
@@ -465,6 +524,14 @@ public class MateriallessUpdateActivity extends BaseFragment {
             statusTitle.setText(tr("Доступна версия ", "Version ") + release.displayVersion() + tr("", " available"));
             final String size = release.apkSize > 0 ? " · " + AndroidUtilities.formatFileSize(release.apkSize) : "";
             statusSub.setText(tr("Сейчас установлена ", "Currently installed ") + current + size);
+        } else if (!TextUtils.isEmpty(GitHubUpdater.problem())) {
+            statusBadge.setIcon(R.drawable.msg_info);
+            statusTitle.setText(tr("Обновление недоступно", "Update unavailable"));
+            statusSub.setText(GitHubUpdater.problem());
+        } else if (!GitHubUpdater.hasChecked()) {
+            statusBadge.setIcon(R.drawable.msg_info);
+            statusTitle.setText(tr("Проверить обновления", "Check for updates"));
+            statusSub.setText(tr("Сейчас установлена ", "Currently installed ") + current);
         } else {
             statusBadge.setCheck();
             statusTitle.setText(tr("Установлена последняя версия", "You’re on the latest version"));
@@ -480,11 +547,11 @@ public class MateriallessUpdateActivity extends BaseFragment {
         }
 
         // что нового
-        final boolean showNotes = release != null && !TextUtils.isEmpty(release.body) && !downloading;
+        final boolean showNotes = release != null && !TextUtils.isEmpty(release.notes());
         notesHeader.setVisibility(showNotes ? View.VISIBLE : View.GONE);
         notesCard.setVisibility(showNotes ? View.VISIBLE : View.GONE);
         if (showNotes) {
-            notesText.setText(release.body.trim());
+            notesText.setText(UpdateSheet.format(release.notes()));
         }
 
         final int headerColor = blend(textVar, primary, dark ? 0.55f : 0.35f);
@@ -520,6 +587,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
             final boolean selected = GitHubUpdater.AUTO_HOURS[i] == hours;
             chips[i].setBackground(round(selected ? chipOn : chipOff, 22));
             chips[i].setTextColor(selected ? on(chipOn) : text);
+            chips[i].setSelected(selected);
         }
 
         // кнопки
@@ -535,14 +603,21 @@ public class MateriallessUpdateActivity extends BaseFragment {
         styleButton(installButton, buttonMain, on(buttonMain), true);
 
         checkButton.setText(checking ? tr("Проверка…", "Checking…") : tr("Проверить", "Check"));
+        checkButton.setVisibility(downloading ? View.GONE : View.VISIBLE);
         // без новой версии «Проверить» главная кнопка внизу, при новой версии — второстепенная
         final int checkBg = canInstall ? buttonTonal : buttonMain;
         styleButton(checkButton, checkBg, canInstall ? text : on(buttonMain), !(checking || downloading));
         checkButton.setAlpha(1f);
-        ((LinearLayout.LayoutParams) checkButton.getLayoutParams()).topMargin = canInstall ? dp(8) : 0;
+        final LinearLayout.LayoutParams checkParams = (LinearLayout.LayoutParams) checkButton.getLayoutParams();
+        final int checkGap = canInstall ? dp(8) : 0;
+        if (checkParams.topMargin != checkGap) {
+            checkParams.topMargin = checkGap;
+            checkButton.setLayoutParams(checkParams);
+        }
 
-        // тексты поменялись, высота содержимого тоже: пересчитываем элемент списка
-        if (listView != null && listView.adapter != null) {
+        // Natural measurement follows changed text without rebinding or resetting the scroll position.
+        content.requestLayout();
+        if (listView != null && listView.adapter != null && listView.adapter.getItemCount() == 0) {
             listView.adapter.update(false);
         }
     }
@@ -550,12 +625,20 @@ public class MateriallessUpdateActivity extends BaseFragment {
     @Override
     public void onResume() {
         super.onResume();
+        GitHubUpdater.addListener(updaterListener);
         refresh();
+    }
+
+    @Override
+    public void onPause() {
+        GitHubUpdater.removeListener(updaterListener);
+        super.onPause();
     }
 
     @Override
     public void onFragmentDestroy() {
         destroyed = true;
+        GitHubUpdater.removeListener(updaterListener);
         super.onFragmentDestroy();
     }
 
@@ -580,6 +663,16 @@ public class MateriallessUpdateActivity extends BaseFragment {
     private TextView button(Context context) {
         final TextView view = text(context, 18, true, 1);
         view.setGravity(Gravity.CENTER);
+        view.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override
+            public void onInitializeAccessibilityNodeInfo(View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setClassName(android.widget.Button.class.getName());
+            }
+        });
+        view.setMaxLines(2);
+        view.setMinHeight(dp(56));
+        view.setPadding(dp(16), dp(12), dp(16), dp(12));
         ScaleStateListAnimator.apply(view);
         return view;
     }
@@ -588,6 +681,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         view.setBackground(round(bg, 28));
         view.setTextColor(fg);
         view.setEnabled(enabled);
+        view.setFocusable(true);
     }
 
     private final class Row {

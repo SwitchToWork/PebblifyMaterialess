@@ -1,3 +1,14 @@
+## 1.7.4
+**Fixed**
+- Update: cards and check-frequency buttons no longer clip when an update appears or a download starts. Content follows its measured height.
+- Update: the Check button is hidden during downloads. Progress and cancellation keep working after leaving and reopening the screen.
+- Update: bottom actions now have a frosted panel, use the same internal spacing as header buttons and respect the system navigation inset.
+- What's new loads the versioned changelog from the matching GitHub release, including changes since the installed version, headings and full notes instead of commit titles.
+- Settings: the space above the profile card follows list dimensions and system insets, preventing the header from overlapping the profile on opening.
+- Settings: tiles use the actual window width, including split screen.
+- Update: the screen no longer claims the installed version is current before a successful check; release lookup errors appear in the status card.
+- Update: fixed an exception when formatting notes with multiple Markdown links.
+
 ## 1.7.3
 **Changed**
 - Settings: the header buttons are now on separate solid circles like in the chat header, not on transparent glass: “back”/QR, search and “⋮” each have their own circle, and the icons have the same colour as in the chat

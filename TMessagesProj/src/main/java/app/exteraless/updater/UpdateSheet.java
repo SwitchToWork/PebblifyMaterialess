@@ -218,12 +218,12 @@ public class UpdateSheet extends BottomSheet {
         super.dismiss();
     }
 
-    static CharSequence format(String text) {
+    public static CharSequence format(String text) {
         String prepared = (text == null ? "" : text).replace("\r", "").trim()
                 .replaceAll("(?m)^\\s{0,3}#{1,6}\\s*(.+)$", "**$1**")
                 .replaceAll("(?m)^\\s{0,3}[*-]\\s+", "• ");
         SpannableStringBuilder builder = new SpannableStringBuilder(prepared);
-        Matcher link = LINK.matcher(builder);
+        Matcher link = LINK.matcher(prepared);
         int shift = 0;
         while (link.find()) {
             int start = link.start() - shift;
