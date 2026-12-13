@@ -43,6 +43,16 @@ public final class HeaderPlate extends View {
 
     private float plateBottom;
     private boolean blurFailed;
+    private int fillAlpha = FILL_ALPHA;
+
+    /** Прозрачность заливки поверх блюра, 0..1 (по умолчанию как у подложки панели ввода). */
+    public void setFillAlpha(float alpha) {
+        final int value = Math.round(255f * Math.max(0f, Math.min(1f, alpha)));
+        if (fillAlpha != value) {
+            fillAlpha = value;
+            invalidate();
+        }
+    }
 
     public static boolean enabled() {
         return BuiltInFeatures.headerPlate();
@@ -95,7 +105,7 @@ public final class HeaderPlate extends View {
         path.rewind();
         path.addRoundRect(rect, radii, Path.Direction.CW);
 
-        final int color = (FILL_ALPHA << 24) | (InputPlate.surfaceColor() & 0xFFFFFF);
+        final int color = (fillAlpha << 24) | (InputPlate.surfaceColor() & 0xFFFFFF);
         fill.setColor(color);
 
         canvas.save();
