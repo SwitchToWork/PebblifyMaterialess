@@ -1,3 +1,10 @@
+## 1.7.0
+**Added**
+- Settings: the “Updates” row is now always shown (Expressive style). When a new release is out it is highlighted and shows the version.
+- New “Update” screen: status, client version, API version, build number, a “Check” button (checks right away) and “Download and install” with progress.
+- Auto-check frequency: off, 1, 6, 12 hours or once a day.
+- Settings tiles are now square (1:1): materialless, exteraless, ayugram and “Plugins”. Tiles of disabled clients are hidden.
+
 ## 1.6.9
 **Changed**
 - Chat header search: the search field and the back arrow in it are now on solid plates of the same colour as the header buttons, not transparent glass
