@@ -1,4 +1,13 @@
-[en.md](https://github.com/user-attachments/files/36288980/en.md)
+## 1.7.3
+**Changed**
+- Settings: the header buttons are now on separate solid circles like in the chat header, not on transparent glass: “back”/QR, search and “⋮” each have their own circle, and the icons have the same colour as in the chat
+- Settings: the gaps of the buttons on the left, on the right and below (down to the bottom of the plate) are now equal, as in the chat header
+- Settings: the plate under the header is now on frosted glass like in the chat, with a denser fill: the profile card under it is blurred more and shows through less
+- Settings: the search field in the header opens on a solid plate of the same colour as the button circles
+
+**Fixed**
+- Settings: the header plate no longer overlaps the profile card even when the list has not been scrolled: the card starts right below the plate
+
 ## 1.7.2
 **Added**
 - Text animation in the chat input field (a port of the “Text Animation” plugin): letters appear from a blur with a slight slide from above, the cursor moves smoothly, letters scatter when deleted (dust, sparks, snowflakes, sakura petals, the letters themselves or falling letters), and when you send, particles fly to the send button. Enabled by default.
