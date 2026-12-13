@@ -66,6 +66,9 @@ public class MateriallessUpdateActivity extends BaseFragment {
         return FloatingDockConfig.tr(ru, en);
     }
 
+    /** Отступ кнопки от нижнего края экрана, dp. Чем меньше, тем ниже кнопка. */
+    private static final int BUTTON_BOTTOM_GAP_DP = 6;
+
     private LinearLayout content;
     private LinearLayout bottomBar;
 
@@ -259,8 +262,10 @@ public class MateriallessUpdateActivity extends BaseFragment {
         // ------------------------------------------------------------ кнопки внизу
         bottomBar = new LinearLayout(context);
         bottomBar.setOrientation(LinearLayout.VERTICAL);
-        bottomBar.setPadding(dp(16), dp(8), dp(16), dp(16));
-        page.addView(bottomBar, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+        bottomBar.setPadding(dp(16), 0, dp(16), dp(BUTTON_BOTTOM_GAP_DP));
+        // без подложки: кнопки просто лежат поверх списка у самого низа, список прокручивается под ними
+        bottomBar.setBackground(null);
+        contentView.addView(bottomBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
         installButton = button(context);
         installButton.setOnClickListener(v -> onInstallClick());
@@ -325,7 +330,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         }
         headerPlate.setPlateBottom(plateBottom);
         BaseFragmentSimpleGlass.setListViewParams(listView, insetTop, 0, dp(12), 0);
-        bottomBar.setPadding(dp(16), dp(8), dp(16), dp(16));
+        bottomBar.setPadding(dp(16), 0, dp(16), dp(BUTTON_BOTTOM_GAP_DP));
         if (listView.adapter != null) {
             listView.adapter.update(false);
         }
@@ -398,7 +403,9 @@ public class MateriallessUpdateActivity extends BaseFragment {
         // верхний отступ: содержимое начинается сразу под подложкой, что бы ни добавил список сверху
         final int plateBottom = insetTop + ActionBar.getCurrentActionBarHeight() + dp(10);
         final int topPad = Math.max(dp(8), plateBottom + dp(12) - listView.getPaddingTop());
-        content.setPadding(dp(12), topPad, dp(12), dp(12));
+        final boolean installShown = installButton != null && installButton.getVisibility() == View.VISIBLE;
+        final int buttonsHeight = dp(56) + (installShown ? dp(56) + dp(8) : 0) + dp(BUTTON_BOTTOM_GAP_DP) + dp(16);
+        content.setPadding(dp(12), topPad, dp(12), dp(12) + buttonsHeight);
         final int width = listView.getMeasuredWidth() > 0 ? listView.getMeasuredWidth() : AndroidUtilities.displaySize.x;
         content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
@@ -531,7 +538,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         // без новой версии «Проверить» главная кнопка внизу, при новой версии — второстепенная
         final int checkBg = canInstall ? buttonTonal : buttonMain;
         styleButton(checkButton, checkBg, canInstall ? text : on(buttonMain), !(checking || downloading));
-        checkButton.setAlpha(checking || downloading ? 0.6f : 1f);
+        checkButton.setAlpha(1f);
         ((LinearLayout.LayoutParams) checkButton.getLayoutParams()).topMargin = canInstall ? dp(8) : 0;
 
         // тексты поменялись, высота содержимого тоже: пересчитываем элемент списка
