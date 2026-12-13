@@ -302,7 +302,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final int gapL = app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap();
             final int gapR = app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
             final boolean hasBack = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
-            int visibleRight = width - edge - s - gapL;
+            int visibleRight = width - edge - (menuHasVisibleItems() ? s + gapL : 0);
             final int menuW = menu.getVisibility() == VISIBLE ? menu.getMeasuredWidth() : 0;
             if (menuW > 0) {
                 // левый край первого круга: край меню + отступ кнопки 2dp + 1dp зазор круга внутри кнопки
@@ -326,7 +326,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final int gapL = app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap();
             final int gapR = app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
             final boolean hasBack = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
-            int visibleRight = width - edge - s - gapL;
+            int visibleRight = width - edge - (menuHasVisibleItems() ? s + gapL : 0);
             final int menuW = menu.getVisibility() == VISIBLE ? menu.getMeasuredWidth() : 0;
             if (menuW > 0) {
                 final int firstCircleLeft = Math.round(width + menu.getTranslationX() - menuW) + dp(3);
@@ -354,13 +354,48 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return hasBack ? edge + s + gapL : edge;
     }
 
+    /**
+     * Есть ли справа хотя бы одна кнопка меню. Если кнопок нет (например, «N закреплённых сообщений»),
+     * под круг справа ничего резервировать не нужно и плашка названия идёт до самого края.
+     */
+    private boolean menuHasVisibleItems() {
+        if (hasForcedMenuWidth || hasForcedMenuMinWidth) {
+            return true;
+        }
+        if (menu == null || menu.getVisibility() != VISIBLE) {
+            return false;
+        }
+        for (int i = 0, n = menu.getChildCount(); i < n; i++) {
+            final View item = menu.getChildAt(i);
+            if (item instanceof ActionBarMenuItem && item.getVisibility() == VISIBLE) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Сдвиг стрелки «назад» по X от позиции по умолчанию: так же стрелку рисует ActionBarLayout при переходе между экранами. */
+    public float getBackButtonShiftX() {
+        return backButtonImageView != null && backButtonImageView.getVisibility() == VISIBLE
+                ? backButtonImageView.getTranslationX() : 0f;
+    }
+
+    /** Сдвиг стрелки «назад» по Y: центр кнопки минус центр стрелки, которую ActionBarLayout рисует при переходе (28dp от верха). */
+    public float getBackButtonShiftY() {
+        if (!glassMode || backButtonImageView == null || backButtonImageView.getVisibility() != VISIBLE
+                || backButtonImageView.getMeasuredHeight() <= 0) {
+            return 0f;
+        }
+        return backButtonImageView.getMeasuredHeight() / 2f - dp(28);
+    }
+
     /** Видимый правый край плашки названия: до первого круга кнопок меню с зазором, либо до границы поля ввода. */
     public float getTitlePlateVisibleRight() {
         final int s = dp(46);
         final int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
         final int gapL = app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap();
         final int gapR = app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
-        float right = getWidth() - edge - s - gapL;
+        float right = getWidth() - edge - (menuHasVisibleItems() ? s + gapL : 0);
         if (menu != null && menu.getVisibility() == VISIBLE) {
             for (int i = 0, n = menu.getChildCount(); i < n; i++) {
                 final View item = menu.getChildAt(i);
@@ -2442,6 +2477,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     contains |= glassDrawableBack != null && glassDrawableBack.getBounds().contains(x, y);
                     contains |= glassDrawableMenu != null && glassDrawableMenu.getBounds().contains(x, y);
                 }
+                // отдельные круглые кнопки: общей подложки меню нет (её границы не заданы), поэтому нажатия
+                // на лупу и соседние кнопки в комментариях/темах раньше отбрасывались — проверяем сами круги
+                if (!contains && separateGlassButtons) {
+                    contains = isOverSeparateMenuCircle(x, y);
+                }
 
                 if (!contains) {
                     return false;
@@ -2450,6 +2490,23 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
 
         return super.dispatchTouchEvent(ev);
+    }
+
+    /** Точка (в координатах ActionBar) попала на круг одной из кнопок меню в стиле отдельных кнопок. */
+    private boolean isOverSeparateMenuCircle(float x, float y) {
+        if (menu == null || menu.getVisibility() != VISIBLE) {
+            return false;
+        }
+        final float half = dp(23) + dp(4);
+        for (int i = 0, n = menu.getChildCount(); i < n; i++) {
+            final View item = menu.getChildAt(i);
+            if (!(item instanceof ActionBarMenuItem) || item.getVisibility() != VISIBLE || item.getWidth() <= 0) continue;
+            final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
+            if (Math.abs(x - cx) <= half && y >= 0 && y <= getHeight()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static View findChildUnder(ViewGroup parent, float x, float y, View exclude) {
@@ -2916,7 +2973,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         // видимый правый край плашки = видимый левый край первого круга - gapRight (+p на тень)
         // плашка ровно по ширине поля ввода: оно зеркально по краям (отступ + круг + зазор);
         // если справа больше кнопок и они заходят на поле, плашка укорачивается до них
-        final int fieldRightVisible = getWidth() - edgeMargin - s - gapLeft;
+        final int fieldRightVisible = getWidth() - edgeMargin - (menuHasVisibleItems() ? s + gapLeft : 0);
         final int stretchedRight = Math.min(fieldRightVisible, separateCount > 0 ? separateMinLeft + p - gapRight : fieldRightVisible) + p;
         // видимый левый край плашки = правый край круга «назад» + gapLeft (-p на тень)
         final int stretchedLeft = hasBackButton ? edgeMargin + s + gapLeft - p : edgeMargin - p;
