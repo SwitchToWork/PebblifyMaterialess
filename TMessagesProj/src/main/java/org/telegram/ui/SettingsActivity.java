@@ -551,6 +551,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         navigationBar = new View(context);
 //        fragmentView.addView(navigationBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL));
 
+        // отступ под подложкой считается при заполнении списка: высоту статус-бара нужно знать уже тогда
+        plateInsetTop = mSystemInsets.top;
         setupExpressive(context);
 
         updateActionBarVisible(true, false);
@@ -1424,10 +1426,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
         final Insets systemInsets = AndroidUtilities.getDefaultWindowInsets(insets, false);
         navigationBarHeight = systemInsets.bottom;
-        final boolean insetChanged = plateInsetTop != systemInsets.top;
         updateActionBarFadeHeight(systemInsets.top);
         BaseFragmentSimpleGlass.setListViewParams(listView, systemInsets.top, systemInsets.bottom, dp(12), additionNavigationBarHeight + miniPlayerPadding);
-        if (insetChanged && expressive != null) {
+        if (expressive != null) {
+            // отступ списка меняется вместе с отступами окна: пересчитываем место под подложкой
             scheduleItemsUpdate(false);
         }
         return WindowInsetsCompat.CONSUMED;
