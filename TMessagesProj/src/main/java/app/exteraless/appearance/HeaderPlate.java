@@ -44,6 +44,15 @@ public final class HeaderPlate extends View {
     private float plateBottom;
     private boolean blurFailed;
     private int fillAlpha = FILL_ALPHA;
+    private boolean roundedTop;
+
+    /** Bottom action panels use the same frosted surface with rounded upper corners. */
+    public void setRoundedTop(boolean value) {
+        if (roundedTop != value) {
+            roundedTop = value;
+            invalidate();
+        }
+    }
 
     /** Прозрачность заливки поверх блюра, 0..1 (по умолчанию как у подложки панели ввода). */
     public void setFillAlpha(float alpha) {
@@ -96,11 +105,12 @@ public final class HeaderPlate extends View {
         if (w <= 0 || plateBottom <= 0) {
             return;
         }
-        final float r = ChatHeaderUiHelper.isSeparateButtonsStyle()
-                ? ChatHeaderUiHelper.getPlateBottomRadius()
+        final float r = roundedTop ? org.telegram.messenger.AndroidUtilities.dp(28) + ChatHeaderUiHelper.getEdgeMargin()
+                : ChatHeaderUiHelper.isSeparateButtonsStyle() ? ChatHeaderUiHelper.getPlateBottomRadius()
                 : BOTTOM_RADIUS_PX_1080 * w / 1080f;
-        radii[0] = radii[1] = radii[2] = radii[3] = 0f;
-        radii[4] = radii[5] = radii[6] = radii[7] = Math.min(r, plateBottom / 2f);
+        final float radius = Math.min(r, plateBottom / 2f);
+        radii[0] = radii[1] = radii[2] = radii[3] = roundedTop ? radius : 0f;
+        radii[4] = radii[5] = radii[6] = radii[7] = roundedTop ? 0f : radius;
         rect.set(0, 0, w, plateBottom);
         path.rewind();
         path.addRoundRect(rect, radii, Path.Direction.CW);

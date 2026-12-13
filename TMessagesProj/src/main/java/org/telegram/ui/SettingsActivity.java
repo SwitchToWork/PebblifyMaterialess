@@ -571,6 +571,20 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         return fragmentView = contentView;
     }
 
+    @Override
+    protected void onViewCreated(View view) {
+        super.onViewCreated(view);
+        // The base class reapplies its default padding after createView; reserve our header after it.
+        updateSettingsInsets(mSystemInsets.top, mSystemInsets.bottom);
+    }
+
+    @Override
+    public void onInsets(int left, int top, int right, int bottom) {
+        if (listView != null) {
+            updateSettingsInsets(top, bottom);
+        }
+    }
+
     /** Приводит экран в соответствие с переключателем Expressive; true, если пришлось пересобрать. */
     private boolean syncExpressive() {
         if (listView == null || listView.adapter == null
@@ -915,7 +929,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     }
 
 
-    private int lastListPad = -1;
+    private int lastListPad = Integer.MIN_VALUE;
+    private int lastListWidth = -1;
 
     /**
      * Верхний отступ списка меняет не только наш код (его ставит и само стекло панели), а RecyclerView
@@ -926,14 +941,21 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (expressive == null || listView == null) {
             return;
         }
-        final int pad = listView.getPaddingTop();
-        if (pad == lastListPad) {
+        final ViewGroup.LayoutParams params = listView.getLayoutParams();
+        final int margin = params instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) params).topMargin : 0;
+        final int pad = listView.getPaddingTop() + margin;
+        final int width = listView.getWidth();
+        if (pad == lastListPad && width == lastListWidth) {
             return;
         }
         lastListPad = pad;
+        lastListWidth = width;
+        final boolean atTop = !listView.canScrollVertically(-1);
         listView.post(() -> {
             scheduleItemsUpdate(false);
-            snapListToTop();
+            if (atTop) {
+                snapListToTop();
+            }
         });
     }
 
@@ -998,6 +1020,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             final ViewGroup.LayoutParams listParams = listView.getLayoutParams();
             final int listTopMargin = listParams instanceof ViewGroup.MarginLayoutParams ? ((ViewGroup.MarginLayoutParams) listParams).topMargin : 0;
             expressive.setTopSpacePx(plateBottomPx() + dp(6) - listTopMargin - listView.getPaddingTop());
+            expressive.setContentWidthPx(listView.getMeasuredWidth());
             expressive.addTo(items);
         } else {
             items.add(UItem.asCustomShadow(topView, 200 - 12));
@@ -1478,15 +1501,21 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     @NonNull
     private WindowInsetsCompat onApplyWindowInsets(@NonNull View v, @NonNull WindowInsetsCompat insets) {
         final Insets systemInsets = AndroidUtilities.getDefaultWindowInsets(insets, false);
-        navigationBarHeight = systemInsets.bottom;
-        updateActionBarFadeHeight(systemInsets.top);
-        BaseFragmentSimpleGlass.setListViewParams(listView, systemInsets.top, systemInsets.bottom, dp(12), additionNavigationBarHeight + miniPlayerPadding);
-        if (expressive != null) {
-            // отступ списка меняется вместе с отступами окна: пересчитываем место под подложкой
-            scheduleItemsUpdate(false);
-            listView.post(this::snapListToTop);
-        }
+        updateSettingsInsets(systemInsets.top, systemInsets.bottom);
         return WindowInsetsCompat.CONSUMED;
+    }
+
+    private void updateSettingsInsets(int top, int bottom) {
+        final boolean atTop = !listView.canScrollVertically(-1);
+        navigationBarHeight = bottom;
+        updateActionBarFadeHeight(top);
+        BaseFragmentSimpleGlass.setListViewParams(listView, top, bottom, dp(12), additionNavigationBarHeight + miniPlayerPadding);
+        if (expressive != null) {
+            scheduleItemsUpdate(false);
+            if (atTop) {
+                listView.post(this::snapListToTop);
+            }
+        }
     }
 
     private int miniPlayerPadding;

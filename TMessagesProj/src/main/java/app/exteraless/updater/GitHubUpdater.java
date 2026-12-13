@@ -31,6 +31,7 @@ import java.text.SimpleDateFormat;
 import java.util.Locale;
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.regex.Matcher;
@@ -70,6 +71,36 @@ public final class GitHubUpdater {
     private static volatile long availableAt;
     /** Последняя проверка закончилась ошибкой сети/GitHub (для экрана обновления). */
     private static volatile boolean lastFailed;
+    private static volatile long downloadDone;
+    private static volatile long downloadTotal;
+    private static final CopyOnWriteArrayList<Runnable> listeners = new CopyOnWriteArrayList<>();
+
+    /** Screens subscribe only while visible, so returning during a download keeps the real progress. */
+    public static void addListener(Runnable listener) {
+        listeners.addIfAbsent(listener);
+    }
+
+    public static void removeListener(Runnable listener) {
+        listeners.remove(listener);
+    }
+
+    private static void notifyChanged() {
+        for (Runnable listener : listeners) {
+            try {
+                listener.run();
+            } catch (Exception e) {
+                FileLog.e("GitHubUpdater: state listener failed", e);
+            }
+        }
+    }
+
+    public static int downloadPercent() {
+        return downloadTotal > 0 ? (int) Math.min(100, downloadDone * 100 / downloadTotal) : 0;
+    }
+
+    public static boolean hasChecked() {
+        return availableChecked;
+    }
 
     private GitHubUpdater() {
     }
@@ -105,14 +136,16 @@ public final class GitHubUpdater {
      * После ответа вызывает done на UI-потоке; состояние читается через available(), lastCheckFailed(), problem().
      */
     public static void checkNow(Runnable done) {
-        if (checking) {
+        if (checking || isDownloading()) {
             return;
         }
         checking = true;
+        notifyChanged();
         fetch((found, isNewer, failed) -> {
             checking = false;
             lastFailed = failed;
             rememberAvailable(found, isNewer, failed);
+            notifyChanged();
             if (done != null) {
                 done.run();
             }
@@ -146,16 +179,19 @@ public final class GitHubUpdater {
      * Раз в выбранный интервал, при выключенных обновлениях или режиме «вручную» не делает ничего.
      */
     public static void refreshAvailable(Runnable changed) {
-        if (NaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_OFF || checking || autoHours() == 0) {
+        if (NaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_OFF || checking || isDownloading() || autoHours() == 0) {
             return;
         }
         if (availableChecked && Math.abs(System.currentTimeMillis() - availableAt) < autoInterval()) {
             return;
         }
         checking = true;
+        notifyChanged();
         fetch((found, isNewer, failed) -> {
             checking = false;
+            lastFailed = failed;
             rememberAvailable(found, isNewer, failed);
+            notifyChanged();
             if (changed != null) {
                 changed.run();
             }
@@ -170,6 +206,11 @@ public final class GitHubUpdater {
         public String apkName;
         public long apkSize;
         public long published;
+        public String changelog;
+
+        public String notes() {
+            return TextUtils.isEmpty(changelog) ? body : changelog;
+        }
 
         public String displayVersion() {
             if (tag != null && tag.startsWith("ci-")) {
@@ -223,14 +264,16 @@ public final class GitHubUpdater {
                 return;
             }
         }
-        if (checking) {
+        if (checking || isDownloading()) {
             return;
         }
         checking = true;
+        notifyChanged();
         fetch((found, isNewer, failed) -> {
             checking = false;
             lastFailed = failed;
             rememberAvailable(found, isNewer, failed);
+            notifyChanged();
             boolean offer = found != null && (Boolean.TRUE.equals(isNewer) || force && isNewer == null);
             if (offer && (force || !TextUtils.equals(found.tag, prefs().getString(KEY_SKIPPED, null)))) {
                 show(found);
@@ -257,6 +300,9 @@ public final class GitHubUpdater {
                 release = latest(prerelease);
                 if (release != null) {
                     newer = isNewer(release);
+                    if (Boolean.TRUE.equals(newer)) {
+                        loadChangelog(release);
+                    }
                 }
                 prefs().edit().putLong(KEY_LAST_CHECK, System.currentTimeMillis()).apply();
             } catch (Exception e) {
@@ -276,6 +322,33 @@ public final class GitHubUpdater {
 
     public static boolean isDownloading() {
         return download != null;
+    }
+
+    /** Read the notes at the release tag, so a newer main branch cannot describe the wrong APK. */
+    private static void loadChangelog(Release release) {
+        final String lang = "ru".equals(LocaleController.getInstance().getCurrentLocale().getLanguage()) ? "ru" : "en";
+        final String[] languages = "ru".equals(lang) ? new String[]{"ru", "en"} : new String[]{"en"};
+        for (String language : languages) {
+            final String url = "https://raw.githubusercontent.com/" + REPO + "/" + Uri.encode(release.tag)
+                    + "/TMessagesProj/src/main/assets/changelog/" + language + ".md";
+            final Request request = new Request.Builder().url(url).header("User-Agent", "materialless").build();
+            try (Response response = client().newBuilder().callTimeout(15, TimeUnit.SECONDS).build().newCall(request).execute()) {
+                final ResponseBody body = response.body();
+                if (!response.isSuccessful() || body == null) {
+                    continue;
+                }
+                final int[] target = version(release.apkName, release.tag, release.name);
+                final String targetVersion = target == null ? null : target[0] + "." + target[1] + "." + target[2];
+                final String notes = ReleaseChangelog.collect(body.string(), BuildVars.BUILD_VERSION_STRING, targetVersion);
+                if (!TextUtils.isEmpty(notes)) {
+                    release.changelog = notes;
+                    return;
+                }
+            } catch (Exception e) {
+                // Notes are optional; their failure must not hide an otherwise valid update.
+                FileLog.e("GitHubUpdater: changelog unavailable", e);
+            }
+        }
     }
 
     public static void cancelDownload() {
@@ -553,7 +626,7 @@ public final class GitHubUpdater {
         if (!size.isEmpty()) {
             subtitle.append(" · ").append(size);
         }
-        String notes = TextUtils.isEmpty(release.body) ? release.tag : release.body;
+        String notes = TextUtils.isEmpty(release.notes()) ? release.tag : release.notes();
         String updateText = size.isEmpty() ? LocaleController.getString(R.string.OEUpdateInstall)
                 : LocaleController.formatString(R.string.OEUpdateInstallSize, size);
         new UpdateSheet(activity, fragment.getResourceProvider(), LocaleController.getString(R.string.OEUpdateTitle),
@@ -610,6 +683,9 @@ public final class GitHubUpdater {
         Call call = client().newCall(new Request.Builder().url(release.apkUrl)
                 .header("User-Agent", "materialless").build());
         download = call;
+        downloadDone = 0;
+        downloadTotal = release.apkSize;
+        notifyChanged();
         new Thread(() -> {
             boolean ok = false;
             File result = target;
@@ -619,6 +695,7 @@ public final class GitHubUpdater {
                     throw new IllegalStateException("HTTP " + response.code());
                 }
                 long total = body.contentLength() > 0 ? body.contentLength() : release.apkSize;
+                downloadTotal = total;
                 try (InputStream input = body.byteStream(); OutputStream output = new FileOutputStream(target)) {
                     byte[] buffer = new byte[64 * 1024];
                     long done = 0;
@@ -627,12 +704,16 @@ public final class GitHubUpdater {
                     while ((read = input.read(buffer)) > 0) {
                         output.write(buffer, 0, read);
                         done += read;
+                        downloadDone = done;
                         if (total > 0) {
                             int percent = (int) (done * 100 / total);
                             if (percent != lastPercent) {
                                 lastPercent = percent;
                                 final long doneBytes = done;
-                                AndroidUtilities.runOnUIThread(() -> listener.onProgress(doneBytes, total));
+                                AndroidUtilities.runOnUIThread(() -> {
+                                    listener.onProgress(doneBytes, total);
+                                    notifyChanged();
+                                });
                             }
                         }
                     }
@@ -652,6 +733,7 @@ public final class GitHubUpdater {
             final File apk = result;
             AndroidUtilities.runOnUIThread(() -> {
                 download = null;
+                notifyChanged();
                 if (success) {
                     listener.onFinished(true, false);
                     install(activity, apk);

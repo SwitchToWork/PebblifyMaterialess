@@ -907,6 +907,17 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
                         frameLayout.addView(item.view, lp);
                     }
                 }
+                if (item.view != null && (viewType == VIEW_TYPE_CUSTOM || viewType == VIEW_TYPE_CUSTOM_SHADOW)) {
+                    // The same custom view can be rebound with a new height (insets, expanded content).
+                    // Keep it attached, but do not retain the LayoutParams from its first binding.
+                    final int height = item.intValue < 0 ? item.intValue : dp(item.intValue);
+                    final ViewGroup.LayoutParams lp = item.view.getLayoutParams();
+                    if (lp.width != ViewGroup.LayoutParams.MATCH_PARENT || lp.height != height) {
+                        lp.width = ViewGroup.LayoutParams.MATCH_PARENT;
+                        lp.height = height;
+                        item.view.setLayoutParams(lp);
+                    }
+                }
                 break;
             case VIEW_TYPE_FULLSCREEN_CUSTOM:
                 FullscreenCustomFrameLayout frameLayout2 = (FullscreenCustomFrameLayout) holder.itemView;
