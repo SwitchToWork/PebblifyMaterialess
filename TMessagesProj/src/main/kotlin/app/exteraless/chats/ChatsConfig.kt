@@ -306,6 +306,44 @@ object ChatsConfig {
     const val CAMERA_TYPE_CAMERA_X = 2
     const val CAMERA_TYPE_TELEGRAM = 3
 
+    // ---- Анимация текста в поле ввода ----
+
+    /** Анимация набора и удаления текста и плавный курсор в поле ввода чата. */
+    @JvmField
+    val textAnimation = addConfig("OEChatsTextAnimation", ConfigItem.configTypeBool, true)
+
+    /** Длительность появления букв, мс (100..800). */
+    @JvmField
+    val textAnimSpeed = addConfig("OEChatsTextAnimSpeed", ConfigItem.configTypeInt, 300)
+
+    /** Буквы появляются из размытия. */
+    @JvmField
+    val textAnimBlur = addConfig("OEChatsTextAnimBlur", ConfigItem.configTypeBool, true)
+
+    /** Лёгкий въезд букв сверху. */
+    @JvmField
+    val textAnimSlide = addConfig("OEChatsTextAnimSlide", ConfigItem.configTypeBool, true)
+
+    /** Плавный курсор. */
+    @JvmField
+    val textAnimCursor = addConfig("OEChatsTextAnimCursor", ConfigItem.configTypeBool, true)
+
+    /** Буквы рассыпаются при удалении. */
+    @JvmField
+    val textAnimDelete = addConfig("OEChatsTextAnimDelete", ConfigItem.configTypeBool, true)
+
+    /** Во что рассыпаются буквы: 0 пыль, 1 искры, 2 снежинки, 3 лепестки сакуры, 4 сами буквы, 5 падающие буквы. */
+    @JvmField
+    val textAnimParticleStyle = addConfig("OEChatsTextAnimParticleStyle", ConfigItem.configTypeInt, 0)
+
+    /** Взрыв частиц к кнопке отправки. */
+    @JvmField
+    val textAnimSendBurst = addConfig("OEChatsTextAnimSendBurst", ConfigItem.configTypeBool, true)
+
+    /** Вибро-отклик при рассыпании. */
+    @JvmField
+    val textAnimHaptic = addConfig("OEChatsTextAnimHaptic", ConfigItem.configTypeBool, false)
+
     // ---- Статические геттеры для горячих мест в Java ----
 
     /** Кнопки громкости снимают немоту с видео вместо изменения громкости. */
