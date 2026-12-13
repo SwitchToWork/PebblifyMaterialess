@@ -20,10 +20,10 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.graphics.ColorUtils;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -38,10 +38,16 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.Components.UItem;
+import org.telegram.ui.Components.UniversalAdapter;
+import org.telegram.ui.Components.UniversalRecyclerView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
+import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 
 import java.text.DateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 
 import app.exteraless.appearance.FloatingDockConfig;
@@ -86,7 +92,8 @@ public class MateriallessUpdateActivity extends BaseFragment {
     private TextView checkButton;
     private SizeNotifierFrameLayout contentView;
     private HeaderPlate headerPlate;
-    private ScrollView scroll;
+    private UniversalRecyclerView listView;
+    private FrameLayout contentHost;
     private int insetTop;
     private int insetBottom;
 
@@ -97,6 +104,18 @@ public class MateriallessUpdateActivity extends BaseFragment {
     @Override
     protected boolean useSimpleActionBar() {
         return true;
+    }
+
+    @Override
+    protected boolean useFadeDrawableForActionBar() {
+        return false;
+    }
+
+    /** Стекло панели и подложки снимает содержимое именно этого списка (как на экране настроек). */
+    @Nullable
+    @Override
+    protected RecyclerListView getListViewForSimpleGlass() {
+        return listView;
     }
 
     @Override
@@ -139,15 +158,22 @@ public class MateriallessUpdateActivity extends BaseFragment {
         page.setOrientation(LinearLayout.VERTICAL);
         contentView.addView(page, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
-        scroll = new ScrollView(context);
-        scroll.setVerticalScrollBarEnabled(false);
-        scroll.setClipToPadding(false);
-        page.addView(scroll, ll(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f, 0, 0, 0, 0));
+        listView = new UniversalRecyclerView(this, this::fillItems, (item, view, position, x, y) -> {
+        }, (item, view, position, x, y) -> false);
+        listView.setCaptureSectionsDecoratorAllowed(true);
+        listView.adapter.setApplyBackground(false);
+        listView.setSections();
+        listView.setSectionsDrawBackground(true);
+        BaseFragmentSimpleGlass.setListViewParams(listView, 0, 0, dp(12), 0);
+        listView.setClipToPadding(false);
+        page.addView(listView, ll(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f, 0, 0, 0, 0));
 
+        // всё содержимое экрана одним элементом списка: список нужен стеклу панели, чтобы размывать то, что под ней
+        contentHost = new FrameLayout(context);
         content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(12), dp(8), dp(12), dp(12));
-        scroll.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        contentHost.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // подложка и панель поверх списка, как на экране настроек
         final org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory plateFactory =
@@ -270,8 +296,11 @@ public class MateriallessUpdateActivity extends BaseFragment {
             headerPlate.setLayoutParams(params);
         }
         headerPlate.setPlateBottom(plateBottom);
-        scroll.setPadding(0, plateBottom + dp(4), 0, 0);
+        BaseFragmentSimpleGlass.setListViewParams(listView, insetTop, 0, dp(12), 0);
         bottomBar.setPadding(dp(16), dp(8), dp(16), dp(12) + insetBottom);
+        if (listView.adapter != null) {
+            listView.adapter.update(false);
+        }
     }
 
     @Override
@@ -331,6 +360,18 @@ public class MateriallessUpdateActivity extends BaseFragment {
     }
 
     // ---------------------------------------------------------------- состояние
+    private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        // верхний отступ: содержимое начинается сразу под подложкой, что бы ни добавил список сверху
+        final int plateBottom = insetTop + ActionBar.getCurrentActionBarHeight() + dp(10);
+        final int topPad = Math.max(dp(8), plateBottom + dp(8) - listView.getPaddingTop());
+        content.setPadding(dp(12), topPad, dp(12), dp(12));
+        final int width = listView.getMeasuredWidth() > 0 ? listView.getMeasuredWidth() : AndroidUtilities.displaySize.x;
+        content.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        final int heightDp = Math.round(content.getMeasuredHeight() / AndroidUtilities.density) + 4;
+        items.add(UItem.asCustomShadow(contentHost, heightDp));
+    }
+
     private void refresh() {
         if (content == null) {
             return;
@@ -458,6 +499,11 @@ public class MateriallessUpdateActivity extends BaseFragment {
         styleButton(checkButton, checkBg, canInstall ? text : on(buttonMain), !(checking || downloading));
         checkButton.setAlpha(checking || downloading ? 0.6f : 1f);
         ((LinearLayout.LayoutParams) checkButton.getLayoutParams()).topMargin = canInstall ? dp(8) : 0;
+
+        // тексты поменялись, высота содержимого тоже: пересчитываем элемент списка
+        if (listView != null && listView.adapter != null) {
+            listView.adapter.update(false);
+        }
     }
 
     @Override
