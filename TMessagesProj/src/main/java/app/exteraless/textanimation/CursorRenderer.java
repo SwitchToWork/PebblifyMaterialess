@@ -323,17 +323,17 @@ final class CursorRenderer {
 
     void drawCursor(EditText editText, Canvas canvas, AnimationState animationState) {
         float f;
-        float f2;
-        float fSin;
+        float f2 = 0.0f;
+        float fSin = 0.0f;
         float f3;
-        float f4;
-        float fSin2;
+        float f4 = 0.0f;
+        float fSin2 = 0.0f;
         float f5;
-        float f6;
-        float fSin3;
+        float f6 = 0.0f;
+        float fSin3 = 0.0f;
         float f7;
-        long j;
-        float fSin4;
+        long j = 0L;
+        float fSin4 = 0.0f;
         float fMax;
         float fMin;
         float fDp;
