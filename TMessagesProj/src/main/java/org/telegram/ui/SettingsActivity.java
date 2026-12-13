@@ -318,6 +318,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             protected void dispatchDraw(Canvas canvas) {
                 // the place of the avatar in the list also changes without scroll: item animations, adapter updates
                 updateAvatarHide();
+                watchListPadding();
                 super.dispatchDraw(canvas);
                 glassEngine.invalidate();
                 if (!hasMainTabs) {
@@ -910,6 +911,28 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         return top;
     }
 
+
+    private int lastListPad = -1;
+
+    /**
+     * Верхний отступ списка меняет не только наш код (его ставит и само стекло панели), а RecyclerView
+     * после этого оставляет первый элемент на старом месте. Следим за отступом на каждом кадре:
+     * как только он изменился, пересчитываем место под подложкой и возвращаем начало списка на место.
+     */
+    private void watchListPadding() {
+        if (expressive == null || listView == null) {
+            return;
+        }
+        final int pad = listView.getPaddingTop();
+        if (pad == lastListPad) {
+            return;
+        }
+        lastListPad = pad;
+        listView.post(() -> {
+            scheduleItemsUpdate(false);
+            snapListToTop();
+        });
+    }
 
     /**
      * После смены отступов списка (статус-бар, подложка) первый элемент остаётся там, где стоял до этого:
