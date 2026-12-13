@@ -137,6 +137,82 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         addView(backButton, LayoutHelper.createFrame(46, 46, Gravity.TOP | Gravity.LEFT));
     }
 
+    /* Solid buttons: every button on its own opaque circle (as in the chat header with the plate) */
+
+    private boolean solidButtons;
+    private final android.graphics.Paint solidPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    private final RectF solidRect = new RectF();
+
+    /**
+     * Кнопки шапки на отдельных сплошных кругах цвета темы, как в шапке чата: назад, каждая кнопка меню
+     * и поле поиска. Отступы кнопок от краёв экрана равны {@link app.exteraless.appearance.ChatHeaderUiHelper#getEdgeMargin()}.
+     */
+    public void setSolidButtons(boolean value) {
+        if (solidButtons == value) {
+            return;
+        }
+        solidButtons = value;
+        if (menu != null) {
+            menu.setSeparateButtons(value);
+        }
+        updateColors();
+        requestLayout();
+        invalidate();
+    }
+
+    public boolean isSolidButtons() {
+        return solidButtons;
+    }
+
+    private int solidEdge() {
+        return app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+    }
+
+    private void drawSolidCircle(Canvas canvas, float cx, float cy, float halfW, float halfH, float alpha) {
+        if (alpha <= 0f || halfW <= 0f || halfH <= 0f) {
+            return;
+        }
+        final int color = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
+        solidPaint.setColor(color);
+        solidPaint.setAlpha(Math.round(android.graphics.Color.alpha(color) * Math.min(1f, alpha)));
+        solidRect.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH);
+        canvas.drawRoundRect(solidRect, halfH, halfH, solidPaint);
+    }
+
+    private void drawSolidButtons(Canvas canvas) {
+        final float rowCy = getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f;
+        final float half = dp(23);
+        if (backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {
+            final float cx = backButton.getX() + backButton.getWidth() / 2f, cy = backButton.getY() + backButton.getHeight() / 2f;
+            drawSolidCircle(canvas, cx, cy, backButton.getWidth() / 2f * backButton.getScaleX(),
+                    backButton.getHeight() / 2f * backButton.getScaleY(), backButton.getAlpha());
+        }
+        if (doneButton != null && doneButton.drawsGlass() && doneButton.getVisibility() == VISIBLE && doneButton.getAlpha() > 0) {
+            final float cx = doneButton.getX() + doneButton.getWidth() / 2f, cy = doneButton.getY() + doneButton.getHeight() / 2f;
+            drawSolidCircle(canvas, cx, cy, doneButton.getWidth() / 2f * doneButton.getScaleX(),
+                    doneButton.getHeight() / 2f * doneButton.getScaleY(), doneButton.getAlpha());
+        }
+        final float s = getSearchFactor();
+        final float a = getActionModeFactor();
+        if (menu != null && menu.getVisibility() != GONE && s < 1f) {
+            for (int i = 0, n = menu.getChildCount(); i < n; i++) {
+                final View item = menu.getChildAt(i);
+                if (!(item instanceof SimpleActionBarMenuItem) || item.getVisibility() != VISIBLE || item.getWidth() <= 0 || item.getAlpha() <= 0f) {
+                    continue;
+                }
+                final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
+                final float sc = Math.min(1f, item.getScaleX());
+                drawSolidCircle(canvas, cx, rowCy, half * sc, half * sc, item.getAlpha() * (1f - s) * (1f - a));
+            }
+        }
+        if (s > 0f && a == 0f) {
+            // поиск: сплошная плашка от круга «назад» до правого отступа
+            final float left = getSearchPillLeft();
+            final float right = getWidth() - solidEdge() - getDoneButtonSpace(false);
+            drawSolidCircle(canvas, (left + right) / 2f, rowCy, Math.max(half, (right - left) / 2f), half, s);
+        }
+    }
+
     /* Glass */
 
     public void setupGlass(BlurredBackgroundDrawableViewFactory factory, BlurredBackgroundColorProvider colorProvider) {
@@ -199,6 +275,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     /** The glass color of the buttons, a menu growing out of the pill starts with it. */
     @Override
     public int getButtonsGlassBackgroundColor() {
+        if (solidButtons) {
+            return app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
+        }
         final BlurredBackgroundColorProvider colors = buttonsGlassColorProvider != null ? buttonsGlassColorProvider : glassColorProvider;
         return colors != null ? colors.getBackgroundColor() : 0;
     }
@@ -334,6 +413,12 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
      */
     @Override
     public boolean getMenuItemGlassRect(ActionBarMenuItem item, RectF out) {
+        if (solidButtons && item.getParent() == menu) {
+            final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
+            final float cy = getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f;
+            out.set(cx - dp(23), cy - dp(23), cx + dp(23), cy + dp(23));
+            return false;
+        }
         if (item.getParent() == menu && getSearchFactor() == 0 && getActionModeFactor() == 0) {
             computeMenuPill(out);
             return true;
@@ -352,7 +437,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
         final int p = dp(6);
 
-        if (glassBack != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {
+        if (solidButtons) {
+            drawSolidButtons(canvas);
+        }
+
+        if (!solidButtons && glassBack != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {
             final float cx = backButton.getX() + backButton.getWidth() / 2f, cy = backButton.getY() + backButton.getHeight() / 2f;
             final float hw = backButton.getWidth() / 2f * backButton.getScaleX(), hh = backButton.getHeight() / 2f * backButton.getScaleY();
             glassBack.setBounds((int) (cx - hw) - p, (int) (cy - hh) - p, (int) (cx + hw) + p, (int) (cy + hh) + p);
@@ -360,7 +449,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             glassBack.draw(canvas);
         }
 
-        if (glassDone != null && doneButton != null && doneButton.drawsGlass() && doneButton.getVisibility() == VISIBLE && doneButton.getAlpha() > 0) {
+        if (!solidButtons && glassDone != null && doneButton != null && doneButton.drawsGlass() && doneButton.getVisibility() == VISIBLE && doneButton.getAlpha() > 0) {
             final float cx = doneButton.getX() + doneButton.getWidth() / 2f, cy = doneButton.getY() + doneButton.getHeight() / 2f;
             final float hw = doneButton.getWidth() / 2f * doneButton.getScaleX(), hh = doneButton.getHeight() / 2f * doneButton.getScaleY();
             glassDone.setBounds((int) (cx - hw) - p, (int) (cy - hh) - p, (int) (cx + hw) + p, (int) (cy + hh) + p);
@@ -368,7 +457,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             glassDone.draw(canvas);
         }
 
-        if (glassMenu != null) {
+        // в режиме сплошных кнопок общая таблетка меню остаётся только для режима выбора (action mode)
+        if (glassMenu != null && !(solidButtons && getActionModeFactor() == 0)) {
             final float alpha = computeMenuPill(menuPillRect);
             // a menu growing out of the pill takes over its glass
             final boolean pillInOverlay = isMenuPillInOverlay();
@@ -496,6 +586,9 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     }
 
     private float getSearchPillLeft() {
+        if (solidButtons) {
+            return hasBackButton() ? solidEdge() + dp(46 + 6) : solidEdge();
+        }
         return hasBackButton() ? dp(6 + 46 + 6) : dp(6);
     }
 
@@ -555,7 +648,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         final boolean hasBack = hasBackButton();
 
         final int buttonTop = rowTop + (rowHeight - dp(46)) / 2;
-        setMargins(backButton, dp(6), buttonTop, 0);
+        setMargins(backButton, solidButtons ? solidEdge() : dp(6), buttonTop, 0);
 
         final float menuWidth = menu != null && menu.getVisibility() != GONE ? menu.getTargetPillWidth() : 0;
         final float doneSpace = getDoneButtonSpace(true);
@@ -566,7 +659,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         titleLayout.getLayoutParams().height = rowHeight;
 
         if (menu != null) {
-            setMargins(menu, 0, rowTop, dp(10));
+            // круг крайней кнопки отстоит от края на 3dp больше, чем сама кнопка (круг 46dp, кнопка 48dp, поля по 2dp)
+            setMargins(menu, 0, rowTop, solidButtons ? Math.max(0, solidEdge() - dp(3)) : dp(10));
             menu.getLayoutParams().height = rowHeight;
         }
         if (actionMode != null) {
@@ -587,10 +681,10 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             }
         }
         if (searchLayout != null) {
-            setMargins(searchLayout, (int) getSearchPillLeft(), buttonTop, dp(6));
+            setMargins(searchLayout, (int) getSearchPillLeft(), buttonTop, solidButtons ? solidEdge() : dp(6));
         }
         if (doneButton != null) {
-            setMargins(doneButton, 0, buttonTop, dp(6));
+            setMargins(doneButton, 0, buttonTop, solidButtons ? solidEdge() : dp(6));
         }
 
         super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
@@ -658,7 +752,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     private void resolveColors() {
         if (!hasCustomTitleColor) titleColor = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
         if (!hasCustomSubtitleColor) subtitleColor = getThemedColor(Theme.key_windowBackgroundWhiteGrayText);
-        if (!hasCustomItemsColor) itemsColor = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+        if (!hasCustomItemsColor) {
+            itemsColor = solidButtons
+                    ? app.exteraless.appearance.ChatHeaderUiHelper.getButtonIconColor(resourcesProvider)
+                    : getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
+        }
         if (!hasCustomItemsActionModeColor) itemsActionModeColor = getThemedColor(Theme.key_windowBackgroundWhiteBlackText);
         if (!hasCustomItemsBackgroundColor) itemsBackgroundColor = getThemedColor(Theme.key_listSelector);
         if (!hasCustomItemsActionModeBackgroundColor) itemsActionModeBackgroundColor = getThemedColor(Theme.key_listSelector);
@@ -890,6 +988,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     public SimpleActionBarMenu createMenu() {
         if (menu == null) {
             menu = new SimpleActionBarMenu(getContext(), this, false);
+            menu.setSeparateButtons(solidButtons);
             addView(menu, indexOfChild(backButton), LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.RIGHT));
             applyFactors();
         }
