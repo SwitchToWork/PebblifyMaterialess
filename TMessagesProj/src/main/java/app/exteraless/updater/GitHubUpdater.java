@@ -50,9 +50,12 @@ public final class GitHubUpdater {
     private static final String REPO = "bodyaga1/materialless";
     public static final String RELEASES_URL = "https://github.com/" + REPO + "/releases";
     private static final String API = "https://api.github.com/repos/" + REPO;
-    private static final long AUTO_INTERVAL = TimeUnit.HOURS.toMillis(6);
+    /** Варианты автопроверки, часов: 0 — только вручную. */
+    public static final int[] AUTO_HOURS = {0, 1, 6, 12, 24};
+    private static final int DEFAULT_AUTO_HOURS = 6;
     private static final String PREFS = "exteraless_updater";
     private static final String KEY_LAST_CHECK = "last_check";
+    private static final String KEY_AUTO_HOURS = "auto_hours";
     private static final String KEY_SKIPPED = "skipped_tag";
     private static final Pattern VERSION = Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)");
 
@@ -65,8 +68,55 @@ public final class GitHubUpdater {
     private static volatile Release available;
     private static volatile boolean availableChecked;
     private static volatile long availableAt;
+    /** Последняя проверка закончилась ошибкой сети/GitHub (для экрана обновления). */
+    private static volatile boolean lastFailed;
 
     private GitHubUpdater() {
+    }
+
+    /** Как часто проверять обновления само, в часах; 0 — только вручную. */
+    public static int autoHours() {
+        return prefs().getInt(KEY_AUTO_HOURS, DEFAULT_AUTO_HOURS);
+    }
+
+    public static void setAutoHours(int hours) {
+        prefs().edit().putInt(KEY_AUTO_HOURS, hours).apply();
+    }
+
+    private static long autoInterval() {
+        return TimeUnit.HOURS.toMillis(autoHours());
+    }
+
+    public static boolean isChecking() {
+        return checking;
+    }
+
+    public static boolean lastCheckFailed() {
+        return lastFailed;
+    }
+
+    /** Почему проверка не нашла релиз (или null). */
+    public static String problem() {
+        return problem;
+    }
+
+    /**
+     * Ручная проверка с экрана обновления: сразу, без интервала, без листа обновления.
+     * После ответа вызывает done на UI-потоке; состояние читается через available(), lastCheckFailed(), problem().
+     */
+    public static void checkNow(Runnable done) {
+        if (checking) {
+            return;
+        }
+        checking = true;
+        fetch((found, isNewer, failed) -> {
+            checking = false;
+            lastFailed = failed;
+            rememberAvailable(found, isNewer, failed);
+            if (done != null) {
+                done.run();
+            }
+        });
     }
 
     /** Более новый релиз, найденный последней проверкой (или null). */
@@ -93,13 +143,13 @@ public final class GitHubUpdater {
 
     /**
      * Для баннера в настройках: узнаёт, есть ли более новый релиз, но лист обновления не показывает.
-     * Раз в {@link #AUTO_INTERVAL} за запуск, при выключенных обновлениях не делает ничего.
+     * Раз в выбранный интервал, при выключенных обновлениях или режиме «вручную» не делает ничего.
      */
     public static void refreshAvailable(Runnable changed) {
-        if (NaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_OFF || checking) {
+        if (NaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_OFF || checking || autoHours() == 0) {
             return;
         }
-        if (availableChecked && Math.abs(System.currentTimeMillis() - availableAt) < AUTO_INTERVAL) {
+        if (availableChecked && Math.abs(System.currentTimeMillis() - availableAt) < autoInterval()) {
             return;
         }
         checking = true;
@@ -169,7 +219,7 @@ public final class GitHubUpdater {
             if (channel == UpdateHelper.UPDATE_OFF) {
                 return;
             }
-            if (Math.abs(System.currentTimeMillis() - lastCheck()) < AUTO_INTERVAL) {
+            if (autoHours() == 0 || Math.abs(System.currentTimeMillis() - lastCheck()) < autoInterval()) {
                 return;
             }
         }
@@ -179,6 +229,7 @@ public final class GitHubUpdater {
         checking = true;
         fetch((found, isNewer, failed) -> {
             checking = false;
+            lastFailed = failed;
             rememberAvailable(found, isNewer, failed);
             boolean offer = found != null && (Boolean.TRUE.equals(isNewer) || force && isNewer == null);
             if (offer && (force || !TextUtils.equals(found.tag, prefs().getString(KEY_SKIPPED, null)))) {
