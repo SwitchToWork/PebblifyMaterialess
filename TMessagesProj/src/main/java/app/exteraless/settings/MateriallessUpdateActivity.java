@@ -151,7 +151,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         }
         infoRows[0].value.setText(BuildVars.BUILD_VERSION_STRING);
         infoRows[1].value.setText(tdlibVersion());
-        infoRows[2].value.setText(String.valueOf(BuildVars.BUILD_VERSION));
+        infoRows[2].value.setText(buildNumber(context));
 
         // ------------------------------------------------------------ автопроверка
         autoHeader = header(context, tr("Автопроверка", "Auto-check"));
@@ -385,6 +385,17 @@ public class MateriallessUpdateActivity extends BaseFragment {
     public void onFragmentDestroy() {
         destroyed = true;
         super.onFragmentDestroy();
+    }
+
+    /** Номер сборки: versionCode установленного приложения. */
+    private static String buildNumber(Context context) {
+        try {
+            final android.content.pm.PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
+            final long code = android.os.Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+            return String.valueOf(code);
+        } catch (Throwable e) {
+            return "—";
+        }
     }
 
     /** Версия TDLib: источник в проекте задаётся одним местом, при неудаче показывается прочерк. */
