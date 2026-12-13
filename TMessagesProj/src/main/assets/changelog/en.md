@@ -1,3 +1,10 @@
+## 1.7.1
+**Fixed**
+- Fixed a crash when opening the “Update” screen.
+- The plate in Settings no longer overlaps the profile card: the card starts right below it.
+- Settings: the “Settings” label always sits in the top bar between the buttons, the big heading is gone and the interface moved up. A blurred plate like the chat header’s sits under the bar.
+
+
 ## 1.7.0
 **Added**
 - Settings: the “Settings” label now always sits in the top bar between the buttons, the big heading is gone and the whole interface moved up. A blurred plate like the chat header’s now sits under the bar.
