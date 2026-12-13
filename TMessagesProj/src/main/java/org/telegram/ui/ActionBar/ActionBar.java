@@ -311,6 +311,31 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
             final int shift = (hasBack ? edge + s + gapL - p : edge - p) - (hasBack ? s + p : 0);
             lp.rightMargin = Math.max(0, width - visibleRight + shift);
+        } else if (separateGlassButtons && child instanceof ChatAvatarContainer && chatAvatarContainer == child
+                && child.getLayoutParams() instanceof MarginLayoutParams
+                && menu != null && !isSearchFieldVisible && !menu.searchFieldVisible()) {
+            // комментарии/темы: контейнер названия ужимаем по правому краю плашки, чтобы текст не вылезал на кнопки справа
+            // и контейнер не перехватывал их нажатия
+            final MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
+            if (avatarDefaultRightMargin < 0) {
+                avatarDefaultRightMargin = lp.rightMargin;
+            }
+            final int width = MeasureSpec.getSize(parentWidthMeasureSpec);
+            final int p = dp(6), s = dp(46);
+            final int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+            final int gapL = app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap();
+            final int gapR = app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
+            final boolean hasBack = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
+            int visibleRight = width - edge - s - gapL;
+            final int menuW = menu.getVisibility() == VISIBLE ? menu.getMeasuredWidth() : 0;
+            if (menuW > 0) {
+                final int firstCircleLeft = Math.round(width + menu.getTranslationX() - menuW) + dp(3);
+                visibleRight = Math.min(visibleRight, firstCircleLeft - gapR);
+            }
+            final int stretchedLeft = hasBack ? edge + s + gapL - p : edge - p;
+            final int containerLeft = stretchedLeft - chatAvatarContainer.getLeftPadding() + p + Math.round(glassAvatarGap);
+            final int allowed = Math.max(dp(60), visibleRight - dp(12) - containerLeft);
+            lp.rightMargin = Math.max(0, width - lp.leftMargin - allowed);
         } else if (child instanceof ChatAvatarContainer && avatarDefaultRightMargin >= 0
                 && child.getLayoutParams() instanceof MarginLayoutParams) {
             ((MarginLayoutParams) child.getLayoutParams()).rightMargin = avatarDefaultRightMargin;
@@ -319,6 +344,39 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private int avatarDefaultRightMargin = -1;
+
+    /** Видимый левый край плашки названия (правый край круга «назад» + зазор), в координатах ActionBar. */
+    public float getTitlePlateVisibleLeft() {
+        final int s = dp(46);
+        final int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+        final int gapL = app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap();
+        final boolean hasBack = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
+        return hasBack ? edge + s + gapL : edge;
+    }
+
+    /** Видимый правый край плашки названия: до первого круга кнопок меню с зазором, либо до границы поля ввода. */
+    public float getTitlePlateVisibleRight() {
+        final int s = dp(46);
+        final int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+        final int gapL = app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap();
+        final int gapR = app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
+        float right = getWidth() - edge - s - gapL;
+        if (menu != null && menu.getVisibility() == VISIBLE) {
+            for (int i = 0, n = menu.getChildCount(); i < n; i++) {
+                final View item = menu.getChildAt(i);
+                if (!(item instanceof ActionBarMenuItem) || item.getVisibility() != VISIBLE
+                        || item.getWidth() <= 0 || item.getAlpha() <= 0f) continue;
+                final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
+                right = Math.min(right, cx - s / 2f - gapR);
+            }
+        }
+        return right;
+    }
+
+    /** Y центра круга кнопки меню в координатах ActionBar. */
+    public float getMenuCircleCenterY() {
+        return getHeight() - extraHeight - getCurrentActionBarHeight() / 2f;
+    }
 
     public void setChatAvatarContainer(ChatAvatarContainer chatAvatarContainer) {
         this.chatAvatarContainer = chatAvatarContainer;
