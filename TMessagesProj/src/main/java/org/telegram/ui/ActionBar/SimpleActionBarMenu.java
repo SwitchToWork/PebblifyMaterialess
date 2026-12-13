@@ -82,7 +82,7 @@ public class SimpleActionBarMenu extends LinearLayout {
                 item.iconView.setImageResource(icon);
             }
             lp = new LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT);
-            lp.leftMargin = lp.rightMargin = -dp(5);
+            lp.leftMargin = lp.rightMargin = separateButtons ? dp(2) : -dp(5);
         }
         addView(item, index, lp);
         item.setOnClickListener(v -> {
@@ -160,9 +160,29 @@ public class SimpleActionBarMenu extends LinearLayout {
     private final ListAnimator<Slot> listAnimator = new ListAnimator<>(animator -> onSlotsChanged(), CubicBezierInterpolator.EASE_OUT_QUINT, SimpleActionBar.DURATION);
     private boolean skipNextAnimation = true;
 
+    /** Каждая кнопка на своём круге: между кнопками зазор 6dp, общей таблетки нет. */
+    private boolean separateButtons;
+
+    public void setSeparateButtons(boolean value) {
+        if (separateButtons == value) {
+            return;
+        }
+        separateButtons = value;
+        for (int a = 0, N = getChildCount(); a < N; a++) {
+            final View view = getChildAt(a);
+            if (view instanceof SimpleActionBarMenuItem && ((SimpleActionBarMenuItem) view).textView == null) {
+                final LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) view.getLayoutParams();
+                lp.leftMargin = lp.rightMargin = value ? dp(2) : -dp(5);
+                view.setLayoutParams(lp);
+            }
+        }
+        skipNextAnimation = true;
+        requestLayout();
+    }
+
     public float getPillWidth() {
         final ListAnimator.Metadata metadata = listAnimator.getMetadata();
-        return metadata.getTotalWidth() + dp(8) * metadata.getTotalVisibility();
+        return metadata.getTotalWidth() + (separateButtons ? 0 : dp(8) * metadata.getTotalVisibility());
     }
 
     /** Width of the pill after the running animation, known before the next layout. */
@@ -174,7 +194,7 @@ public class SimpleActionBarMenu extends LinearLayout {
                 width += getSlotWidth(view);
             }
         }
-        return width > 0 ? width + dp(8) : 0;
+        return width > 0 ? width + (separateButtons ? 0 : dp(8)) : 0;
     }
 
     boolean canAnimateItems() {
