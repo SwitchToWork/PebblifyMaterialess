@@ -301,6 +301,13 @@ public class MateriallessUpdateActivity extends BaseFragment {
         if (listView.adapter != null) {
             listView.adapter.update(false);
         }
+        // RecyclerView не сдвигает уже выложенные элементы при смене отступа: ставим начало списка на новое место
+        listView.post(() -> {
+            final androidx.recyclerview.widget.RecyclerView.LayoutManager manager = listView.getLayoutManager();
+            if (manager instanceof androidx.recyclerview.widget.LinearLayoutManager) {
+                ((androidx.recyclerview.widget.LinearLayoutManager) manager).scrollToPositionWithOffset(0, 0);
+            }
+        });
     }
 
     @Override
@@ -361,6 +368,10 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
     // ---------------------------------------------------------------- состояние
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        // адаптер заполняется уже в конструкторе списка, когда поля ещё не созданы: тогда ничего не добавляем
+        if (listView == null || content == null || contentHost == null) {
+            return;
+        }
         // верхний отступ: содержимое начинается сразу под подложкой, что бы ни добавил список сверху
         final int plateBottom = insetTop + ActionBar.getCurrentActionBarHeight() + dp(10);
         final int topPad = Math.max(dp(8), plateBottom + dp(8) - listView.getPaddingTop());
