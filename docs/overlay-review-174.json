@@ -322,34 +322,34 @@
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
     "TMessagesProj/src/main/java/app/exteraless/appicons/AppIcons.java": {
-      "lines": 224,
-      "sha256": "f16b0ed0dec540e87ed912a525d41ee0eda5f83ef9df87451922635a43a6f8d1",
+      "lines": 274,
+      "sha256": "98caa3839f31de6b5a5439339ba20fcbf2ade1904d4c8ea9af25a4064d8f5a64",
       "reviewed_ranges": [
         [
           1,
-          224
+          274
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
     "TMessagesProj/src/main/java/app/exteraless/appicons/AppIconsActivity.java": {
-      "lines": 741,
-      "sha256": "3abc41d941f7c524e5206822d933e9518e49fce65a0cce8bc2966f43c8817da5",
+      "lines": 787,
+      "sha256": "52556494f3c3a1f6c9380a22e8c82944802c09d8f98ee4f8ece90887a49b4487",
       "reviewed_ranges": [
         [
           1,
-          741
+          787
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
     "TMessagesProj/src/main/java/app/exteraless/appicons/CustomAppIcon.java": {
-      "lines": 193,
-      "sha256": "a41f91082cb774ea42d0cb76ec333ed1e1f1b5574f4a8a81248cb4f79940672d",
+      "lines": 259,
+      "sha256": "87bb1e4c28c5c4f25ab7194c676651e9d32619d27b486cc4d803493e0eedb27c",
       "reviewed_ranges": [
         [
           1,
-          193
+          259
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
@@ -592,6 +592,17 @@
         [
           1,
           57
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/config/LegacyDefaults.java": {
+      "lines": 79,
+      "sha256": "115fdc4d1185bdd9d257dde8885816f6f0989c74c3bc365e82702751ce42020a",
+      "reviewed_ranges": [
+        [
+          1,
+          79
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
@@ -1036,6 +1047,39 @@
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
+    "TMessagesProj/src/main/java/app/exteraless/privacy/BotAccountPolicy.java": {
+      "lines": 35,
+      "sha256": "29c30b8c0590341ab59562a0095e5513374cf206ed07c53a2df375e93b6253a6",
+      "reviewed_ranges": [
+        [
+          1,
+          35
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/privacy/BotAccountRouter.java": {
+      "lines": 456,
+      "sha256": "06580d0f85dc15853ae1c35ffa6df67475474fc81d0897aa66ac12896c968243",
+      "reviewed_ranges": [
+        [
+          1,
+          456
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/privacy/BotStartDeduplicator.java": {
+      "lines": 21,
+      "sha256": "5bbb1b84e266bf8049a5fc31cb820aa5a6a1b0aca1116e44e41c40cb919c440f",
+      "reviewed_ranges": [
+        [
+          1,
+          21
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
     "TMessagesProj/src/main/java/app/exteraless/settings/BadgesAdminActivity.java": {
       "lines": 487,
       "sha256": "5c9b193e6821354bdda6b8b70bd0c1eebd549d9d81817b30f6844525cbb5d109",
@@ -1153,6 +1197,17 @@
         [
           1,
           89
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/shortcuts/QuickToggleActivity.java": {
+      "lines": 60,
+      "sha256": "6092998d7d227f761f1589e26bc2329578237cb9dcfbad1d0c83991cb74531bb",
+      "reviewed_ranges": [
+        [
+          1,
+          60
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
@@ -2081,6 +2136,28 @@
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/DatacenterActivity.java": {
+      "lines": 416,
+      "sha256": "4b2255312edecda8bacefdb9d968c90cb2929e7519f677730f4ae45c6f37c245",
+      "reviewed_ranges": [
+        [
+          1,
+          416
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/NekoConfig.java": {
+      "lines": 367,
+      "sha256": "9f4abe71deb5938ca4313fef3e7011d0b2c7146e4b8ecf9345e91a9b3db48706",
+      "reviewed_ranges": [
+        [
+          1,
+          367
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
     "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/CellGroup.java": {
       "lines": 68,
       "sha256": "78d6b26e356af9ed46b07efc744e64d19ed4732fe34fced4245ac2c3bd06f329",
@@ -2528,6 +2605,17 @@
         [
           90,
           179
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/settings/NekoGeneralSettingsActivity.java": {
+      "lines": 736,
+      "sha256": "0fbed338acd320f8d2e7fbf0edcbec4ff0a1b4962fde90db8921cba7f92834bb",
+      "reviewed_ranges": [
+        [
+          311,
+          341
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
@@ -3062,6 +3150,248 @@
     }
   },
   "reviewed_integration_sources": {
+    "TMessagesProj/src/main/AndroidManifest.xml": {
+      "lines": 1478,
+      "sha256": "15e68ed5bea4b512fd3988a2138dd70dedd84b46a9b163e4e4ff27da147fcf6a",
+      "reviewed_ranges": [
+        [
+          136,
+          195
+        ],
+        [
+          891,
+          915
+        ],
+        [
+          970,
+          1007
+        ],
+        [
+          1157,
+          1185
+        ],
+        [
+          1310,
+          1331
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+    },
+    "TMessagesProj/src/main/res/xml/shortcuts.xml": {
+      "lines": 73,
+      "sha256": "585e5d3866bac4d1b72c02ec9c51c7bc16a38dbd744d2e117f00a7e759fc5843",
+      "reviewed_ranges": [
+        [
+          1,
+          73
+        ]
+      ],
+      "notes": "Entire integration source reviewed."
+    },
+    "TMessagesProj/src/main/res/xml/auth_menu.xml": {
+      "lines": 12,
+      "sha256": "2c2d4bd11f017018543edbfcba9697585b865228a2b5f6b4d1d862852acdd956",
+      "reviewed_ranges": [
+        [
+          1,
+          12
+        ]
+      ],
+      "notes": "Entire integration source reviewed."
+    },
+    "TMessagesProj/src/main/res/xml/auth.xml": {
+      "lines": 8,
+      "sha256": "a1cca394b31e4d248e8c83183ffc04a8b99b22e7bb894f222d16907598c5a12c",
+      "reviewed_ranges": [
+        [
+          1,
+          8
+        ]
+      ],
+      "notes": "Entire integration source reviewed."
+    },
+    "TMessagesProj/src/main/res/xml/sync_contacts.xml": {
+      "lines": 3,
+      "sha256": "ae1b0d6b2618a8061af7edb141a56b2751a0e0d61b25403e0b894ed3fb8b882b",
+      "reviewed_ranges": [
+        [
+          1,
+          3
+        ]
+      ],
+      "notes": "Entire integration source reviewed."
+    },
+    "TMessagesProj/src/main/res/xml/contacts.xml": {
+      "lines": 18,
+      "sha256": "8309c562df4bf1dc4ff77338a498b391d2ba3d9b85390b45500001e7386cce2a",
+      "reviewed_ranges": [
+        [
+          1,
+          18
+        ]
+      ],
+      "notes": "Entire integration source reviewed."
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/Components/AppIconBulletinLayout.java": {
+      "lines": 46,
+      "sha256": "eb5f4471df1c6f5d54bc8eb412dac917769f747641cacd6d1b212c3060a0b917",
+      "reviewed_ranges": [
+        [
+          1,
+          46
+        ]
+      ],
+      "notes": "Entire integration source reviewed.",
+      "added_lines": 2,
+      "reviewed_added_lines": 2
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/Stories/recorder/ButtonWithCounterView.java": {
+      "lines": 743,
+      "sha256": "3cdc55e4a1620b57c6de5015cc19d7cb92c2c76273d9d21b33e771292a7dd202",
+      "reviewed_ranges": [
+        [
+          371,
+          399
+        ],
+        [
+          473,
+          516
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 2,
+      "reviewed_added_lines": 0
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/PrivacySettingsActivity.java": {
+      "lines": 1526,
+      "sha256": "3f0542025e0c2372f218233816db6583f3b65e0ca68d6b6bff2838f2c4668dc6",
+      "reviewed_ranges": [
+        [
+          539,
+          569
+        ],
+        [
+          598,
+          623
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 53,
+      "reviewed_added_lines": 13
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/NewContactBottomSheet.java": {
+      "lines": 1535,
+      "sha256": "e69d45731ec361c54ef43cd2b762855283570a0945ae89190304aaecc5b41b24",
+      "reviewed_ranges": [
+        [
+          1,
+          118
+        ],
+        [
+          1382,
+          1440
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 2,
+      "reviewed_added_lines": 2
+    },
+    "TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java": {
+      "lines": 949,
+      "sha256": "66e913642ff0c2c982996c2aeb3f600795075a392c4fe79fca49d8e783e254c6",
+      "reviewed_ranges": [
+        [
+          1,
+          949
+        ]
+      ],
+      "notes": "Entire integration source reviewed.",
+      "added_lines": 251,
+      "reviewed_added_lines": 251
+    },
+    "TMessagesProj/src/main/java/org/telegram/messenger/DispatchQueue.java": {
+      "lines": 151,
+      "sha256": "f5090969254bc80dc3b30a6b5a1d78c1b79aa2a61814f8801d9e438afc2c7335",
+      "reviewed_ranges": [
+        [
+          1,
+          151
+        ]
+      ],
+      "notes": "Entire integration source reviewed."
+    },
+    "TMessagesProj/src/main/java/org/telegram/messenger/DispatchQueue2.java": {
+      "lines": 228,
+      "sha256": "fa13c8d9423c9ddbd2484d7aabb5689067d55175a1e02ada1d9f4d3794cdb7fb",
+      "reviewed_ranges": [
+        [
+          1,
+          228
+        ]
+      ],
+      "notes": "Entire integration source reviewed."
+    },
+    "TMessagesProj/src/main/java/org/telegram/messenger/ShortcutResultReceiver.java": {
+      "lines": 22,
+      "sha256": "55af6a31693bb32feae6beb36f1f15910ec910769c4fedbb782c12f88d13ffa0",
+      "reviewed_ranges": [
+        [
+          1,
+          22
+        ]
+      ],
+      "notes": "Entire integration source reviewed."
+    },
+    "TMessagesProj/src/main/java/org/telegram/messenger/AuthenticatorService.java": {
+      "lines": 95,
+      "sha256": "933189ea88aca2fbc5f28448c98b86307327726fc9c2aa271d5139ad0eda172b",
+      "reviewed_ranges": [
+        [
+          1,
+          95
+        ]
+      ],
+      "notes": "Entire integration source reviewed."
+    },
+    "TMessagesProj/src/main/java/org/telegram/messenger/ContactsSyncAdapterService.java": {
+      "lines": 65,
+      "sha256": "53bdc4077d9d58638ec2ff570342ef90e8566e194c147cb4e00b0d3e1b303452",
+      "reviewed_ranges": [
+        [
+          1,
+          65
+        ]
+      ],
+      "notes": "Entire integration source reviewed."
+    },
+    "TMessagesProj/src/main/java/org/telegram/messenger/ContactsController.java": {
+      "lines": 3196,
+      "sha256": "879d846a61ca5ab03ca18673a5d5b5e67fe67ce4e87e5c59bb345dab01dda342",
+      "reviewed_ranges": [
+        [
+          1,
+          3196
+        ]
+      ],
+      "notes": "Entire integration source reviewed.",
+      "added_lines": 38,
+      "reviewed_added_lines": 38
+    },
+    "TMessagesProj/src/main/java/org/telegram/messenger/Utilities.java": {
+      "lines": 651,
+      "sha256": "ba4cdefd6f7b5bdad4781f468541d3be6509e21ce36ba33c487a14a60acfeeb8",
+      "reviewed_ranges": [
+        [
+          29,
+          64
+        ],
+        [
+          511,
+          549
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+    },
     "TMessagesProj/src/main/java/org/telegram/ui/Components/UItem.java": {
       "lines": 1076,
       "sha256": "3169ad1d7a58fd18e4ef47d65a13346ec8cd4482f55497c56f5628bd42c2e1da",
@@ -3178,17 +3508,17 @@
       "reviewed_added_lines": 441
     },
     "TMessagesProj/src/main/java/org/telegram/ui/LauncherIconController.java": {
-      "lines": 201,
-      "sha256": "bf8600a916773e6beddf47fedfae0a5a04d94d930ac1ae611bd0225317ed3c70",
+      "lines": 245,
+      "sha256": "1ffea55a0de18671e27f50638aa6659bfb9e8f6e1735428db32a24da0af11653",
       "reviewed_ranges": [
         [
           1,
-          201
+          245
         ]
       ],
       "notes": "Entire integration source reviewed.",
-      "added_lines": 139,
-      "reviewed_added_lines": 139
+      "added_lines": 186,
+      "reviewed_added_lines": 186
     },
     "TMessagesProj/src/main/java/org/telegram/ui/Components/SpinningLogoView.java": {
       "lines": 182,
@@ -3355,6 +3685,10 @@
           9919
         ],
         [
+          17025,
+          17063
+        ],
+        [
           20478,
           20517
         ],
@@ -3365,7 +3699,7 @@
       ],
       "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
       "added_lines": 931,
-      "reviewed_added_lines": 95
+      "reviewed_added_lines": 108
     },
     "TMessagesProj/src/main/java/org/telegram/messenger/MessagesStorage.java": {
       "lines": 20034,
@@ -3386,7 +3720,7 @@
       "reviewed_ranges": [
         [
           3091,
-          3115
+          3117
         ]
       ],
       "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
@@ -3908,12 +4242,28 @@
           468
         ],
         [
+          1361,
+          1426
+        ],
+        [
+          1740,
+          1798
+        ],
+        [
+          3162,
+          3215
+        ],
+        [
+          3306,
+          3384
+        ],
+        [
           7150,
           7185
         ],
         [
           7425,
-          7458
+          7499
         ],
         [
           8255,
@@ -3926,7 +4276,7 @@
       ],
       "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
       "added_lines": 507,
-      "reviewed_added_lines": 22
+      "reviewed_added_lines": 64
     },
     "TMessagesProj/src/main/java/org/telegram/ui/Wallet/GramWalletStorage.java": {
       "lines": 716,
@@ -3968,13 +4318,17 @@
           3856
         ],
         [
+          5954,
+          6018
+        ],
+        [
           7048,
           7513
         ]
       ],
       "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
       "added_lines": 313,
-      "reviewed_added_lines": 1
+      "reviewed_added_lines": 2
     },
     "TMessagesProj/src/main/java/org/telegram/messenger/UserConfig.java": {
       "lines": 663,
@@ -4583,7 +4937,7 @@
     "path": "TMessagesProj/src/main/java/org/telegram/",
     "files_added_or_modified": 702,
     "files_with_added_lines": 688,
-    "added_lines": 50508,
-    "reviewed_added_lines": 4283
+    "added_lines": 50555,
+    "reviewed_added_lines": 4692
   }
 }

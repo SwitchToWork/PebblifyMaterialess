@@ -116,7 +116,7 @@ def run(serial):
     run_instrumentation(serial, PACKAGE, 'FormatTest', 'formatting', generate, jars)
 
 
-def run_instrumentation(serial, package, entry, suite, generate, jars=()):
+def run_instrumentation(serial, package, entry, suite, generate, jars=(), components=''):
     if not re.fullmatch(r'emulator-\d+', serial):
         raise SystemExit('Pass the emulator serial shown by adb devices')
     with tempfile.TemporaryDirectory() as temp:
@@ -130,7 +130,7 @@ def run_instrumentation(serial, package, entry, suite, generate, jars=()):
         manifest = out / 'AndroidManifest.xml'
         manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">
             <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="37"/>
-            <application android:label="{suite} tests" android:debuggable="true"/>
+            <application android:label="{suite} tests" android:debuggable="true">{components}</application>
             <instrumentation android:name=".{entry}" android:targetPackage="{package}"/>
         </manifest>''', encoding='utf-8')
         suffix = '.exe' if os.name == 'nt' else ''

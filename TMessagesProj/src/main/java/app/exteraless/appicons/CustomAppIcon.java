@@ -1,7 +1,10 @@
 package app.exteraless.appicons;
 
+import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
 import android.graphics.Bitmap;
@@ -11,14 +14,17 @@ import android.graphics.Rect;
 import android.graphics.drawable.Icon;
 import android.net.Uri;
 import android.os.Build;
+import android.system.Os;
 
 import org.telegram.messenger.FileLog;
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.LaunchActivity;
 
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.util.Collections;
+import java.util.UUID;
 
 /**
  * Своя иконка приложения для рабочего стола.
@@ -30,6 +36,8 @@ public final class CustomAppIcon {
 
     private static final String FILE = "custom_app_icon.png";
     private static final String SHORTCUT_ID = "custom_app_icon";
+    private static final String APPLIED = "applied";
+    private static final String PENDING = "pending_pin";
     private static final int SIZE = 512;
 
     private CustomAppIcon() {
@@ -45,7 +53,8 @@ public final class CustomAppIcon {
     }
 
     /** Читает картинку, обрезает по центру до квадрата 512×512 и сохраняет. */
-    public static boolean save(Context context, Uri uri) {
+    public static synchronized boolean save(Context context, Uri uri) {
+        File temp = null;
         try {
             final BitmapFactory.Options bounds = new BitmapFactory.Options();
             bounds.inJustDecodeBounds = true;
@@ -69,13 +78,18 @@ public final class CustomAppIcon {
                     (source.getWidth() + side) / 2, (source.getHeight() + side) / 2);
             final Bitmap square = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);
             new Canvas(square).drawBitmap(source, from, new Rect(0, 0, SIZE, SIZE), null);
-            try (FileOutputStream out = new FileOutputStream(file(context))) {
-                square.compress(Bitmap.CompressFormat.PNG, 100, out);
+            temp = File.createTempFile("custom_icon_", ".tmp", context.getFilesDir());
+            try (FileOutputStream out = new FileOutputStream(temp)) {
+                if (!square.compress(Bitmap.CompressFormat.PNG, 100, out)) return false;
             }
+            Os.rename(temp.getAbsolutePath(), file(context).getAbsolutePath());
+            prefs(context).edit().remove(PENDING).putBoolean(APPLIED, false).apply();
             return true;
         } catch (Throwable t) {
             FileLog.e(t);
             return false;
+        } finally {
+            if (temp != null && temp.exists()) temp.delete();
         }
     }
 
@@ -83,13 +97,39 @@ public final class CustomAppIcon {
         return file(context).exists();
     }
 
-    private static android.content.SharedPreferences prefs(Context context) {
+    private static SharedPreferences prefs(Context context) {
         return context.getSharedPreferences("custom_app_icon", Context.MODE_PRIVATE);
     }
 
     /** Выбранная своя иконка уже применена (а не только выбрана для просмотра). */
     public static boolean isApplied(Context context) {
-        return exists(context) && prefs(context).getBoolean("applied", false);
+        return exists(context) && prefs(context).getBoolean(APPLIED, false);
+    }
+
+    static boolean hasSelection(Context context) {
+        return isApplied(context) || prefs(context).contains(PENDING);
+    }
+
+    private static ShortcutInfo pinnedIcon(ShortcutManager manager) {
+        for (ShortcutInfo info : manager.getPinnedShortcuts()) {
+            if (SHORTCUT_ID.equals(info.getId())) return info;
+        }
+        return null;
+    }
+
+    /** Пользователь мог убрать ярлык вручную. Вызывается в фоновой очереди. */
+    static synchronized boolean stillApplied(Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !isApplied(context)) return false;
+        try {
+            ShortcutManager manager = context.getSystemService(ShortcutManager.class);
+            if (manager == null) return false;
+            ShortcutInfo icon = pinnedIcon(manager);
+            if (icon != null && icon.isEnabled()) return true;
+            prefs(context).edit().putBoolean(APPLIED, false).apply();
+        } catch (RuntimeException e) {
+            FileLog.e(e);
+        }
+        return false;
     }
 
     public static boolean pinSupported(Context context) {
@@ -118,35 +158,41 @@ public final class CustomAppIcon {
      * заменяется на месте (без нового ярлыка и без подтверждения); новый ярлык создаётся
      * только в первый раз.
      */
-    public static Result apply(Context context, CharSequence label) {
+    public static synchronized Result apply(Context context, CharSequence label) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return Result.FAILED;
         }
-        final Bitmap bitmap = load(context);
-        final ShortcutManager manager = context.getSystemService(ShortcutManager.class);
-        if (bitmap == null || manager == null) {
-            return Result.FAILED;
-        }
         try {
-            boolean pinned = false;
-            for (ShortcutInfo info : manager.getPinnedShortcuts()) {
-                if (SHORTCUT_ID.equals(info.getId())) {
-                    pinned = true;
-                    break;
+            final Bitmap bitmap = load(context);
+            final ShortcutManager manager = context.getSystemService(ShortcutManager.class);
+            if (bitmap == null || manager == null) return Result.FAILED;
+            final ShortcutInfo pinned = pinnedIcon(manager);
+            if (pinned != null) {
+                if (!manager.updateShortcuts(Collections.singletonList(build(context, label, bitmap)))) {
+                    return Result.FAILED;
                 }
-            }
-            if (pinned) {
-                manager.enableShortcuts(Collections.singletonList(SHORTCUT_ID));
-                manager.updateShortcuts(Collections.singletonList(build(context, label, bitmap)));
-                prefs(context).edit().putBoolean("applied", true).apply();
+                if (!pinned.isEnabled()) manager.enableShortcuts(Collections.singletonList(SHORTCUT_ID));
+                prefs(context).edit().remove(PENDING).putBoolean(APPLIED, true).apply();
                 return Result.UPDATED;
             }
+            prefs(context).edit().remove(PENDING).putBoolean(APPLIED, false).apply();
             if (!manager.isRequestPinShortcutSupported()) {
                 return Result.FAILED;
             }
-            if (manager.requestPinShortcut(build(context, label, bitmap), null)) {
-                prefs(context).edit().putBoolean("applied", true).apply();
-                return Result.PIN_REQUESTED;
+            String request = UUID.randomUUID().toString();
+            Intent intent = new Intent(context, PinResultReceiver.class).setAction(request);
+            PendingIntent confirmation = PendingIntent.getBroadcast(context, 0, intent,
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_ONE_SHOT);
+            boolean sent = false;
+            try {
+                prefs(context).edit().putString(PENDING, request).apply();
+                sent = manager.requestPinShortcut(build(context, label, bitmap), confirmation.getIntentSender());
+                if (sent) return Result.PIN_REQUESTED;
+            } finally {
+                if (!sent) {
+                    prefs(context).edit().remove(PENDING).apply();
+                    confirmation.cancel();
+                }
             }
         } catch (Throwable t) {
             FileLog.e(t);
@@ -154,40 +200,60 @@ public final class CustomAppIcon {
         return Result.FAILED;
     }
 
-    /** Сброс: удаляет сохранённую картинку и отключает ярлык; обычная иконка приложения остаётся. */
+    public static final class PinResultReceiver extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String request = intent.getAction();
+            if (request == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+            PendingResult result = goAsync();
+            Context app = context.getApplicationContext();
+            if (!Utilities.globalQueue.postRunnable(() -> {
+                try {
+                    confirmPin(app, request);
+                } finally {
+                    result.finish();
+                }
+            })) result.finish();
+        }
+    }
+
+    private static synchronized void confirmPin(Context context, String request) {
+        SharedPreferences settings = prefs(context);
+        String pending = settings.getString(PENDING, null);
+        if (request.equals(pending) && exists(context)) {
+            settings.edit().remove(PENDING).putBoolean(APPLIED, true).apply();
+        } else if (pending == null && !isApplied(context)) {
+            // Подтверждение пришло после сброса, выбора другого фото или возврата к штатной иконке.
+            disable(context, false);
+        }
+    }
+
     /**
      * Снимает свою иконку с лаунчера, но оставляет сохранённое фото: пункт «Своя иконка»
      * остаётся в списке. Фото удаляет только {@link #reset(Context)} (кнопка «Сброс»).
      */
     public static void unapply(Context context) {
-        try {
-            prefs(context).edit().putBoolean("applied", false).apply();
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                final ShortcutManager manager = context.getSystemService(ShortcutManager.class);
-                if (manager != null) {
-                    manager.disableShortcuts(Collections.singletonList(SHORTCUT_ID), "Иконка сменена");
-                }
-            }
-        } catch (Throwable t) {
-            FileLog.e(t);
-        }
+        disable(context, false);
     }
 
     public static void reset(Context context) {
+        disable(context, true);
+    }
+
+    static synchronized boolean disable(Context context, boolean reset) {
         try {
-            final File f = file(context);
-            if (f.exists()) {
-                f.delete();
-            }
-            prefs(context).edit().putBoolean("applied", false).apply();
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 final ShortcutManager manager = context.getSystemService(ShortcutManager.class);
-                if (manager != null) {
-                    manager.disableShortcuts(Collections.singletonList(SHORTCUT_ID), "Иконка сброшена");
-                }
+                if (manager == null && hasSelection(context)) return false;
+                if (manager != null) manager.disableShortcuts(Collections.singletonList(SHORTCUT_ID),
+                        reset ? "Иконка сброшена" : "Иконка сменена");
             }
+            prefs(context).edit().remove(PENDING).putBoolean(APPLIED, false).apply();
+            File f = file(context);
+            return !reset || !f.exists() || f.delete();
         } catch (Throwable t) {
             FileLog.e(t);
+            return false;
         }
     }
 }

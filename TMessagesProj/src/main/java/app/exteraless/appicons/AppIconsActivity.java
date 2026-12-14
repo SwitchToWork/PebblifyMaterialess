@@ -34,7 +34,9 @@ import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
+import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -71,6 +73,7 @@ public class AppIconsActivity extends BaseFragment {
     private ButtonWithCounterView resetButton;
     private boolean customSelected;
     private boolean customDirty;
+    private boolean changing;
 
     private int tint;
     private ValueAnimator tintAnimator;
@@ -89,6 +92,7 @@ public class AppIconsActivity extends BaseFragment {
     public View createView(Context context) {
         icons.clear();
         icons.addAll(AppIcons.available(currentAccount));
+        changing = customDirty = false;
         appliedIcon = previewIcon = AppIcons.current();
         customSelected = CustomAppIcon.isApplied(context);
         final Bitmap startCustom = customSelected ? CustomAppIcon.load(context) : null;
@@ -134,6 +138,7 @@ public class AppIconsActivity extends BaseFragment {
         listView.setVerticalScrollBarEnabled(false);
         listView.setSelectorDrawableColor(Color.TRANSPARENT);
         listView.setOnItemClickListener((view, position) -> {
+            if (changing) return;
             if (position == 0) {
                 // фото уже выбрано: просто выбираем его; выбор нового только после сброса
                 if (getParentActivity() != null && CustomAppIcon.exists(getParentActivity())) {
@@ -270,22 +275,19 @@ public class AppIconsActivity extends BaseFragment {
             return;
         }
         final Uri uri = data.getData();
-        final Context context = getParentActivity();
-        if (!CustomAppIcon.save(context, uri)) {
-            BulletinFactory.of(this).createSimpleBulletin(R.raw.error,
-                    FloatingDockConfig.tr("Не удалось прочитать изображение", "Couldn’t read the image")).show();
-            return;
-        }
-        final Bitmap bitmap = CustomAppIcon.load(context);
-        if (bitmap == null) {
-            return;
-        }
-        customSelected = true;
-        customDirty = true;
-        heroView.setCustom(bitmap, customTitle());
-        animateTint(AppIcons.tint(AppIcons.accent(bitmap)));
-        updateButton(true);
-        refreshCells();
+        final Context context = getParentActivity().getApplicationContext();
+        runCustomTask(() -> CustomAppIcon.save(context, uri) ? CustomAppIcon.load(context) : null, bitmap -> {
+            if (bitmap == null) {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.error,
+                        FloatingDockConfig.tr("Не удалось сохранить изображение", "Couldn’t save the image")).show();
+                return;
+            }
+            customSelected = customDirty = true;
+            heroView.setCustom(bitmap, customTitle());
+            animateTint(AppIcons.tint(AppIcons.accent(bitmap)));
+            updateButton(true);
+            refreshCells();
+        });
     }
 
     private CharSequence customTitle() {
@@ -308,46 +310,85 @@ public class AppIconsActivity extends BaseFragment {
     }
 
     private void resetCustom() {
-        final Context context = getParentActivity();
-        if (context == null) {
-            return;
-        }
-        CustomAppIcon.reset(context);
-        customSelected = false;
-        customDirty = false;
-        previewIcon = appliedIcon;
-        heroView.set(previewIcon);
-        animateTint(AppIcons.tint(AppIcons.accent(context, previewIcon)));
-        updateButton(true);
-        refreshCells();
-        BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
-                FloatingDockConfig.tr("Своя иконка сброшена", "Custom icon reset")).show();
+        if (getParentActivity() == null) return;
+        final Context context = getParentActivity().getApplicationContext();
+        runCustomTask(() -> CustomAppIcon.disable(context, true), success -> {
+            if (!success) {
+                showChangeError();
+                return;
+            }
+            customSelected = customDirty = false;
+            previewIcon = appliedIcon = AppIcons.current();
+            heroView.set(previewIcon);
+            animateTint(AppIcons.tint(AppIcons.accent(getContext(), previewIcon)));
+            updateButton(true);
+            refreshCells();
+            BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
+                    FloatingDockConfig.tr("Своя иконка сброшена", "Custom icon reset")).show();
+        });
     }
 
     private void applyCustom() {
-        final Context context = getParentActivity();
-        if (context == null) {
-            return;
-        }
-        if (!customDirty && CustomAppIcon.isApplied(context)) {
-            finishFragment();
-            return;
-        }
-        final CharSequence label = context.getApplicationInfo().loadLabel(context.getPackageManager());
-        final CustomAppIcon.Result result = CustomAppIcon.apply(context, label);
-        if (result == CustomAppIcon.Result.FAILED) {
-            BulletinFactory.of(this).createSimpleBulletin(R.raw.error,
-                    FloatingDockConfig.tr("Лаунчер не поддерживает смену иконки", "Your launcher can’t change the icon")).show();
-            return;
-        }
-        customDirty = false;
-        updateButton(true);
-        BulletinFactory.of(this).createSimpleBulletin(R.raw.info, result == CustomAppIcon.Result.UPDATED
-                ? FloatingDockConfig.tr("Иконка обновлена", "Icon updated")
-                : FloatingDockConfig.tr("Подтвердите смену иконки в лаунчере", "Confirm the icon change in your launcher")).show();
+        final Context context = getParentActivity().getApplicationContext();
+        final boolean saved = !customDirty;
+        runCustomTask(() -> {
+            if (saved && CustomAppIcon.stillApplied(context)) return null;
+            CharSequence label = context.getApplicationInfo().loadLabel(context.getPackageManager());
+            return CustomAppIcon.apply(context, label);
+        }, result -> {
+            if (result == null) {
+                finishFragment();
+            } else if (result == CustomAppIcon.Result.FAILED) {
+                showChangeError();
+            } else {
+                customDirty = false;
+                updateButton(true);
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.info, result == CustomAppIcon.Result.UPDATED
+                        ? FloatingDockConfig.tr("Иконка обновлена", "Icon updated")
+                        : FloatingDockConfig.tr("Подтвердите смену иконки в лаунчере", "Confirm the icon change in your launcher")).show();
+            }
+        });
+    }
+
+    private void showChangeError() {
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.error,
+                FloatingDockConfig.tr("Не удалось сменить иконку", "Couldn’t change the icon")).show();
+    }
+
+    private void setChanging(boolean busy) {
+        changing = busy;
+        button.setEnabled(!busy);
+        resetButton.setEnabled(!busy);
+        button.setLoading(busy);
+    }
+
+    private boolean finishChange(View source) {
+        if (source != button || isFinished || isFinishing() || getParentActivity() == null) return false;
+        setChanging(false);
+        return true;
+    }
+
+    private <T> void runCustomTask(Utilities.Callback0Return<T> task, Utilities.Callback<T> done) {
+        if (changing || button == null || isFinished || isFinishing()) return;
+        final View source = button;
+        setChanging(true);
+        if (!Utilities.globalQueue.postRunnable(() -> {
+            try {
+                T value = task.run();
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (finishChange(source)) done.run(value);
+                });
+            } catch (RuntimeException e) {
+                FileLog.e(e);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (finishChange(source)) showChangeError();
+                });
+            }
+        }) && finishChange(source)) showChangeError();
     }
 
     private void apply() {
+        if (changing || isFinished || isFinishing() || getParentActivity() == null) return;
         if (customSelected) {
             applyCustom();
             return;
@@ -355,22 +396,26 @@ public class AppIconsActivity extends BaseFragment {
         if (previewIcon == null) {
             return;
         }
-        if (previewIcon == appliedIcon) {
-            finishFragment();
-            return;
-        }
-        if (AppIcons.locked(previewIcon)) {
+        if (previewIcon != appliedIcon && AppIcons.locked(previewIcon)) {
             showDialog(new PremiumFeatureBottomSheet(this, PremiumPreviewFragment.PREMIUM_FEATURE_APPLICATION_ICONS, true));
             return;
         }
-        // фото своей иконки не удаляем: оно пропадает только по «Сброс»
-        if (getParentActivity() != null && CustomAppIcon.isApplied(getParentActivity())) {
-            CustomAppIcon.unapply(getParentActivity());
-        }
-        AppIcons.apply(previewIcon);
-        appliedIcon = previewIcon;
-        updateButton(true);
-        Bulletin.make(this, new AppIconBulletinLayout(getContext(), appliedIcon, getResourceProvider()), Bulletin.DURATION_SHORT).show();
+        final LauncherIcon selected = previewIcon;
+        final boolean keep = selected == appliedIcon && !CustomAppIcon.hasSelection(getParentActivity());
+        final View source = button;
+        setChanging(true);
+        AppIcons.apply(selected, success -> {
+            if (!finishChange(source)) return;
+            appliedIcon = success ? selected : AppIcons.current();
+            updateButton(true);
+            if (!success) {
+                showChangeError();
+            } else if (keep) {
+                finishFragment();
+            } else {
+                Bulletin.make(this, new AppIconBulletinLayout(getContext(), appliedIcon, getResourceProvider()), Bulletin.DURATION_SHORT).show();
+            }
+        });
     }
 
     private void updateButton(boolean animated) {
@@ -378,7 +423,8 @@ public class AppIconsActivity extends BaseFragment {
             if (customSelected) {
                 button.setText(FloatingDockConfig.tr("Оставить эту", "Keep this"), animated);
             } else {
-                button.setText(getString(previewIcon == appliedIcon ? R.string.AppIconsKeep : R.string.AppIconsSelect), animated);
+                boolean keep = previewIcon == appliedIcon && !CustomAppIcon.hasSelection(getContext());
+                button.setText(getString(keep ? R.string.AppIconsKeep : R.string.AppIconsSelect), animated);
             }
         }
         if (resetButton != null) {

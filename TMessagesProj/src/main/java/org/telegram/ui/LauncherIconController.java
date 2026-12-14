@@ -5,10 +5,21 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 
 import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
+
+import java.util.ArrayList;
 
 public class LauncherIconController {
     public static void tryFixLauncherIconIfNeeded() {
+        try {
+            fixLauncherIcon();
+        } catch (RuntimeException e) {
+            FileLog.e(e);
+        }
+    }
+
+    private static void fixLauncherIcon() {
         LauncherIcon explicit = null;
         int enabled = 0;
         for (LauncherIcon icon : LauncherIcon.values()) {
@@ -66,12 +77,45 @@ public class LauncherIconController {
         }
     }
 
-    public static void setIcon(LauncherIcon icon) {
+    public static synchronized void setIcon(LauncherIcon icon) {
+        if (icon == null) throw new IllegalArgumentException("Missing launcher icon");
         Context ctx = ApplicationLoader.applicationContext;
         PackageManager pm = ctx.getPackageManager();
+        ComponentName target = icon.getComponentName(ctx);
+        int previous = pm.getComponentEnabledSetting(target);
+        ArrayList<ComponentName> others = new ArrayList<>();
         for (LauncherIcon i : LauncherIcon.values()) {
-            pm.setComponentEnabledSetting(i.getComponentName(ctx), i == icon ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED :
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+            if (i != icon && isEnabled(i)) others.add(i.getComponentName(ctx));
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            ArrayList<PackageManager.ComponentEnabledSetting> changes = new ArrayList<>();
+            changes.add(new PackageManager.ComponentEnabledSetting(target,
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP));
+            for (ComponentName other : others) {
+                changes.add(new PackageManager.ComponentEnabledSetting(other,
+                        PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP));
+            }
+            pm.setComponentEnabledSettings(changes);
+            return;
+        }
+        // До Android 13 переключаем по одной записи, оставляя рабочий значок на каждом шаге.
+        pm.setComponentEnabledSetting(target, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+        try {
+            for (ComponentName other : others) {
+                pm.setComponentEnabledSetting(other, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+            }
+        } catch (RuntimeException failure) {
+            try {
+                for (LauncherIcon other : LauncherIcon.values()) {
+                    if (other != icon && isEnabled(other)) {
+                        pm.setComponentEnabledSetting(target, previous, PackageManager.DONT_KILL_APP);
+                        break;
+                    }
+                }
+            } catch (RuntimeException restoreFailure) {
+                FileLog.e(restoreFailure);
+            }
+            throw failure;
         }
     }
 

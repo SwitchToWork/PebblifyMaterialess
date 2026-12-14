@@ -5,6 +5,8 @@
 - Chat list: on scroll the plate shrinks to the title row with the buttons. Pinned folder tabs stay under it, and chats pass beneath the plate only while scrolling.
 
 **Fixed**
+- Icon changes now wait for Android to confirm them. You can retry a cancelled pin request. Switching back to a built-in icon disables the custom shortcut and keeps the photo until you reset it.
+- The Ghost Mode and plugin Safe Mode home screen shortcuts now open materialless.
 - Resetting or replacing an icon preserves images used by other icons. Renaming a pack keeps the latest edits. Reopening the editor during a load now shows the icon list.
 - Sharing a second icon pack keeps the first archive available. Packs with nested folders of the same name and legacy exteraGram icon names now load correctly.
 - Badge refreshes preserve unpublished edits. If the server list changes, a manual refresh lets you retry publishing or load the server copy.
