@@ -74,12 +74,10 @@ public class MateriallessAboutActivity extends BaseFragment {
         listView.setSections();
         listView.setSectionsDrawBackground(true);
         listView.setClipToPadding(false);
-        listView.setPadding(0, ActionBar.getCurrentActionBarHeight() + AndroidUtilities.statusBarHeight, 0,
-                AndroidUtilities.navigationBarHeight);
+        // ActionBarLayout measures the fragment below the bar, including the status bar.
+        onInsets(mSystemInsets.left, mSystemInsets.top, mSystemInsets.right, mSystemInsets.bottom);
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
                 LayoutHelper.MATCH_PARENT, Gravity.FILL));
-        frameLayout.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
-                LayoutHelper.WRAP_CONTENT, Gravity.TOP));
 
         return fragmentView;
     }
@@ -134,15 +132,9 @@ public class MateriallessAboutActivity extends BaseFragment {
     }
 
     @Override
-    protected void onViewCreated(View view) {
-        super.onViewCreated(view);
-        onInsets(mSystemInsets.left, mSystemInsets.top, mSystemInsets.right, mSystemInsets.bottom);
-    }
-
-    @Override
     public void onInsets(int left, int top, int right, int bottom) {
         if (listView != null) {
-            listView.setPadding(left, top + ActionBar.getCurrentActionBarHeight(), right, bottom);
+            listView.setPadding(left, about == null ? 0 : AndroidUtilities.dp(8), right, bottom);
         }
     }
 }

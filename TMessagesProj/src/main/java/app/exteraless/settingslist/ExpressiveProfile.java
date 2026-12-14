@@ -1,0 +1,249 @@
+package app.exteraless.settingslist;
+
+import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+import static app.exteraless.appearance.FloatingDockConfig.tr;
+import static app.exteraless.settingslist.ExpressiveStyle.label;
+import static app.exteraless.settingslist.ExpressiveStyle.row;
+import static org.telegram.messenger.AndroidUtilities.dp;
+import static org.telegram.ui.Components.ProfileActionsView.*;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.drawable.GradientDrawable;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.Theme;
+
+import java.util.ArrayList;
+
+/** Presentation only. The profile supplies the live actions and handles each tap. */
+public final class ExpressiveProfile {
+    public interface Action { void click(int key, View anchor); }
+
+    public final LinearLayout primary;
+    public ExpressiveStyle colors;
+    private final Action action;
+    private final boolean group;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path header = new Path();
+    private int actions = -1;
+    private boolean sound, ongoing;
+    private final ArrayList<Integer> tiles = new ArrayList<>();
+
+    public ExpressiveProfile(Context context, Theme.ResourcesProvider provider, boolean group, Action action) {
+        this.action = action;
+        this.group = group;
+        this.colors = new ExpressiveStyle(provider);
+        primary = new LinearLayout(context);
+        primary.setGravity(Gravity.CENTER_VERTICAL);
+        primary.setPadding(dp(32), dp(6), dp(32), dp(14));
+    }
+
+    public void theme(Theme.ResourcesProvider provider) {
+        colors = new ExpressiveStyle(provider);
+        actions = -1;
+    }
+
+    public static int avatarSize(int width) { return width < dp(356) ? dp(76) : dp(94); }
+    public static int titleStart(int width) { return dp(48) + avatarSize(width); }
+    public static int titleWidth(int width) { return Math.max(dp(48), width - titleStart(width) - dp(32)); }
+
+    public void clipHeader(Canvas canvas, int width, int barHeight, int bottom) {
+        header.rewind();
+        header.addRoundRect(0, -dp(28), width, barHeight, dp(28), dp(28), Path.Direction.CW);
+        if (bottom > barHeight + dp(12)) {
+            header.addRoundRect(dp(14), barHeight + dp(10), width - dp(14), bottom, dp(32), dp(32), Path.Direction.CW);
+        }
+        canvas.clipPath(header);
+    }
+
+    public void drawHeader(Canvas canvas, int width, int barHeight, int bottom) {
+        paint.setColor(ExpressiveStyle.mix(colors.canvas, colors.primary, .095f));
+        canvas.drawRect(0, 0, width, barHeight, paint);
+        if (bottom > barHeight + dp(12)) {
+            paint.setColor(colors.hero);
+            canvas.drawRect(0, barHeight, width, bottom, paint);
+        }
+    }
+
+    public void position(int top, float bottom, boolean photo, float alpha) {
+        int height = dp(74);
+        float y = bottom - height;
+        primary.setTranslationY(y);
+        float opacity = alpha * Math.max(0, Math.min(1, (y - top) / dp(16f)));
+        primary.setVisibility(!photo && opacity > .1f ? View.VISIBLE : View.INVISIBLE);
+        primary.setAlpha(opacity);
+    }
+
+    private boolean has(int key) { return (actions & (1 << key)) != 0; }
+
+    public boolean bind(int mask, boolean notifications, boolean inCall) {
+        if (mask == actions && notifications == sound && inCall == ongoing) return false;
+        actions = mask;
+        sound = notifications;
+        ongoing = inCall;
+        primary.removeAllViews();
+        tiles.clear();
+        int main = has(KEY_JOIN) ? KEY_JOIN : has(KEY_MESSAGE) ? KEY_MESSAGE : -1;
+        int shortcut = group ? (has(KEY_VOICE_CHAT) ? KEY_VOICE_CHAT : KEY_STREAM) : KEY_CALL;
+        boolean split = main >= 0 && has(shortcut);
+        if (main >= 0) {
+            String text = main == KEY_JOIN ? tr("Вступить", "Join") : group ? tr("Чат", "Chat") : tr("Написать", "Message");
+            LinearLayout button = pill(main, main == KEY_JOIN ? R.drawable.msg_contact_add : R.drawable.filled_profile_message_24, text, false, split);
+            primary.addView(button, row(0, MATCH_PARENT, 1, 0));
+        }
+        if (split) {
+            String text = group ? tr("Видеочат", "Voice chat") : tr("Позвонить", "Call");
+            LinearLayout button = pill(shortcut, group ? R.drawable.msg_voicechat : R.drawable.filled_profile_call_24, text, true, true);
+            LinearLayout.LayoutParams lp = row(dp(68), MATCH_PARENT, 0, 0);
+            lp.setMarginStart(dp(7));
+            primary.addView(button, lp);
+        }
+        if (has(KEY_NOTIFICATION)) tiles.add(KEY_NOTIFICATION);
+        if (has(KEY_VIDEO)) tiles.add(KEY_VIDEO);
+        if (has(KEY_VOICE_CHAT) && !(split && shortcut == KEY_VOICE_CHAT)) tiles.add(KEY_VOICE_CHAT);
+        if (has(KEY_STREAM) && !(split && shortcut == KEY_STREAM)) tiles.add(KEY_STREAM);
+        if (has(KEY_STORY)) tiles.add(KEY_STORY);
+        if (has(KEY_GIFT)) tiles.add(KEY_GIFT);
+        if (has(KEY_SHARE)) tiles.add(KEY_SHARE);
+        if (has(KEY_LEAVE)) tiles.add(KEY_LEAVE);
+        if (has(KEY_REPORT)) tiles.add(KEY_REPORT);
+        return true;
+    }
+
+    private LinearLayout pill(int key, int icon, String title, boolean iconOnly, boolean split) {
+        Context c = primary.getContext();
+        LinearLayout button = new LinearLayout(c);
+        button.setGravity(Gravity.CENTER);
+        int bg = colors.dark ? ExpressiveStyle.mix(colors.hero, colors.primary, .8f) : colors.primary;
+        int ink = ExpressiveStyle.ink(bg);
+        GradientDrawable shape = ExpressiveStyle.shape(bg, 28, 28);
+        if (split) {
+            float left = iconOnly != LocaleController.isRTL ? dp(14) : dp(28);
+            float right = dp(42) - left;
+            shape.setCornerRadii(new float[]{left,left,right,right,right,right,left,left});
+        }
+        button.setBackground(ExpressiveStyle.ripple(shape, ink));
+        ImageView picture = new ImageView(c);
+        picture.setImageResource(icon);
+        picture.setColorFilter(ink);
+        picture.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        button.addView(picture, row(dp(23), dp(23), 0, 0));
+        if (!iconOnly) {
+            TextView text = label(c, title, 16, ink, true);
+            text.setPaddingRelative(dp(10), 0, 0, 0);
+            text.setSingleLine();
+            if (android.os.Build.VERSION.SDK_INT >= 26) text.setAutoSizeTextTypeUniformWithConfiguration(11, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            button.addView(text);
+        }
+        button.setContentDescription(title);
+        button.setOnClickListener(v -> action.click(key, v));
+        return button;
+    }
+
+    public void bindTiles(LinearLayout grid) {
+        grid.removeAllViews();
+        grid.setOrientation(LinearLayout.VERTICAL);
+        grid.setPadding(dp(14), dp(10), dp(14), dp(12));
+        boolean single = grid.getResources().getConfiguration().fontScale > 1.35f;
+        if (tiles.isEmpty()) grid.setPadding(0, 0, 0, 0);
+        LinearLayout pair = null;
+        for (int i = 0; i < tiles.size(); i++) {
+            if (single || (i & 1) == 0) {
+                pair = new LinearLayout(grid.getContext());
+                grid.addView(pair, row(MATCH_PARENT, WRAP_CONTENT, 0, i == 0 ? 0 : 8));
+            }
+            LinearLayout.LayoutParams lp = row(0, MATCH_PARENT, 1, 0);
+            if (pair.getChildCount() > 0) lp.setMarginStart(dp(8));
+            pair.addView(tile(grid.getContext(), tiles.get(i)), lp);
+        }
+    }
+
+    private View tile(Context c, int key) {
+        String title, sub;
+        int icon, shift, lobes;
+        switch (key) {
+            case KEY_NOTIFICATION:
+                title = tr("Звук", "Sound");
+                sub = sound ? tr("Уведомления вкл.", "Notifications on") : tr("Уведомления выкл.", "Notifications off");
+                icon = sound ? R.drawable.msg_notifications : R.drawable.msg_mute; shift = 0; lobes = 9; break;
+            case KEY_STREAM: case KEY_VOICE_CHAT:
+                title = key == KEY_STREAM ? tr("Трансляция", "Live stream") : tr("Видеочат", "Voice chat");
+                sub = ongoing ? tr("Присоединиться", "Join") : tr("Начать", "Start");
+                icon = R.drawable.msg_voicechat; shift = 61; lobes = 11; break;
+            case KEY_STORY:
+                title = tr("Новая история", "New story"); sub = tr("Опубликовать", "Post to group");
+                icon = R.drawable.outline_profile_story; shift = -47; lobes = 7; break;
+            case KEY_VIDEO:
+                title = tr("Видеозвонок", "Video call"); sub = tr("Позвонить", "Start call");
+                icon = R.drawable.msg_video; shift = 66; lobes = 10; break;
+            case KEY_GIFT:
+                title = tr("Подарок", "Gift"); sub = tr("Выбрать подарок", "Choose a gift");
+                icon = R.drawable.msg_gift_premium; shift = -48; lobes = 7; break;
+            case KEY_SHARE:
+                title = tr("Поделиться", "Share"); sub = tr("Ссылка на профиль", "Profile link");
+                icon = R.drawable.msg_share; shift = 178; lobes = 8; break;
+            case KEY_REPORT:
+                title = tr("Пожаловаться", "Report"); sub = tr("Выбрать причину", "Choose a reason");
+                icon = R.drawable.msg_report; shift = -25; lobes = 8; break;
+            case KEY_LEAVE:
+                title = tr("Покинуть", "Leave"); sub = tr("Выйти из группы", "Leave group");
+                icon = R.drawable.msg_leave; shift = -25; lobes = 8; break;
+            default: throw new IllegalArgumentException();
+        }
+        LinearLayout tile = new LinearLayout(c);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setBackground(ExpressiveStyle.button(colors.surface, 24, 0));
+        tile.setPadding(dp(15), dp(14), dp(12), dp(15));
+        tile.addView(ExpressiveStyle.badge(c, icon, colors.pastel(shift), lobes, 11), row(dp(46), dp(46), 0, 0));
+        tile.addView(label(c, title, 16, colors.text, true), row(MATCH_PARENT, WRAP_CONTENT, 0, 11));
+        tile.addView(label(c, sub, 13, colors.secondary, false), row(MATCH_PARENT, WRAP_CONTENT, 0, 3));
+        tile.setContentDescription(title + ", " + sub);
+        tile.setOnClickListener(v -> action.click(key, v));
+        return tile;
+    }
+
+    public View addMember(Context c) {
+        FrameLayout outer = new FrameLayout(c);
+        outer.setPadding(dp(14), dp(2), dp(14), dp(6));
+        LinearLayout bar = new LinearLayout(c);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(14), dp(10), dp(14), dp(10));
+        int bg = colors.pastel(0), ink = ExpressiveStyle.ink(bg);
+        bar.setBackground(ExpressiveStyle.shape(bg, 24, 24));
+        bar.addView(ExpressiveStyle.badge(c, R.drawable.msg_contact_add, colors.hero, 9, 10), row(dp(44), dp(44), 0, 0));
+        TextView title = label(c, LocaleController.getString(R.string.AddMember), 16, ink, true);
+        title.setPaddingRelative(dp(12), 0, dp(8), 0);
+        bar.addView(title, row(0, WRAP_CONTENT, 1, 0));
+        ImageView arrow = new ImageView(c);
+        arrow.setBackground(ExpressiveStyle.shape(ink, 20, 20));
+        arrow.setImageResource(R.drawable.msg_arrowright);
+        arrow.setColorFilter(bg);
+        arrow.setPadding(dp(7), dp(7), dp(7), dp(7));
+        arrow.setScaleX(LocaleController.isRTL ? -1 : 1);
+        bar.addView(arrow, row(dp(36), dp(36), 0, 0));
+        outer.addView(bar, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        return outer;
+    }
+
+    public void decorateDetail(FrameLayout cell, int icon, int hue) {
+        final String tag = "materialless.profile.detail";
+        View previous = cell.findViewWithTag(tag);
+        if (previous != null) cell.removeView(previous);
+        ImageView badge = ExpressiveStyle.badge(cell.getContext(), icon, colors.pastel(hue), 8, 10);
+        badge.setTag(tag);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.START | Gravity.CENTER_VERTICAL);
+        p.setMarginStart(dp(16));
+        cell.addView(badge, p);
+    }
+}

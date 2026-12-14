@@ -33,6 +33,7 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 
 import app.exteraless.appearance.FloatingDockConfig;
+import app.exteraless.features.BuiltInFeatures;
 
 /**
  * Окно «Что нового» по центру экрана. Всё, что за ним, размыто:
@@ -229,10 +230,25 @@ public class ChangelogSheet extends Dialog {
         dim.setBackgroundColor(blurred != null || systemBlur ? 0x59000000 : 0x99000000);
         root.addView(dim, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
-        card = buildCard();
-        // LayoutHelper принимает dp, а не пиксели
-        final int width = Math.min(380, Math.round(AndroidUtilities.displaySize.x / AndroidUtilities.density) - 40);
-        root.addView(card, LayoutHelper.createFrame(width, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+        if (BuiltInFeatures.expressiveSettings()) {
+            String version = subtitle == null ? "" : subtitle.replaceFirst("^\\S+\\s+", "");
+            java.util.List<String> versions = paged() ? pageVersions : java.util.Collections.singletonList(version);
+            java.util.List<String> bodies = paged() ? pageNotes : java.util.Collections.singletonList(notes);
+            card = new ExpressiveChangelog(getContext(), resourcesProvider, versions, bodies, page, this::dismiss);
+            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER);
+            params.setMargins(dp(12), dp(12), dp(12), dp(12));
+            root.addView(card, params);
+            card.setOnApplyWindowInsetsListener((v, insets) -> {
+                params.setMargins(dp(12) + insets.getSystemWindowInsetLeft(), dp(12) + insets.getSystemWindowInsetTop(),
+                        dp(12) + insets.getSystemWindowInsetRight(), dp(12) + insets.getSystemWindowInsetBottom());
+                v.requestLayout();
+                return insets;
+            });
+        } else {
+            card = buildCard();
+            final int width = Math.min(380, Math.round(AndroidUtilities.displaySize.x / AndroidUtilities.density) - 40);
+            root.addView(card, LayoutHelper.createFrame(width, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
+        }
         setContentView(root, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }

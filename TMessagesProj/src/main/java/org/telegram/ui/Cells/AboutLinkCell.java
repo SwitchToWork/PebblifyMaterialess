@@ -74,6 +74,16 @@ import tw.nekomimi.nekogram.ui.BottomBuilder;
 import xyz.nextalone.nagram.NaConfig;
 
 public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
+    private View profileBadge;
+
+    public void setProfileBadge(int color) {
+        if (profileBadge != null) container.removeView(profileBadge);
+        profileBadge = app.exteraless.settingslist.ExpressiveStyle.badge(getContext(), R.drawable.msg_log, color, 8, 10);
+        container.addView(profileBadge, LayoutHelper.createFrame(42, 42, Gravity.START | Gravity.TOP, 16, 9, 16, 0));
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) valueTextView.getLayoutParams();
+        lp.setMarginStart(dp(70));
+        valueTextView.setLayoutParams(lp);
+    }
 
     private StaticLayout textLayout;
     private String oldText;
@@ -310,7 +320,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
     private void drawText(Canvas canvas) {
         canvas.save();
         canvas.clipRect(dp(18 - 8), dp(8), getWidth() - dp(18), getHeight());
-        canvas.translate(textX = dp(18), 0);
+        canvas.translate(textX = dp(profileBadge != null && !LocaleController.isRTL ? 70 : 18), 0);
         if (links != null && links.draw(canvas)) {
             invalidate();
         }
@@ -707,7 +717,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
     @SuppressLint("DrawAllocation")
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        checkTextLayout(MeasureSpec.getSize(widthMeasureSpec) - dp(18 + 18), false);
+        checkTextLayout(MeasureSpec.getSize(widthMeasureSpec) - dp(profileBadge == null ? 36 : 88), false);
         int height = updateHeight();
         super.onMeasure(
             widthMeasureSpec,

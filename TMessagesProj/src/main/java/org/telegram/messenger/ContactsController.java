@@ -10,7 +10,6 @@ package org.telegram.messenger;
 
 import android.Manifest;
 import android.accounts.Account;
-import android.accounts.AccountManager;
 import android.content.ContentProviderOperation;
 import android.content.ContentProviderResult;
 import android.content.ContentResolver;
@@ -46,17 +45,46 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import app.exteraless.contacts.SystemContacts;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 
 public class ContactsController extends BaseController {
 
-    private Account systemAccount;
+    private volatile Object contactsGeneration = new Object();
+    private volatile PhoneBookAccount systemAccount;
+
+    final class ContactSession {
+        private final Object generation = contactsGeneration;
+        private final long owner = SystemContacts.owner(currentAccount);
+
+        boolean isCurrent() {
+            return owner != 0 && generation == contactsGeneration && owner == SystemContacts.owner(currentAccount);
+        }
+    }
+
+    private final class PhoneBookAccount {
+        final Account account;
+        final long owner;
+
+        PhoneBookAccount(Account account, long owner) {
+            this.account = account;
+            this.owner = owner;
+        }
+    }
+
+    private Account currentSystemAccount() {
+        PhoneBookAccount link = systemAccount;
+        return link != null && link.owner == SystemContacts.owner(currentAccount) && SystemContacts.enabled(currentAccount)
+                ? link.account : null;
+    }
+
     private boolean loadingContacts;
     private final Object loadContactsSync = new Object();
     private boolean ignoreChanges;
@@ -221,7 +249,7 @@ public class ContactsController extends BaseController {
             ContactsContract.CommonDataKinds.Phone.TYPE,
             ContactsContract.CommonDataKinds.Phone.LABEL,
             ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
-            ContactsContract.RawContacts.ACCOUNT_TYPE,
+            ContactsContract.Data.RAW_CONTACT_ID,
     };
     private static final String[] projectionNames = {
             ContactsContract.CommonDataKinds.StructuredName.LOOKUP_KEY,
@@ -307,6 +335,8 @@ public class ContactsController extends BaseController {
     }
 
     public void cleanup() {
+        contactsGeneration = new Object();
+        systemAccount = null;
         contactsBook.clear();
         contactsBookSPhones.clear();
         phoneBookContacts.clear();
@@ -390,89 +420,38 @@ public class ContactsController extends BaseController {
     }
 
     public void checkAppAccount() {
-        systemAccount = null;
+        ContactSession session = new ContactSession();
+        if (session.owner == 0 || !SystemContacts.enabled(currentAccount)) {
+            systemAccount = null;
+        }
         Utilities.globalQueue.postRunnable(() -> {
-            AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
-            try {
-                Account[] accounts = am.getAccountsByType(BuildConfig.APPLICATION_ID);
-                for (int a = 0; a < accounts.length; a++) {
-                    Account acc = accounts[a];
-                    boolean found = false;
-                    for (int b = 0; b < UserConfig.MAX_ACCOUNT_COUNT; b++) {
-                        TLRPC.User user = UserConfig.getInstance(b).getCurrentUser();
-                        if (user != null) {
-                            if (acc.name.equals(formatName(user.first_name, user.last_name))) {
-                                if (b == currentAccount) {
-                                    systemAccount = acc;
-                                }
-                                found = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (!found) {
-                        try {
-                            am.removeAccount(accounts[a], null, null);
-                        } catch (Exception ignore) {
-
-                        }
-                    }
-
-                }
-            } catch (Throwable ignore) {
-
+            if (!session.isCurrent()) {
+                if (session.owner == 0 && currentAccount == 0) SystemContacts.reconcile(-1);
+                return;
             }
-            if (getUserConfig().isClientActivated()) {
-                readContacts();
-                if (systemAccount == null && !NekoConfig.disableSystemAccount.Bool()) {
-                    try {
-                        TLRPC.User user = getUserConfig().getCurrentUser();
-                        systemAccount = new Account(formatName(user.first_name, user.last_name), BuildConfig.APPLICATION_ID);
-                        am.addAccountExplicitly(systemAccount, "", null);
-                    } catch (Exception ignore) {
-
+            Account account = SystemContacts.reconcile(currentAccount);
+            if (!session.isCurrent()) return;
+            if (account == null || !SystemContacts.enabled(currentAccount)) {
+                systemAccount = null;
+            } else if (!account.equals(currentSystemAccount())) {
+                systemAccount = new PhoneBookAccount(account, session.owner);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (session.isCurrent() && (contactsLoaded || !contacts.isEmpty())) {
+                        performWriteContactsToPhoneBook();
                     }
-                }
+                });
             }
+            readContacts();
         });
     }
 
     public void deleteUnknownAppAccounts() {
-        try {
-            systemAccount = null;
-            AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
-            Account[] accounts = am.getAccountsByType(BuildConfig.APPLICATION_ID);
-            for (int a = 0; a < accounts.length; a++) {
-                Account acc = accounts[a];
-                if (NekoConfig.disableSystemAccount.Bool()) {
-                    try {
-                        am.removeAccount(accounts[a], null, null);
-                    } catch (Exception ignore) {
-
-                    }
-                } else {
-                    boolean found = false;
-                    for (int b = 0; b < UserConfig.MAX_ACCOUNT_COUNT; b++) {
-                        TLRPC.User user = UserConfig.getInstance(b).getCurrentUser();
-                        if (user != null) {
-                            if (acc.name.equals(formatName(user.first_name, user.last_name))) {
-                                found = true;
-                                break;
-                            }
-                        }
-                    }
-                    if (!found) {
-                        try {
-                            am.removeAccount(accounts[a], null, null);
-                        } catch (Exception ignore) {
-
-                        }
-                    }
-                }
+        for (ContactsController controller : Instance) {
+            if (controller != null && controller.currentSystemAccount() == null) {
+                controller.systemAccount = null;
             }
-        } catch (Exception e) {
-            e.printStackTrace();
         }
+        Utilities.globalQueue.postRunnable(() -> SystemContacts.reconcile(-1));
     }
 
     public void checkContacts() {
@@ -505,72 +484,56 @@ public class ContactsController extends BaseController {
     }
 
     public void deleteAllContacts(final Runnable runnable) {
+        ContactSession session = new ContactSession();
+        if (!session.isCurrent()) {
+            AndroidUtilities.runOnUIThread(runnable);
+            return;
+        }
         resetImportedContacts();
         TLRPC.TL_contacts_deleteContacts req = new TLRPC.TL_contacts_deleteContacts();
         for (int a = 0, size = contacts.size(); a < size; a++) {
             TLRPC.TL_contact contact = contacts.get(a);
             req.id.add(getMessagesController().getInputUser(contact.user_id));
         }
-        getConnectionsManager().sendRequest(req, (response, error) -> {
-            if (error == null) {
-                contactsBookSPhones.clear();
-                contactsBook.clear();
-                completedRequestsCount = 0;
-                migratingContacts = false;
-                contactsSyncInProgress = false;
-                contactsLoaded = false;
-                loadingContacts = false;
-                contactsBookLoaded = false;
-                lastContactsVersions = "";
-                AndroidUtilities.runOnUIThread(() -> {
-                    AccountManager am = AccountManager.get(ApplicationLoader.applicationContext);
-                    try {
-                        Account[] accounts = am.getAccountsByType(BuildConfig.APPLICATION_ID);
-                        systemAccount = null;
-                        for (int a = 0; a < accounts.length; a++) {
-                            Account acc = accounts[a];
-                            for (int b = 0; b < UserConfig.MAX_ACCOUNT_COUNT; b++) {
-                                TLRPC.User user = UserConfig.getInstance(b).getCurrentUser();
-                                if (user != null) {
-                                    if (acc.name.equals("" + user.id)) {
-                                        am.removeAccount(acc, null, null);
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    } catch (Throwable ignore) {
-
-                    }
-                    try {
-                        systemAccount = new Account("" + getUserConfig().getClientUserId(), BuildConfig.APPLICATION_ID);
-                        am.addAccountExplicitly(systemAccount, "", null);
-                    } catch (Exception ignore) {
-
-                    }
-                    getMessagesStorage().putCachedPhoneBook(new HashMap<>(), false, true);
-                    getMessagesStorage().putContacts(new ArrayList<>(), true);
-                    phoneBookContacts.clear();
-                    contacts.clear();
-                    contactsDict.clear();
-                    usersSectionsDict.clear();
-                    usersMutualSectionsDict.clear();
-                    sortedUsersSectionsArray.clear();
-                    phoneBookSectionsDict.clear();
-                    phoneBookSectionsArray.clear();
-                    phoneBookByShortPhones.clear();
-                    delayedContactsUpdate.clear();
-                    sortedUsersMutualSectionsArray.clear();
-                    contactsByPhone.clear();
-                    contactsByShortPhone.clear();
-                    getNotificationCenter().postNotificationName(NotificationCenter.contactsDidLoad);
-                    loadContacts(false, 0);
-                    runnable.run();
-                });
-            } else {
-                AndroidUtilities.runOnUIThread(runnable);
+        getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (error != null || !session.isCurrent()) {
+                runnable.run();
+                return;
             }
-        });
+            contactsGeneration = new Object();
+            Account account = currentSystemAccount();
+            if (account != null) {
+                Utilities.phoneBookQueue.postRunnable(() -> deleteContactFromPhoneBook(account, null));
+            }
+            contactsBookSPhones.clear();
+            contactsBook.clear();
+            completedRequestsCount = 0;
+            migratingContacts = false;
+            contactsSyncInProgress = false;
+            contactsLoaded = false;
+            doneLoadingContacts = false;
+            loadingContacts = false;
+            contactsBookLoaded = false;
+            lastContactsVersions = "";
+            getMessagesStorage().putCachedPhoneBook(new HashMap<>(), false, true);
+            getMessagesStorage().putContacts(new ArrayList<>(), true);
+            phoneBookContacts.clear();
+            contacts.clear();
+            contactsDict.clear();
+            usersSectionsDict.clear();
+            usersMutualSectionsDict.clear();
+            sortedUsersSectionsArray.clear();
+            phoneBookSectionsDict.clear();
+            phoneBookSectionsArray.clear();
+            phoneBookByShortPhones.clear();
+            delayedContactsUpdate.clear();
+            sortedUsersMutualSectionsArray.clear();
+            contactsByPhone.clear();
+            contactsByShortPhone.clear();
+            getNotificationCenter().postNotificationName(NotificationCenter.contactsDidLoad);
+            loadContacts(false, 0);
+            runnable.run();
+        }));
     }
 
     public void resetImportedContacts() {
@@ -641,6 +604,16 @@ public class ContactsController extends BaseController {
         return count > 3;
     }
 
+    private static LongSparseArray<String> phoneAccountTypes(ContentResolver resolver) {
+        LongSparseArray<String> providers = new LongSparseArray<>();
+        try (Cursor rows = resolver.query(ContactsContract.RawContacts.CONTENT_URI,
+                new String[]{BaseColumns._ID, ContactsContract.RawContacts.ACCOUNT_TYPE},
+                ContactsContract.RawContacts.DELETED + "=0", null, null)) {
+            while (rows != null && rows.moveToNext()) providers.put(rows.getLong(0), rows.getString(1));
+        }
+        return providers;
+    }
+
     public HashMap<String, Contact> readContactsFromPhoneBook() {
         if (!getUserConfig().syncContacts) {
             if (BuildVars.LOGS_ENABLED) {
@@ -670,10 +643,11 @@ public class ContactsController extends BaseController {
             if (pCur != null) {
                 int count = pCur.getCount();
                 if (count > 0) {
+                    LongSparseArray<String> providers = phoneAccountTypes(cr);
                     contactsMap = new HashMap<>(count);
                     while (pCur.moveToNext()) {
                         String number = pCur.getString(1);
-                        String accountType = pCur.getString(5);
+                        String accountType = providers.get(pCur.getLong(5));
                         if (accountType == null) {
                             accountType = "";
                         }
@@ -804,7 +778,7 @@ public class ContactsController extends BaseController {
                             }
                         } else {
                             if (!isNotValidNameString(fname) && (contact.first_name.contains(fname) || fname.contains(contact.first_name)) ||
-                                    !isNotValidNameString(sname) && (contact.last_name.contains(sname) || fname.contains(contact.last_name))) {
+                                    !isNotValidNameString(sname) && (contact.last_name.contains(sname) || sname.contains(contact.last_name))) {
                                 if (fname != null) {
                                     contact.first_name = fname;
                                 } else {
@@ -2027,123 +2001,91 @@ public class ContactsController extends BaseController {
         return true;
     }
 
-    private void performWriteContactsToPhoneBookInternal(ArrayList<TLRPC.TL_contact> contactsArray) {
-        Cursor cursor = null;
-        long time = System.currentTimeMillis();
+    private void performWriteContactsToPhoneBookInternal(ArrayList<TLRPC.TL_contact> contactsArray, Account account, ContactSession session) {
+        if (!session.isCurrent() || account != currentSystemAccount() || !hasContactsPermission() || !hasContactsWritePermission()) {
+            return;
+        }
+        SharedPreferences settings = MessagesController.getMainSettings(currentAccount);
+        boolean forceUpdate = !settings.getBoolean("contacts_updated_v7", false);
+        ContentResolver resolver = ApplicationLoader.applicationContext.getContentResolver();
+        HashSet<Long> existing = new HashSet<>();
+        ArrayList<Long> duplicates = new ArrayList<>();
         try {
-            Account account = systemAccount;
-            if (!hasContactsPermission() || account == null || !hasContactsWritePermission()) {
-                return;
-            }
-            final SharedPreferences settings = MessagesController.getMainSettings(currentAccount);
-            final boolean forceUpdate = !settings.getBoolean("contacts_updated_v7", false);
-            if (forceUpdate) {
-                settings.edit().putBoolean("contacts_updated_v7", true).commit();
-            }
-            final ContentResolver contentResolver = ApplicationLoader.applicationContext.getContentResolver();
-            Uri rawContactUri = ContactsContract.RawContacts.CONTENT_URI;
-            // live rows first, so a duplicate kept for a user is the visible one
-            cursor = contentResolver.query(rawContactUri, new String[]{BaseColumns._ID, ContactsContract.RawContacts.SYNC2, ContactsContract.RawContacts.ACCOUNT_NAME}, ContactsContract.RawContacts.ACCOUNT_TYPE + "=?", new String[]{account.type}, ContactsContract.RawContacts.DELETED + " ASC");
-            LongSparseArray<Long> bookContacts = new LongSparseArray<>();
-            if (cursor != null) {
-                // rows of this account that must go: extra copies of one user and old rows on a forced rewrite
-                LongSparseArray<Long> ownContacts = new LongSparseArray<>();
-                ArrayList<Long> rawContactsToDelete = new ArrayList<>();
+            try (Cursor cursor = resolver.query(ContactsContract.RawContacts.CONTENT_URI,
+                    new String[]{BaseColumns._ID, ContactsContract.RawContacts.SYNC2, ContactsContract.RawContacts.DELETED},
+                    ACCOUNT_SELECTION, new String[]{account.type, account.name}, ContactsContract.RawContacts.DELETED + " ASC")) {
+                if (cursor == null) return;
                 while (cursor.moveToNext()) {
-                    long rawContactId = cursor.getLong(0);
                     long userId = cursor.getLong(1);
-                    if (userId == 0) {
-                        continue;
-                    }
-                    if (account.name.equals(cursor.getString(2))) {
-                        if (forceUpdate || ownContacts.indexOfKey(userId) >= 0) {
-                            rawContactsToDelete.add(rawContactId);
-                            continue;
-                        }
-                        ownContacts.put(userId, rawContactId);
-                    }
-                    bookContacts.put(userId, rawContactId);
-                }
-                cursor.close();
-                cursor = null;
-
-                FileLog.d("performWriteContactsToPhoneBookInternal contacts array " + contactsArray.size() + " " + forceUpdate + " bookContactsSize=" + bookContacts.size() + " toDelete=" + rawContactsToDelete.size() + " currentAccount=" + currentAccount);
-                if (!rawContactsToDelete.isEmpty()) {
-                    deleteRawContactsFromPhoneBook(contentResolver, account, rawContactsToDelete, ownContacts, bookContacts);
-                }
-                ArrayList<ContentProviderOperation> query = null;
-                for (int a = 0; a < contactsArray.size(); a++) {
-                    TLRPC.TL_contact u = contactsArray.get(a);
-                    if (forceUpdate || bookContacts.indexOfKey(u.user_id) < 0) {
-                        if (query == null) {
-                            query = new ArrayList<>();
-                        }
-                        applyContactToPhoneBook(query, getMessagesController().getUser(u.user_id));
-                        if (query.size() > 450) {
-                            contentResolver.applyBatch(ContactsContract.AUTHORITY, query);
-                            query.clear();
-                        }
+                    if (userId != 0 && (cursor.getInt(2) != 0 || !existing.add(userId))) {
+                        duplicates.add(cursor.getLong(0));
                     }
                 }
-                if (query != null && !query.isEmpty()) {
-                    contentResolver.applyBatch(ContactsContract.AUTHORITY, query);
-                    query.clear();
+            }
+            if (!session.isCurrent() || account != currentSystemAccount()) return;
+            if (!duplicates.isEmpty()) {
+                deleteRawContactsFromPhoneBook(resolver, account, duplicates);
+            }
+            HashSet<Long> seen = new HashSet<>();
+            ArrayList<ContentProviderOperation> ops = new ArrayList<>();
+            boolean complete = true;
+            for (TLRPC.TL_contact contact : contactsArray) {
+                long id = contact.user_id;
+                if (!seen.add(id) || (!forceUpdate && existing.contains(id))) continue;
+                TLRPC.User user = getMessagesController().getUser(id);
+                if (user == null) {
+                    complete = false;
+                    continue;
                 }
-
+                applyContactToPhoneBook(ops, account, user, existing.contains(id));
+                if (ops.size() > 450) {
+                    if (!session.isCurrent() || account != currentSystemAccount()) return;
+                    resolver.applyBatch(ContactsContract.AUTHORITY, ops);
+                    ops.clear();
+                }
+            }
+            if (!session.isCurrent() || account != currentSystemAccount()) return;
+            if (!ops.isEmpty()) resolver.applyBatch(ContactsContract.AUTHORITY, ops);
+            if (forceUpdate && complete && session.isCurrent() && account == currentSystemAccount()) {
+                settings.edit().putBoolean("contacts_updated_v7", true).apply();
             }
         } catch (Exception e) {
             FileLog.e(e);
-        } finally {
-            if (cursor != null) {
-                cursor.close();
-            }
         }
-
-        FileLog.d("performWriteContactsToPhoneBookInternal " + (System.currentTimeMillis() - time)) ;
     }
 
-    private void deleteRawContactsFromPhoneBook(ContentResolver contentResolver, Account account, ArrayList<Long> rawContactIds, LongSparseArray<Long> ownContacts, LongSparseArray<Long> bookContacts) {
-        synchronized (observerLock) {
-            ignoreChanges = true;
-        }
+    private static final String ACCOUNT_SELECTION = ContactsContract.RawContacts.ACCOUNT_TYPE + "=? AND " + ContactsContract.RawContacts.ACCOUNT_NAME + "=?";
+    private static final String CONTACT_SELECTION = ACCOUNT_SELECTION + " AND " + ContactsContract.RawContacts.SYNC2 + "=?";
+
+    private static Uri rawContactUri() {
+        return ContactsContract.RawContacts.CONTENT_URI.buildUpon().appendQueryParameter(ContactsContract.CALLER_IS_SYNCADAPTER, "true").build();
+    }
+
+    private void deleteRawContactsFromPhoneBook(ContentResolver resolver, Account account, ArrayList<Long> ids) {
+        synchronized (observerLock) { ignoreChanges = true; }
         try {
-            final Uri rawContactUri = ContactsContract.RawContacts.CONTENT_URI.buildUpon().appendQueryParameter(ContactsContract.CALLER_IS_SYNCADAPTER, "true").build();
-            if (rawContactIds.size() > ownContacts.size() * 2 + 500) {
-                // phone book flooded with copies: drop all rows of this account at once and write them again
-                contentResolver.delete(rawContactUri, ContactsContract.RawContacts.ACCOUNT_TYPE + "=? AND " + ContactsContract.RawContacts.ACCOUNT_NAME + "=? AND " + ContactsContract.RawContacts.SYNC2 + " IS NOT NULL", new String[]{account.type, account.name});
-                for (int a = 0; a < ownContacts.size(); a++) {
-                    long userId = ownContacts.keyAt(a);
-                    if (ownContacts.valueAt(a).equals(bookContacts.get(userId))) {
-                        bookContacts.remove(userId);
-                    }
-                }
-            } else {
-                StringBuilder ids = new StringBuilder();
-                for (int a = 0; a < rawContactIds.size(); a++) {
-                    if (ids.length() != 0) {
-                        ids.append(',');
-                    }
-                    ids.append(rawContactIds.get(a));
-                    if ((a + 1) % 500 == 0 || a == rawContactIds.size() - 1) {
-                        contentResolver.delete(rawContactUri, BaseColumns._ID + " IN (" + ids + ")", null);
-                        ids.setLength(0);
-                    }
-                }
+            for (int start = 0; start < ids.size(); start += 500) {
+                if (account != currentSystemAccount()) return;
+                String batch = TextUtils.join(",", ids.subList(start, Math.min(start + 500, ids.size())));
+                resolver.delete(rawContactUri(), ACCOUNT_SELECTION + " AND " + BaseColumns._ID + " IN (" + batch + ")",
+                        new String[]{account.type, account.name});
             }
-        } catch (Exception e) {
-            FileLog.e(e);
-        }
-        synchronized (observerLock) {
-            ignoreChanges = false;
+        } finally {
+            synchronized (observerLock) { ignoreChanges = false; }
         }
     }
 
     private void performWriteContactsToPhoneBook() {
+        Account account = currentSystemAccount();
+        if (account == null) return;
+        ContactSession session = new ContactSession();
         final ArrayList<TLRPC.TL_contact> contactsArray = new ArrayList<>(contacts);
-        Utilities.phoneBookQueue.postRunnable(() -> performWriteContactsToPhoneBookInternal(contactsArray));
+        Utilities.phoneBookQueue.postRunnable(() -> performWriteContactsToPhoneBookInternal(contactsArray, account, session));
     }
 
     private void applyContactsUpdates(ArrayList<Long> ids, ConcurrentHashMap<Long, TLRPC.User> userDict, ArrayList<TLRPC.TL_contact> newC, ArrayList<Long> contactsTD) {
+        ContactSession session = new ContactSession();
+        Account account = currentSystemAccount();
         if (newC == null || contactsTD == null) {
             newC = new ArrayList<>();
             contactsTD = new ArrayList<>();
@@ -2197,7 +2139,11 @@ public class ContactsController extends BaseController {
 
         for (int a = 0; a < contactsTD.size(); a++) {
             final Long uid = contactsTD.get(a);
-            Utilities.phoneBookQueue.postRunnable(() -> deleteContactFromPhoneBook(uid));
+            if (account != null) {
+                Utilities.phoneBookQueue.postRunnable(() -> {
+                    if (session.isCurrent()) deleteContactFromPhoneBook(account, uid);
+                });
+            }
 
             TLRPC.User user = null;
             if (userDict != null) {
@@ -2233,11 +2179,14 @@ public class ContactsController extends BaseController {
         }
 
         if (reloadContacts) {
-            Utilities.stageQueue.postRunnable(() -> loadContacts(false, 0));
+            Utilities.stageQueue.postRunnable(() -> {
+                if (session.isCurrent()) loadContacts(false, 0);
+            });
         } else {
             final ArrayList<TLRPC.TL_contact> newContacts = newC;
             final ArrayList<Long> contactsToDelete = contactsTD;
             AndroidUtilities.runOnUIThread(() -> {
+                if (!session.isCurrent()) return;
                 for (int a = 0; a < newContacts.size(); a++) {
                     TLRPC.TL_contact contact = newContacts.get(a);
                     if (contactsDict.get(contact.user_id) == null) {
@@ -2305,51 +2254,45 @@ public class ContactsController extends BaseController {
     }
 
     public long addContactToPhoneBook(TLRPC.User user, boolean check) {
-        if (systemAccount == null || user == null) {
-            return -1;
-        }
-        if (!hasContactsWritePermission()) {
-            return -1;
-        }
-        long res = -1;
-        synchronized (observerLock) {
-            ignoreChanges = true;
-        }
-        ContentResolver contentResolver = ApplicationLoader.applicationContext.getContentResolver();
-        if (check) {
-            try {
-                Uri rawContactUri = ContactsContract.RawContacts.CONTENT_URI.buildUpon().appendQueryParameter(ContactsContract.CALLER_IS_SYNCADAPTER, "true").appendQueryParameter(ContactsContract.RawContacts.ACCOUNT_NAME, systemAccount.name).appendQueryParameter(ContactsContract.RawContacts.ACCOUNT_TYPE, systemAccount.type).build();
-                int value = contentResolver.delete(rawContactUri, ContactsContract.RawContacts.SYNC2 + " = " + user.id, null);
-            } catch (Exception ignore) {
+        Account account = currentSystemAccount();
+        if (account == null || user == null || !hasContactsWritePermission()) return -1;
 
-            }
-        }
-
-        ArrayList<ContentProviderOperation> query = new ArrayList<>();
-        applyContactToPhoneBook(query, user);
-
+        synchronized (observerLock) { ignoreChanges = true; }
         try {
-            ContentProviderResult[] result = contentResolver.applyBatch(ContactsContract.AUTHORITY, query);
-            if (result != null && result.length > 0 && result[0].uri != null) {
-                res = Long.parseLong(result[0].uri.getLastPathSegment());
+            ArrayList<ContentProviderOperation> ops = new ArrayList<>();
+            int index = applyContactToPhoneBook(ops, account, user, check);
+            if (account != currentSystemAccount()) return -1;
+            ContentResolver resolver = ApplicationLoader.applicationContext.getContentResolver();
+            ContentProviderResult[] result = resolver.applyBatch(ContactsContract.AUTHORITY, ops);
+            if (result != null && result.length > index && result[index].uri != null) {
+                return Long.parseLong(result[index].uri.getLastPathSegment());
             }
         } catch (Exception e) {
             FileLog.e(e);
+        } finally {
+            synchronized (observerLock) { ignoreChanges = false; }
         }
-        synchronized (observerLock) {
-            ignoreChanges = false;
-        }
-        return res;
+        return -1;
     }
 
-    private void applyContactToPhoneBook(ArrayList<ContentProviderOperation> query, TLRPC.User user) {
-        if (user == null) {
-            return;
+    void queueContactToPhoneBook(TLRPC.User user) {
+        ContactSession session = new ContactSession();
+        Account account = currentSystemAccount();
+        if (account == null) return;
+        Utilities.phoneBookQueue.postRunnable(() -> {
+            if (session.isCurrent() && account == currentSystemAccount()) addContactToPhoneBook(user, true);
+        });
+    }
+
+    private int applyContactToPhoneBook(ArrayList<ContentProviderOperation> query, Account account, TLRPC.User user, boolean replace) {
+        if (replace) {
+            query.add(ContentProviderOperation.newDelete(rawContactUri())
+                    .withSelection(CONTACT_SELECTION, new String[]{account.type, account.name, Long.toString(user.id)}).build());
         }
         int rawContactId = query.size();
         ContentProviderOperation.Builder builder = ContentProviderOperation.newInsert(ContactsContract.RawContacts.CONTENT_URI);
-        builder.withValue(ContactsContract.RawContacts.ACCOUNT_NAME, systemAccount.name);
-        builder.withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, systemAccount.type);
+        builder.withValue(ContactsContract.RawContacts.ACCOUNT_NAME, account.name);
+        builder.withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, account.type);
         builder.withValue(ContactsContract.RawContacts.SYNC1, TextUtils.isEmpty(user.phone) ? "" : user.phone);
         builder.withValue(ContactsContract.RawContacts.SYNC2, user.id);
         query.add(builder.build());
@@ -2365,7 +2308,7 @@ public class ContactsController extends BaseController {
 
         builder = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI);
         builder.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContactId);
-        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd." + BuildConfig.APPLICATION_ID + ".android.profile");
+        builder.withValue(ContactsContract.Data.MIMETYPE, SystemContacts.MIME + "profile");
         builder.withValue(ContactsContract.Data.DATA1, user.id);
         builder.withValue(ContactsContract.Data.DATA2, "Telegram Profile");
         builder.withValue(ContactsContract.Data.DATA3, LocaleController.formatString("ContactShortcutMessage", R.string.ContactShortcutMessage, phoneOrName));
@@ -2374,7 +2317,7 @@ public class ContactsController extends BaseController {
 
         builder = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI);
         builder.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContactId);
-        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd." + BuildConfig.APPLICATION_ID + ".android.call");
+        builder.withValue(ContactsContract.Data.MIMETYPE, SystemContacts.MIME + "call");
         builder.withValue(ContactsContract.Data.DATA1, user.id);
         builder.withValue(ContactsContract.Data.DATA2, "Telegram Voice Call");
         builder.withValue(ContactsContract.Data.DATA3, LocaleController.formatString("ContactShortcutVoiceCall", R.string.ContactShortcutVoiceCall, phoneOrName));
@@ -2383,30 +2326,30 @@ public class ContactsController extends BaseController {
 
         builder = ContentProviderOperation.newInsert(ContactsContract.Data.CONTENT_URI);
         builder.withValueBackReference(ContactsContract.Data.RAW_CONTACT_ID, rawContactId);
-        builder.withValue(ContactsContract.Data.MIMETYPE, "vnd.android.cursor.item/vnd." + BuildConfig.APPLICATION_ID + ".android.call.video");
+        builder.withValue(ContactsContract.Data.MIMETYPE, SystemContacts.MIME + "call.video");
         builder.withValue(ContactsContract.Data.DATA1, user.id);
         builder.withValue(ContactsContract.Data.DATA2, "Telegram Video Call");
         builder.withValue(ContactsContract.Data.DATA3, LocaleController.formatString("ContactShortcutVideoCall", R.string.ContactShortcutVideoCall, phoneOrName));
         builder.withValue(ContactsContract.Data.DATA4, user.id);
         query.add(builder.build());
+        return rawContactId;
     }
 
-    private void deleteContactFromPhoneBook(long uid) {
-        if (!hasContactsPermission()) {
-            return;
-        }
-        synchronized (observerLock) {
-            ignoreChanges = true;
-        }
+    private void deleteContactFromPhoneBook(Account account, Long uid) {
+        if (account == null || account != currentSystemAccount() || !hasContactsWritePermission()) return;
+        synchronized (observerLock) { ignoreChanges = true; }
         try {
-            ContentResolver contentResolver = ApplicationLoader.applicationContext.getContentResolver();
-            Uri rawContactUri = ContactsContract.RawContacts.CONTENT_URI.buildUpon().appendQueryParameter(ContactsContract.CALLER_IS_SYNCADAPTER, "true").appendQueryParameter(ContactsContract.RawContacts.ACCOUNT_NAME, systemAccount.name).appendQueryParameter(ContactsContract.RawContacts.ACCOUNT_TYPE, systemAccount.type).build();
-            int value = contentResolver.delete(rawContactUri, ContactsContract.RawContacts.SYNC2 + " = " + uid, null);
+            ContentResolver resolver = ApplicationLoader.applicationContext.getContentResolver();
+            if (uid == null) {
+                resolver.delete(rawContactUri(), ACCOUNT_SELECTION + " AND " + ContactsContract.RawContacts.SYNC2 + " IS NOT NULL",
+                        new String[]{account.type, account.name});
+            } else {
+                resolver.delete(rawContactUri(), CONTACT_SELECTION, new String[]{account.type, account.name, Long.toString(uid)});
+            }
         } catch (Exception e) {
             FileLog.e(e, false);
-        }
-        synchronized (observerLock) {
-            ignoreChanges = false;
+        } finally {
+            synchronized (observerLock) { ignoreChanges = false; }
         }
     }
 
@@ -2432,6 +2375,7 @@ public class ContactsController extends BaseController {
             return;
         }
 
+        ContactSession session = new ContactSession();
         final TLRPC.TL_contacts_addContact req = new TLRPC.TL_contacts_addContact();
         req.id = getMessagesController().getInputUser(user);
         req.first_name = user.first_name;
@@ -2448,7 +2392,7 @@ public class ContactsController extends BaseController {
             req.note = note;
         }
         getConnectionsManager().sendRequest(req, (response, error) -> {
-            if (error != null) {
+            if (error != null || !session.isCurrent()) {
                 return;
             }
             final TLRPC.Updates res = (TLRPC.Updates) response;
@@ -2466,7 +2410,7 @@ public class ContactsController extends BaseController {
                 if (u.id != user.id) {
                     continue;
                 }
-                Utilities.phoneBookQueue.postRunnable(() -> addContactToPhoneBook(u, true));
+                queueContactToPhoneBook(u);
                 final TLRPC.TL_contact newContact = new TLRPC.TL_contact();
                 newContact.user_id = u.id;
                 final ArrayList<TLRPC.TL_contact> arrayList = new ArrayList<>();
@@ -2487,6 +2431,7 @@ public class ContactsController extends BaseController {
             }
 
             AndroidUtilities.runOnUIThread(() -> {
+                if (!session.isCurrent()) return;
                 boolean needResort = false;
                 for (int a = 0; a < res.users.size(); a++) {
                     TLRPC.User u = res.users.get(a);
@@ -2549,6 +2494,7 @@ public class ContactsController extends BaseController {
             return;
         }
 
+        ContactSession session = new ContactSession();
         HashMap<TLRPC.User, TLRPC.TL_contact> deletedContacts = new HashMap<>();
 
         for (int i = 0, N = users.size(); i < N; i++) {
@@ -2570,6 +2516,7 @@ public class ContactsController extends BaseController {
         layout.textView.setText(LocaleController.formatPluralString("ContactsDeletedUndo", deletedContacts.size()));
         Bulletin.UndoButton undoButton = new Bulletin.UndoButton(context, true, true, fragment.getResourceProvider());
         undoButton.setUndoAction(() -> {
+            if (!session.isCurrent()) return;
             for (HashMap.Entry<TLRPC.User, TLRPC.TL_contact> entry : deletedContacts.entrySet()) {
                 TLRPC.User user = entry.getKey();
                 TLRPC.TL_contact contact = entry.getValue();
@@ -2583,7 +2530,7 @@ public class ContactsController extends BaseController {
             getNotificationCenter().postNotificationName(NotificationCenter.contactsDidLoad);
         });
         undoButton.setDelayedAction(() -> {
-            deleteContact(users, false);
+            if (session.isCurrent()) deleteContact(users, false);
         });
         layout.setButton(undoButton);
         Bulletin bulletin = Bulletin.make(fragment, layout, Bulletin.DURATION_PROLONG);
@@ -2594,6 +2541,7 @@ public class ContactsController extends BaseController {
         if (users == null || users.isEmpty()) {
             return;
         }
+        ContactSession session = new ContactSession();
         TLRPC.TL_contacts_deleteContacts req = new TLRPC.TL_contacts_deleteContacts();
         final ArrayList<Long> uids = new ArrayList<>();
         for (int a = 0, N = users.size(); a < N; a++) {
@@ -2609,14 +2557,16 @@ public class ContactsController extends BaseController {
         }
         String userName = users.get(0).first_name;
         getConnectionsManager().sendRequest(req, (response, error) -> {
-            if (error != null) {
+            if (error != null || !session.isCurrent()) {
                 return;
             }
             getMessagesController().processUpdates((TLRPC.Updates) response, false);
             getMessagesStorage().deleteContacts(uids);
+            Account account = currentSystemAccount();
             Utilities.phoneBookQueue.postRunnable(() -> {
-                for (TLRPC.User user : users) {
-                    deleteContactFromPhoneBook(user.id);
+                if (!session.isCurrent()) return;
+                for (Long id : uids) {
+                    deleteContactFromPhoneBook(account, id);
                 }
             });
 
@@ -2625,7 +2575,7 @@ public class ContactsController extends BaseController {
                 if (TextUtils.isEmpty(user.phone)) {
                     continue;
                 }
-                getMessagesStorage().applyPhoneBookUpdates(user.phone, "");
+                getMessagesStorage().applyPhoneBookUpdates("", user.phone);
                 Contact contact = contactsBookSPhones.get(user.phone);
                 if (contact != null) {
                     int index = contact.shortPhones.indexOf(user.phone);
@@ -2636,6 +2586,7 @@ public class ContactsController extends BaseController {
             }
 
             AndroidUtilities.runOnUIThread(() -> {
+                if (!session.isCurrent()) return;
                 boolean remove = false;
                 for (TLRPC.User user : users) {
                     TLRPC.TL_contact contact = contactsDict.get(user.id);
@@ -2961,7 +2912,8 @@ public class ContactsController extends BaseController {
     }
 
     public void createOrUpdateConnectionServiceContact(long id, String firstName, String lastName) {
-        if (!hasContactsPermission()) {
+        Account account = currentSystemAccount();
+        if (account == null || !hasContactsPermission() || !hasContactsWritePermission()) {
             return;
         }
         try {
@@ -2974,23 +2926,23 @@ public class ContactsController extends BaseController {
             // 1. Check if we already have the invisible group/label and create it if we don't
             Cursor cursor = resolver.query(groupsURI, new String[]{ContactsContract.Groups._ID},
                     ContactsContract.Groups.TITLE + "=? AND " + ContactsContract.Groups.ACCOUNT_TYPE + "=? AND " + ContactsContract.Groups.ACCOUNT_NAME + "=?",
-                    new String[]{"TelegramConnectionService", systemAccount.type, systemAccount.name}, null);
-            int groupID;
+                    new String[]{"TelegramConnectionService", account.type, account.name}, null);
+            long groupID;
             if (cursor != null && cursor.moveToFirst()) {
-                groupID = cursor.getInt(0);
+                groupID = cursor.getLong(0);
                 /*ops.add(ContentProviderOperation.newUpdate(groupsURI)
                         .withSelection(ContactsContract.Groups._ID+"=?", new String[]{groupID+""})
                         .withValue(ContactsContract.Groups.DELETED, 0)
                         .build());*/
             } else {
                 ContentValues values = new ContentValues();
-                values.put(ContactsContract.Groups.ACCOUNT_TYPE, systemAccount.type);
-                values.put(ContactsContract.Groups.ACCOUNT_NAME, systemAccount.name);
+                values.put(ContactsContract.Groups.ACCOUNT_TYPE, account.type);
+                values.put(ContactsContract.Groups.ACCOUNT_NAME, account.name);
                 values.put(ContactsContract.Groups.GROUP_VISIBLE, 0);
                 values.put(ContactsContract.Groups.GROUP_IS_READ_ONLY, 1);
                 values.put(ContactsContract.Groups.TITLE, "TelegramConnectionService");
                 Uri res = resolver.insert(groupsURI, values);
-                groupID = Integer.parseInt(res.getLastPathSegment());
+                groupID = Long.parseLong(res.getLastPathSegment());
             }
             if (cursor != null)
                 cursor.close();
@@ -3001,7 +2953,7 @@ public class ContactsController extends BaseController {
                     new String[]{ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE, groupID + ""}, null);
             int backRef = ops.size();
             if (cursor != null && cursor.moveToFirst()) {
-                int contactID = cursor.getInt(0);
+                long contactID = cursor.getLong(0);
                 ops.add(ContentProviderOperation.newUpdate(rawContactsURI)
                         .withSelection(ContactsContract.RawContacts._ID + "=?", new String[]{contactID + ""})
                         .withValue(ContactsContract.RawContacts.DELETED, 0)
@@ -3019,8 +2971,8 @@ public class ContactsController extends BaseController {
                         .build());
             } else {
                 ops.add(ContentProviderOperation.newInsert(rawContactsURI)
-                        .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, systemAccount.type)
-                        .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, systemAccount.name)
+                        .withValue(ContactsContract.RawContacts.ACCOUNT_TYPE, account.type)
+                        .withValue(ContactsContract.RawContacts.ACCOUNT_NAME, account.name)
                         .withValue(ContactsContract.RawContacts.RAW_CONTACT_IS_READ_ONLY, 1)
                         .withValue(ContactsContract.RawContacts.AGGREGATION_MODE, ContactsContract.RawContacts.AGGREGATION_MODE_DISABLED)
                         .build());
@@ -3045,7 +2997,7 @@ public class ContactsController extends BaseController {
             if (cursor != null)
                 cursor.close();
 
-            resolver.applyBatch(ContactsContract.AUTHORITY, ops);
+            if (account == currentSystemAccount()) resolver.applyBatch(ContactsContract.AUTHORITY, ops);
 
         } catch (Exception x) {
             FileLog.e(x);
@@ -3053,17 +3005,18 @@ public class ContactsController extends BaseController {
     }
 
     public void deleteConnectionServiceContact() {
-        if (!hasContactsPermission())
+        Account account = currentSystemAccount();
+        if (account == null || !hasContactsPermission() || !hasContactsWritePermission())
             return;
         try {
             ContentResolver resolver = ApplicationLoader.applicationContext.getContentResolver();
 
             Cursor cursor = resolver.query(ContactsContract.Groups.CONTENT_URI, new String[]{ContactsContract.Groups._ID},
                     ContactsContract.Groups.TITLE + "=? AND " + ContactsContract.Groups.ACCOUNT_TYPE + "=? AND " + ContactsContract.Groups.ACCOUNT_NAME + "=?",
-                    new String[]{"TelegramConnectionService", systemAccount.type, systemAccount.name}, null);
-            int groupID;
+                    new String[]{"TelegramConnectionService", account.type, account.name}, null);
+            long groupID;
             if (cursor != null && cursor.moveToFirst()) {
-                groupID = cursor.getInt(0);
+                groupID = cursor.getLong(0);
                 cursor.close();
             } else {
                 if (cursor != null)
@@ -3073,16 +3026,19 @@ public class ContactsController extends BaseController {
             cursor = resolver.query(ContactsContract.Data.CONTENT_URI, new String[]{ContactsContract.Data.RAW_CONTACT_ID},
                     ContactsContract.Data.MIMETYPE + "=? AND " + ContactsContract.CommonDataKinds.GroupMembership.GROUP_ROW_ID + "=?",
                     new String[]{ContactsContract.CommonDataKinds.GroupMembership.CONTENT_ITEM_TYPE, groupID + ""}, null);
-            int contactID;
+            long contactID;
             if (cursor != null && cursor.moveToFirst()) {
-                contactID = cursor.getInt(0);
+                contactID = cursor.getLong(0);
                 cursor.close();
             } else {
                 if (cursor != null)
                     cursor.close();
                 return;
             }
-            resolver.delete(ContactsContract.RawContacts.CONTENT_URI, ContactsContract.RawContacts._ID + "=?", new String[]{contactID + ""});
+            if (account == currentSystemAccount()) {
+                resolver.delete(ContactsContract.RawContacts.CONTENT_URI, ACCOUNT_SELECTION + " AND " + ContactsContract.RawContacts._ID + "=?",
+                        new String[]{account.type, account.name, Long.toString(contactID)});
+            }
             //resolver.delete(ContactsContract.Groups.CONTENT_URI, ContactsContract.Groups._ID+"=?", new String[]{groupID+""});
         } catch (Exception x) {
             FileLog.e(x);

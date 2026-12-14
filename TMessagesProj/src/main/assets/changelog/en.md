@@ -1,10 +1,14 @@
 ## 1.7.6
 **Changed**
+- **What’s new** In Material 3 Expressive you can swipe between releases and expand each section separately.
+- **Profiles and groups** Expressive places chat and call buttons below the name, groups available actions into tiles and highlights member roles.
 - Chat list: the header now matches the settings and chat headers. A frosted blur plate with rounded bottom corners sits under the title, the search bar and the folder tabs. Search and ⋮ buttons have solid round backgrounds; the title has none.
 - Chat list: the search bar and folder tabs are solid pills instead of transparent glass. The cache-size chip stays inside the search bar.
 - Chat list: on scroll the plate shrinks to the title row with the buttons. Pinned folder tabs stay under it, and chats pass beneath the plate only while scrolling.
 
 **Fixed**
+- **Android contacts** Contact cards stay with the right account after a name change or when switching between accounts with identical names. Contacts open correctly on Android 17.
+- **About** Removed the duplicate heading and extra space above the first card.
 - Icon changes now wait for Android to confirm them. You can retry a cancelled pin request. Switching back to a built-in icon disables the custom shortcut and keeps the photo until you reset it.
 - The Ghost Mode and plugin Safe Mode home screen shortcuts now open materialless.
 - Resetting or replacing an icon preserves images used by other icons. Renaming a pack keeps the latest edits. Reopening the editor during a load now shows the icon list.

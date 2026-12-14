@@ -11003,6 +11003,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 userCell.setAdminRole(role, isAdmin, isOwner, showAddTag, v -> {
                     TagEditCell.showInfoSheet(getContext(), profileActivity.getCurrentAccount(), dialog_id, user, finalRole, isAdmin, isOwner, canEditAdmin, resourcesProvider);
                 });
+                if (profileActivity instanceof ProfileActivity profile) {
+                    profile.styleProfileMember(userCell, position == 0, position == chatInfo.participants.participants.size() - 1);
+                }
                 userCell.setData(user, null, null, 0, position != chatInfo.participants.participants.size() - 1);
             }
         }
