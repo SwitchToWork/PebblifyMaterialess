@@ -506,6 +506,7 @@ public class ChatActivity extends BaseFragment implements
     // chat click menu buttons
     private final static int nkbtn_detail = 2012;
     private final static int oebtn_ask_ai = 2040;
+    private final static int oebtn_give_badge = 2095; // materialless: выдать бейдж отправителю
 
     private static String getMessageContent(MessageObject message) {
         if (message == null) {
@@ -3066,8 +3067,17 @@ public class ChatActivity extends BaseFragment implements
 
     private NotificationCenter.ObserversGroup observersGroup;
 
+    // materialless: новый список бейджей подхватывается открытым чатом без перезахода
+    private final app.exteraless.badges.BadgesRepository.Listener badgesListener = () -> {
+        updateTitle(false);
+        if (chatAdapter != null) {
+            chatAdapter.notifyDataSetChanged();
+        }
+    };
+
     @Override
     public boolean onFragmentCreate() {
+        app.exteraless.badges.BadgesRepository.INSTANCE.addListener(badgesListener);
         final long chatId = arguments.getLong("chat_id", 0);
         final long userId = arguments.getLong("user_id", 0);
         final int encId = arguments.getInt("enc_id", 0);
@@ -3779,6 +3789,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        app.exteraless.badges.BadgesRepository.INSTANCE.removeListener(badgesListener);
         app.exteraless.features.MessageMotion.closed(this); // materialless
         app.exteraless.features.QuickStickers.close(); // materialless
         app.exteraless.plugins.menus.MenuInjector.releaseMessageMenu(this);
@@ -37288,6 +37299,11 @@ public class ChatActivity extends BaseFragment implements
         if (selectedObject == null || getParentActivity() == null) {
             return;
         }
+        if (option == oebtn_give_badge) {
+            final long badgeTarget = selectedObject.getSenderId();
+            app.exteraless.badges.BadgeGrant.show(this, badgeTarget);
+            return;
+        }
         // exteraless plugins: id пунктов плагинов живут в своём диапазоне (MenuInjector).
         if (option == oebtn_ask_ai) {
             MessageObject target = selectedObject;
@@ -52534,6 +52550,13 @@ public class ChatActivity extends BaseFragment implements
             items.add(LocaleController.getString(R.string.MessageDetails));
             options.add(nkbtn_detail);
             icons.add(R.drawable.msg_info);
+        }
+
+        if (app.exteraless.badges.BadgeGrant.available() && message != null && message.getSenderId() != 0
+                && message.getSenderId() != UserObject.REPLY_BOT) {
+            items.add(app.exteraless.appearance.FloatingDockConfig.tr("Выдать бейдж", "Give a badge"));
+            options.add(oebtn_give_badge);
+            icons.add(R.drawable.msg_gift_premium);
         }
 
         if (app.exteraless.ai.AiController.canUseAI()
