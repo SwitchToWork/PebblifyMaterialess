@@ -32,7 +32,12 @@ public class TranslationSettingsTest {
     }
     static class AndroidUtil {static void showInputError(Object cell) {}}
     static class ConfigCellTextCheck {Object cell = this;}
-    static class Rows {List<Object> rows = new ArrayList<>();}
+    static class AbstractConfigCell {}
+    static class ConfigCellDivider extends AbstractConfigCell {}
+    static class Rows {
+        List<Object> rows = new ArrayList<>();
+        // DIVIDER
+    }
     static class Adapter {void notifyItemChanged(int position) {assert position >= 0;}}
     final Adapter listAdapter = new Adapter();
     final Rows cellGroup = new Rows();
@@ -101,6 +106,20 @@ public class TranslationSettingsTest {
         auto.enabled = args[0].equals("disable");
         TranslationSettingsTest test = new TranslationSettingsTest();
         switch (args[0]) {
+            case "divider":
+                Rows group = new Rows();
+                AbstractConfigCell row = new AbstractConfigCell();
+                group.rows.add(row);
+                assert !group.needSetDivider(row);
+                group.rows.add(new AbstractConfigCell());
+                assert group.needSetDivider(row);
+                group.rows.set(1, new ConfigCellDivider());
+                assert !group.needSetDivider(row);
+                group.rows.clear();
+                assert !group.needSetDivider(row);
+                group.rows.add(new AbstractConfigCell());
+                assert !group.needSetDivider(row);
+                break;
             case "enable", "disable":
                 auto.enabled = !auto.enabled;
                 test.choose(3);

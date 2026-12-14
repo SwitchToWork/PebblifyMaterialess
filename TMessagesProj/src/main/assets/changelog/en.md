@@ -50,6 +50,9 @@
 - Photo and story translations respect the app language and region. Voice messages use the open transcript. The selected-text dialog offers a retry after a network error.
 - Late replies no longer replace a newer translation in the translation sheet, bookmarks or AyuGram history. Switching providers preserves the auto-translation preference.
 - The LLM translator takes the key and endpoint from the same preset. Removed message text, chat context and authentication data from translator diagnostic logs.
+- Sticker backups keep sets with matching titles. Import waits for the archive and skips sets you already have. You can cancel an import or export, and a failed archive request no longer leaves the progress window open.
+- The app reads sticker backups up to 3 MiB in the background. Closing the screen or signing out stops the operation.
+- Fixed a crash when displaying the last row of a settings list.
 
 ## 1.7.3
 **Changed**

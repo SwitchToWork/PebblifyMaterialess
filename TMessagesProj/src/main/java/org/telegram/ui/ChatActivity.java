@@ -37650,14 +37650,7 @@ public class ChatActivity extends BaseFragment implements
                             showDialog(builder.create());
                         }
                     } else if (locFile.getName().toLowerCase().endsWith(".nekox-stickers.json") || fileName.endsWith(".nekox-stickers.json")) {
-                        File finalLocFile = locFile;
-                        AlertUtil.showConfirm(getParentActivity(),
-                                getString(R.string.ImportStickersList),
-                                R.drawable.msg_sticker, getString(R.string.Import),
-                                false, () -> {
-                                    presentFragment(new StickersActivity(finalLocFile));
-                                }
-                        );
+                        StickersActivity.confirmImport(ChatActivity.this, locFile);
                     } else if (locFile.getName().toLowerCase().endsWith(".nekox-settings.json") || fileName.endsWith(".nekox-settings.json")) {
                         File finalLocFile = locFile;
                         SettingsBackupHelper.importSettings(getParentActivity(), finalLocFile);
@@ -46862,12 +46855,7 @@ public class ChatActivity extends BaseFragment implements
                         scrollToPositionOnRecreate = -1;
                     }
                 } else if (message.getDocumentName().toLowerCase().endsWith(".nekox-stickers.json")) {
-                    File finalLocFile = locFile;
-                    AlertUtil.showConfirm(getParentActivity(),
-                            getString(R.string.ImportStickersList),
-                            R.drawable.msg_sticker, getString(R.string.Import), false, () -> {
-                                presentFragment(new StickersActivity(finalLocFile));
-                            });
+                    StickersActivity.confirmImport(ChatActivity.this, locFile);
                 } else if (message.getDocumentName().toLowerCase().endsWith(".nekox-settings.json")) {
                     File finalLocFile = locFile;
                     SettingsBackupHelper.importSettings(getParentActivity(), finalLocFile);

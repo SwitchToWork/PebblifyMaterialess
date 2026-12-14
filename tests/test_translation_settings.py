@@ -17,6 +17,7 @@ def settings_classes(tmp_path_factory):
         pytest.skip("JDK required")
     output = tmp_path_factory.mktemp("translation-settings")
     settings = (JAVA / "tw/nekomimi/nekogram/settings/NekoTranslatorSettingsActivity.java").read_text(encoding="utf-8")
+    cells = (JAVA / "tw/nekomimi/nekogram/config/CellGroup.java").read_text(encoding="utf-8")
     editor = (JAVA / "org/telegram/ui/Components/AIEditorAlert.java").read_text(encoding="utf-8")
     ai = (JAVA / "app/exteraless/ai/TelegramAiReplacement.java").read_text(encoding="utf-8")
     tones = (JAVA / "org/telegram/tgnet/tl/TL_aicompose.java").read_text(encoding="utf-8")
@@ -31,6 +32,7 @@ def settings_classes(tmp_path_factory):
                   "private static String describeDefaultTone(", "private static String languageName(", "private static String replyLanguage("]
     template = (ROOT / "tests/ai/TranslationSettingsTest.java").read_text(encoding="utf-8")
     harness = template.replace("// STATE", state).replace("// INIT", init).replace("// PICKER", picker)
+    harness = harness.replace("// DIVIDER", java_block(cells, "public boolean needSetDivider("))
     harness = harness.replace("// REQUEST", java_block(editor, "private TLRPC.TL_messages_composeMessageWithAI buildRequest("))
     harness = harness.replace("// PROMPT", "\n".join(java_block(ai, signature) for signature in ai_methods))
     harness = harness.replace("// TONES", "\n".join(java_block(tones, signature) for signature in (
@@ -41,6 +43,6 @@ def settings_classes(tmp_path_factory):
     return output
 
 
-@pytest.mark.parametrize("scenario", ["enable", "disable", "temporary-off", "premium", "translate-tone", "style-tone", "unrelated-tone"])
+@pytest.mark.parametrize("scenario", ["enable", "disable", "temporary-off", "premium", "translate-tone", "style-tone", "unrelated-tone", "divider"])
 def test_translation_settings(settings_classes, scenario):
     subprocess.run(["java", "-ea", "-cp", settings_classes, "TranslationSettingsTest", scenario], check=True)

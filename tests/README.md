@@ -105,7 +105,7 @@ python3 -m pytest tests/test_ai_*.py tests/test_translation_*.py tests/test_tran
 
 `test_translation_keys.py` запускает методы перевода фото и историй с отложенными
 ответами, а для расшифровок проверяет участок отправки запроса в исходнике.
-`test_translation_settings.py` проверяет автоперевод и выбор стиля AI-редактора.
+`test_translation_settings.py` проверяет автоперевод, выбор стиля AI-редактора и разделители строк настроек.
 `test_translate_sheet.py` меняет порядок ответов Telegram, AI и других провайдеров.
 `test_nagram_translation_lifecycle.py` повторяет запросы для текста и опросов,
 меняет сообщение в ячейке и закрывает экран до получения ответа.
@@ -119,7 +119,7 @@ Kotlin, стандартная библиотека, корутины, Gson и J
 ## Помощники Nagram
 
 ```bash
-python3 -m pytest tests/test_nagram_accounts.py -q
+python3 -m pytest tests/test_nagram_accounts.py tests/test_sticker_backup.py -q
 ```
 
 Проверка компилирует настоящие Kotlin-помощники с Gson из кэша Gradle и выполняет
@@ -130,6 +130,12 @@ python3 -m pytest tests/test_nagram_accounts.py -q
 проверяют прежние перегрузки API, очистку и миграцию статуса, срок действия,
 collectible-статус, выключенный local premium и выход из аккаунта. Сеть, UI-очередь
 и хранилище настроек заменены заглушками; сериализация использует настоящий Gson.
+
+`test_sticker_backup.py` компилирует `StickersUtil` и `StickerBackup` с Gson 2.14.0
+и Kotlin coroutines 1.11.0. Тесты управляют ответами Telegram, очередью интерфейса
+и диалогами. Они проверяют загрузку архива по страницам, отмену и тайм-ауты,
+импорт и экспорт наборов с одинаковыми названиями, смену владельца и обработку
+ошибок чтения, записи и отправки. Файлы создаются во временном каталоге.
 
 ## Корпус
 
