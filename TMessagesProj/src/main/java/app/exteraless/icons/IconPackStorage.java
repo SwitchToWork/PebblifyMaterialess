@@ -1,5 +1,6 @@
 package app.exteraless.icons;
 
+import android.system.Os;
 import android.text.TextUtils;
 
 import org.json.JSONObject;
@@ -193,18 +194,32 @@ public class IconPackStorage {
             if (archive.length() > MAX_ARCHIVE_SIZE) {
                 return IconPackStorageError.ARCHIVE_TOO_LARGE;
             }
-            temp = createTempDirectory("oe_icons_install");
-            JSONObject metadata = extractPackArchive(archive, temp);
-            IconPack parsed = parseMetadata(metadata, temp, temp);
-
+            temp = createTempDirectory(ApplicationLoader.applicationContext.getFilesDir(), "oe_icons_install");
+            File incoming = new File(temp, "incoming");
+            if (!incoming.mkdir()) return IconPackStorageError.STORAGE_ERROR;
+            IconPack parsed = extractPackArchive(archive, incoming);
             File target = new File(getIconPacksDirectory(), parsed.getId());
-            deleteRecursively(target);
-            if (!temp.renameTo(target)) {
-                copyRecursively(temp, target);
-                deleteRecursively(temp);
+            File previous = new File(temp, "previous");
+            synchronized (sync) {
+                try {
+                    if (target.exists()) Os.rename(target.getAbsolutePath(), previous.getAbsolutePath());
+                    Os.rename(parsed.getLocation().getAbsolutePath(), target.getAbsolutePath());
+                } catch (Exception e) {
+                    FileLog.e("openExtera: failed to install icon pack", e);
+                    if (previous.exists()) {
+                        try {
+                            Os.rename(previous.getAbsolutePath(), target.getAbsolutePath());
+                        } catch (Exception restoreError) {
+                            FileLog.e("openExtera: failed to restore previous icon pack at " + previous, restoreError);
+                            // Keep the previous pack on disk if the rollback itself failed.
+                            temp = null;
+                            cachedPacks = null;
+                        }
+                    }
+                    return IconPackStorageError.STORAGE_ERROR;
+                }
+                cachedPacks = null;
             }
-            temp = null;
-            invalidateCache();
             return null;
         } catch (IconPackStorageException e) {
             FileLog.e("openExtera: icon pack install failed: " + e.getError());
@@ -223,9 +238,9 @@ public class IconPackStorage {
     public static IconPack parsePackFromArchive(File archive) {
         File temp = null;
         try {
-            temp = createTempDirectory("oe_icons_preview");
-            JSONObject metadata = extractPackArchive(archive, temp);
-            return parseMetadata(metadata, temp, temp);
+            if (archive == null || !archive.isFile() || archive.length() > MAX_ARCHIVE_SIZE) return null;
+            temp = createTempDirectory(ApplicationLoader.applicationContext.getCacheDir(), "oe_icons_preview");
+            return extractPackArchive(archive, temp);
         } catch (Exception e) {
             FileLog.e("openExtera: failed to parse icon pack", e);
             return null;
@@ -249,44 +264,57 @@ public class IconPackStorage {
         if (!source.isDirectory()) {
             return null;
         }
-        File outDir = new File(ApplicationLoader.applicationContext.getCacheDir(), "oe_shared_packs");
-        deleteRecursively(outDir);
-        //noinspection ResultOfMethodCallIgnored
-        outDir.mkdirs();
-        File out = new File(outDir, sanitizeFileName(pack.getName()) + PACK_EXTENSION);
-        try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(out))) {
-            zipDirectory(source, "", zos);
+        File shared = new File(ApplicationLoader.applicationContext.getCacheDir(), "oe_shared_packs");
+        if (!shared.isDirectory() && !shared.mkdirs()) return null;
+        // A recipient can open the previous URI after a second share has started.
+        File[] exports = shared.listFiles();
+        long cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L;
+        if (exports != null) {
+            for (File file : exports) {
+                if (file.lastModified() < cutoff) deleteRecursively(file);
+            }
+        }
+        File outDir = null;
+        try {
+            outDir = createTempDirectory(shared, "export");
+            File out = new File(outDir, sanitizeFileName(pack.getName()) + PACK_EXTENSION);
+            try (ZipOutputStream zos = new ZipOutputStream(new FileOutputStream(out))) {
+                zipDirectory(source, "", zos);
+            }
+            return out;
         } catch (Exception e) {
+            deleteRecursively(outDir);
             FileLog.e("openExtera: failed to bundle icon pack " + packId, e);
             return null;
         }
-        return out;
     }
 
     /** Записывает metadata.json пака на диск. */
     public static boolean saveIconPackMetadata(IconPack pack) {
-        if (pack == null || !isValidPackId(pack.getId())) {
+        if (pack == null || !isValidPackId(pack.getId()) || TextUtils.isEmpty(pack.getName()) || pack.getName().trim().isEmpty()) {
             return false;
         }
+        File tmp = null;
         try {
+            byte[] bytes = pack.toJson().toString(4).getBytes(StandardCharsets.UTF_8);
+            if (bytes.length > MAX_METADATA_SIZE) return false;
             File dir = new File(getIconPacksDirectory(), pack.getId());
-            //noinspection ResultOfMethodCallIgnored
-            dir.mkdirs();
-            File tmp = new File(dir, METADATA_NAME + ".tmp");
+            if (!dir.isDirectory() && !dir.mkdirs()) return false;
+            tmp = File.createTempFile("metadata_", ".tmp", dir);
             try (OutputStream os = new FileOutputStream(tmp)) {
-                os.write(pack.toJson().toString(4).getBytes(StandardCharsets.UTF_8));
+                os.write(bytes);
             }
             File target = new File(dir, METADATA_NAME);
-            //noinspection ResultOfMethodCallIgnored
-            target.delete();
-            if (!tmp.renameTo(target)) {
-                return false;
+            synchronized (sync) {
+                Os.rename(tmp.getAbsolutePath(), target.getAbsolutePath());
+                cachedPacks = null;
             }
-            invalidateCache();
             return true;
         } catch (Exception e) {
             FileLog.e("openExtera: error saving icon pack metadata", e);
             return false;
+        } finally {
+            if (tmp != null && tmp.exists()) tmp.delete();
         }
     }
 
@@ -308,19 +336,16 @@ public class IconPackStorage {
         return IconPackStorageError.UNKNOWN;
     }
 
-    private static File createTempDirectory(String prefix) throws IconPackStorageException {
-        File dir = new File(ApplicationLoader.applicationContext.getCacheDir(), prefix + "_" + System.currentTimeMillis());
-        deleteRecursively(dir);
-        if (!dir.mkdirs()) {
-            throw new IconPackStorageException(IconPackStorageError.STORAGE_ERROR);
-        }
+    private static File createTempDirectory(File parent, String prefix) throws IOException {
+        File dir = File.createTempFile(prefix + "_", ".tmp", parent);
+        if (!dir.delete() || !dir.mkdir()) throw new IOException("Cannot create icon pack directory");
         return dir;
     }
 
     /**
-     * Распаковывает архив в targetDir с полной валидацией и возвращает разобранный metadata.json.
+     * Возвращает пак с каталогом, в котором найден metadata.json, включая архивы с внешней папкой.
      */
-    private static JSONObject extractPackArchive(File archive, File targetDir) throws Exception {
+    private static IconPack extractPackArchive(File archive, File targetDir) throws Exception {
         long totalUncompressed = 0;
         int entryCount = 0;
         String canonicalTarget = targetDir.getCanonicalPath();
@@ -408,38 +433,17 @@ public class IconPackStorage {
             if (nested == null) {
                 throw new IconPackStorageException(IconPackStorageError.MISSING_METADATA);
             }
-            flattenInto(nested, targetDir);
-            metadata = new File(targetDir, METADATA_NAME);
-            if (!metadata.isFile()) {
-                throw new IconPackStorageException(IconPackStorageError.MISSING_METADATA);
-            }
+            metadata = new File(nested, METADATA_NAME);
         }
         if (metadata.length() > MAX_METADATA_SIZE) {
             throw new IconPackStorageException(IconPackStorageError.METADATA_TOO_LARGE);
         }
         try {
-            return new JSONObject(readText(metadata));
+            File root = metadata.getParentFile();
+            return parseMetadata(new JSONObject(readText(metadata)), root, root);
         } catch (org.json.JSONException e) {
             throw new IconPackStorageException(IconPackStorageError.INVALID_METADATA);
         }
-    }
-
-    private static void flattenInto(File nested, File targetDir) {
-        File[] files = nested.listFiles();
-        if (files == null) {
-            return;
-        }
-        for (File file : files) {
-            File dest = new File(targetDir, file.getName());
-            if (!file.renameTo(dest)) {
-                try {
-                    copyRecursively(file, dest);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-            }
-        }
-        deleteRecursively(nested);
     }
 
     private static IconPack parseMetadataFile(File file) {
@@ -491,7 +495,9 @@ public class IconPackStorage {
                     }
                     value = resolved.getPath().substring(canonicalRoot.length() + 1).replace(File.separatorChar, '/');
                 }
-                icons.put(key, value);
+                // Prefer an explicit local mapping regardless of the order of JSON keys.
+                String localName = IconPack.localResourceName(key);
+                if (key.equals(localName) || !icons.containsKey(localName)) icons.put(localName, value);
             }
         }
         return new IconPack(id, name, author, version, icons, location);
@@ -556,32 +562,6 @@ public class IconPackStorage {
                 }
             }
             zos.closeEntry();
-        }
-    }
-
-    private static void copyRecursively(File source, File target) throws IOException {
-        if (source.isDirectory()) {
-            //noinspection ResultOfMethodCallIgnored
-            target.mkdirs();
-            File[] files = source.listFiles();
-            if (files != null) {
-                for (File file : files) {
-                    copyRecursively(file, new File(target, file.getName()));
-                }
-            }
-            return;
-        }
-        File parent = target.getParentFile();
-        if (parent != null) {
-            //noinspection ResultOfMethodCallIgnored
-            parent.mkdirs();
-        }
-        try (InputStream is = new FileInputStream(source); OutputStream os = new FileOutputStream(target)) {
-            byte[] buffer = new byte[16 * 1024];
-            int read;
-            while ((read = is.read(buffer)) > 0) {
-                os.write(buffer, 0, read);
-            }
         }
     }
 

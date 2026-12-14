@@ -4,11 +4,14 @@
 - Chat list: the search bar and folder tabs are solid pills instead of transparent glass. The cache-size chip stays inside the search bar.
 - Chat list: on scroll the plate shrinks to the title row with the buttons. Pinned folder tabs stay under it, and chats pass beneath the plate only while scrolling.
 
-## 1.7.5
 **Fixed**
+- Resetting or replacing an icon preserves images used by other icons. Renaming a pack keeps the latest edits. Reopening the editor during a load now shows the icon list.
+- Sharing a second icon pack keeps the first archive available. Packs with nested folders of the same name and legacy exteraGram icon names now load correctly.
 - Badge refreshes preserve unpublished edits. If the server list changes, a manual refresh lets you retry publishing or load the server copy.
 - If badges move while a menu is open, editing or removing a badge no longer affects its neighbor.
+- Badges in Saved Messages now match the open conversation. Multiple badges fit beside the name and mute icon, and tapping a scrolling profile badge shows the caption for the visible emoji.
 
+## 1.7.5
 **Added**
 - Badges appear to the right of the sender's name in group chat messages (up to three, like in the profile and chat header). Private chats show no name above messages, so badges stay in the header there.
 - Issuing badges from a chat or profile (owner only): a “Give a badge” item in the message menu and in the profile “⋮” menu. If the user already has badges, you can add another, change the emoji or text, or revoke one or all; every change is signed and published immediately.
@@ -82,7 +85,6 @@
 - Fixed repeated Markdown links, username taps and out-of-range model download progress in the exteraGram plugin interface.
 - Opening and reordering folders works with All Chats hidden or temporarily visible. A refresh keeps the selected folder, and edits are saved to the original account.
 - AI settings and the model picker now share catalog updates. Closing the picker or changing presets prevents a late selection from overwriting the active model.
-- Badges in Saved Messages now match the open conversation. Multiple badges fit beside the name and mute icon, and tapping a scrolling profile badge shows the caption for the visible emoji.
 
 ## 1.7.3
 **Changed**

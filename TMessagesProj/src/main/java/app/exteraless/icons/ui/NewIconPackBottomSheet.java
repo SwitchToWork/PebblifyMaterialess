@@ -197,8 +197,13 @@ public class NewIconPackBottomSheet extends BottomSheet {
     }
 
     private void save(String name, String author, String version) {
-        IconPack updated = new IconPack(packToEdit.getId(), name, author, version,
-                packToEdit.getIcons(), packToEdit.getLocation());
+        IconPack current = IconPackStorage.findPackById(packToEdit.getId());
+        if (current == null) {
+            showStorageError();
+            return;
+        }
+        IconPack updated = new IconPack(current.getId(), name, author, version,
+                current.getIcons(), current.getLocation());
         if (!IconPackStorage.saveIconPackMetadata(updated)) {
             showStorageError();
             return;

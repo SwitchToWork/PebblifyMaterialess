@@ -92,8 +92,8 @@ public class IconPacksEditorActivity extends BaseNekoSettingsActivity {
 
     /** Список иконок приложения строится один раз на процесс — как {@code cachedIconItems}. */
     private static final ArrayList<IconEntry> cachedIcons = new ArrayList<>();
-    private static volatile boolean iconsLoaded;
-    private static volatile boolean loading;
+    private static final ArrayList<IconPacksEditorActivity> waitingEditors = new ArrayList<>();
+    private static boolean loading;
 
     private final String packId;
     private IconPack pack;
@@ -129,6 +129,16 @@ public class IconPacksEditorActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
+    public void onFragmentDestroy() {
+        waitingEditors.remove(this);
+        if (searchRunnable != null) {
+            AndroidUtilities.cancelRunOnUIThread(searchRunnable);
+            searchRunnable = null;
+        }
+        super.onFragmentDestroy();
+    }
+
+    @Override
     protected String getActionBarTitle() {
         return pack == null ? getString(R.string.IconPacks) : pack.getName();
     }
@@ -152,6 +162,10 @@ public class IconPacksEditorActivity extends BaseNekoSettingsActivity {
             @Override
             public void onSearchCollapse() {
                 searching = false;
+                if (searchRunnable != null) {
+                    AndroidUtilities.cancelRunOnUIThread(searchRunnable);
+                    searchRunnable = null;
+                }
                 query = null;
                 if (otherItem != null) {
                     otherItem.setVisibility(View.VISIBLE);
@@ -166,6 +180,8 @@ public class IconPacksEditorActivity extends BaseNekoSettingsActivity {
                     AndroidUtilities.cancelRunOnUIThread(searchRunnable);
                 }
                 searchRunnable = () -> {
+                    searchRunnable = null;
+                    if (!searching || isFinished || isFinishing()) return;
                     query = editText.getText().toString();
                     updateList();
                 };
@@ -256,9 +272,9 @@ public class IconPacksEditorActivity extends BaseNekoSettingsActivity {
      * Список статический, поэтому повторный вход на экран мгновенный.
      */
     private void loadIconsAsync() {
-        if (loading || (iconsLoaded && !cachedIcons.isEmpty())) {
-            return;
-        }
+        if (!cachedIcons.isEmpty()) return;
+        if (!waitingEditors.contains(this)) waitingEditors.add(this);
+        if (loading) return;
         loading = true;
         Utilities.globalQueue.postRunnable(() -> {
             final ArrayList<IconEntry> collected = new ArrayList<>(1500);
@@ -273,9 +289,12 @@ public class IconPacksEditorActivity extends BaseNekoSettingsActivity {
             AndroidUtilities.runOnUIThread(() -> {
                 cachedIcons.clear();
                 cachedIcons.addAll(collected);
-                iconsLoaded = !collected.isEmpty();
                 loading = false;
-                updateList();
+                ArrayList<IconPacksEditorActivity> editors = new ArrayList<>(waitingEditors);
+                waitingEditors.clear();
+                for (IconPacksEditorActivity editor : editors) {
+                    if (!editor.isFinished && !editor.isFinishing()) editor.updateList();
+                }
             });
         });
     }
@@ -298,6 +317,7 @@ public class IconPacksEditorActivity extends BaseNekoSettingsActivity {
     }
 
     private void updateList() {
+        if (isFinished || isFinishing()) return;
         updateRows();
         if (listAdapter != null) {
             listAdapter.notifyDataSetChanged();
