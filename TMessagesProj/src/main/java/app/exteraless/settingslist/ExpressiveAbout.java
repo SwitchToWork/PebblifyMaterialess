@@ -151,14 +151,18 @@ public final class ExpressiveAbout {
                 "A modern, fast Telegram client for Android"));
         heroText.addView(heroTagline, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(6), 0, 0));
 
+        pillVersion = pill(15, true);
+        pillVersion.setText("v0");
+        pillVersion.setMaxLines(Integer.MAX_VALUE);
+        pillVersion.setEllipsize(null);
+        heroContent.addView(pillVersion, ll(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(16), 0, 0));
+
         final LinearLayout pills = new LinearLayout(context);
         pills.setOrientation(LinearLayout.HORIZONTAL);
         pills.setBaselineAligned(false);
-        heroContent.addView(pills, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(16), 0, 0));
+        heroContent.addView(pills, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(6), 0, 0));
 
-        pillVersion = pill(15, true);
-        pillVersion.setText("v0");
-        pills.addView(pillVersion, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, dp(6), 0));
         pillTelegram = pill(14, false);
         pillTelegram.setText("Telegram API");
         pills.addView(pillTelegram, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, dp(6), 0));
@@ -374,13 +378,14 @@ public final class ExpressiveAbout {
         column.addView(row.sub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
 
         row.value = text(15, true, 1);
-        final LinearLayout.LayoutParams valueParams = ll(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(10), 0, 0, 0);
-        if (valueTopDp >= 0) {
-            valueParams.gravity = Gravity.TOP;
-            valueParams.topMargin = dp(valueTopDp);
+        if (url == null) {
+            row.value.setMaxLines(Integer.MAX_VALUE);
+            row.value.setEllipsize(null);
+            column.addView(row.value, ll(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(6), 0, 0));
+        } else {
+            row.value.setVisibility(View.GONE);
         }
-        line.addView(row.value, valueParams);
 
         if (url != null) {
             row.surface.setOnClickListener(v -> actions.openUrl(url));
@@ -411,7 +416,7 @@ public final class ExpressiveAbout {
         tile.title.setText(title);
         column.addView(tile.title, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
-        tile.sub = text(13, false, 2);
+        tile.sub = text(13, false, 4);
         tile.sub.setText(sub);
         column.addView(tile.sub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
 
@@ -455,7 +460,11 @@ public final class ExpressiveAbout {
     }
 
     private static int on(int color) {
-        return ColorUtils.calculateLuminance(color) > 0.5 ? 0xFF10151C : 0xFFFFFFFF;
+        final int background = color | 0xFF000000;
+        final double light = ColorUtils.calculateContrast(0xFFFFFFFF, background);
+        final double dark = ColorUtils.calculateContrast(0xFF10151C, background);
+        if (dark >= 4.5 && dark >= light) return 0xFF10151C;
+        return light >= 4.5 ? 0xFFFFFFFF : 0xFF000000;
     }
 
     private static int rotate(int color, float degrees) {

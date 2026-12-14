@@ -325,6 +325,15 @@ public class SettingsHelper {
                 case "materialless":
                     fragment = neko_fragment = new MateriallessSettingsActivity();
                     break;
+                case "quick_stickers":
+                    fragment = neko_fragment = new QuickStickersSettingsActivity();
+                    break;
+                case "message_motion":
+                    fragment = neko_fragment = new MessageMotionSettingsActivity();
+                    break;
+                case "in_app_notifications":
+                    fragment = neko_fragment = new InAppNotificationsSettingsActivity();
+                    break;
                 case "exteraless_general":
                     if (TRANSLATOR_ROWS.containsKey(row)) {
                         fragment = nekox_fragment = new NekoTranslatorSettingsActivity();

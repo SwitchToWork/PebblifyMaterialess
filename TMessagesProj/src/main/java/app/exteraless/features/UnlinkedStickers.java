@@ -82,7 +82,7 @@ public final class UnlinkedStickers {
             try {
                 TLRPC.TL_document anonymous = cloneDocumentForUpload(document, localFile);
                 params.document = anonymous;
-                params.path = localFile.getAbsolutePath();
+                params.path = anonymous.localPath;
                 stripRuntimePackHints(params);
                 return false;
             } catch (Throwable e) {
@@ -196,9 +196,7 @@ public final class UnlinkedStickers {
         doc.file_reference = new byte[0];
         doc.date = (int) (System.currentTimeMillis() / 1000);
         doc.mime_type = source.mime_type == null ? "" : source.mime_type;
-        doc.size = localFile.length();
         doc.dc_id = 0;
-        doc.localPath = localFile.getAbsolutePath();
 
         copySafeThumbs(source, doc);
         copyAttributesWithoutPack(source, doc);
@@ -206,13 +204,12 @@ public final class UnlinkedStickers {
         String name = localFile.getName().toLowerCase();
         if (name.endsWith(".tgs") || "application/x-tgsticker".equals(doc.mime_type)) {
             doc.mime_type = "application/x-tgsticker";
-            long compressed = compressTgs(localFile);
-            if (compressed > 0) {
-                doc.size = compressed;
-            }
+            localFile = compressTgs(localFile);
         } else if (name.endsWith(".webm") || "video/webm".equals(doc.mime_type)) {
             doc.mime_type = "video/webm";
         }
+        doc.size = localFile.length();
+        doc.localPath = localFile.getAbsolutePath();
         ensureStickerMimeAndName(doc, localFile);
         return doc;
     }
@@ -246,10 +243,12 @@ public final class UnlinkedStickers {
             TLRPC.DocumentAttribute attr = source.attributes.get(i);
             if (attr instanceof TLRPC.TL_documentAttributeSticker) {
                 target.attributes.add(anonymousStickerAttribute((TLRPC.TL_documentAttributeSticker) attr));
+            } else if (attr instanceof TLRPC.TL_documentAttributeFilename) {
+                hasFilename = true;
+                TLRPC.TL_documentAttributeFilename filename = new TLRPC.TL_documentAttributeFilename();
+                filename.file_name = attr.file_name;
+                target.attributes.add(filename);
             } else {
-                if (attr instanceof TLRPC.TL_documentAttributeFilename) {
-                    hasFilename = true;
-                }
                 target.attributes.add(attr);
             }
         }
@@ -303,41 +302,49 @@ public final class UnlinkedStickers {
         }
     }
 
-    /** Несжатый tgs сжимается gzip, уже сжатый не трогаем. Возвращает новый размер или -1. */
-    private static long compressTgs(File file) {
+    /** Сжимает несжатый TGS в отдельный файл, сохраняя исходник в кэше. */
+    private static File compressTgs(File file) {
+        File upload = null;
         try {
-            byte[] raw = new byte[(int) file.length()];
+            long size = file.length();
+            if (size <= 0) {
+                return file;
+            }
             try (FileInputStream in = new FileInputStream(file)) {
-                int off = 0;
-                while (off < raw.length) {
-                    int n = in.read(raw, off, raw.length - off);
-                    if (n < 0) {
-                        break;
-                    }
-                    off += n;
+                if (in.read() == 0x1f && in.read() == 0x8b) {
+                    return file;
                 }
             }
-            if (raw.length >= 2 && (raw[0] & 0xFF) == 0x1f && (raw[1] & 0xFF) == 0x8b) {
-                return -1;
-            }
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            try (GZIPOutputStream gz = new GZIPOutputStream(bos) {
+            try (FileInputStream in = new FileInputStream(file);
+                 GZIPOutputStream gz = new GZIPOutputStream(bos) {
                 {
                     def.setLevel(9);
                 }
             }) {
-                gz.write(raw);
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = in.read(buffer)) != -1) {
+                    gz.write(buffer, 0, count);
+                    if (bos.size() > TGS_MAX_SIZE) {
+                        return file;
+                    }
+                }
             }
             byte[] comp = bos.toByteArray();
-            if (comp.length >= raw.length || comp.length > TGS_MAX_SIZE) {
-                return -1;
+            if (comp.length >= size || comp.length > TGS_MAX_SIZE) {
+                return file;
             }
-            try (FileOutputStream out = new FileOutputStream(file)) {
+            upload = File.createTempFile("unlinked_", ".tgs", FileLoader.getDirectory(FileLoader.MEDIA_DIR_CACHE));
+            try (FileOutputStream out = new FileOutputStream(upload)) {
                 out.write(comp);
             }
-            return comp.length;
+            return upload;
         } catch (Throwable e) {
-            return -1;
+            if (upload != null) {
+                upload.delete();
+            }
+            return file;
         }
     }
 

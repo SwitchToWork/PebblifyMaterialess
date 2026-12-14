@@ -19,6 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public abstract class FeedRequestNormalizer {
 
     private static final String TL_PACKAGE_PREFIX = "org.telegram.tgnet.";
+    private static final long AMBIGUOUS_DIALOG_ID = Long.MIN_VALUE;
 
     private static final Field[] EMPTY_FIELDS = new Field[0];
     private static final ClassMetadata EMPTY_METADATA = new ClassMetadata(null, null, null, null, EMPTY_FIELDS);
@@ -136,13 +137,16 @@ public abstract class FeedRequestNormalizer {
     }
 
     private static long mergeResolvedDialogIds(long current, long resolved) {
+        if (current == AMBIGUOUS_DIALOG_ID || resolved == AMBIGUOUS_DIALOG_ID) {
+            return AMBIGUOUS_DIALOG_ID;
+        }
         if (current == 0) {
             return resolved;
         }
         if (resolved == 0 || current == resolved) {
             return current;
         }
-        return 0L;
+        return AMBIGUOUS_DIALOG_ID;
     }
 
     /**
@@ -189,7 +193,7 @@ public abstract class FeedRequestNormalizer {
             requestDialogId = getChannelDialogId(metadata.channelField, request);
         }
         long resolvedDialogId = normalizeMessageIdFields(feedController, request, metadata);
-        if (resolvedDialogId == 0 || resolvedDialogId == requestDialogId) {
+        if (resolvedDialogId == 0 || resolvedDialogId == AMBIGUOUS_DIALOG_ID || resolvedDialogId == requestDialogId) {
             return;
         }
         if (requestPeerField != null) {

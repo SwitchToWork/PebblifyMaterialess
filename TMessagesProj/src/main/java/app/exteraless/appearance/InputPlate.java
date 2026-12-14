@@ -723,7 +723,7 @@ public final class InputPlate {
         }
         st.plateBase = d;
         st.plateExtra = extra;
-        if (TRANSLUCENT && BLUR && !blurFailed) {
+        if (TRANSLUCENT && BLUR && BuiltInFeatures.inputPlateBlur() && !blurFailed) {
             view.setBackground(null);
             st.plateInDraw = true;
             st.plateView = null;
@@ -767,7 +767,7 @@ public final class InputPlate {
             return;
         }
         int l = 0, t = st.plateTopInset, r = w, b = h + st.plateExtra;
-        if (BLUR && !blurFailed) {
+        if (BLUR && BuiltInFeatures.inputPlateBlur() && !blurFailed) {
             try {
                 Object f = st.glassFactory != null ? st.glassFactory : field(view, "newVoiceGlassFactory");
                 if (f instanceof BlurredBackgroundDrawableViewFactory) {

@@ -12,6 +12,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.MessagesStorage;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLObject;
@@ -21,6 +22,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.Bulletin;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.Forum.ForumUtilities;
 import org.telegram.ui.LaunchActivity;
 
 import java.util.ArrayList;
@@ -75,14 +77,20 @@ public final class InAppNotifications implements NotificationCenter.Notification
     }
 
     private void handle(int account, long dialogId, MessageObject message) {
+        if (tw.nekomimi.nekogram.helpers.PasscodeHelper.isAccountHidden(account)) {
+            return;
+        }
         BaseFragment fragment = LaunchActivity.getLastFragment();
         if (fragment == null || fragment.getParentActivity() == null) {
             return;
         }
-        if (fragment instanceof ChatActivity && ((ChatActivity) fragment).getDialogId() == dialogId) {
+        if (message.isOut() || message.messageOwner == null) {
             return;
         }
-        if (message.isOut() || message.messageOwner == null) {
+        long topicId = message.getTopicId();
+        if (fragment instanceof ChatActivity && fragment.getCurrentAccount() == account
+                && ((ChatActivity) fragment).getDialogId() == dialogId
+                && ((ChatActivity) fragment).getTopicId() == topicId) {
             return;
         }
         if (BuiltInFeatures.boolDefaultTrue(BuiltInFeatures.CURRENT_ACCOUNT_ONLY)
@@ -129,6 +137,13 @@ public final class InAppNotifications implements NotificationCenter.Notification
 
         if (!BuiltInFeatures.bool(BuiltInFeatures.NOTIFY_ALL, false) && !matchesFilters(mc, account, dialogId, message)) {
             return;
+        }
+
+        if (topicId != 0 && BuiltInFeatures.boolDefaultTrue(BuiltInFeatures.SHOW_TOPICS)) {
+            TLRPC.TL_forumTopic topic = mc.getTopicsController().findTopic(-dialogId, topicId);
+            if (topic != null && !TextUtils.isEmpty(topic.title)) {
+                title += " · " + topic.title;
+            }
         }
 
         show(fragment, account, object, title, senderName, message, dialogId);
@@ -204,7 +219,7 @@ public final class InAppNotifications implements NotificationCenter.Notification
 
         // нажатие в любом месте плашки открывает чат
         final View.OnClickListener openChat = v -> {
-            openChat(fragment, dialogId, message);
+            openChat(fragment, account, dialogId, message);
             bulletin.hide();
         };
         layout.setOnClickListener(openChat);
@@ -219,15 +234,22 @@ public final class InAppNotifications implements NotificationCenter.Notification
     }
 
     private void runAction(BaseFragment fragment, int account, long dialogId, MessageObject message, int action) {
-        if (action == 1) {
-            MessagesController.getInstance(account).markDialogAsRead(dialogId, message.getId(), message.getId(),
-                    message.messageOwner.date, false, 0, 0, true, 0);
+        if (tw.nekomimi.nekogram.helpers.PasscodeHelper.isAccountHidden(account)) {
             return;
         }
-        openChat(fragment, dialogId, message);
+        if (action == 1) {
+            MessagesController.getInstance(account).markDialogAsRead(dialogId, message.getId(), message.getId(),
+                    message.messageOwner.date, false, message.getTopicId(), 0, true, 0);
+            return;
+        }
+        openChat(fragment, account, dialogId, message);
     }
 
-    private void openChat(BaseFragment fragment, long dialogId, MessageObject message) {
+    private void openChat(BaseFragment fragment, int account, long dialogId, MessageObject message) {
+        if (fragment.isFinished || fragment.getParentActivity() == null
+                || tw.nekomimi.nekogram.helpers.PasscodeHelper.isAccountHidden(account)) {
+            return;
+        }
         Bundle args = new Bundle();
         if (dialogId > 0) {
             args.putLong("user_id", dialogId);
@@ -235,7 +257,42 @@ public final class InAppNotifications implements NotificationCenter.Notification
             args.putLong("chat_id", -dialogId);
         }
         args.putInt("message_id", message.getId());
-        fragment.presentFragment(new ChatActivity(args));
+        long topicId = message.getTopicId();
+        MessagesController mc = MessagesController.getInstance(account);
+        if (topicId != 0 && mc.getTopicsController().findTopic(-dialogId, topicId) == null) {
+            TLRPC.TL_forumTopic missing = new TLRPC.TL_forumTopic();
+            missing.id = (int) topicId;
+            missing.from_id = message.messageOwner.saved_peer_id;
+            ArrayList<TLRPC.TL_forumTopic> topics = new ArrayList<>();
+            topics.add(missing);
+            mc.getTopicsController().reloadTopics(-dialogId, topics,
+                    () -> presentChat(fragment, account, dialogId, topicId, args));
+            return;
+        }
+        presentChat(fragment, account, dialogId, topicId, args);
+    }
+
+    private void presentChat(BaseFragment fragment, int account, long dialogId, long topicId, Bundle args) {
+        if (fragment.isFinished || fragment.getParentActivity() == null
+                || tw.nekomimi.nekogram.helpers.PasscodeHelper.isAccountHidden(account)) {
+            return;
+        }
+        ChatActivity chat = new ChatActivity(args);
+        chat.setCurrentAccount(account);
+        if (topicId != 0) {
+            MessagesController mc = MessagesController.getInstance(account);
+            TLRPC.TL_forumTopic topic = mc.getTopicsController().findTopic(-dialogId, topicId);
+            TLRPC.Chat sourceChat = dialogId < 0 ? mc.getChat(-dialogId) : null;
+            if (ChatObject.isMonoForum(sourceChat)) {
+                if (topic != null && ChatObject.canManageMonoForum(account, sourceChat)) {
+                    chat.setSavedDialog(topicId);
+                    chat.setMonoForumThreadMessages(topic.read_inbox_max_id, topic.read_outbox_max_id, topic);
+                }
+            } else if (topic != null && topic.topicStartMessage != null) {
+                ForumUtilities.applyTopic(chat, MessagesStorage.TopicKey.of(dialogId, topicId));
+            }
+        }
+        fragment.presentFragment(chat);
     }
 
     private void vibrate() {

@@ -38,6 +38,7 @@ public class AnimationState {
     public final List<GhostGlyph> ghosts = new ArrayList();
     public boolean hasAnimatingChars = false;
     public boolean animationRunning = false;
+    public int animationGeneration;
     public boolean originalCursorVisible = true;
     public boolean hasOriginalCursorVisible = false;
     public boolean cursorDrawSuppressed = false;

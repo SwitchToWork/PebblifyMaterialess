@@ -431,7 +431,11 @@ public final class ExpressiveSettings {
     }
 
     private static int on(int color) {
-        return ColorUtils.calculateLuminance(color) > 0.5 ? 0xFF10151C : 0xFFFFFFFF;
+        final int background = color | 0xFF000000;
+        final double light = ColorUtils.calculateContrast(0xFFFFFFFF, background);
+        final double dark = ColorUtils.calculateContrast(0xFF10151C, background);
+        if (dark >= 4.5 && dark >= light) return 0xFF10151C;
+        return light >= 4.5 ? 0xFFFFFFFF : 0xFF000000;
     }
 
     private static int rotate(int color, float degrees) {

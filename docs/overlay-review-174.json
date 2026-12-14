@@ -1,0 +1,600 @@
+{
+  "date": "2026-12-14",
+  "scope": "fork-owned Java, Kotlin and Python source; Telegram integration candidates tracked separately",
+  "reviewed_sources": {
+    "TMessagesProj/src/main/java/app/exteraless/appearance/FloatingDockConfig.java": {
+      "lines": 683,
+      "sha256": "11423559ba1298f705ab86a48ce66b25194904108958d6bf3e8e460f965c4d6e",
+      "reviewed_ranges": [
+        [
+          1,
+          683
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/appearance/FloatingDockStyle.java": {
+      "lines": 332,
+      "sha256": "5ffa9b6ed843ba8fc2670503301bea5f2c4aaccfd69d548ea543edd4f0188fe6",
+      "reviewed_ranges": [
+        [
+          1,
+          332
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/appearance/FloatingDockView.java": {
+      "lines": 1954,
+      "sha256": "a341e8f859e1e1e68cc96df7a74ae51b6a8b774aa70800b0b39949c17e0f4a15",
+      "reviewed_ranges": [
+        [
+          1,
+          1954
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/appearance/InputPlate.java": {
+      "lines": 1974,
+      "sha256": "a5500c5df2cdbadff8290bb436308f5baa43d92a870b869b8e7f01677e4c2caa",
+      "reviewed_ranges": [
+        [
+          1,
+          950
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/chats/AttachMediaPicker.java": {
+      "lines": 224,
+      "sha256": "861aa187763e25f3c0f7aadaf6c728e7cf294f1b6c8170a284722b8cb27af315",
+      "reviewed_ranges": [
+        [
+          1,
+          224
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/chats/DeletedReplyQuote.java": {
+      "lines": 464,
+      "sha256": "db9d13de4120dd89b390aced4cfd73265761ac7c072519a44ac41437fb9f63ec",
+      "reviewed_ranges": [
+        [
+          1,
+          464
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/chats/DoubleTapCell.java": {
+      "lines": 458,
+      "sha256": "aa9c3f2d60db1c478668cd34b3e19c862c7809301ea43fbc43e67137302838e0",
+      "reviewed_ranges": [
+        [
+          1,
+          458
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/chats/LinkTypefaceSpan.java": {
+      "lines": 26,
+      "sha256": "58e13a283d9d3b98c7b9eba1758f8b31b21653762b843637796893a2093a5902",
+      "reviewed_ranges": [
+        [
+          1,
+          26
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/chats/LinkedCustomEmoji.java": {
+      "lines": 299,
+      "sha256": "f0af02ef6e88e5e878a88b194a2876f415f91590d5b87625599ee53a621271dc",
+      "reviewed_ranges": [
+        [
+          1,
+          240
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/chats/ScheduledGuard.java": {
+      "lines": 77,
+      "sha256": "831e976fd45f7a037313e54a24715817830f9a72cd9b06c8bb55e9c4cb5e86fb",
+      "reviewed_ranges": [
+        [
+          1,
+          77
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/chats/ShortcutIcons.java": {
+      "lines": 60,
+      "sha256": "3364d8c80cd76ed489a43388875e79a43475d1f3ace056ff4a5d6a53e6569294",
+      "reviewed_ranges": [
+        [
+          1,
+          60
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/chats/StartupFolder.java": {
+      "lines": 52,
+      "sha256": "c0da4a880761a053621f3b994a934ccf65e36a9b605a08cea58fff45c4c24c1a",
+      "reviewed_ranges": [
+        [
+          1,
+          52
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/chats/TextStyleDialog.java": {
+      "lines": 188,
+      "sha256": "7586601151799d21df9ae859d5ba1ac1df91358aa5a3b59a1f740eb0b7c5ebb7",
+      "reviewed_ranges": [
+        [
+          1,
+          188
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/chats/UserLookup.java": {
+      "lines": 340,
+      "sha256": "39769a6252f977e1c0a2bd0e832fe90de1e256fac9af8dfb8ea0bb3d29da4605",
+      "reviewed_ranges": [
+        [
+          1,
+          340
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/components/ComposerActionButton.java": {
+      "lines": 307,
+      "sha256": "2ec889c3e23d496700da0db1c24df3ef4cedfa2da7a4437636daaa00b26305a6",
+      "reviewed_ranges": [
+        [
+          1,
+          307
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/components/ComposerActionState.java": {
+      "lines": 35,
+      "sha256": "689575face2f587f2042cd5e9cf2ab3779c6ad121b9e05de69300476c497071b",
+      "reviewed_ranges": [
+        [
+          1,
+          35
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/features/BuiltInFeatures.java": {
+      "lines": 138,
+      "sha256": "c1ae6229a5c85214b3677ac24390c22fafd65f73c125cd7ff6403e7e2524926a",
+      "reviewed_ranges": [
+        [
+          1,
+          138
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/features/InAppNotifications.java": {
+      "lines": 312,
+      "sha256": "cf954f9eb15aabe38a633da0988b008beeeb7cb0b86c780d0f6373c2a6730dd1",
+      "reviewed_ranges": [
+        [
+          1,
+          312
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/features/MessageMotion.java": {
+      "lines": 593,
+      "sha256": "ca676e6d8905ba74ebaa2d2dbae9a9c0a60e4324b1f5843f2f9f17f1c4e8d813",
+      "reviewed_ranges": [
+        [
+          1,
+          593
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/features/QuickStickers.java": {
+      "lines": 816,
+      "sha256": "bae19c78ea99fe14babb446f3a5c217a5110e48dbb460c4e0984390a68cfa648",
+      "reviewed_ranges": [
+        [
+          1,
+          816
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/features/UnlinkedStickers.java": {
+      "lines": 377,
+      "sha256": "ab8bde57677d2e7ccd0637d85961dbc00d1c400f932a2ca7b9e364b2909aa437",
+      "reviewed_ranges": [
+        [
+          1,
+          377
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/FeedBackfillCoordinator.java": {
+      "lines": 144,
+      "sha256": "46ffe743a66048ec5e4a2fb29f96a37605921addf41d62ee4739a437e6ab653d",
+      "reviewed_ranges": [
+        [
+          1,
+          144
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/FeedChannelAvatarMenu.java": {
+      "lines": 89,
+      "sha256": "415fac81ae943b339a69c1528fe4b6ba3c763e68e8165e3461ea13db5f96417d",
+      "reviewed_ranges": [
+        [
+          1,
+          89
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/FeedChannelRegistry.java": {
+      "lines": 153,
+      "sha256": "fcf244500fb02ee24c8e24b0c937bffa0c760f26846779c2e718eac112cebbdc",
+      "reviewed_ranges": [
+        [
+          1,
+          153
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/FeedChatIntegration.java": {
+      "lines": 1035,
+      "sha256": "d3a67293017263aec7ac15b9ef6f0979710a5f400c3e397c9d3907bb795f3feb",
+      "reviewed_ranges": [
+        [
+          1,
+          1035
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/FeedConfig.java": {
+      "lines": 542,
+      "sha256": "249000b7b7ed43b1ffbeb18fdb2ca521e0db801ee2054ba962f4ff8c9e99da30",
+      "reviewed_ranges": [
+        [
+          1,
+          542
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/FeedController.java": {
+      "lines": 1057,
+      "sha256": "ee7923212ad274f874e8ee8fb259b1016178204218abd33505fea7586db0bc7a",
+      "reviewed_ranges": [
+        [
+          1,
+          1057
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/FeedMessageIdentityMap.java": {
+      "lines": 235,
+      "sha256": "dac12ea556f40e32f5fd54b1ac8872655f6b499fe8b5ce893d1b49068e91e72c",
+      "reviewed_ranges": [
+        [
+          1,
+          235
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/FeedMessageUtils.java": {
+      "lines": 367,
+      "sha256": "ff880a9319e2868cdd798059bda004d132da0686e93eb7c20afb1cf2c5615364",
+      "reviewed_ranges": [
+        [
+          1,
+          367
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/FeedRequestNormalizer.java": {
+      "lines": 286,
+      "sha256": "33ad9a5bf75d2bc352781ea7810fab25b0745387a8c1735b050225da3f551c39",
+      "reviewed_ranges": [
+        [
+          1,
+          286
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/FeedStore.java": {
+      "lines": 455,
+      "sha256": "28ae9b9d422c5c578af68c28355d780570f30c5ed58047d12d1802cbfc3128f4",
+      "reviewed_ranges": [
+        [
+          1,
+          455
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/FeedTimelineLoader.java": {
+      "lines": 683,
+      "sha256": "1722475702e745b9d365ad8932b0a211151e8047633a3923d6fc4ce34f0c19d9",
+      "reviewed_ranges": [
+        [
+          1,
+          683
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/FeedUnreadTracker.java": {
+      "lines": 245,
+      "sha256": "b84296cf6cf50e1b4239b99315753a3f92f5d6eb15a92c229914c3c5c700df1b",
+      "reviewed_ranges": [
+        [
+          1,
+          245
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/ui/FeedActivity.java": {
+      "lines": 742,
+      "sha256": "4f2800de5d747206b74156b03d9273facd0bc0a6130832d7b6e5d44ebabb61fb",
+      "reviewed_ranges": [
+        [
+          1,
+          742
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/ui/FeedCategoryCell.java": {
+      "lines": 156,
+      "sha256": "11307ba1c84e83eb12075cb398a73cc3542aa8f44ac1a5420efc4b34227bd095",
+      "reviewed_ranges": [
+        [
+          1,
+          156
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/ui/FeedCategoryEditActivity.java": {
+      "lines": 480,
+      "sha256": "d1e5e7872db47c83adf64664d2547ebe9044636c250189ba9a0da22673794338",
+      "reviewed_ranges": [
+        [
+          1,
+          480
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/ui/FeedCategoryTabsView.java": {
+      "lines": 267,
+      "sha256": "a5faeb828f3f965948f13eba95b9ccd5fdf174fc306e58ecce92ffe65c55ecc2",
+      "reviewed_ranges": [
+        [
+          1,
+          267
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/ui/FeedChannelsActivity.java": {
+      "lines": 393,
+      "sha256": "8ba86b8e103d272c8624af18a5bad6402e4239834c551402fa4c299a63c9d8af",
+      "reviewed_ranges": [
+        [
+          1,
+          393
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/feed/ui/FeedEmptyState.java": {
+      "lines": 51,
+      "sha256": "d4e574a01ced4ea724f9282b97ffed6c6bf19bbef4cf4b426f389aeb88f56453",
+      "reviewed_ranges": [
+        [
+          1,
+          51
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/settings/InAppNotificationsSettingsActivity.java": {
+      "lines": 245,
+      "sha256": "6667d678a969f6339d9cb492ee878a9981f6f75f458ee4ecf54da8b4fa2c9cb6",
+      "reviewed_ranges": [
+        [
+          1,
+          245
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/settings/MaterialSettingsListActivity.java": {
+      "lines": 641,
+      "sha256": "9eddbf081f9679f32e162f2488cafc6f9ee1701cd5af687a3d1e92dbcd4e9a9e",
+      "reviewed_ranges": [
+        [
+          1,
+          641
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/settings/MateriallessUpdateActivity.java": {
+      "lines": 899,
+      "sha256": "df5e215026cad5fc157eccbadc6bb7dd929297c50dc977f67b4f74b0f9eb92da",
+      "reviewed_ranges": [
+        [
+          1,
+          899
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/settings/MessageMotionSettingsActivity.java": {
+      "lines": 326,
+      "sha256": "7733428527705dcea4ac4d6631eb43e556f4ce22dd27746d882ee0fefc2b6a3d",
+      "reviewed_ranges": [
+        [
+          1,
+          326
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/settings/QuickStickersSettingsActivity.java": {
+      "lines": 124,
+      "sha256": "6b750feb62d33bfc849add8bcc664827210c55383da03b5fad63150864e5c11a",
+      "reviewed_ranges": [
+        [
+          1,
+          124
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/settingslist/ExpressiveAbout.java": {
+      "lines": 620,
+      "sha256": "3bbc90a7e43a3c38b3af7c6beaa62fb3886b6b28760f0aa9cc7aafa1c32462ff",
+      "reviewed_ranges": [
+        [
+          1,
+          620
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/settingslist/ExpressiveSettings.java": {
+      "lines": 613,
+      "sha256": "a6990112df85ee7ea00d0a392d43a39f878ad6f569e144be4c9c9a960cd25f68",
+      "reviewed_ranges": [
+        [
+          1,
+          613
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/settingslist/MslConfig.java": {
+      "lines": 89,
+      "sha256": "3459f26189cf0091b71cda67154472045e37af1686f06e753c75b084a637e0aa",
+      "reviewed_ranges": [
+        [
+          1,
+          89
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/textanimation/AnimationState.java": {
+      "lines": 83,
+      "sha256": "204bda0e66542c07a27b6b7087e2c2b92fab6fa84a0b3f7b922342d075f027c9",
+      "reviewed_ranges": [
+        [
+          1,
+          83
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/textanimation/ParticleOverlay.java": {
+      "lines": 122,
+      "sha256": "9c3581e0632cda77273ccf6da685f6ae601a0faaab52c78c9bff81765729ad64",
+      "reviewed_ranges": [
+        [
+          1,
+          122
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/textanimation/TextAnimationCore.java": {
+      "lines": 514,
+      "sha256": "9f03fb02b4529b3868c7b9574585620f8ad8023a7610d14fe3fc0592c76503e9",
+      "reviewed_ranges": [
+        [
+          1,
+          514
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/textanimation/TiltSensor.java": {
+      "lines": 99,
+      "sha256": "99f5b74a63743b429d7eb8f7aa5edaa1a9f3ab46dc0f832bc546cff1a4edb97c",
+      "reviewed_ranges": [
+        [
+          1,
+          99
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/updater/GitHubUpdater.java": {
+      "lines": 772,
+      "sha256": "80af78b2085a1ba2a1c657bf7c306d9ad24d16d94e7954391937edc6e55882e8",
+      "reviewed_ranges": [
+        [
+          1,
+          772
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/updater/ReleaseChangelog.java": {
+      "lines": 99,
+      "sha256": "303a385204f11021f42c37cdc07a0ad9b72bce13aae5a7f354b69d2f7936e4f7",
+      "reviewed_ranges": [
+        [
+          1,
+          99
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/helpers/PasscodeHelper.java": {
+      "lines": 166,
+      "sha256": "4c20bb60e4a5a0172ec7eb22c9f3743c49c86dd91114f12839c0c9def08b406e",
+      "reviewed_ranges": [
+        [
+          1,
+          166
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    }
+  }
+}

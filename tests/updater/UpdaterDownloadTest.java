@@ -4,6 +4,8 @@ import java.util.*;
 import java.util.concurrent.*;
 
 public class UpdaterDownloadTest {
+    static int bodySize = 3;
+    static long declaredSize = 3;
     static class Activity {
         final File cache;
         Activity(File cache) { this.cache = cache; }
@@ -19,8 +21,8 @@ public class UpdaterDownloadTest {
         }
     }
     static class ResponseBody {
-        long contentLength() { return 3; }
-        InputStream byteStream() { return new ByteArrayInputStream(new byte[]{1, 2, 3}); }
+        long contentLength() { return declaredSize; }
+        InputStream byteStream() { return new ByteArrayInputStream(new byte[bodySize]); }
     }
     static class Response implements AutoCloseable {
         ResponseBody body() { return new ResponseBody(); }
@@ -42,7 +44,7 @@ public class UpdaterDownloadTest {
     }
     static class LocaleController { static String getString(int id) { return "download failed"; } }
     static class R { static class string { static int OEUpdateDownloadFailed; } }
-    static class FileLog { static void e(String text, Throwable error) { throw new AssertionError(text, error); } }
+    static class FileLog { static void e(String text, Throwable error) {} }
     static volatile Call download;
     static long downloadDone, downloadTotal;
     static int installed;
@@ -91,9 +93,35 @@ public class UpdaterDownloadTest {
         }
     }
 
+    static void rejectIncomplete(int received, long declared) throws Exception {
+        File cache = Files.createTempDirectory("updater-incomplete-").toFile();
+        bodySize=received;declaredSize=declared;installed=0;
+        Listener listener=new Listener();
+        try {
+            download(new Activity(cache),new Release(),listener);
+            long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(5);
+            while(!listener.finished&&System.nanoTime()<deadline){
+                Runnable callback=AndroidUtilities.callbacks.poll(1,TimeUnit.SECONDS);
+                if(callback!=null)callback.run();
+            }
+            if(!listener.finished)throw new AssertionError("Incomplete download callback missing");
+            if(listener.success||installed!=0)throw new AssertionError("Incomplete APK opened the installer: "+received+"/"+declared);
+            if(new File(cache,"updates/update.apk").exists())throw new AssertionError("Incomplete APK left in cache");
+            if(download!=null)throw new AssertionError("Incomplete download remains busy");
+        } finally {
+            bodySize=3;declaredSize=3;
+            new File(cache,"updates/update.apk").delete();new File(cache,"updates").delete();cache.delete();
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         check(true);
         check(false);
+        rejectIncomplete(0,3);
+        rejectIncomplete(2,3);
+        rejectIncomplete(2,2);
+        rejectIncomplete(4,4);
+        rejectIncomplete(2,-1);
         System.out.println("Download cancellation: all checks passed");
     }
 }

@@ -87,15 +87,13 @@ final class TiltSensor {
                 sensorManager.unregisterListener(sensorEventListener);
             }
         } catch (Throwable th) {
-            try {
-                AnimLog.report("release", th);
-            } finally {
-                this.tiltSensorManager = null;
-                this.tiltListener = null;
-                this.tiltRegistered = false;
-                this.tiltX = 0.0f;
-                this.tiltY = 1.0f;
-            }
+            AnimLog.report("release", th);
+        } finally {
+            this.tiltSensorManager = null;
+            this.tiltListener = null;
+            this.tiltRegistered = false;
+            this.tiltX = 0.0f;
+            this.tiltY = 1.0f;
         }
     }
 }

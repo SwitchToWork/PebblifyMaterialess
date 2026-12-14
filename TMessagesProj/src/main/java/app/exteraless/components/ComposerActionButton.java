@@ -46,6 +46,7 @@ public final class ComposerActionButton extends View {
     private float downX, downY;
     private boolean tracking, held, moved;
     private PopupWindow popup;
+    private AlertDialog accessibilityDialog;
     private AlternateView alternateView;
     private final Rect alternateBounds = new Rect();
     private final Runnable longPress = this::showAlternate;
@@ -64,7 +65,17 @@ public final class ComposerActionButton extends View {
         // TalkBack and keyboard users can choose the same action without dragging.
         setOnLongClickListener(v -> {
             if (state.alternate() == null) return false;
-            new AlertDialog.Builder(getContext()).setItems(new String[]{alternateLabel()}, (dialog, which) -> selectAlternate()).show();
+            cancelGesture();
+            final ComposerActionState.Action alternate = state.alternate();
+            final AlertDialog chooser = new AlertDialog.Builder(getContext())
+                    .setItems(new String[]{alternateLabel()}, (dialog, which) -> {
+                        if (isShown() && state.alternate() == alternate) selectAlternate();
+                    }).create();
+            accessibilityDialog = chooser;
+            chooser.setOnDismissListener(dialog -> {
+                if (accessibilityDialog == chooser) accessibilityDialog = null;
+            });
+            chooser.show();
             return true;
         });
     }
@@ -157,7 +168,7 @@ public final class ComposerActionButton extends View {
     }
 
     private void showAlternate() {
-        if (!tracking || moved || state.alternate() == null || !isAttachedToWindow()) return;
+        if (!tracking || moved || state.alternate() == null || !isAttachedToWindow() || !isShown()) return;
         held = true;
         setPressed(false);
         int[] screen = new int[2], window = new int[2];
@@ -248,6 +259,11 @@ public final class ComposerActionButton extends View {
             popup = null;
             alternateView = null;
         }
+        if (accessibilityDialog != null) {
+            final AlertDialog dialog = accessibilityDialog;
+            accessibilityDialog = null;
+            dialog.dismiss();
+        }
     }
 
     @Override
@@ -260,6 +276,12 @@ public final class ComposerActionButton extends View {
     protected void onWindowVisibilityChanged(int visibility) {
         super.onWindowVisibilityChanged(visibility);
         if (visibility != VISIBLE) cancelGesture();
+    }
+
+    @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility != VISIBLE && state != null) cancelGesture();
     }
 
     @Override

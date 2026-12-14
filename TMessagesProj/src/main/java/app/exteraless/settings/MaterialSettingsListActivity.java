@@ -438,7 +438,10 @@ public class MaterialSettingsListActivity extends BaseFragment {
                                 break;
                             case MotionEvent.ACTION_UP:
                             case MotionEvent.ACTION_CANCEL:
-                                dragEnd();
+                                if (v.getParent() != null) {
+                                    v.getParent().requestDisallowInterceptTouchEvent(false);
+                                }
+                                dragEnd(ev.getActionMasked() == MotionEvent.ACTION_UP);
                                 break;
                         }
                         return true;
@@ -494,11 +497,11 @@ public class MaterialSettingsListActivity extends BaseFragment {
             }
         }
 
-        private void dragEnd() {
+        private void dragEnd(boolean commit) {
             if (drag < 0) return;
             final int from = drag, to = target;
             drag = -1;
-            if (from != to) {
+            if (commit && from != to) {
                 Integer id = knownIds.remove(from);
                 String title = knownTitles.remove(from);
                 knownIds.add(to, id);

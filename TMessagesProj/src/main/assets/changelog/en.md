@@ -17,6 +17,21 @@
 - The sticker expansion arrow has a round background matching the composer.
 - The updater rejects APKs for incompatible architectures and does not start installation after a canceled download.
 - Plugin path and owner checks handle Windows correctly. Updated README and test instructions.
+- The updater deletes empty and incomplete files instead of opening the installer. It checks both the response size and the release asset size; invalid version numbers no longer interrupt update checks.
+- Fixed text contrast on colored cards and buttons in settings, About and the updater. Long build versions have more room in About.
+- Links to quick sticker, message animation and in-app notification settings open the matching screens.
+- The attachment popup closes when the composer is hidden, and its accessibility menu resets when the chat changes. Leaving a chat cancels a pending sticker fan gesture.
+- In-app notifications retain the source account when opening a chat and checking whether it is already visible.
+- Canceling a drag in the settings order editor preserves the previous order and restores list scrolling.
+- The update screen respects system font size and places long build details below their labels.
+- The feed ignores responses from canceled backfill rounds and preserves destination ambiguity when a request contains messages from different channels.
+- The input panel blur switch now disables and restores blur.
+- The dock keeps updating its selected tab after rebuilding and excludes hidden accounts. In-app notifications also respect hidden accounts, including actions on an older banner.
+- Notifications distinguish topics in the same group: the topic title follows its setting, and opening or marking a message as read preserves its topic.
+- Sending a sticker without its set preserves the original cached filename and file; TGS compression writes to a separate file.
+- Invalid emoji link ranges no longer throw an exception while parsing a message.
+- Resetting text animations stops older frame loops. The tilt sensor clears its registration on release and can register again.
+- The two double-tap preview rows no longer control each other's animations, and their animations stop when the screen closes.
 
 ## 1.7.3
 **Changed**

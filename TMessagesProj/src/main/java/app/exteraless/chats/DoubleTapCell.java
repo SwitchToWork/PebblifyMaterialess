@@ -82,8 +82,8 @@ public class DoubleTapCell extends LinearLayout {
     private static final int[] ICON_WIDTH = new int[]{AndroidUtilities.dp(12), AndroidUtilities.dp(12)};
 
     private final ValueAnimator[] animator = new ValueAnimator[2];
-    private final ValueAnimator[] circleAnimator = new ValueAnimator[2];
-    private final ValueAnimator[] circleSizeAnimator = new ValueAnimator[2];
+    private final ValueAnimator[] circleAnimator = new ValueAnimator[4];
+    private final ValueAnimator[] circleSizeAnimator = new ValueAnimator[4];
     private final float[] circleSizeProgress = new float[4];
     private final float[] iconChangingProgress = new float[2];
     private final float[] circleProgress = new float[4];
@@ -174,71 +174,95 @@ public class DoubleTapCell extends LinearLayout {
     public void updateIcons(int inv, boolean animate) {
         for (int i = 0; i < 2; i++) {
             if (i == 0 && inv == 2 || i == 1 && inv == 1) continue;
+            cancelAnimator(animator, i);
+            for (int j = 0; j < 2; j++) {
+                cancelAnimator(circleAnimator, j * 2 + i);
+                cancelAnimator(circleSizeAnimator, j * 2 + i);
+            }
             if (animate) {
                 int finalI = i;
                 for (int j = 0; j < 2; j++) {
                     int finalJ = j;
-                    circleSizeAnimator[j] = ValueAnimator.ofFloat(0f, 1f).setDuration(1300);
-                    circleSizeAnimator[j].setStartDelay(j * 60L);
-                    circleSizeAnimator[j].setInterpolator(Easings.easeInOutQuad);
-                    circleSizeAnimator[j].addUpdateListener(animation -> {
+                    int index = j * 2 + i;
+                    ValueAnimator size = circleSizeAnimator[index] = ValueAnimator.ofFloat(0f, 1f).setDuration(1300);
+                    size.setStartDelay(j * 60L);
+                    size.setInterpolator(Easings.easeInOutQuad);
+                    size.addUpdateListener(animation -> {
                         circleSizeProgress[finalJ * 2 + finalI] = (Float) animation.getAnimatedValue();
                         invalidate();
                     });
 
-                    circleAnimator[j] = ValueAnimator.ofFloat(0f, 1f).setDuration(700);
-                    circleAnimator[j].setStartDelay(150 + j * 80L);
-                    circleAnimator[j].setInterpolator(Easings.easeInOutQuad);
-                    circleAnimator[j].addUpdateListener(animation -> {
+                    ValueAnimator ring = circleAnimator[index] = ValueAnimator.ofFloat(0f, 1f).setDuration(700);
+                    ring.setStartDelay(150 + j * 80L);
+                    ring.setInterpolator(Easings.easeInOutQuad);
+                    ring.addUpdateListener(animation -> {
                         circleProgress[finalJ * 2 + finalI] = (Float) animation.getAnimatedValue();
                         invalidate();
                     });
-                    circleAnimator[j].addListener(new AnimatorListenerAdapter() {
+                    ring.addListener(new AnimatorListenerAdapter() {
                         @Override
                         public void onAnimationEnd(Animator animation) {
                             super.onAnimationEnd(animation);
-                            circleAnimator[finalJ].setFloatValues(1f, 0f);
-                            circleAnimator[finalJ].setDuration(700);
-                            circleAnimator[finalJ].removeAllListeners();
-                            circleAnimator[finalJ].start();
+                            ring.setFloatValues(1f, 0f);
+                            ring.setDuration(700);
+                            ring.removeAllListeners();
+                            ring.start();
                         }
                     });
-                    circleSizeAnimator[j].start();
-                    circleAnimator[j].start();
+                    size.start();
+                    ring.start();
                 }
 
-                animator[i] = ValueAnimator.ofFloat(1f, 0f).setDuration(250);
-                animator[i].setInterpolator(Easings.easeInOutQuad);
-                animator[i].addUpdateListener(animation -> {
+                ValueAnimator icon = animator[i] = ValueAnimator.ofFloat(1f, 0f).setDuration(250);
+                icon.setInterpolator(Easings.easeInOutQuad);
+                icon.addUpdateListener(animation -> {
                     iconChangingProgress[finalI] = (Float) animation.getAnimatedValue();
                     invalidate();
                 });
-                animator[i].addListener(new AnimatorListenerAdapter() {
+                icon.addListener(new AnimatorListenerAdapter() {
                     @Override
                     public void onAnimationEnd(Animator animation) {
                         super.onAnimationEnd(animation);
                         actionIcon[finalI] = finalI == 0 ? iconFor(incomingAction()) : iconFor(outgoingAction());
-                        animator[finalI].setFloatValues(0f, 1f);
-                        animator[finalI].removeAllListeners();
-                        animator[finalI].addListener(new AnimatorListenerAdapter() {
+                        icon.setFloatValues(0f, 1f);
+                        icon.removeAllListeners();
+                        icon.addListener(new AnimatorListenerAdapter() {
                             @Override
                             public void onAnimationEnd(Animator animation) {
                                 super.onAnimationEnd(animation);
                                 performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
                             }
                         });
-                        animator[finalI].start();
+                        icon.start();
                     }
                 });
-                animator[i].start();
+                icon.start();
             } else {
-                circleSizeProgress[i] = 0f;
-                circleProgress[i] = 0f;
+                for (int j = 0; j < 2; j++) {
+                    circleSizeProgress[j * 2 + i] = 0f;
+                    circleProgress[j * 2 + i] = 0f;
+                }
                 iconChangingProgress[i] = 1f;
                 actionIcon[i] = i == 0 ? iconFor(incomingAction()) : iconFor(outgoingAction());
                 invalidate();
             }
         }
+    }
+
+    private static void cancelAnimator(ValueAnimator[] animations, int index) {
+        ValueAnimator animation = animations[index];
+        animations[index] = null;
+        if (animation != null) {
+            animation.removeAllListeners();
+            animation.removeAllUpdateListeners();
+            animation.cancel();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        updateIcons(0, false);
     }
 
     @Override

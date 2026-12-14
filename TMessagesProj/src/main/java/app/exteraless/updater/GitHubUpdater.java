@@ -58,7 +58,7 @@ public final class GitHubUpdater {
     private static final String KEY_LAST_CHECK = "last_check";
     private static final String KEY_AUTO_HOURS = "auto_hours";
     private static final String KEY_SKIPPED = "skipped_tag";
-    private static final Pattern VERSION = Pattern.compile("(\\d+)\\.(\\d+)\\.(\\d+)");
+    private static final Pattern VERSION = Pattern.compile("(?<![\\d.])(\\d+)\\.(\\d+)\\.(\\d+)(?!\\d|\\.\\d)");
     private static final Pattern APK_ABI = Pattern.compile("(?:^|[^a-z0-9])(arm64-v8a|armeabi-v7a|armeabi|x86_64|x86)(?=$|[^a-z0-9])");
 
     private static volatile OkHttpClient client;
@@ -558,8 +558,12 @@ public final class GitHubUpdater {
                 continue;
             }
             Matcher matcher = VERSION.matcher(source);
-            if (matcher.find()) {
-                return new int[]{Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)), Integer.parseInt(matcher.group(3))};
+            while (matcher.find()) {
+                try {
+                    return new int[]{Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)), Integer.parseInt(matcher.group(3))};
+                } catch (NumberFormatException ignored) {
+                    // Invalid release metadata must not hide a valid version in another source.
+                }
             }
         }
         return null;
@@ -694,9 +698,9 @@ public final class GitHubUpdater {
                 }
                 long total = body.contentLength() > 0 ? body.contentLength() : release.apkSize;
                 downloadTotal = total;
+                long done = 0;
                 try (InputStream input = body.byteStream(); OutputStream output = new FileOutputStream(target)) {
                     byte[] buffer = new byte[64 * 1024];
-                    long done = 0;
                     int lastPercent = -1;
                     int read;
                     while ((read = input.read(buffer)) > 0) {
@@ -715,6 +719,9 @@ public final class GitHubUpdater {
                             }
                         }
                     }
+                }
+                if (done == 0 || total > 0 && done != total || release.apkSize > 0 && done != release.apkSize) {
+                    throw new IllegalStateException("Incomplete update: " + done + "/" + total);
                 }
                 if (target.getName().toLowerCase(Locale.ROOT).endsWith(".zip")) {
                     // в релизе лежит ZIP с APK: распаковываем и ставим сам APK
