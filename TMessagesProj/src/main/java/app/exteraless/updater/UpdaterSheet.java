@@ -318,7 +318,7 @@ public class UpdaterSheet extends BottomSheet {
                 return;
             }
             release = found;
-            if (failed) {
+            if (failed || found == null && !TextUtils.isEmpty(GitHubUpdater.problem())) {
                 setState(STATE_FAILED);
             } else if (found != null && Boolean.TRUE.equals(newer)) {
                 setState(STATE_AVAILABLE);
@@ -366,7 +366,8 @@ public class UpdaterSheet extends BottomSheet {
                 iconColor = red;
                 iconBackground = ColorUtils.setAlphaComponent(red, 0x26);
                 statusTitle.setText(getString(R.string.OEUpdateCheckFailed));
-                subtitle = getString(R.string.OEUpdaterFailedInfo);
+                subtitle = TextUtils.isEmpty(GitHubUpdater.problem())
+                        ? getString(R.string.OEUpdaterFailedInfo) : GitHubUpdater.problem();
                 break;
         }
         statusImage.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
@@ -374,9 +375,9 @@ public class UpdaterSheet extends BottomSheet {
         statusSubtitle.setText(subtitle);
         statusSubtitle.setVisibility(TextUtils.isEmpty(subtitle) ? View.GONE : View.VISIBLE);
         if (!checking) {
-            boolean hasNotes = value == STATE_AVAILABLE && release != null && !TextUtils.isEmpty(release.body);
+            boolean hasNotes = value == STATE_AVAILABLE && release != null && !TextUtils.isEmpty(release.notes());
             if (hasNotes) {
-                notesView.setText(Emoji.replaceEmoji(UpdateSheet.format(release.body), notesView.getPaint().getFontMetricsInt(), false));
+                notesView.setText(Emoji.replaceEmoji(UpdateSheet.format(release.notes()), notesView.getPaint().getFontMetricsInt(), false));
                 notesScroll.scrollTo(0, 0);
             }
             notesScroll.setVisibility(hasNotes ? View.VISIBLE : View.GONE);

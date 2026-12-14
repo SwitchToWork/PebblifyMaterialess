@@ -18,6 +18,7 @@ import com.radolyn.ayugram.database.AyuData;
 import com.radolyn.ayugram.database.dao.DeletedMessageDao;
 import com.radolyn.ayugram.database.dao.EditedMessageDao;
 import com.radolyn.ayugram.database.entities.DeletedMessage;
+import com.radolyn.ayugram.database.entities.AyuMessageBase;
 import com.radolyn.ayugram.database.entities.DeletedMessageFull;
 import com.radolyn.ayugram.database.entities.DeletedMessageReaction;
 import com.radolyn.ayugram.database.entities.EditedMessage;
@@ -32,6 +33,8 @@ import org.telegram.tgnet.TLRPC;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.concurrent.Callable;
 
 import tw.nekomimi.nekogram.utils.FileUtil;
@@ -328,23 +331,15 @@ public class AyuMessagesController {
     }
 
     public void delete(long userId, long dialogId, int messageId) {
-        var msg = getMessage(userId, dialogId, messageId);
-        if (msg == null) {
-            return;
-        }
-
-        deletedMessageDao.delete(userId, dialogId, messageId);
-
-        if (!TextUtils.isEmpty(msg.message.mediaPath)) {
-            var p = new File(msg.message.mediaPath);
-            try {
-                if (p.exists() && !p.delete()) {
-                    p.deleteOnExit();
-                }
-            } catch (Exception e) {
-                FileLog.e(e);
+        Set<String> mediaPaths = new HashSet<>();
+        AyuData.getDatabase().runInTransaction(() -> {
+            var msg = getMessage(userId, dialogId, messageId);
+            if (msg != null) {
+                collectMediaPaths(mediaPaths, msg.message);
+                deletedMessageDao.delete(userId, dialogId, messageId);
             }
-        }
+        });
+        deleteUnreferencedMedia(mediaPaths);
     }
 
     public void deleteMessages(long userId, long dialogId, List<Integer> messageIds) {
@@ -352,80 +347,80 @@ public class AyuMessagesController {
             return;
         }
 
-        deletedMessageDao.deleteMessages(userId, dialogId, messageIds);
-        editedMessageDao.deleteByDialogIdAndMessageIds(dialogId, messageIds);
-
-        for (int messageId : messageIds) {
-            var msg = getMessage(userId, dialogId, messageId);
-            if (msg == null) {
-                continue;
+        Set<String> mediaPaths = new HashSet<>();
+        AyuData.getDatabase().runInTransaction(() -> {
+            for (var msg : deletedMessageDao.getMessagesByIds(userId, dialogId, messageIds)) {
+                collectMediaPaths(mediaPaths, msg.message);
             }
-
-            if (!TextUtils.isEmpty(msg.message.mediaPath)) {
-                var p = new File(msg.message.mediaPath);
-                try {
-                    if (p.exists() && !p.delete()) {
-                        p.deleteOnExit();
-                    }
-                } catch (Exception e) {
-                    FileLog.e(e);
+            for (int messageId : messageIds) {
+                for (var revision : editedMessageDao.getAllRevisions(userId, dialogId, messageId)) {
+                    collectMediaPaths(mediaPaths, revision);
                 }
             }
-        }
+            deletedMessageDao.deleteMessages(userId, dialogId, messageIds);
+            editedMessageDao.deleteByDialogIdAndMessageIds(userId, dialogId, messageIds);
+        });
+        deleteUnreferencedMedia(mediaPaths);
     }
 
     public void deleteRevision(long fakeId) {
-        String mediaPath = editedMessageDao.getMediaPathByFakeId(fakeId);
-        int deleted = editedMessageDao.deleteByFakeId(fakeId);
-        if (deleted == 0) {
-            return;
-        }
-        if (!TextUtils.isEmpty(mediaPath)) {
-            File p = new File(mediaPath);
-            try {
-                if (p.exists() && !p.delete()) {
-                    p.deleteOnExit();
-                }
-            } catch (Exception e) {
-                FileLog.e(e);
+        Set<String> mediaPaths = new HashSet<>();
+        AyuData.getDatabase().runInTransaction(() -> {
+            var revision = editedMessageDao.getRevisionByFakeId(fakeId);
+            if (revision != null) {
+                collectMediaPaths(mediaPaths, revision);
+                editedMessageDao.deleteByFakeId(fakeId);
             }
+        });
+        deleteUnreferencedMedia(mediaPaths);
+    }
+
+    public void deleteCurrent(long userId, long dialogId, long mergeDialogId, Runnable callback) {
+        Set<String> mediaPaths = new HashSet<>();
+        AyuData.getDatabase().runInTransaction(() -> {
+            for (long id : mergeDialogId == 0 || mergeDialogId == dialogId
+                    ? new long[]{dialogId} : new long[]{dialogId, mergeDialogId}) {
+                for (var msg : deletedMessageDao.getMessagesByDialog(userId, id)) {
+                    collectMediaPaths(mediaPaths, msg.message);
+                }
+                for (var revision : editedMessageDao.getRevisionsByDialog(userId, id)) {
+                    collectMediaPaths(mediaPaths, revision);
+                }
+                deletedMessageDao.delete(userId, id);
+                editedMessageDao.delete(userId, id);
+            }
+        });
+        deleteUnreferencedMedia(mediaPaths);
+        if (callback != null) {
+            callback.run();
         }
     }
 
-    public void deleteCurrent(long dialogId, long mergeDialogId, Runnable callback) {
-        List<DeletedMessageFull> messages = deletedMessageDao.getMessagesByDialog(dialogId);
-
-        if (mergeDialogId != 0) {
-            List<DeletedMessageFull> mergeMessages = deletedMessageDao.getMessagesByDialog(mergeDialogId);
-            messages.addAll(mergeMessages);
+    private static void collectMediaPaths(Set<String> paths, AyuMessageBase message) {
+        if (!TextUtils.isEmpty(message.mediaPath)) {
+            paths.add(message.mediaPath);
         }
-
-        // Delete messages and their edit history from database
-        deletedMessageDao.delete(dialogId);
-        editedMessageDao.delete(dialogId);
-
-        if (mergeDialogId != 0) {
-            deletedMessageDao.delete(mergeDialogId);
-            editedMessageDao.delete(mergeDialogId);
+        if (!TextUtils.isEmpty(message.hqThumbPath)) {
+            paths.add(message.hqThumbPath);
         }
+    }
 
-        // Clean up media files
-        for (DeletedMessageFull msg : messages) {
-            if (msg.message.mediaPath != null && !msg.message.mediaPath.isEmpty()) {
-                File mediaFile = new File(msg.message.mediaPath);
+    private void deleteUnreferencedMedia(Set<String> paths) {
+        AyuData.getDatabase().runInTransaction(() -> {
+            for (String path : paths) {
                 try {
-                    if (mediaFile.exists() && !mediaFile.delete()) {
-                        mediaFile.deleteOnExit();
+                    File file = new File(path);
+                    String root = attachmentsPath.getCanonicalPath() + File.separator;
+                    if (file.getCanonicalPath().startsWith(root) && !editedMessageDao.isMediaReferenced(path)) {
+                        if (file.isFile() && !file.delete()) {
+                            FileLog.e("Failed to delete saved attachment: " + path);
+                        }
                     }
                 } catch (Exception e) {
                     FileLog.e(e);
                 }
             }
-        }
-
-        if (callback != null) {
-            callback.run();
-        }
+        });
     }
 
     public boolean isAyuDeletedMessageId(long userId, long dialogId, int messageId) {

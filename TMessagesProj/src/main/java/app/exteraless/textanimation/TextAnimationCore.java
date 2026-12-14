@@ -162,6 +162,9 @@ public final class TextAnimationCore {
     }
 
     private void cleanupView(View view, AnimationState animationState) {
+        animationState.animationGeneration++;
+        animationState.animationRunning = false;
+        tilt.release();
         try {
             cursor.restoreSystemCursor(view, animationState);
             chars.removeHiddenSpans(view, animationState);
@@ -375,6 +378,8 @@ public final class TextAnimationCore {
     }
 
     private void resetAnimationState(EditText editText, AnimationState animationState, String str, int i, int i2) {
+        animationState.animationGeneration++;
+        tilt.release();
         animationState.charStartTimes.clear();
         animationState.particles.clear();
         animationState.ghosts.clear();
@@ -426,9 +431,13 @@ public final class TextAnimationCore {
             return;
         }
         animationState.animationRunning = true;
+        final int generation = ++animationState.animationGeneration;
         editText.postOnAnimationDelayed(new Runnable() {
             @Override
             public void run() {
+                if (generation != animationState.animationGeneration) {
+                    return;
+                }
                 try {
                     long jCurrentTimeMillis = System.currentTimeMillis();
                     if (editText.getWindowToken() != null) {

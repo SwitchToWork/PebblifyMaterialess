@@ -1,224 +1,233 @@
 <div align="center">
 
-<img src="assets/logo.png" width="128" alt="exteraless">
+<img src="TMessagesProj/src/main/res/drawable-nodpi/logo_flower_full.png" width="120" alt="Логотип materialless">
 
-# exteraless
+# materialless
 
-Открытая версия exteraGram — с моделью разрешений для плагинов
+Telegram для Android с оформлением Material, настраиваемой навигацией и плагинами exteraless.
 
-[![Канал](https://img.shields.io/badge/Telegram-@exteraless-2CA5E0?logo=telegram&logoColor=white)](https://t.me/exteraless)
+[Скачать APK](https://github.com/bodyaga1/materialless/releases) · [Сообщить об ошибке](https://github.com/bodyaga1/materialless/issues) · [Telegram](https://t.me/oppochatt)
+
+[English](#english)
 
 </div>
 
----
+## О проекте
 
-## Что это
+materialless — форк [exteraless](https://github.com/exteraless/exteraless), основанного на
+[NagramX](https://github.com/risin42/NagramX). Изменения этого форка сосредоточены на интерфейсе:
+карточках настроек, навигации, шапке чатов, поле ввода и анимациях.
 
-exteraless — форк [NagramX](https://github.com/risin42/NagramX), в котором возможности
-exteraGram реализованы с открытым исходным кодом. Основа — Telegram для Android 13.1.1.
+Проект развивается. Совместимость отдельных плагинов и работа новых элементов интерфейса
+могут отличаться между устройствами.
 
-Отдельный упор — **безопасность плагинов**. В exteraGram плагин не ограничен ни в чём;
-здесь у него есть модель разрешений: плагин объявляет, что ему нужно, это
-видно на экране установки, и получает он только то, что вы разрешили.
+| Параметр | Значение |
+| --- | --- |
+| Android | 7.0 и новее, `minSdk 24` |
+| Архитектуры | `arm64-v8a`, `x86_64` |
+| Имя пакета | `com.materialless.app` |
+| Python для плагинов | 3.11, модифицированный runtime Chaquopy |
 
-Проект **в бете**: часть возможностей exteraGram ещё не перенесена. Если заметили, что
-каких-то функций не хватает, — откройте issue или напишите в [канал](https://t.me/exteraless?direct).
+## Возможности
 
-* Имя пакета: `com.exteraless.app`
-* Только 64-битные устройства (`arm64-v8a`, `x86_64`)
+- Оформление Material 3 и Monet, круглые кнопки шапки и подложки поля ввода.
+- Плавающая панель навигации: порядок кнопок, подписи, размеры, формы и цвета.
+- Стиль Material 3 Expressive для настроек: профиль, плитки разделов и строка обновлений.
+- Единый раздел materialless: оформление, чаты, уведомления, приватность и история,
+  плагины и общие параметры клиента.
+- Настройка списка: группировка, разделители, порядок пунктов и скрытие отдельных разделов.
+- Анимации сообщений и текста, быстрый выбор стикеров, уведомления внутри приложения.
+- Плагины exteraless: `.plugin`, `.elyx`, `.eaf`, журнал активности, разрешения,
+  импорт и экспорт, отключение плагинов после повторных сбоев.
+- Плеер Material 3 с очередью и текстами песен, режим призрака, сохранение удалённых
+  сообщений и истории правок — возможности унаследованы от основы.
+- Проверка обновлений через GitHub, выбор частоты проверки и заметки по версиям.
 
-### Что внутри
+Часть функций включается отдельно: **Настройки → Настройки materialless**.
+Настройки exteraless и AyuGram находятся внутри этого раздела и сгруппированы по назначению.
+Для компактного обычного экрана отключите **Оформление и навигация → Material 3 Expressive**.
+Разрешения плагинов помогают контролировать доступ, но не заменяют проверку доверия к их авторам.
 
-**Плагины**
+## Установка и обновление
 
-* Совместимость с плагинами exteraGram: одиночные `.plugin`, архивы `.elyx`/`.eaf`,
-  плагины с DEX и хуки Java-методов (Xposed API)
-* Разрешения: сеть, файлы, чтение и отправка сообщений, интенты, настройки, хуки,
-  нативные библиотеки. Запрос без разрешения тихо отклоняется и попадает в журнал
-* Журнал активности плагина с поиском и экспортом
-* Защита от падений: плагин, который раз за разом роняет приложение, отключается;
-  после нескольких падений на старте включается безопасный режим
-* Экспорт и импорт всех плагинов вместе с настройками
-* Python 3.11 на своей сборке [Chaquopy](https://github.com/exteraless/chaquopy)
+Скачайте APK в [Releases](https://github.com/bodyaga1/materialless/releases).
+Автоматические сборки публикуются с тегами `ci-…` и могут быть помечены как pre-release.
+Для большинства телефонов подходит `arm64-v8a`; универсальный APK содержит обе архитектуры.
 
-**Клиент**
+Обновление поверх установленной версии требует того же имени пакета и ключа подписи.
+APK, собранный со своим ключом, не заменит установленную сборку с другой подписью.
 
-* Настройки exteraGram: оформление, чаты, иконпаки, боковое меню, полоса пилюль,
-  поиск по настройкам
-* Плеер в стиле Material 3 с настраиваемой обложкой, мини-плеером, очередью
-  и синхронизированными текстами песен
-* Режим призрака и сохранение удалённых и отредактированных сообщений
-  (с исключениями по чатам)
-* Своя ИИ-служба вместо встроенных в Telegram редактора и пересказов
-* Темы Monet, включая стиль Inugram
-* Вход на другие устройства по QR из бокового меню
+Изменения версий: [на русском](TMessagesProj/src/main/assets/changelog/ru.md)
+и [на английском](TMessagesProj/src/main/assets/changelog/en.md).
 
-### Ссылки
+## Сборка
 
-* Канал: [@exteraless](https://t.me/exteraless)
-* Исходники: [github.com/exteraless/exteraless](https://github.com/exteraless/exteraless)
+Нужны JDK 21, Python 3.11 и Android SDK. Версии инструментов заданы в Gradle:
+SDK 37, Build Tools 36.0.0, NDK 27.2.12479018 и CMake 3.31.6 или новее.
+Нативная сборка также запускает Bash-скрипты; для неё используйте Linux или WSL.
+В Windows размещайте проект в каталоге без кириллицы, например `C:/src/materialless`.
 
-### Сборка
+### 1. Исходники и подмодули
 
-Понадобятся JDK 21, Android SDK с NDK и CMake, Python 3.11 на машине сборки.
+```bash
+git clone --recursive --shallow-submodules https://github.com/bodyaga1/materialless.git
+cd materialless
+```
 
-1. Склонировать репозиторий вместе с подмодулями:
+Если копия уже есть:
 
-    ```bash
-    git clone --recursive --shallow-submodules https://github.com/exteraless/exteraless.git exteraless
-    ```
+```bash
+git submodule update --init --recursive --depth=1
+```
 
-    Если репозиторий уже склонирован без подмодулей:
+Подмодули нужны для native-библиотек, медиаплеера и модифицированного Python runtime.
 
-    ```bash
-    git submodule update --init --recursive --depth=1
-    ```
+### 2. Локальная конфигурация
 
-2. Получить `TELEGRAM_APP_ID` и `TELEGRAM_APP_HASH` на [my.telegram.org](https://my.telegram.org/auth)
-   и создать `local.properties` в корне проекта:
+Получите `TELEGRAM_APP_ID` и `TELEGRAM_APP_HASH` на [my.telegram.org](https://my.telegram.org/auth).
+Создайте `local.properties` в корне:
 
-   ```properties
-   TELEGRAM_APP_ID=<ваш_app_id>
-   TELEGRAM_APP_HASH=<ваш_app_hash>
-   ```
+```properties
+sdk.dir=/path/to/Android/Sdk
+TELEGRAM_APP_ID=your_app_id
+TELEGRAM_APP_HASH=your_app_hash
+CHAQUOPY_BUILD_PYTHON=/path/to/python3.11
+```
 
-   Если `python3` в системе не 3.11, указать нужный интерпретатор:
+В Windows используйте прямые слеши в путях, например `C:/Python311/python.exe`.
+`CHAQUOPY_BUILD_PYTHON` можно задать и переменной окружения.
+`local.properties` не входит в Git.
 
-   ```properties
-   CHAQUOPY_BUILD_PYTHON=/usr/bin/python3.11
-   ```
+Для своего Firebase-проекта замените `TMessagesProj/google-services.json` конфигурацией
+для пакета `com.materialless.app`. При необходимости задайте `MAPS_API_KEY` и `GLYPH_API_KEY`
+в `local.properties` или переменных окружения.
 
-3. Для подписи APK положить свой `TMessagesProj/release.keystore` и дописать в `local.properties`:
+### 3. APK
 
-   ```properties
-   KEYSTORE_PASS=<пароль_хранилища>
-   ALIAS_NAME=<имя_ключа>
-   ALIAS_PASS=<пароль_ключа>
-   ```
+Пример сборки для ARM64:
 
-   Ключа в репозитории нет намеренно. Без него сборка не падает — APK подписывается
-   отладочным ключом Android.
+```bash
+NATIVE_TARGET=arm64-v8a ./gradlew :TMessagesProj:assembleDebug
+```
 
-4. Для push-уведомлений заменить `TMessagesProj/google-services.json` своим
-   (Firebase, имя пакета `com.exteraless.app`).
+Готовые файлы: `TMessagesProj/build/outputs/apk/debug/`.
+Для release используйте `:TMessagesProj:assembleRelease`; результат находится в `outputs/apk/release/`.
 
-5. Необязательно: свои ключи в `local.properties` — `MAPS_API_KEY` (Google Maps; ключ
-   привязан к пакету и подписи, поэтому чужой показывает пустую карту) и `GLYPH_API_KEY`
-   (Nothing Glyph). Для канала метаданных — его числовой id без префикса `-100`
-   в `BaseRemoteHelper.CHANNEL_METADATA_ID`.
+| `NATIVE_TARGET` | Результат |
+| --- | --- |
+| `arm64-v8a` | APK для ARM64 |
+| `x86_64` | APK для x86-64 |
+| `universal` или пустое значение | Один APK с обеими архитектурами |
+| `SKIP` | Проверка Java/Kotlin без native-задач; не готовая сборка клиента |
 
-6. Собрать: `./gradlew :TMessagesProj:assembleDebug` или открыть проект в Android Studio.
-   Среда выполнения Python собирается из подмодуля `TMessagesProj/chaquopy` во время
-   сборки; Cython для этого ставится сам.
+Для проверки компиляции в PowerShell:
 
-**Про ABI.** Переменная `NATIVE_TARGET` задаёт цель: `arm64-v8a` или `x86_64` (один ABI,
-быстрее), пусто или `universal` (один APK с обоими ABI), `SKIP` (без нативной части —
-только Java и ресурсы). 32-битные ABI не собираются.
+```powershell
+$env:NATIVE_TARGET = 'SKIP'
+$env:CHAQUOPY_BUILD_PYTHON = 'C:/Python311/python.exe'
+.\gradlew.bat :TMessagesProj:compileDebugJavaWithJavac --console=plain
+```
 
-### Сборка через GitHub Actions
+### Подпись
 
-Нужны два секрета репозитория:
+Для собственной подписи положите ключ в `TMessagesProj/release.keystore` и добавьте:
 
-* `LOCAL_PROPERTIES` — содержимое `local.properties` в base64:
+```properties
+KEYSTORE_PASS=your_store_password
+ALIAS_NAME=your_key_alias
+ALIAS_PASS=your_key_password
+```
 
-  ```bash
-  base64 -w0 local.properties
-  ```
+Без настроенного ключа Gradle использует отладочную подпись Android.
+Не добавляйте ключи и пароли в репозиторий.
 
-* `RELEASE_KEYSTORE` — файл ключа в base64:
+### GitHub Actions
 
-  ```bash
-  base64 -w0 TMessagesProj/release.keystore
-  ```
+Workflow [Release Build](.github/workflows/release.yml) собирает универсальный APK.
+Его можно запустить вручную; выключите `publish`, если нужен только артефакт сборки.
+При публикации из `main` workflow создаёт GitHub pre-release с тегом `ci-…`.
 
-Дальше запустить workflow **Release Build**. Готовый APK лежит в артефактах прогона.
+Для своей подписи задайте секреты репозитория:
 
-### Авторы дизайна
+- `LOCAL_PROPERTIES` — содержимое `local.properties` в base64.
+- `RELEASE_KEYSTORE` — файл ключа в base64.
 
-Иконки и оформление, унаследованные от exteraGram, созданы его дизайнером —
-[@the8055u](https://t.me/the8055u) и студией [@BlueprintDsgn](https://t.me/BlueprintDsgn).
-Права на эти материалы принадлежат авторам.
+Отправка APK в Telegram выполняется только при наличии `TG_BOT_TOKEN`, `TG_API_ID`,
+`TG_API_HASH` и `TG_CHAT_ID`. Они не нужны для получения артефакта в Actions.
 
-### Благодарности
+## Тесты
 
-- [AyuGram](https://github.com/AyuGram/AyuGram4A)
-- [Cherrygram](https://github.com/arsLan4k1390/Cherrygram)
-- [Dr4iv3rNope](https://github.com/Dr4iv3rNope/NotSoAndroidAyuGram)
-- [exteraGram](https://github.com/exteraSquad/exteraGram)
-- [Inugram](https://github.com/teidesu/inugram)
-- [Nagram](https://github.com/NextAlone/Nagram)
-- [NagramX](https://github.com/risin42/NagramX)
-- [Nekogram](https://github.com/Nekogram/Nekogram)
-- [OctoGram](https://github.com/OctoGramApp/OctoGram)
+Регрессионные проверки обновлятора и элементов интерфейса требуют Python и JDK, без Android-устройства:
 
----
+```bash
+python3 -m unittest discover -s tests -p test_materialless_updater.py -v
+```
+
+Остальные проверки запускаются через pytest:
+
+```bash
+python3 -m pip install pytest PyYAML
+python3 -m pytest tests/ -q
+```
+
+Часть тестов требует отдельного корпуса плагинов или артефактов R8.
+Условия и пути описаны в [tests/README.md](tests/README.md).
+
+## Сообщить об ошибке
+
+Создайте [issue](https://github.com/bodyaga1/materialless/issues) и укажите версию и код сборки,
+модель устройства, версию Android, шаги воспроизведения и ожидаемое поведение.
+Для визуального бага приложите скриншот или короткое видео; для падения — журнал, если он доступен.
+Перед публикацией уберите личные сообщения и другие приватные данные.
+
+<a id="credits"></a>
+
+## Авторы и лицензия
+
+Иконки и оформление, унаследованные от exteraGram, созданы [@the8055u](https://t.me/the8055u)
+и студией [@BlueprintDsgn](https://t.me/BlueprintDsgn). Права на эти материалы принадлежат авторам.
+
+Проект использует работу [Telegram](https://github.com/DrKLO/Telegram),
+[exteraless](https://github.com/exteraless/exteraless), [NagramX](https://github.com/risin42/NagramX),
+[Nagram](https://github.com/NextAlone/Nagram), [Nekogram](https://github.com/Nekogram/Nekogram),
+[AyuGram](https://github.com/AyuGram/AyuGram4A), [exteraGram](https://github.com/exteraSquad/exteraGram),
+[Cherrygram](https://github.com/arsLan4k1390/Cherrygram), [Inugram](https://github.com/teidesu/inugram),
+[OctoGram](https://github.com/OctoGramApp/OctoGram) и
+[NotSoAndroidAyuGram](https://github.com/Dr4iv3rNope/NotSoAndroidAyuGram).
+
+Лицензия репозитория — [GNU GPL v3](LICENSE). Для сторонних компонентов действуют их лицензии.
 
 ## English
 
-### What this is
+**materialless** is a Telegram client for Android, forked from
+[exteraless](https://github.com/exteraless/exteraless) and NagramX. It adds Material styling,
+configurable navigation, an Expressive settings screen, composer panels and message animations.
+It also includes exteraless plugins, its music player and other inherited features.
 
-exteraless is a fork of [NagramX](https://github.com/risin42/NagramX) that implements
-exteraGram's features open-source. It is based on Telegram for Android 13.1.1.
+- Android 7.0+, `arm64-v8a` and `x86_64`.
+- Package: `com.materialless.app`.
+- [Downloads](https://github.com/bodyaga1/materialless/releases),
+  [release notes](TMessagesProj/src/main/assets/changelog/en.md),
+  [issues](https://github.com/bodyaga1/materialless/issues).
+- Some features are optional: open **Settings → materialless settings**.
+- All client options, including inherited exteraless and AyuGram features, are grouped there by purpose.
+  Disable **Appearance and navigation → Material 3 Expressive** to use the standard settings and About screens.
 
-The special focus is **plugin security**. In exteraGram a plugin is not restricted in
-any way; here it comes with a permission model: a plugin declares what it needs, you
-see that on the install sheet, and it gets only what you allow.
+Build with JDK 21, Python 3.11 and the Android SDK versions listed above.
+Clone `https://github.com/bodyaga1/materialless.git` with recursive submodules.
+Put your Telegram API credentials, SDK path and Python interpreter path in `local.properties`.
+Use Linux or WSL for the Bash-based native build:
 
-The project is **in beta**: some exteraGram features have not been ported yet. If you
-notice a missing feature, open an issue or write to the [channel](https://t.me/exteraless?direct).
+```bash
+NATIVE_TARGET=arm64-v8a ./gradlew :TMessagesProj:assembleDebug
+```
 
-* Package name: `com.exteraless.app`
-* 64-bit devices only (`arm64-v8a`, `x86_64`)
+Set `NATIVE_TARGET=universal` for both ABIs. `SKIP` is intended for Java/Kotlin compilation checks.
+APKs are written to `TMessagesProj/build/outputs/apk/`.
+For your own signing key, configure `KEYSTORE_PASS`, `ALIAS_NAME` and `ALIAS_PASS` and place the
+keystore at `TMessagesProj/release.keystore`. Without it, builds use Android's debug signing key.
+An update must have the same package name and signing key as the installed app.
 
-### What's inside
-
-* exteraGram plugins: single-file `.plugin`, `.elyx`/`.eaf` archives, DEX plugins and
-  Java method hooks (Xposed API)
-* Permissions for network, files, reading and sending messages, intents, settings, hooks
-  and native libraries; denied calls fail quietly and go to the plugin's activity log
-* Crash protection: a plugin that keeps crashing the app is disabled, repeated launch
-  crashes bring up safe mode
-* Export and import of all plugins with their settings
-* Python 3.11 on our own [Chaquopy](https://github.com/exteraless/chaquopy) build
-* exteraGram settings, a Material 3 music player with synced lyrics, ghost mode, saved
-  deleted and edited messages, Monet themes, QR login for other devices
-
-### Building
-
-You need JDK 21, the Android SDK with NDK and CMake, and Python 3.11 on the build machine.
-
-1. Clone with submodules:
-
-    ```bash
-    git clone --recursive --shallow-submodules https://github.com/exteraless/exteraless.git exteraless
-    ```
-
-2. Get `TELEGRAM_APP_ID` and `TELEGRAM_APP_HASH` from [my.telegram.org](https://my.telegram.org/auth)
-   and put them into `local.properties` in the project root. If `python3` is not 3.11,
-   set `CHAQUOPY_BUILD_PYTHON` there to a 3.11 interpreter.
-
-3. For release signing, drop your own `TMessagesProj/release.keystore` and add
-   `KEYSTORE_PASS`, `ALIAS_NAME`, `ALIAS_PASS` to `local.properties`. No keystore is
-   shipped with the repository; without one the build is signed with the Android debug key.
-
-4. For push notifications, replace `TMessagesProj/google-services.json` with your own
-   Firebase config for `com.exteraless.app`.
-
-5. Optional: `MAPS_API_KEY` and `GLYPH_API_KEY` in `local.properties`, and your metadata
-   channel id (without `-100`) in `BaseRemoteHelper.CHANNEL_METADATA_ID`.
-
-6. Build with `./gradlew :TMessagesProj:assembleDebug` or from Android Studio. The Python
-   runtime is built from the `TMessagesProj/chaquopy` submodule during the build.
-
-`NATIVE_TARGET` selects the ABI: `arm64-v8a` or `x86_64` (one ABI, faster), empty or
-`universal` (one APK with both), `SKIP` (no native part). 32-bit ABIs are not built.
-
-For CI, set two repository secrets — `LOCAL_PROPERTIES` and `RELEASE_KEYSTORE`, both
-base64-encoded — and run the **Release Build** workflow. The APK ends up in the run
-artifacts.
-
-### Design credits
-
-Icons and visual design inherited from exteraGram are the work of its designer,
-[@the8055u](https://t.me/the8055u), and the [@BlueprintDsgn](https://t.me/BlueprintDsgn)
-studio. Rights to those materials belong to their authors
+The project is still evolving; plugin compatibility and new UI features can vary by device.
+When reporting a bug, include the app version, device, Android version and reproduction steps.
+See [credits and licensing](#credits) above.

@@ -35,6 +35,14 @@ import app.exteraless.settings.OpenExteraChatsActivity;
 import app.exteraless.settings.OpenExteraGeneralActivity;
 import app.exteraless.settings.OpenExteraOtherActivity;
 import app.exteraless.settings.MateriallessSettingsActivity;
+import app.exteraless.settings.MateriallessUpdateActivity;
+import app.exteraless.settings.MateriallessAboutActivity;
+import app.exteraless.settings.MessageMotionSettingsActivity;
+import app.exteraless.settings.QuickStickersSettingsActivity;
+import app.exteraless.settings.InAppNotificationsSettingsActivity;
+import app.exteraless.settings.FloatingDockSettingsActivity;
+import app.exteraless.settings.MaterialSettingsListActivity;
+import app.exteraless.appearance.FloatingDockConfig;
 import app.exteraless.settings.OpenExteraSettingsActivity;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.settings.BaseNekoXSettingsActivity;
@@ -94,6 +102,11 @@ public class SettingsHelper {
         SEARCH_TITLE_ALIASES.put("OEChats:replaceEdited", "OEChatsReplaceEditedWithIcon");
         SEARCH_TITLE_ALIASES.put("OEChats:videoMessagesCamera", "CameraInVideoMessages");
         SEARCH_TITLE_ALIASES.put("OEChats:voskModels", "VoskModelsShort");
+        SEARCH_TITLE_ALIASES.put("OECloud:cloudUpload", "OECloudUpload");
+        SEARCH_TITLE_ALIASES.put("OECloud:cloudRestore", "OECloudRestore");
+        SEARCH_TITLE_ALIASES.put("OECloud:cloudClear", "OECloudClear");
+        SEARCH_TITLE_ALIASES.put("OECloud:cloudAutoSync", "OECloudAutoSync");
+        SEARCH_TITLE_ALIASES.put("OEGlyph:glyphPreview", "OEGlyphPreview");
         MOVED_ROWS.put("chats:translateInSheet", "general");
         MOVED_ROWS.put("other:unlimitedPinnedDialogs", "general");
         MOVED_ROWS.put("other:glyph", "general");
@@ -312,6 +325,15 @@ public class SettingsHelper {
                 case "materialless":
                     fragment = neko_fragment = new MateriallessSettingsActivity();
                     break;
+                case "quick_stickers":
+                    fragment = neko_fragment = new QuickStickersSettingsActivity();
+                    break;
+                case "message_motion":
+                    fragment = neko_fragment = new MessageMotionSettingsActivity();
+                    break;
+                case "in_app_notifications":
+                    fragment = neko_fragment = new InAppNotificationsSettingsActivity();
+                    break;
                 case "exteraless_general":
                     if (TRANSLATOR_ROWS.containsKey(row)) {
                         fragment = nekox_fragment = new NekoTranslatorSettingsActivity();
@@ -411,8 +433,12 @@ public class SettingsHelper {
     }
 
     private static String rowTitle(BaseNekoSettingsActivity fragment, String key) {
-        String title = getString(key);
-        if (title != null && !title.isEmpty() && !title.equals(key)) {
+        String title = fragment.getSearchRowTitle(key);
+        if (!TextUtils.isEmpty(title)) {
+            return title;
+        }
+        title = resolved(key);
+        if (title != null) {
             return title;
         }
         if (key.isEmpty()) {
@@ -441,7 +467,7 @@ public class SettingsHelper {
             return null;
         }
         String value = getString(name);
-        return value == null || value.isEmpty() ? null : value;
+        return value == null || value.isEmpty() || value.startsWith("LOC_ERR") ? null : value;
     }
 
     public interface Callback {
@@ -454,7 +480,6 @@ public class SettingsHelper {
         fragments.add(new NekoTranslatorSettingsActivity());
 
         ArrayList<BaseNekoSettingsActivity> exteralessFragments = new ArrayList<>();
-        exteralessFragments.add(new OpenExteraSettingsActivity());
         exteralessFragments.add(new OpenExteraGeneralActivity());
         exteralessFragments.add(new OpenExteraAppearanceActivity());
         exteralessFragments.add(new OpenExteraChatsActivity());
@@ -466,11 +491,21 @@ public class SettingsHelper {
         exteralessFragments.add(new PillStackSettingsActivity());
         exteralessFragments.add(new AiSettingsActivity());
         exteralessFragments.add(new MateriallessSettingsActivity());
+        exteralessFragments.add(new MateriallessSettingsActivity(MateriallessSettingsActivity.PAGE_INTERFACE));
+        exteralessFragments.add(new MateriallessSettingsActivity(MateriallessSettingsActivity.PAGE_CHATS));
+        exteralessFragments.add(new MateriallessSettingsActivity(MateriallessSettingsActivity.PAGE_NOTIFICATIONS));
+        exteralessFragments.add(new MessageMotionSettingsActivity());
+        exteralessFragments.add(new QuickStickersSettingsActivity());
+        exteralessFragments.add(new InAppNotificationsSettingsActivity());
+        exteralessFragments.add(new OpenExteraCloudActivity());
+        exteralessFragments.add(new OpenExteraGlyphActivity());
 
-        String e_title = getString(R.string.ExteralessName);
+        String e_title = "materialless";
         String m_title = getString(R.string.OpenExtera);
         for (BaseNekoSettingsActivity fragment : exteralessFragments) {
-            final String section = fragment instanceof MateriallessSettingsActivity ? m_title : e_title;
+            final String section = fragment instanceof MateriallessSettingsActivity
+                    || fragment instanceof MessageMotionSettingsActivity || fragment instanceof QuickStickersSettingsActivity
+                    || fragment instanceof InAppNotificationsSettingsActivity ? m_title : e_title;
             try {
                 fragment.buildRowsForSearch();
             } catch (Exception e) {
@@ -481,7 +516,7 @@ public class SettingsHelper {
             String f_title = fragment.getSearchTitle();
             for (Map.Entry<Integer, String> entry : fragment.getSearchRows().entrySet()) {
                 String key = entry.getValue();
-                if (key == null || key.endsWith("Header") || key.equals(String.valueOf(entry.getKey()))) {
+                if (key == null || key.endsWith("Header") || key.equals("about") || key.equals(String.valueOf(entry.getKey()))) {
                     continue;
                 }
                 String title = rowTitle(fragment, key);
@@ -489,6 +524,7 @@ public class SettingsHelper {
                     continue;
                 }
                 Runnable open = () -> {
+                    fragment.resetFragment();
                     callback.presentFragment(fragment);
                     AndroidUtilities.runOnUIThread(() -> fragment.scrollToRow(key, null));
                 };
@@ -496,6 +532,20 @@ public class SettingsHelper {
                         uid + entry.getKey(), title, section, f_title, drawable, open));
             }
         }
+
+        items.add(new SettingsSearchResult(29900, FloatingDockConfig.tr("Обновления", "Updates"), m_title,
+                m_title, R.drawable.msg_download, () -> callback.presentFragment(new MateriallessUpdateActivity())));
+        items.add(new SettingsSearchResult(29901, FloatingDockConfig.tr("О приложении", "About"), m_title,
+                m_title, R.drawable.msg_info, () -> callback.presentFragment(new MateriallessAboutActivity())));
+        items.add(new SettingsSearchResult(29902, FloatingDockConfig.tr("Список настроек", "Settings list"), m_title,
+                m_title, R.drawable.msg_reorder, () -> callback.presentFragment(new MaterialSettingsListActivity())));
+        items.add(new SettingsSearchResult(29903, FloatingDockConfig.tr("Навигация приложения", "App navigation"), e_title,
+                getString(R.string.OEAppearanceTitle), R.drawable.msg_list, () -> callback.presentFragment(new OpenExteraAppNavigationActivity())));
+        for (int page = FloatingDockSettingsActivity.PAGE_MAIN; page <= FloatingDockSettingsActivity.PAGE_LABELS; page++) {
+            FloatingDockSettingsActivity dock = new FloatingDockSettingsActivity(page);
+            dock.addSearchResults(items, callback);
+        }
+        new MaterialSettingsListActivity().addSearchResults(items, callback);
 
         items.add(new SettingsSearchResult(29000, getString(R.string.OEAppearanceUseSystemEmoji), e_title,
                 getString(R.string.EmojiSets), R.drawable.msg_emoji_smiles, () -> {
@@ -516,7 +566,7 @@ public class SettingsHelper {
                     continue;
                 }
                 int guid = uid + i;
-                String title = getString(key);
+                String title = resolved(key);
                 if (title == null || title.isEmpty()) {
                     continue;
                 }

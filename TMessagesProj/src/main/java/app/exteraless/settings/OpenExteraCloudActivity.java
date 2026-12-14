@@ -109,6 +109,12 @@ public class OpenExteraCloudActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
+    public String getSearchRowTitle(String key) {
+        if ("cloudApiKeys".equals(key)) return getString(R.string.CloudConfigIncludeApiKeys);
+        return null;
+    }
+
+    @Override
     protected String getKey() {
         return "exteraless_cloud";
     }

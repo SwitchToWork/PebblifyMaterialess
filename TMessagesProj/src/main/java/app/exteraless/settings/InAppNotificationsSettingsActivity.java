@@ -107,7 +107,12 @@ public class InAppNotificationsSettingsActivity extends BaseNekoSettingsActivity
         rows.add(new Row(SHADOW, null, null, null, 0));
 
         for (int i = 0; i < rows.size(); i++) {
-            addRow();
+            Row row = rows.get(i);
+            if (row.key != null) {
+                addRow(row.key);
+            } else {
+                addRow();
+            }
         }
     }
 
@@ -123,6 +128,24 @@ public class InAppNotificationsSettingsActivity extends BaseNekoSettingsActivity
     @Override
     protected String getKey() {
         return "in_app_notifications";
+    }
+
+    @Override
+    public int getSearchGuid() {
+        return 29600;
+    }
+
+    @Override
+    public int getSearchIcon() {
+        return R.drawable.msg_notifications;
+    }
+
+    @Override
+    public String getSearchRowTitle(String key) {
+        for (Row row : rows) {
+            if (key.equals(row.key)) return row.title;
+        }
+        return null;
     }
 
     @Override

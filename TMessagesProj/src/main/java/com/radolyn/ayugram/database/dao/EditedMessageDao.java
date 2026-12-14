@@ -30,17 +30,26 @@ public interface EditedMessageDao {
     @Query("SELECT EXISTS(SELECT * FROM editedmessage WHERE userId = :userId AND dialogId = :dialogId AND messageId = :messageId)")
     boolean hasAnyRevisions(long userId, long dialogId, long messageId);
 
-    @Query("DELETE FROM editedmessage WHERE dialogId = :dialogId")
-    void delete(long dialogId);
+    @Query("SELECT * FROM editedmessage WHERE userId = :userId AND dialogId = :dialogId")
+    List<EditedMessage> getRevisionsByDialog(long userId, long dialogId);
 
-    @Query("DELETE FROM editedmessage WHERE dialogId = :dialogId AND messageId IN (:messageIds)")
-    void deleteByDialogIdAndMessageIds(long dialogId, List<Integer> messageIds);
+    @Query("DELETE FROM editedmessage WHERE userId = :userId AND dialogId = :dialogId")
+    void delete(long userId, long dialogId);
+
+    @Query("DELETE FROM editedmessage WHERE userId = :userId AND dialogId = :dialogId AND messageId IN (:messageIds)")
+    void deleteByDialogIdAndMessageIds(long userId, long dialogId, List<Integer> messageIds);
 
     @Query("DELETE FROM editedmessage WHERE fakeId = :fakeId")
     int deleteByFakeId(long fakeId);
 
     @Query("SELECT mediaPath FROM editedmessage WHERE fakeId = :fakeId LIMIT 1")
     String getMediaPathByFakeId(long fakeId);
+
+    @Query("SELECT * FROM editedmessage WHERE fakeId = :fakeId LIMIT 1")
+    EditedMessage getRevisionByFakeId(long fakeId);
+
+    @Query("SELECT EXISTS(SELECT 1 FROM editedmessage WHERE mediaPath = :path OR hqThumbPath = :path UNION ALL SELECT 1 FROM deletedmessage WHERE mediaPath = :path OR hqThumbPath = :path)")
+    boolean isMediaReferenced(String path);
 
     @Insert
     void insert(EditedMessage revision);

@@ -49,7 +49,8 @@ public final class LinkedCustomEmoji {
         boolean changed = false;
         for (int i = 0; i < entities.size(); i++) {
             TLRPC.MessageEntity entity = entities.get(i);
-            if (!isLink(entity) || entity.offset < 0 || entity.length <= 0 || entity.offset + entity.length > text.length()) {
+            if (!isLink(entity) || entity.offset < 0 || entity.length <= 0
+                    || entity.offset > text.length() || entity.length > text.length() - entity.offset) {
                 continue;
             }
             long documentId;

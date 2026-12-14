@@ -24,7 +24,7 @@ import xyz.nextalone.nagram.NaConfig;
 
 public final class AyuDeletedDialogs {
 
-    private static final boolean[] restored = new boolean[UserConfig.MAX_ACCOUNT_COUNT];
+    private static final long[] restoredOwners = new long[UserConfig.MAX_ACCOUNT_COUNT];
 
     private AyuDeletedDialogs() {
     }
@@ -97,20 +97,25 @@ public final class AyuDeletedDialogs {
     }
 
     public static void restore(int account) {
-        if (account < 0 || account >= restored.length || restored[account]) {
+        if (account < 0 || account >= restoredOwners.length) {
             return;
         }
-        restored[account] = true;
         if (!NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool() || !NaConfig.INSTANCE.getSaveDeletedInPrivateChats().Bool()) {
             return;
         }
         final long userId = UserConfig.getInstance(account).getClientUserId();
-        if (userId == 0) {
+        if (userId == 0 || restoredOwners[account] == userId) {
             return;
         }
+        restoredOwners[account] = userId;
         Utilities.globalQueue.postRunnable(() -> {
+            if (UserConfig.getInstance(account).getClientUserId() != userId) {
+                retryRestore(account, userId);
+                return;
+            }
             final DeletedDialogDao dao = AyuData.getDeletedDialogDao();
             if (dao == null) {
+                retryRestore(account, userId);
                 return;
             }
             final List<DeletedDialog> dialogs;
@@ -118,6 +123,7 @@ public final class AyuDeletedDialogs {
                 dialogs = dao.getAll(userId);
             } catch (Exception e) {
                 FileLog.e(e);
+                retryRestore(account, userId);
                 return;
             }
             if (dialogs == null || dialogs.isEmpty()) {
@@ -147,6 +153,12 @@ public final class AyuDeletedDialogs {
                     FileLog.e(e);
                 }
                 AndroidUtilities.runOnUIThread(() -> {
+                    if (UserConfig.getInstance(account).getClientUserId() != userId
+                            || !NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()
+                            || !NaConfig.INSTANCE.getSaveDeletedInPrivateChats().Bool()) {
+                        retryRestore(account, userId);
+                        return;
+                    }
                     final MessagesController controller = MessagesController.getInstance(account);
                     controller.putUsers(users, true);
                     boolean changed = false;
@@ -161,6 +173,14 @@ public final class AyuDeletedDialogs {
                     }
                 });
             });
+        });
+    }
+
+    private static void retryRestore(int account, long userId) {
+        AndroidUtilities.runOnUIThread(() -> {
+            if (restoredOwners[account] == userId) {
+                restoredOwners[account] = 0;
+            }
         });
     }
 
@@ -185,6 +205,10 @@ public final class AyuDeletedDialogs {
     }
 
     private static boolean apply(int account, DeletedDialog deletedDialog, TLRPC.Message message) {
+        if (deletedDialog.userId != UserConfig.getInstance(account).getClientUserId()
+                || !isEnabledFor(account, deletedDialog.dialogId)) {
+            return false;
+        }
         final MessagesController controller = MessagesController.getInstance(account);
         final long dialogId = deletedDialog.dialogId;
         TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);

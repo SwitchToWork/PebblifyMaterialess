@@ -159,6 +159,9 @@ public final class InputPlate {
         float cy;
         boolean pillValid;
         int pillW, pillH, pillTop, pillBottom, pillColor;
+        int actionExtra;
+        int pillLeft;
+        boolean actionVisible;
         /** Сколько px добавлено сверху к отступу контейнера поля, чтобы круги «Ai»/«развернуть» не наезжали на панель ответа. */
         int topRoom;
         int bigPillAlpha = 255;
@@ -720,7 +723,7 @@ public final class InputPlate {
         }
         st.plateBase = d;
         st.plateExtra = extra;
-        if (TRANSLUCENT && BLUR && !blurFailed) {
+        if (TRANSLUCENT && BLUR && BuiltInFeatures.inputPlateBlur() && !blurFailed) {
             view.setBackground(null);
             st.plateInDraw = true;
             st.plateView = null;
@@ -764,7 +767,7 @@ public final class InputPlate {
             return;
         }
         int l = 0, t = st.plateTopInset, r = w, b = h + st.plateExtra;
-        if (BLUR && !blurFailed) {
+        if (BLUR && BuiltInFeatures.inputPlateBlur() && !blurFailed) {
             try {
                 Object f = st.glassFactory != null ? st.glassFactory : field(view, "newVoiceGlassFactory");
                 if (f instanceof BlurredBackgroundDrawableViewFactory) {
@@ -973,10 +976,10 @@ public final class InputPlate {
         int topY = Math.round(pillTop(st, s, st.cy, contTop));
         int insetTop = topY - contTop;
         int insetBottom = ch - (bottomY - contTop);
-        int left = (int) (210 * s);
+        int left = (int) (210 * s) + st.actionExtra;
         int right = Math.max(0, (int) (cw - 870 * s));
         if (st.pillValid && st.pillW == cw && st.pillH == ch && st.pillTop == insetTop
-                && st.pillBottom == insetBottom && st.pillColor == st.dark && st.pillTopBtn == topBtn) {
+                && st.pillBottom == insetBottom && st.pillColor == st.dark && st.pillTopBtn == topBtn && st.pillLeft == left) {
             return;
         }
         GradientDrawable pill = new GradientDrawable();
@@ -992,6 +995,7 @@ public final class InputPlate {
         st.pillColor = st.dark;
         st.pillTopBtn = topBtn;
         st.pillCw = cw;
+        st.pillLeft = left;
     }
 
     /**
@@ -1231,6 +1235,9 @@ public final class InputPlate {
         float D = DIAM * s;
 
         if (noAttach(view, st)) {
+            st.actionVisible = false;
+            st.actionExtra = 0;
+            view.updatePlateComposerAction(Math.round(D), false);
             placeNoAttach(view, st, s);
             return;
         }
@@ -1254,7 +1261,7 @@ public final class InputPlate {
                 if (al.getTranslationY() != 0f) al.setTranslationY(0f);
                 if (al.getVisibility() != View.VISIBLE) al.setVisibility(View.VISIBLE);
             }
-            if (att.getVisibility() != View.VISIBLE) att.setVisibility(View.VISIBLE);
+            if (!st.actionVisible && att.getVisibility() != View.VISIBLE) att.setVisibility(View.VISIBLE);
             if (att.getAlpha() != 1f) att.setAlpha(1f);
         }
         if (preview && att.getVisibility() != View.INVISIBLE) {
@@ -1283,19 +1290,41 @@ public final class InputPlate {
             att.setTranslationX(101.5f * s - att.getWidth() / 2f - att.getLeft());
             att.setTranslationY(CENTER_DY * s);
         }
+        final View webViewButton = (View) asType(field(view, "botWebViewButton"), View.class);
+        final boolean showAction = !busy && !preview && !boolField(view, "richDraftActive")
+                && field(view, "audioToSend") == null && field(view, "videoToSendMessageObject") == null
+                && (webViewButton == null || webViewButton.getVisibility() != View.VISIBLE);
+        final app.exteraless.components.ComposerActionButton action = view.updatePlateComposerAction(Math.round(D), showAction);
+        st.actionVisible = showAction && action != null && action.getVisibility() == View.VISIBLE;
+        st.actionExtra = 0;
+        if (st.actionVisible) {
+            st.actionExtra = Math.max(0, action.desiredWidth() - Math.round(D));
+            ViewGroup.LayoutParams actionParams = action.getLayoutParams();
+            if (actionParams.width != action.desiredWidth() || actionParams.height != Math.round(D)) {
+                actionParams.width = action.desiredWidth();
+                actionParams.height = Math.round(D);
+                action.setLayoutParams(actionParams);
+            }
+            unclip(action, view);
+            // Keep the visible and touch bounds together; the native attachment view remains the action target.
+            Rect containerBounds = posInView(view, st.cont);
+            action.setTranslationX(32f * s - containerBounds.left - action.getLeft());
+            action.setTranslationY(cy - D / 2f - containerBounds.top - action.getTop());
+            att.setVisibility(View.INVISIBLE);
+        }
         ensurePill(view, st, s);
         fadeBigPill(view, st);
         tintIcons(st, false);
 
         // аватарка «от имени»: со скрепки внутрь «таблетки», остальное сдвигаем
-        float shift = 0f;
+        float shift = st.actionExtra / s;
         if (SENDER_AVATAR) {
             try {
                 View sel = senderView(view, st);
                 if (sel != null && sel.getVisibility() == View.VISIBLE
                         && sel.getWidth() > 0 && sel.getAlpha() > 0.01f) {
                     if (placeAvatar(view, sel, att, s, cy + 1.5f * s)) {
-                        shift = AV_SHIFT;
+                        shift += AV_SHIFT;
                     }
                 }
             } catch (Throwable e) {
@@ -1314,7 +1343,7 @@ public final class InputPlate {
         // колокольчик (канал): своя тёмная подложка-круг над подложкой панели, вне «таблетки»
         float rightEdge = 848f;
         ImageView bell = st.bell;
-        if (bell != null && !busy) {
+        if (bell != null && !busy && !st.actionVisible) {
             try {
                 if (bell.getVisibility() == View.VISIBLE && bell.getWidth() > 0) {
                     bell.setPivotX(bell.getWidth() / 2f);

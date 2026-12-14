@@ -53,6 +53,23 @@ public class QuickStickersSettingsActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
+    public int getSearchGuid() {
+        return 29700;
+    }
+
+    @Override
+    public int getSearchIcon() {
+        return org.telegram.messenger.R.drawable.msg_sticker;
+    }
+
+    @Override
+    public String getSearchRowTitle(String key) {
+        if ("qsBacking".equals(key)) return tr("Подложка", "Backing");
+        if ("qsSpeed".equals(key)) return tr("Скорость листания веера", "Fan scroll speed");
+        return null;
+    }
+
+    @Override
     protected BaseListAdapter createAdapter(Context context) {
         return new ListAdapter(context);
     }

@@ -1592,6 +1592,8 @@ def test_thread_owner_is_set_only_inside_marked_threads(loader, monkeypatch):
 
 
 def test_fork_exec_is_refused_to_plugins(loader, monkeypatch):
+    if sys.platform == "win32":
+        pytest.skip("_posixsubprocess is unavailable on Windows")
     import _posixsubprocess
     calls = []
     monkeypatch.setattr(_posixsubprocess, 'fork_exec', lambda *args: calls.append(args) or 7)

@@ -312,7 +312,7 @@ public final class QuickStickers {
     }
 
     private static void begin(ChatActivity chat, View v) {
-        if (fan != null || chat == null || !enabled() || !v.isAttachedToWindow()) {
+        if (fan != null || chat == null || !enabled() || !v.isAttachedToWindow() || !v.isShown()) {
             return;
         }
         final Activity activity = chat.getParentActivity();
@@ -619,10 +619,14 @@ public final class QuickStickers {
     }
 
     public static void close() {
+        cancelPending();
         final Fan f = fan;
         fan = null;
         if (f == null) {
             return;
+        }
+        if (f.source != null && f.source.getParent() != null) {
+            f.source.getParent().requestDisallowInterceptTouchEvent(false);
         }
         try {
             if (f.anim != null) {

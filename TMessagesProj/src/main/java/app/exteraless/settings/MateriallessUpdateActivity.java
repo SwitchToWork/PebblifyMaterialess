@@ -249,7 +249,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         autoCard = new LinearLayout(context);
         autoCard.setOrientation(LinearLayout.VERTICAL);
         autoCard.setPadding(dp(20), dp(16), dp(20), dp(18));
-        autoTitle = text(context, 17, true, 1);
+        autoTitle = text(context, 17, true, 3);
         autoTitle.setText(tr("Как часто проверять", "How often to check"));
         autoCard.addView(autoTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
         autoSub = text(context, 14, false, 3);
@@ -259,7 +259,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         autoCard.addView(chipRow, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(14), 0, 0));
         for (int i = 0; i < chips.length; i++) {
             final int hours = GitHubUpdater.AUTO_HOURS[i];
-            final TextView chip = text(context, 15, true, 1);
+            final TextView chip = text(context, 15, true, 2);
             chip.setGravity(Gravity.CENTER);
             chip.setMinHeight(dp(48));
             chip.setPadding(dp(2), dp(8), dp(2), dp(8));
@@ -702,10 +702,10 @@ public class MateriallessUpdateActivity extends BaseFragment {
             final LinearLayout column = new LinearLayout(context);
             column.setOrientation(LinearLayout.VERTICAL);
             view.addView(column, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
-            title = text(context, 17, true, 1);
+            title = text(context, 17, true, 3);
             title.setText(name);
             column.addView(title, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
-            sub = text(context, 14, false, 1);
+            sub = text(context, 14, false, 3);
             if (subtitle != null) {
                 sub.setText(subtitle);
             } else {
@@ -713,7 +713,9 @@ public class MateriallessUpdateActivity extends BaseFragment {
             }
             column.addView(sub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
             value = text(context, 16, true, 1);
-            view.addView(value, ll(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(10), 0, 0, 0));
+            value.setMaxLines(Integer.MAX_VALUE);
+            value.setEllipsize(null);
+            column.addView(value, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(6), 0, 0));
         }
     }
 
@@ -851,7 +853,11 @@ public class MateriallessUpdateActivity extends BaseFragment {
     }
 
     private static int on(int color) {
-        return ColorUtils.calculateLuminance(color) > 0.5 ? 0xFF10151C : 0xFFFFFFFF;
+        final int background = color | 0xFF000000;
+        final double light = ColorUtils.calculateContrast(0xFFFFFFFF, background);
+        final double dark = ColorUtils.calculateContrast(0xFF10151C, background);
+        if (dark >= 4.5 && dark >= light) return 0xFF10151C;
+        return light >= 4.5 ? 0xFFFFFFFF : 0xFF000000;
     }
 
     private static int rotate(int color, float degrees) {
@@ -883,7 +889,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
     private static TextView text(Context context, float sp, boolean bold, int lines) {
         final TextView view = new TextView(context);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sp);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         view.setTypeface(bold ? AndroidUtilities.bold() : AndroidUtilities.regular());
         view.setMaxLines(lines);
         view.setEllipsize(TextUtils.TruncateAt.END);

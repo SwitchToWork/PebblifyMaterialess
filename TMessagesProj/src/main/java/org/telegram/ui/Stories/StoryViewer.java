@@ -165,7 +165,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
     boolean allowSwipeToReply;
     boolean isShowing;
     private boolean storyAskPassed;
-    private boolean ownsStoryGhostSession;
+    private com.radolyn.ayugram.utils.AyuGhostUtils.StoryGhostSession storyGhostSession;
     public StoriesViewPager storiesViewPager;
     float pointPosition[] = new float[2];
 
@@ -380,6 +380,7 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
         }
         if (!storyAskPassed && !isShowing && shouldAskBeforeOpening(account, storyItem, peerIds, position)) {
             final boolean[] chosen = new boolean[1];
+            final long storyOwnerId = UserConfig.getInstance(account).getClientUserId();
             new org.telegram.ui.ActionBar.AlertDialog.Builder(context)
                     .setTitle(org.telegram.messenger.LocaleController.getString(R.string.AskBeforeOpeningStoryTitle))
                     .setItems(new CharSequence[]{
@@ -387,18 +388,25 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
                             org.telegram.messenger.LocaleController.getString(R.string.AskBeforeOpeningStoryNormal)
                     }, (dialog, which) -> {
                         chosen[0] = true;
+                        if (storyOwnerId == 0 || UserConfig.getInstance(account).getClientUserId() != storyOwnerId
+                                || !isContextSafe(context) || fragment != null && fragment.isFinished || isShowing) {
+                            doOnAnimationReadyRunnables.clear();
+                            return;
+                        }
                         if (which == 0) {
-                            ownsStoryGhostSession = true;
-                            com.radolyn.ayugram.utils.AyuGhostUtils.storyGhostSession = true;
+                            releaseStoryGhostSession();
+                            storyGhostSession = com.radolyn.ayugram.utils.AyuGhostUtils.beginStoryGhostSession(account);
                         }
                         storyAskPassed = true;
+                        boolean opened = false;
                         try {
                             open(account, context, storyItem, peerIds, position, storiesList, userStories, placeProvider, reversed);
+                            opened = isShowing;
                         } finally {
                             storyAskPassed = false;
-                        }
-                        if (!isShowing) {
-                            releaseStoryGhostSession();
+                            if (!opened) {
+                                releaseStoryGhostSession();
+                            }
                         }
                     })
                     .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Cancel), null)
@@ -2733,9 +2741,9 @@ public class StoryViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     private void releaseStoryGhostSession() {
-        if (ownsStoryGhostSession) {
-            ownsStoryGhostSession = false;
-            com.radolyn.ayugram.utils.AyuGhostUtils.storyGhostSession = false;
+        if (storyGhostSession != null) {
+            com.radolyn.ayugram.utils.AyuGhostUtils.endStoryGhostSession(storyGhostSession);
+            storyGhostSession = null;
         }
     }
 

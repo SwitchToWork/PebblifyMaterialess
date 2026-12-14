@@ -47,10 +47,6 @@ object LocalPremiumStatusHelper {
         return false
     }
 
-    private fun getCurrentUserId(): Long {
-        return UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId()
-    }
-
     @JvmStatic
     fun initForUser(userId: Long, force: Boolean = false) {
         if (!force && loadedUsers.contains(userId)) return
@@ -62,7 +58,7 @@ object LocalPremiumStatusHelper {
 
             var jsonStr = NaConfig.getPreferences().getString(userKey, null)
 
-            if (jsonStr.isNullOrEmpty()) {
+            if (jsonStr == null) {
                 val legacyJson = NaConfig.useLocalEmojiStatusData.String()
                 if (legacyJson.isNotEmpty()) {
                     jsonStr = legacyJson
@@ -82,9 +78,14 @@ object LocalPremiumStatusHelper {
 
     @JvmStatic
     fun apply(status: TLRPC.EmojiStatus?) {
+        apply(UserConfig.selectedAccount, status)
+    }
+
+    @JvmStatic
+    fun apply(currentAccount: Int, status: TLRPC.EmojiStatus?) {
         if (!NekoConfig.localPremium.Bool()) return
 
-        val userId = getCurrentUserId()
+        val userId = UserConfig.getInstance(currentAccount).getClientUserId()
         if (userId == 0L) return
 
         val userKey = KEY_PREFIX + userId

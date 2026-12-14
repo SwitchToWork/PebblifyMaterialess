@@ -8193,7 +8193,7 @@ public class AlertsCreator {
 
         AlertDialog.OnButtonClickListener deleteAction = (dialogInterface, i) -> {
             if (keepLocally[0]) {
-                AyuState.setHideSelection(true, 1);
+                AyuState.setHideSelection(currentAccount, true, 1);
             }
 
             ArrayList<Integer> ids = null;
@@ -8216,7 +8216,7 @@ public class AlertsCreator {
                         ids.add(messageObject.getId());
                         // --- AyuGram hook
                         if (!keepLocally[0]) {
-                            AyuState.permitDeleteMessage(dialogId, messageObject.getId());
+                            AyuState.permitDeleteMessage(currentAccount, dialogId, messageObject.getId());
                         } else {
                             var prefs = new AyuSavePreferences(messageObject.messageOwner, currentAccount);
                             prefs.setDialogId(dialogId);
@@ -8237,7 +8237,7 @@ public class AlertsCreator {
                         ids.add(selectedMessage.getId());
                         // --- AyuGram hook
                     if (!keepLocally[0]) {
-                        AyuState.permitDeleteMessage(dialogId, selectedMessage.getId());
+                        AyuState.permitDeleteMessage(currentAccount, dialogId, selectedMessage.getId());
                     } else {
                         var prefs = new AyuSavePreferences(selectedMessage.messageOwner, currentAccount);
                         prefs.setDialogId(dialogId);
@@ -8263,10 +8263,10 @@ public class AlertsCreator {
                 // --- AyuGram hook
                 if (!ids.isEmpty()) {
                     if (keepLocally[0]) {
-                        AyuState.keepDeletedMessages(thisDialogId, ids);
+                        AyuState.keepDeletedMessages(currentAccount, thisDialogId, ids);
                     }
                     MessagesController.getInstance(currentAccount).deleteMessages(ids, random_ids, encryptedChat, thisDialogId, topicId, deleteForAll[0], mode);
-                    AyuState.releaseKeptMessages(thisDialogId);
+                    AyuState.releaseKeptMessages(currentAccount, thisDialogId);
                 }
                 for (MessageObject msg: ephemeralMessages) {
                     MessagesController.getInstance(currentAccount).deleteEphemeralMessage(thisDialogId, topicId, msg);
@@ -8278,7 +8278,7 @@ public class AlertsCreator {
                         ids.add(selectedMessages[a].keyAt(b));
                         // --- AyuGram hook
                         if (!keepLocally[0]) {
-                            AyuState.permitDeleteMessage(dialogId, selectedMessages[a].keyAt(b));
+                            AyuState.permitDeleteMessage(currentAccount, dialogId, selectedMessages[a].keyAt(b));
                         } else {
                             var prefs = new AyuSavePreferences(selectedMessages[a].valueAt(b).messageOwner, currentAccount);
                             prefs.setDialogId(dialogId);
@@ -8307,10 +8307,10 @@ public class AlertsCreator {
                     // --- AyuGram hook
                     long targetDialogId = (a == 1 && mergeDialogId != 0) ? mergeDialogId : thisDialogId;
                     if (keepLocally[0]) {
-                        AyuState.keepDeletedMessages(targetDialogId, ids);
+                        AyuState.keepDeletedMessages(currentAccount, targetDialogId, ids);
                     }
                     MessagesController.getInstance(currentAccount).deleteMessages(ids, random_ids, encryptedChat, targetDialogId, topicId, deleteForAll[0], mode);
-                    AyuState.releaseKeptMessages(targetDialogId);
+                    AyuState.releaseKeptMessages(currentAccount, targetDialogId);
                     selectedMessages[a].clear();
                 }
             }

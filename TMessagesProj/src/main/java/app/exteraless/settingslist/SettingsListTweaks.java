@@ -30,7 +30,7 @@ public final class SettingsListTweaks {
     /** «Лог изменений»: обычный пункт списка, входит в разделы и переставляется вместе с остальными. */
     public static final int ID_CHANGELOG = -10;
 
-    /** «Плагины»: обычный пункт списка в Expressive-режиме (плитка «Плагины» заменена плиткой exteraless). */
+    /** Идентификатор пункта плагинов, сохранённый для настроек порядка. */
     public static final int ID_PLUGINS = -4;
 
     private static final int ID_PREMIUM = 11, ID_STARS = 12, ID_TON = 13, ID_BUSINESS = 15, ID_GIFT = 16, ID_WALLET = 25;
@@ -38,7 +38,7 @@ public final class SettingsListTweaks {
 
     /** Группы пунктов при включённом «Перегруппировать настройки» (из DEX плагина). */
     private static final int[][] GROUPS = {
-            {ID_CHANGELOG, 7, -1, -2, -3, 100},
+            {ID_CHANGELOG, 7, -1, 100},
             {0, 1, 3, 8},
             {2, 10, 101},
             {5, 6, 9},
@@ -47,13 +47,9 @@ public final class SettingsListTweaks {
             {24, 26, 20, 21, 22},
     };
 
-    /**
-     * Expressive: плитки materialless и exteraless наверху, под ними секция «Ayugram» с «Настройками ayugram»
-     * и «Плагинами», дальше остальные группы как раньше.
-     */
+    /** В Expressive-режиме materialless и плагины доступны в компактных плитках. */
     private static final int[][] GROUPS_EXPRESSIVE = {
-            {-3, ID_PLUGINS},
-            {ID_CHANGELOG, 7, -1, -2, 100},
+            {ID_CHANGELOG, 7, -1, ID_PLUGINS, 100},
             {0, 1, 3, 8},
             {2, 10, 101},
             {5, 6, 9},
@@ -369,14 +365,12 @@ public final class SettingsListTweaks {
     private static String groupTitle(int group) {
         if (expressiveOn()) {
             switch (group) {
-                case 0: return app.exteraless.features.BuiltInFeatures.separateAyuSettings()
-                        ? "Ayugram" : app.exteraless.appearance.FloatingDockConfig.tr("Плагины", "Plugins");
-                case 1: return app.exteraless.appearance.FloatingDockConfig.tr("Клиент", "Client");
-                case 2: return app.exteraless.appearance.FloatingDockConfig.tr("Аккаунт и защита", "Account and security");
-                case 3: return app.exteraless.appearance.FloatingDockConfig.tr("Чаты", "Chats");
-                case 4: return app.exteraless.appearance.FloatingDockConfig.tr("Уведомления и данные", "Notifications and data");
-                case 5: return "Telegram";
-                case 6: return LocaleController.getString(R.string.SettingsHelp);
+                case 0: return app.exteraless.appearance.FloatingDockConfig.tr("Клиент", "Client");
+                case 1: return app.exteraless.appearance.FloatingDockConfig.tr("Аккаунт и защита", "Account and security");
+                case 2: return app.exteraless.appearance.FloatingDockConfig.tr("Чаты", "Chats");
+                case 3: return app.exteraless.appearance.FloatingDockConfig.tr("Уведомления и данные", "Notifications and data");
+                case 4: return "Telegram";
+                case 5: return LocaleController.getString(R.string.SettingsHelp);
                 default: return LocaleController.getString(R.string.SettingsDebug);
             }
         }

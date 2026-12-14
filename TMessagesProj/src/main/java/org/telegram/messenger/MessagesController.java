@@ -2866,7 +2866,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 user.emoji_status = new_emoji_status;
                 getNotificationCenter().postNotificationName(NotificationCenter.userEmojiStatusUpdated, user);
             }
-            LocalPremiumStatusHelper.apply(new_emoji_status);
+            LocalPremiumStatusHelper.apply(currentAccount, new_emoji_status);
         } else {
             TLRPC.TL_channels_updateEmojiStatus req = new TLRPC.TL_channels_updateEmojiStatus();
             req.channel = getInputChannel(-dialogId);
@@ -9815,7 +9815,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
                     for (int a = 0; a < messagesCopy.size(); a++) {
                         int msgId = messagesCopy.get(a);
-                        if (AyuState.isDeletePermitted(dialogIdFinal, msgId)) {
+                        if (AyuState.isDeletePermitted(currentAccount, dialogIdFinal, msgId)) {
                             continue;
                         }
                         MessageObject obj = dialogMessagesByIds.get(msgId);
@@ -9842,7 +9842,7 @@ public class MessagesController extends BaseController implements NotificationCe
                 getMessagesStorage().getStorageQueue().postRunnable(() -> {
                     var invalidate = new ArrayList<Integer>();
                     for (var msgId : messagesCopy) {
-                        if (AyuState.isDeletePermitted(dialogIdFinal, msgId)) {
+                        if (AyuState.isDeletePermitted(currentAccount, dialogIdFinal, msgId)) {
                             continue;
                         }
                         MessageObject obj = dialogMessagesByIds.get(msgId);
@@ -9864,10 +9864,10 @@ public class MessagesController extends BaseController implements NotificationCe
                 var userId = UserConfig.getInstance(currentAccount).clientUserId;
                 ArrayList<Integer> permittedForAyuDeletion = new ArrayList<>();
                 for (var msgId : messages) {
-                    if (!AyuState.isDeleteKept(dialogId, msgId) && !AyuState.isDeletePermitted(dialogId, msgId)) {
-                        AyuState.permitDeleteMessage(dialogId, msgId);
+                    if (!AyuState.isDeleteKept(currentAccount, dialogId, msgId) && !AyuState.isDeletePermitted(currentAccount, dialogId, msgId)) {
+                        AyuState.permitDeleteMessage(currentAccount, dialogId, msgId);
                     }
-                    if (AyuState.isDeletePermitted(dialogId, msgId)) {
+                    if (AyuState.isDeletePermitted(currentAccount, dialogId, msgId)) {
                         permittedForAyuDeletion.add(msgId);
                     }
                 }

@@ -377,6 +377,10 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         return getActionBarTitle();
     }
 
+    public String getSearchRowTitle(String key) {
+        return null;
+    }
+
     @Override
     public Theme.ResourcesProvider getResourceProvider() {
         return resourcesProvider;
@@ -728,7 +732,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                     String q = currentQuery[0];
                     if (q != null && !q.isEmpty() && titleToSet.length() > 0) {
                         SpannableStringBuilder ss = new SpannableStringBuilder(titleToSet);
-                        String lower = titleToSet.toString().toLowerCase();
+                         String lower = titleToSet.toString().toLowerCase(Locale.ROOT).replace('ё', 'е');
                         String[] parts = q.split("\\s+");
                         int highlightColor = getThemedColor(Theme.key_windowBackgroundWhiteBlueText4);
                         for (String p : parts) {
@@ -780,7 +784,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                 @SuppressLint("NotifyDataSetChanged")
                 @Override
                 public void afterTextChanged(Editable s) {
-                    String q = s.toString().toLowerCase().trim();
+                    String q = s.toString().toLowerCase(Locale.ROOT).trim().replace('ё', 'е');
                     currentQuery[0] = q;
                     filtered.clear();
                     if (q.isEmpty()) {
@@ -788,7 +792,9 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                     } else {
                         String[] parts = q.split("\\s+");
                         for (SettingsSearchResult item : results) {
-                            String title = item.searchTitle == null ? "" : item.searchTitle.toLowerCase();
+                            String title = ((item.searchTitle == null ? "" : item.searchTitle) + " "
+                                    + (item.path1 == null ? "" : item.path1) + " "
+                                    + (item.path2 == null ? "" : item.path2)).toLowerCase(Locale.ROOT).replace('ё', 'е');
                             boolean ok = true;
                             for (String p : parts) {
                                 if (!title.contains(p)) {

@@ -99,7 +99,12 @@ public class MessageMotionSettingsActivity extends BaseNekoSettingsActivity {
                 "Voice messages and stickers fly in as usual"), 0));
 
         for (int i = 0; i < rows.size(); i++) {
-            addRow();
+            Row row = rows.get(i);
+            if (row.kind == STYLE || row.kind == SPEED || row.kind == SWITCH) {
+                addRow(searchKey(row));
+            } else {
+                addRow();
+            }
         }
     }
 
@@ -111,6 +116,34 @@ public class MessageMotionSettingsActivity extends BaseNekoSettingsActivity {
     @Override
     protected String getKey() {
         return "message_motion";
+    }
+
+    private static String searchKey(Row row) {
+        return row.kind == SWITCH ? MessageMotion.CASCADE
+                : row.kind == STYLE ? MessageMotion.styleKey(row.side) : MessageMotion.speedKey(row.side);
+    }
+
+    @Override
+    public int getSearchGuid() {
+        return 29800;
+    }
+
+    @Override
+    public int getSearchIcon() {
+        return R.drawable.msg_message;
+    }
+
+    @Override
+    public String getSearchRowTitle(String key) {
+        for (Row row : rows) {
+            if ((row.kind == STYLE || row.kind == SPEED || row.kind == SWITCH) && key.equals(searchKey(row))) {
+                if (row.kind == SWITCH) return row.title;
+                String side = row.side == MessageMotion.SIDE_IN ? tr("Входящие", "Incoming")
+                        : row.side == MessageMotion.SIDE_OUT ? tr("Мои сообщения", "My messages") : tr("Прокрутка", "Scrolling");
+                return side + ": " + row.title;
+            }
+        }
+        return null;
     }
 
     @Override

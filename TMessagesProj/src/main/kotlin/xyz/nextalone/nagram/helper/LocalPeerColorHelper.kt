@@ -66,10 +66,6 @@ object LocalPeerColorHelper {
         return false
     }
 
-    private fun getCurrentUserId(): Long {
-        return UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId()
-    }
-
     @JvmStatic
     fun initForUser(userId: Long, force: Boolean = false) {
         if (!force && loadedUsers.contains(userId)) return
@@ -101,9 +97,14 @@ object LocalPeerColorHelper {
 
     @JvmStatic
     fun apply(colorId: Int, emojiId: Long, profileColorId: Int, profileEmojiId: Long) {
+        apply(UserConfig.selectedAccount, colorId, emojiId, profileColorId, profileEmojiId)
+    }
+
+    @JvmStatic
+    fun apply(currentAccount: Int, colorId: Int, emojiId: Long, profileColorId: Int, profileEmojiId: Long) {
         if (!NekoConfig.localPremium.Bool()) return
 
-        val userId = getCurrentUserId()
+        val userId = UserConfig.getInstance(currentAccount).getClientUserId()
         if (userId == 0L) return
 
         val localData = LocalQuoteColorData(colorId, emojiId, profileColorId, profileEmojiId)

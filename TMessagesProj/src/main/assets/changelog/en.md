@@ -8,6 +8,42 @@
 - Settings: tiles use the actual window width, including split screen.
 - Update: the screen no longer claims the installed version is current before a successful check; release lookup errors appear in the status card.
 - Update: fixed an exception when formatting notes with multiple Markdown links.
+- exteraless, AyuGram and materialless settings now share one materialless section, grouped into appearance, chats, notifications, privacy and history, plugins and general options.
+- Expressive settings use smaller avatars, icons and text. Cards and tiles follow their content height, keeping long labels visible in narrow windows.
+- Settings search includes appearance, dock, list, notification, animation, sticker and cloud options. Fixed result titles and matching section names.
+- About shows materialless, current versions and project links. It uses a standard list when Expressive is disabled.
+- In bots, Open takes the attachment slot. Hold it, slide to the paperclip above and release to make attachment the primary action; repeat to restore Open.
+- In a channel you can post to, holding attachment reveals the notification-mode toggle.
+- The sticker expansion arrow has a round background matching the composer.
+- The updater rejects APKs for incompatible architectures and does not start installation after a canceled download.
+- Plugin path and owner checks handle Windows correctly. Updated README and test instructions.
+- The updater deletes empty and incomplete files instead of opening the installer. It checks both the response size and the release asset size; invalid version numbers no longer interrupt update checks.
+- Fixed text contrast on colored cards and buttons in settings, About and the updater. Long build versions have more room in About.
+- Links to quick sticker, message animation and in-app notification settings open the matching screens.
+- The attachment popup closes when the composer is hidden, and its accessibility menu resets when the chat changes. Leaving a chat cancels a pending sticker fan gesture.
+- In-app notifications retain the source account when opening a chat and checking whether it is already visible.
+- Canceling a drag in the settings order editor preserves the previous order and restores list scrolling.
+- The update screen respects system font size and places long build details below their labels.
+- The feed ignores responses from canceled backfill rounds and preserves destination ambiguity when a request contains messages from different channels.
+- The input panel blur switch now disables and restores blur.
+- The dock keeps updating its selected tab after rebuilding and excludes hidden accounts. In-app notifications also respect hidden accounts, including actions on an older banner.
+- Notifications distinguish topics in the same group: the topic title follows its setting, and opening or marking a message as read preserves its topic.
+- Sending a sticker without its set preserves the original cached filename and file; TGS compression writes to a separate file.
+- Invalid emoji link ranges no longer throw an exception while parsing a message.
+- Resetting text animations stops older frame loops. The tilt sensor clears its registration on release and can register again.
+- The two double-tap preview rows no longer control each other's animations, and their animations stop when the screen closes.
+- Clearing saved AyuGram history affects only the selected account. Shared attachments are preserved, while unused files and thumbnails are removed from the saved attachments folder.
+- Saved dialogs restore after enabling the feature and signing in, and can retry after a temporary database failure. An older result cannot apply to a different owner of the account slot.
+- Temporary deletion, read and selection-reset permissions are isolated by account and reset when the owner changes. Manual reads, read-after-send and delayed offline updates retain the source account.
+- Fixed the history loading boundary when only one sent message remains in the list.
+- Deleted-message and edit-history screens retain the source account and remove their subscriptions after an account switch. Loads completed after closing the screen, changing the owner or starting a newer request cannot replace its contents.
+- Merging saved history into a chat stops if the account slot changes owners before the database query or result delivery.
+- Dismissing the media-loading dialog, leaving the screen or signing out cancels forwarding. An older load cannot send messages for a different account owner.
+- Ghost story viewing is scoped to the account and viewer: closing one viewer preserves another viewer's session. Failed opens release their session, and a stale prompt cannot open stories after the owner changes.
+- Copying a sticker set retains the source account in its input dialogs and completion event. An owner change cancels stale actions and response handling.
+- Local profile colors and emoji status are saved for the source account. Closed color screens and screens belonging to a previous owner cannot apply changes; clearing a status no longer restores its legacy value during settings migration.
+- AyuGram history import adds missing reactions to existing messages without duplicating them on repeated imports. Database copying runs off the UI thread; cancellation and errors remove temporary files, and stale dialogs cannot start an import after the owner changes.
+- Stopped AI requests and responses arriving after the sheet closes no longer update the UI or history. `cancelAll()` also cancels queued requests and callbacks waiting for UI delivery; late streaming chunks are discarded.
 
 ## 1.7.3
 **Changed**

@@ -1,5 +1,6 @@
 """Regression checks for retained custom rows and release notes (JDK only)."""
 import shutil
+import re
 import subprocess
 import tempfile
 import unittest
@@ -43,6 +44,212 @@ class MateriallessUpdaterTests(unittest.TestCase):
         pattern = source[pattern_start:source.index("\n", pattern_start)]
         harness = (ROOT / "tests/updater/ReleaseNotesFormatTest.java").read_text(encoding="utf-8")
         self.run_java("ReleaseNotesFormatTest", harness.replace("// PRODUCTION_FORMAT", pattern + "\n" + methods))
+
+    def test_apk_selection_rejects_incompatible_architectures(self):
+        source = (JAVA / "app/exteraless/updater/GitHubUpdater.java").read_text(encoding="utf-8")
+        start = source.index("    private static JSONObject pickAsset(")
+        end = source.index("    private static int[] version(", start)
+        constants = "\n".join(re.findall(r"    private static final Pattern \w+ = .*;", source))
+        harness = (ROOT / "tests/updater/ReleaseAssetsTest.java").read_text(encoding="utf-8")
+        self.run_java("ReleaseAssetsTest", harness.replace("// PRODUCTION_SELECTION", constants + "\n" + source[start:end]))
+
+    def test_cancel_download_before_install(self):
+        source = (JAVA / "app/exteraless/updater/GitHubUpdater.java").read_text(encoding="utf-8")
+        start = source.index("    public static void download(Activity activity,")
+        end = source.index("    private static void install(", start)
+        harness = (ROOT / "tests/updater/UpdaterDownloadTest.java").read_text(encoding="utf-8")
+        self.run_java("UpdaterDownloadTest", harness.replace("// PRODUCTION_DOWNLOAD", source[start:end]))
+
+    def test_release_version_parser_ignores_invalid_numbers(self):
+        source = (JAVA / "app/exteraless/updater/GitHubUpdater.java").read_text(encoding="utf-8")
+        start = source.index("    private static int[] version(")
+        end = source.index("    private static Integer compareVersion(", start)
+        constant = re.search(r"    private static final Pattern VERSION = .*;", source).group()
+        harness = (ROOT / "tests/updater/ReleaseVersionTest.java").read_text(encoding="utf-8")
+        self.run_java("ReleaseVersionTest", harness.replace("// PRODUCTION_VERSION", constant + "\n" + source[start:end]))
+
+    def test_settings_text_contrast_on_medium_tones(self):
+        harness = (ROOT / "tests/updater/SettingsContrastTest.java").read_text(encoding="utf-8")
+        for marker, name, path in (("PROFILE", "onProfile", "settingslist/ExpressiveSettings"),
+                                   ("ABOUT", "onAbout", "settingslist/ExpressiveAbout"),
+                                   ("UPDATE", "onUpdate", "settings/MateriallessUpdateActivity")):
+            source = (JAVA / f"app/exteraless/{path}.java").read_text(encoding="utf-8")
+            start = source.index("    private static int on(int color)")
+            end = source.index("\n    private static ", start + 1)
+            method = source[start:end].replace("int on(", f"int {name}(")
+            harness = harness.replace(f"// {marker}_CONTRAST", method)
+        self.run_java("SettingsContrastTest", harness)
+
+    def test_shared_settings_links_open_their_rows(self):
+        source = (JAVA / "tw/nekomimi/nekogram/helpers/SettingsHelper.java").read_text(encoding="utf-8")
+        start = source.index("    private static final Set<String> EXTERALESS_SCREENS")
+        end = source.index("    public static String linkPathFor(", start)
+        screens = source[start:end]
+        end = source.index("    private static String rowTitle(", end)
+        routes = source[source.index("    public static String linkPathFor("):end]
+        harness = (ROOT / "tests/updater/SettingsDeepLinkTest.java").read_text(encoding="utf-8")
+        self.run_java("SettingsDeepLinkTest", harness.replace("// PRODUCTION_SCREENS", screens).replace("// PRODUCTION_ROUTES", routes))
+
+    def test_in_app_notifications_keep_the_source_account(self):
+        source = (JAVA / "app/exteraless/features/InAppNotifications.java").read_text(encoding="utf-8")
+        handle = source[source.index("    private void handle("):source.index("    private boolean matchesFilters(")]
+        actions = source[source.index("    private void runAction("):source.index("    private void vibrate(")]
+        harness = (ROOT / "tests/updater/NotificationAccountTest.java").read_text(encoding="utf-8")
+        self.run_java("NotificationAccountTest", harness.replace("// PRODUCTION_HANDLE", handle).replace("// PRODUCTION_ACTIONS", actions),
+                      ROOT / "tests/updater/tw/nekomimi/nekogram/helpers/PasscodeHelper.java")
+
+    def test_quick_sticker_hold_is_canceled_when_chat_closes(self):
+        source = (JAVA / "app/exteraless/features/QuickStickers.java").read_text(encoding="utf-8")
+        cancel = source[source.index("    private static void cancelPending()"):source.index("    // ----", source.index("    private static void cancelPending()"))]
+        close = source[source.index("    public static void close()"):source.index("    private static void updateScroll(")]
+        harness = (ROOT / "tests/updater/QuickStickerLifecycleTest.java").read_text(encoding="utf-8")
+        self.run_java("QuickStickerLifecycleTest", harness.replace("// PRODUCTION_CANCEL", cancel).replace("// PRODUCTION_CLOSE", close))
+
+    def test_settings_order_cancel_preserves_the_saved_order(self):
+        source = (JAVA / "app/exteraless/settings/MaterialSettingsListActivity.java").read_text(encoding="utf-8")
+        start = source.index("handle.setOnTouchListener((v, ev) -> {") + len("handle.setOnTouchListener((v, ev) -> {")
+        touch = source[start:source.index("                    });", start)]
+        start = source.index("        private int slotTop(")
+        drag = source[start:source.index("\n    }\n", start)]
+        harness = (ROOT / "tests/updater/SettingsOrderGestureTest.java").read_text(encoding="utf-8")
+        self.run_java("SettingsOrderGestureTest", harness.replace("// PRODUCTION_TOUCH", touch).replace("// PRODUCTION_DRAG", drag))
+
+    def test_input_plate_respects_disabled_blur(self):
+        source = (JAVA / "app/exteraless/appearance/InputPlate.java").read_text(encoding="utf-8")
+        start = source.index("    public static void drawPlate(")
+        draw = source[start:source.index("    // ----", start)]
+        harness = (ROOT / "tests/updater/InputPlateBlurTest.java").read_text(encoding="utf-8")
+        self.run_java("InputPlateBlurTest", harness.replace("// PRODUCTION_DRAW", draw))
+
+    def test_anonymous_sticker_upload_does_not_mutate_cached_metadata(self):
+        source = (JAVA / "app/exteraless/features/UnlinkedStickers.java").read_text(encoding="utf-8")
+        start = source.index("    private static void copyAttributesWithoutPack(")
+        attributes = source[start:source.index("    /**", start)]
+        harness = (ROOT / "tests/updater/UnlinkedStickerCopyTest.java").read_text(encoding="utf-8")
+        self.run_java("UnlinkedStickerCopyTest", harness.replace("// PRODUCTION_ATTRIBUTES", attributes))
+
+    def test_anonymous_tgs_upload_does_not_overwrite_cached_file(self):
+        source = (JAVA / "app/exteraless/features/UnlinkedStickers.java").read_text(encoding="utf-8")
+        intercept = source[source.index("    public static boolean intercept("):source.index("    /**", source.index("    public static boolean intercept("))]
+        clone = source[source.index("    private static TLRPC.TL_document cloneDocumentForUpload("):source.index("    private static void copySafeThumbs(")]
+        start = source.index("    private static File compressTgs(")
+        compress = source[start:source.index("    private static void stripRuntimePackHints(")]
+        harness = (ROOT / "tests/updater/UnlinkedStickerFileTest.java").read_text(encoding="utf-8")
+        self.run_java("UnlinkedStickerFileTest", harness.replace("// PRODUCTION_INTERCEPT", intercept)
+                      .replace("// PRODUCTION_CLONE", clone).replace("// PRODUCTION_COMPRESS", compress))
+
+    def test_dock_selection_updates_resume_after_rebuild(self):
+        source = (JAVA / "app/exteraless/appearance/FloatingDockView.java").read_text(encoding="utf-8")
+        start = source.index("    private void checkSelectionAsync()")
+        selection = source[start:source.index("    // ----", start)]
+        harness = (ROOT / "tests/updater/DockSelectionLifecycleTest.java").read_text(encoding="utf-8")
+        self.run_java("DockSelectionLifecycleTest", harness.replace("// PRODUCTION_SELECTION", selection))
+
+    def test_reset_text_animation_does_not_resume_an_old_frame_loop(self):
+        source = (JAVA / "app/exteraless/textanimation/TextAnimationCore.java").read_text(encoding="utf-8")
+        reset = source[source.index("    private void resetAnimationState("):source.index("    private void checkWordTriggers(")]
+        cleanup = source[source.index("    private void cleanupView("):source.index("    public void captureSendTarget(")]
+        loop = source[source.index("    private void startAnimationLoop("):source.index("    private boolean isSendClear(")]
+        harness = (ROOT / "tests/updater/TextAnimationLifecycleTest.java").read_text(encoding="utf-8")
+        self.run_java("TextAnimationLifecycleTest", harness.replace("// PRODUCTION_RESET", reset)
+                      .replace("// PRODUCTION_CLEANUP", cleanup).replace("// PRODUCTION_LOOP", loop.replace("TextAnimationCore.this", "TextAnimationLifecycleTest.this")))
+
+    def test_tilt_sensor_release_clears_registration_state(self):
+        source = (JAVA / "app/exteraless/textanimation/TiltSensor.java").read_text(encoding="utf-8")
+        release = source[source.index("    void release()"):source.rfind("}")]
+        harness = (ROOT / "tests/updater/TiltSensorReleaseTest.java").read_text(encoding="utf-8")
+        self.run_java("TiltSensorReleaseTest", harness.replace("// PRODUCTION_RELEASE", release))
+
+    def test_double_tap_preview_animations_do_not_control_the_other_row(self):
+        source = (JAVA / "app/exteraless/chats/DoubleTapCell.java").read_text(encoding="utf-8")
+        fields = source[source.index("    private final ValueAnimator[] animator"):source.index("    private final FrameLayout preview;")]
+        start = source.index('    @SuppressLint("Recycle")')
+        methods = source[start:source.index("    @Override\n    public void invalidate()", start)]
+        harness = (ROOT / "tests/updater/DoubleTapAnimationTest.java").read_text(encoding="utf-8")
+        self.run_java("DoubleTapAnimationTest", harness.replace("// PRODUCTION_FIELDS", fields).replace("// PRODUCTION_ANIMATIONS", methods))
+
+    def test_linked_emoji_ignores_overflowing_entity_ranges(self):
+        source = (JAVA / "app/exteraless/chats/LinkedCustomEmoji.java").read_text(encoding="utf-8")
+        start = source.index("    public static boolean parse(")
+        parse = source[start:source.index("    public static ArrayList", start)]
+        harness = (ROOT / "tests/updater/LinkedEmojiBoundsTest.java").read_text(encoding="utf-8")
+        self.run_java("LinkedEmojiBoundsTest", harness.replace("// PRODUCTION_PARSE", parse))
+
+    def test_dock_account_menu_respects_hidden_accounts(self):
+        source = (JAVA / "app/exteraless/appearance/FloatingDockView.java").read_text(encoding="utf-8")
+        start = source.index("    private List<Entry> accountEntries()")
+        accounts = source[start:source.index("    private List<Entry> folderEntries(", start)]
+        harness = (ROOT / "tests/updater/DockHiddenAccountsTest.java").read_text(encoding="utf-8")
+        self.run_java("DockHiddenAccountsTest", harness.replace("// PRODUCTION_ACCOUNTS", accounts),
+                      ROOT / "tests/updater/tw/nekomimi/nekogram/helpers/PasscodeHelper.java")
+
+    def test_composer_actions_preserve_chat_context(self):
+        source = (ROOT / "tests/updater/ComposerActionStateTest.java").read_text(encoding="utf-8")
+        self.run_java("ComposerActionStateTest", source,
+                      JAVA / "app/exteraless/components/ComposerActionState.java")
+
+    def test_settings_search_resolves_resource_aliases(self):
+        source = (JAVA / "tw/nekomimi/nekogram/helpers/SettingsHelper.java").read_text(encoding="utf-8")
+        start = source.index("    private static String rowTitle(")
+        end = source.index("    public interface Callback", start)
+        harness = (ROOT / "tests/updater/SettingsSearchTest.java").read_text(encoding="utf-8")
+        self.run_java("SettingsSearchTest", harness.replace("// PRODUCTION_TITLES", source[start:end]))
+
+    def test_search_results_can_reopen_finished_settings(self):
+        harness = (ROOT / "tests/updater/SettingsSearchNavigationTest.java").read_text(encoding="utf-8")
+        fragment = (JAVA / "org/telegram/ui/ActionBar/BaseFragment.java").read_text(encoding="utf-8")
+        start = fragment.index("    public void resetFragment()")
+        end = fragment.index("    public void setResourceProvider(", start)
+        harness = harness.replace("// PRODUCTION_RESET", fragment[start:end])
+        for marker, name in (("DOCK", "FloatingDockSettingsActivity"), ("LIST", "MaterialSettingsListActivity")):
+            source = (JAVA / f"app/exteraless/settings/{name}.java").read_text(encoding="utf-8")
+            start = source.index("    public void addSearchResults(")
+            end = source.index("\n    private ", start)
+            method = source[start:end].replace("tw.nekomimi.nekogram.helpers.SettingsSearchResult", "SettingsSearchResult")
+            method = method.replace("tw.nekomimi.nekogram.helpers.SettingsHelper.Callback", "Callback")
+            harness = harness.replace(f"// PRODUCTION_{marker}", method)
+        self.run_java("SettingsSearchNavigationTest", harness)
+
+    def test_unified_settings_keep_routes_and_preferences(self):
+        source = (JAVA / "app/exteraless/settings/MateriallessSettingsActivity.java").read_text(encoding="utf-8")
+        start = source.index("    public static final int PAGE_MAIN")
+        end = source.index("    private void changePlate(", start)
+        rows = source[start:end]
+        rows = rows.replace("getParentLayout()", "layout()")
+        harness = (ROOT / "tests/updater/SettingsNavigationTest.java").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            stubs = {
+                "org/telegram/messenger/R.java": "package org.telegram.messenger;public class R {public static class drawable {"
+                    + "".join(f"public static final int {name}=1;" for name in sorted(set(re.findall(r"R\.drawable\.(\w+)", rows))))
+                    + "}public static class string {public static int OpenExteraBadges=1;}}",
+                "org/telegram/messenger/LocaleController.java": 'package org.telegram.messenger;public class LocaleController {public static String getString(int i){return "Badges";}}',
+                "org/telegram/messenger/UserConfig.java": "package org.telegram.messenger;public class UserConfig {public static int MAX_ACCOUNT_COUNT=1;public static UserConfig getInstance(int a){return new UserConfig();}public boolean isClientActivated(){return false;}}",
+                "org/telegram/messenger/MediaDataController.java": "package org.telegram.messenger;public class MediaDataController {public static MediaDataController getInstance(int a){return new MediaDataController();}public void buildShortcuts(){}}",
+                "android/os/Build.java": 'package android.os;public class Build {public static String MANUFACTURER="Nothing";}',
+            }
+            # The real manager is outside this account-free JDK harness.
+            rows = rows.replace("new app.exteraless.plugins.ui.PluginsActivity()", "new PluginManager()")
+            harness = harness.replace("static class Fragment {", "static class PluginManager extends Fragment {}\n    static class Fragment {")
+            harness = harness.replace("instanceof app.exteraless.plugins.ui.PluginsActivity", "instanceof PluginManager")
+            rows = rows.replace("R.drawable", "org.telegram.messenger.R.drawable")
+            files = []
+            for name, content in stubs.items():
+                path = folder / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(content, encoding="utf-8")
+                files.append(path)
+            self.run_java("SettingsNavigationTest", harness.replace("// PRODUCTION_ROWS", rows), *files)
+
+    def test_about_identity_and_layout_follow_expressive_setting(self):
+        source = (JAVA / "app/exteraless/settings/MateriallessAboutActivity.java").read_text(encoding="utf-8")
+        start = source.index("        if (BuiltInFeatures.expressiveSettings())")
+        end = source.index("        listView =", start)
+        items_start = source.index("    private void fillItems(")
+        items_end = source.index("    private void refreshVersions(", items_start)
+        harness = (ROOT / "tests/updater/AboutModeTest.java").read_text(encoding="utf-8")
+        self.run_java("AboutModeTest", harness.replace("// PRODUCTION_MODE", source[start:end])
+                      .replace("// PRODUCTION_ITEMS", source[items_start:items_end]))
 
 
 if __name__ == "__main__":

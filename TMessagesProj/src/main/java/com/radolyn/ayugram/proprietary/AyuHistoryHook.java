@@ -30,10 +30,16 @@ import java.util.Set;
 public abstract class AyuHistoryHook {
 
     public static void doHookAsync(int currentAccount, long startId, long endId, long dialogId, int limit, long topicId, int loadType, boolean isChannelComment, long threadMessageId, boolean isTopic) {
+        final long clientUserId = UserConfig.getInstance(currentAccount).getClientUserId();
+        if (clientUserId == 0) {
+            return;
+        }
         MessagesStorage storage = MessagesStorage.getInstance(currentAccount);
         MessagesController messagesController = MessagesController.getInstance(currentAccount);
         storage.getStorageQueue().postRunnable(() -> {
-            long clientUserId = UserConfig.getInstance(currentAccount).clientUserId;
+            if (UserConfig.getInstance(currentAccount).getClientUserId() != clientUserId) {
+                return;
+            }
             AyuMessagesController ayuController = AyuMessagesController.getInstance();
             LongSparseArray<TLRPC.TL_message> messagesById = new LongSparseArray<>();
             Set<Long> groupIds = new HashSet<>();
@@ -174,6 +180,9 @@ public abstract class AyuHistoryHook {
             messageObjects.sort(messageComparator);
 
             AndroidUtilities.runOnUIThread(() -> {
+                if (UserConfig.getInstance(currentAccount).getClientUserId() != clientUserId) {
+                    return;
+                }
                 // MessagesController.getInstance(currentAccount).updateInterfaceWithMessages(dialogId, messageObjects, 0);
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.didReceiveNewMessages, dialogId, messageObjects, false, 0);
                 NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.replyMessagesDidLoad, dialogId, messageObjects, null);

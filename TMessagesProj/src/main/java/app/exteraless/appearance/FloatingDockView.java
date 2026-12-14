@@ -1230,10 +1230,10 @@ public class FloatingDockView extends LinearLayout {
         selPending = true;
         final int myGen = gen;
         AndroidUtilities.runOnUIThread(() -> {
+            selPending = false;
             if (!attached || myGen != gen) {
                 return;
             }
-            selPending = false;
             try {
                 int target = stockSelTarget();
                 if (target != NONE) {
@@ -1713,6 +1713,9 @@ public class FloatingDockView extends LinearLayout {
         ArrayList<Entry> entries = new ArrayList<>();
         HashMap<Integer, Entry> byAccount = new HashMap<>();
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            if (tw.nekomimi.nekogram.helpers.PasscodeHelper.isAccountHidden(account)) {
+                continue;
+            }
             UserConfig config = UserConfig.getInstance(account);
             if (!config.isClientActivated()) {
                 continue;
@@ -1740,7 +1743,8 @@ public class FloatingDockView extends LinearLayout {
     }
 
     private void switchAccount(int account) {
-        if (attached && account != host.getCurrentAccount() && UserConfig.getInstance(account).isClientActivated()) {
+        if (attached && account != host.getCurrentAccount() && UserConfig.getInstance(account).isClientActivated()
+                && !tw.nekomimi.nekogram.helpers.PasscodeHelper.isAccountHidden(account)) {
             dismissPopup();
             LaunchActivity.instance.switchToAccount(account, true);
         }

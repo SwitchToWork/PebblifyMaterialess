@@ -24,7 +24,49 @@ public class AyuGhostUtils {
 
     private static final int OFFLINE_DELAY_MS = 1000;
 
+    /** Legacy global override for plugins. Viewers use scoped sessions. */
     public static volatile boolean storyGhostSession;
+
+    private static final Set<StoryGhostSession> storyGhostSessions = Collections.newSetFromMap(new WeakHashMap<>());
+
+    public static final class StoryGhostSession {
+        private final int account;
+        private final long ownerId;
+
+        private StoryGhostSession(int account, long ownerId) {
+            this.account = account;
+            this.ownerId = ownerId;
+        }
+    }
+
+    public static synchronized StoryGhostSession beginStoryGhostSession(int account) {
+        final long ownerId = UserConfig.getInstance(account).getClientUserId();
+        if (ownerId == 0) {
+            return null;
+        }
+        final StoryGhostSession session = new StoryGhostSession(account, ownerId);
+        storyGhostSessions.add(session);
+        return session;
+    }
+
+    public static synchronized void endStoryGhostSession(StoryGhostSession session) {
+        storyGhostSessions.remove(session);
+    }
+
+    public static synchronized boolean isStoryGhostSession(int account) {
+        if (storyGhostSession) {
+            return true;
+        }
+        final long ownerId = UserConfig.getInstance(account).getClientUserId();
+        if (ownerId != 0) {
+            for (StoryGhostSession session : storyGhostSessions) {
+                if (session.account == account && session.ownerId == ownerId) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 
     private static final Set<TLObject> bypassed = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
@@ -58,18 +100,38 @@ public class AyuGhostUtils {
     }
 
     public static ConnectionsManager getConnectionsManager() {
-        return ConnectionsManager.getInstance(UserConfig.selectedAccount);
+        return getConnectionsManager(UserConfig.selectedAccount);
+    }
+
+    public static ConnectionsManager getConnectionsManager(int account) {
+        return ConnectionsManager.getInstance(account);
     }
 
     public static MessagesController getMessagesController() {
-        return MessagesController.getInstance(UserConfig.selectedAccount);
+        return getMessagesController(UserConfig.selectedAccount);
+    }
+
+    public static MessagesController getMessagesController(int account) {
+        return MessagesController.getInstance(account);
     }
 
     public static MessagesStorage getMessagesStorage() {
-        return MessagesStorage.getInstance(UserConfig.selectedAccount);
+        return getMessagesStorage(UserConfig.selectedAccount);
+    }
+
+    public static MessagesStorage getMessagesStorage(int account) {
+        return MessagesStorage.getInstance(account);
+    }
+
+    private static boolean isCurrentOwner(int account, long ownerId) {
+        return ownerId != 0 && UserConfig.getInstance(account).getClientUserId() == ownerId;
     }
 
     public static void markReadOnServer(int messageId, TLRPC.InputPeer peer, boolean internal) {
+        markReadOnServer(UserConfig.selectedAccount, messageId, peer, internal);
+    }
+
+    public static void markReadOnServer(int account, int messageId, TLRPC.InputPeer peer, boolean internal) {
         TLObject req;
         if (peer instanceof TLRPC.TL_inputPeerChannel) {
             TLRPC.TL_channels_readHistory request = new TLRPC.TL_channels_readHistory();
@@ -83,26 +145,18 @@ public class AyuGhostUtils {
             req = request;
         }
 
-        AyuState.setAllowReadPacket(true, 1);
-        getConnectionsManager().sendRequest(req, (response, error) -> {
-            if (error == null) {
-                if (response instanceof TLRPC.TL_messages_affectedMessages res) {
-                    getMessagesController().processNewDifferenceParams(-1, res.pts, -1, res.pts_count);
-                }
-                if (internal) FileLog.d("GhostMode: Read-after-send request completed.");
-                // Go offline after sending
-                if (NekoConfig.sendOfflinePacketAfterOnline.Bool() && !internal) {
-                    Utilities.globalQueue.postRunnable(() -> performStatusRequest(true), OFFLINE_DELAY_MS);
-                }
-            }
-        });
+        sendReadRequest(account, req, internal);
     }
 
     public static void markReadOnServer(MessageObject message, boolean internal) {
+        markReadOnServer(message.currentAccount, message, internal);
+    }
+
+    public static void markReadOnServer(int account, MessageObject message, boolean internal) {
         int messageId = message.getId();
         long dialogId = message.getDialogId();
-        TLRPC.EncryptedChat encryptedChat = getMessagesController().getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
-        TLRPC.InputPeer inputPeer = getMessagesController().getInputPeer(message.messageOwner.peer_id);
+        TLRPC.EncryptedChat encryptedChat = getMessagesController(account).getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
+        TLRPC.InputPeer inputPeer = getMessagesController(account).getInputPeer(message.messageOwner.peer_id);
         boolean readMessageContents = message.isVoice() || message.isRoundVideo();
         TLObject req;
         if (inputPeer instanceof TLRPC.TL_inputPeerChannel) {
@@ -122,7 +176,7 @@ public class AyuGhostUtils {
             request.peer = new TLRPC.TL_inputEncryptedChat();
             request.peer.chat_id = encryptedChat.id;
             request.peer.access_hash = encryptedChat.access_hash;
-            request.max_date = message.messageOwner.date != 0 ? message.messageOwner.date : getConnectionsManager().getCurrentTime();
+            request.max_date = message.messageOwner.date != 0 ? message.messageOwner.date : getConnectionsManager(account).getCurrentTime();
             req = request;
         } else if (readMessageContents) {
             TLRPC.TL_messages_readMessageContents request = new TLRPC.TL_messages_readMessageContents();
@@ -135,29 +189,48 @@ public class AyuGhostUtils {
             req = request;
         }
 
-        AyuState.setAllowReadPacket(true, 1);
-        getConnectionsManager().sendRequest(req, (response, error) -> {
-            if (error == null) {
+        sendReadRequest(account, req, internal);
+    }
+
+    private static void sendReadRequest(int account, TLObject request, boolean internal) {
+        final long ownerId = UserConfig.getInstance(account).getClientUserId();
+        if (ownerId == 0) {
+            return;
+        }
+        getConnectionsManager(account).sendRequest(bypass(request), (response, error) -> {
+            if (error == null && isCurrentOwner(account, ownerId)) {
                 if (response instanceof TLRPC.TL_messages_affectedMessages res) {
-                    getMessagesController().processNewDifferenceParams(-1, res.pts, -1, res.pts_count);
+                    getMessagesController(account).processNewDifferenceParams(-1, res.pts, -1, res.pts_count);
                 }
                 if (internal) FileLog.d("GhostMode: Read-after-send request completed.");
                 // Go offline after sending
                 if (NekoConfig.sendOfflinePacketAfterOnline.Bool() && !internal) {
-                    Utilities.globalQueue.postRunnable(() -> performStatusRequest(true), OFFLINE_DELAY_MS);
+                    Utilities.globalQueue.postRunnable(() -> {
+                        if (isCurrentOwner(account, ownerId)) {
+                            performStatusRequest(account, true);
+                        }
+                    }, OFFLINE_DELAY_MS);
                 }
             }
         });
     }
 
     public static void performStatusRequest(Boolean offline) {
+        performStatusRequest(UserConfig.selectedAccount, offline);
+    }
+
+    public static void performStatusRequest(int account, Boolean offline) {
         TL_account.updateStatus offlineRequest = new TL_account.updateStatus();
         offlineRequest.offline = offline;
 
-        getConnectionsManager().sendRequest(offlineRequest, (response, error) -> FileLog.d("GhostMode: Status request completed."));
+        getConnectionsManager(account).sendRequest(offlineRequest, (response, error) -> FileLog.d("GhostMode: Status request completed."));
     }
 
     public static InterceptResult interceptRequest(TLObject object, RequestDelegate onCompleteOrig) {
+        return interceptRequest(UserConfig.selectedAccount, object, onCompleteOrig);
+    }
+
+    public static InterceptResult interceptRequest(int account, TLObject object, RequestDelegate onCompleteOrig) {
         if (bypassed.remove(object)) {
             return InterceptResult.Proceed(onCompleteOrig);
         }
@@ -175,18 +248,19 @@ public class AyuGhostUtils {
 
         // Block read receipts if disabled
         if (!NekoConfig.sendReadMessagePackets.Bool() && object instanceof TLRPC.TL_messages_getMessagesViews views && views.increment) {
-            if (!AyuState.getAllowReadPacket() && !readExcluded) {
+            if (!AyuState.getAllowReadPacket(account) && !readExcluded) {
                 views.increment = false;
             }
         } else if (!NekoConfig.sendReadMessagePackets.Bool() && (isReadMessageRequest(object))) {
-            if (!AyuState.getAllowReadPacket() && !readExcluded) {
+            if (!AyuState.getAllowReadPacket(account) && !readExcluded) {
                 FileLog.d("GhostMode: Blocking read status request and sending fake response.");
                 sendFakeReadResponse(onCompleteOrig);
                 return InterceptResult.Blocked(onCompleteOrig);
             }
         }
-        if ((!NekoConfig.sendReadStoriesPackets.Bool() || storyGhostSession) && isReadStoriesRequest(object)) {
-            if (storyGhostSession || !readExcluded) {
+        if (isReadStoriesRequest(object)) {
+            final boolean ghostSession = isStoryGhostSession(account);
+            if (ghostSession || !NekoConfig.sendReadStoriesPackets.Bool() && !readExcluded) {
                 FileLog.d("GhostMode: Blocking story read request.");
                 return InterceptResult.Blocked(onCompleteOrig);
             }
@@ -199,15 +273,15 @@ public class AyuGhostUtils {
         }
 
         // Handle Mark read after sending
-        handleReadAfterSend(object);
+        handleReadAfterSend(account, object);
 
         // Go offline after sending
-        RequestDelegate effectiveOnComplete = handleOfflineAfterSend(object, onCompleteOrig);
+        RequestDelegate effectiveOnComplete = handleOfflineAfterSend(account, object, onCompleteOrig);
 
         return InterceptResult.Proceed(effectiveOnComplete);
     }
 
-    private static void handleReadAfterSend(TLObject object) {
+    private static void handleReadAfterSend(int account, TLObject object) {
         if (NekoConfig.markReadAfterSend.Bool() && !NekoConfig.sendReadMessagePackets.Bool() && isMessageSendRequest(object)) {
             TLRPC.InputPeer peer = extractPeerFromSendObject(object);
 
@@ -216,22 +290,29 @@ public class AyuGhostUtils {
                 if (AyuGhostPreferences.getGhostModeReadExclusion(dialogId)) {
                     return;
                 }
-                getMessagesStorage().getStorageQueue().postRunnable(() ->
-                    getMessagesStorage().getDialogMaxMessageId(dialogId, maxId ->
-                        markReadOnServer(maxId, peer, true)
-                    )
-                );
+                final long ownerId = UserConfig.getInstance(account).getClientUserId();
+                final MessagesStorage storage = getMessagesStorage(account);
+                storage.getStorageQueue().postRunnable(() -> {
+                    if (isCurrentOwner(account, ownerId)) {
+                        storage.getDialogMaxMessageId(dialogId, maxId -> {
+                            if (isCurrentOwner(account, ownerId)) {
+                                markReadOnServer(account, maxId, peer, true);
+                            }
+                        });
+                    }
+                });
             }
         }
     }
 
-    private static RequestDelegate handleOfflineAfterSend(TLObject object, RequestDelegate onCompleteOrig) {
+    private static RequestDelegate handleOfflineAfterSend(int account, TLObject object, RequestDelegate onCompleteOrig) {
         if (NekoConfig.sendOfflinePacketAfterOnline.Bool() && isOnlineRequest(object)) {
             TLRPC.InputPeer peer = extractPeerFromSendObject(object);
             if (peer != null && AyuGhostPreferences.getGhostModeTypingExclusion(getDialogId(peer))) {
                 return onCompleteOrig;
             }
             FileLog.d("GhostMode: Wrapping callback for offline-after-send.");
+            final long ownerId = UserConfig.getInstance(account).getClientUserId();
 
             return (response, error) -> {
                 if (onCompleteOrig != null) {
@@ -239,7 +320,11 @@ public class AyuGhostUtils {
                 }
 
                 FileLog.d("GhostMode: Scheduling delayed offline status update.");
-                Utilities.globalQueue.postRunnable(() -> performStatusRequest(true), OFFLINE_DELAY_MS);
+                Utilities.globalQueue.postRunnable(() -> {
+                    if (isCurrentOwner(account, ownerId)) {
+                        performStatusRequest(account, true);
+                    }
+                }, OFFLINE_DELAY_MS);
             };
         }
         return onCompleteOrig;

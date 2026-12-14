@@ -21,7 +21,7 @@ final class FeedBackfillCoordinator {
 
     private final int currentAccount;
     private final Runnable onRoundFinished;
-    private final int guid = ConnectionsManager.generateClassGuid();
+    private int guid;
     private final HashSet<Long> pending = new HashSet<>();
     private final HashSet<Long> exhausted = new HashSet<>();
 
@@ -35,9 +35,7 @@ final class FeedBackfillCoordinator {
     }
 
     private void finishRound() {
-        running = false;
-        roundId++;
-        pending.clear();
+        cancel();
         onRoundFinished.run();
     }
 
@@ -58,7 +56,10 @@ final class FeedBackfillCoordinator {
         running = false;
         roundId++;
         pending.clear();
-        ConnectionsManager.getInstance(currentAccount).cancelRequestsForGuid(guid);
+        if (guid != 0) {
+            ConnectionsManager.getInstance(currentAccount).cancelRequestsForGuid(guid);
+            guid = 0;
+        }
     }
 
     public void clearExhausted() {
@@ -74,7 +75,7 @@ final class FeedBackfillCoordinator {
      * не прошёл, помечается исчерпанным, чтобы раунд не ждал его вечно.
      */
     public void onLoadingMessagesFailed(Object... args) {
-        if ((Integer) args[0] != guid) {
+        if (!running || (Integer) args[0] != guid) {
             return;
         }
         long dialogId = 0;
@@ -86,10 +87,10 @@ final class FeedBackfillCoordinator {
                 dialogId = -peerId;
             }
         }
-        if (dialogId != 0) {
+        if (pending.contains(dialogId)) {
             exhausted.add(dialogId);
+            onResult(dialogId);
         }
-        onResult(dialogId);
     }
 
     /**
@@ -97,10 +98,13 @@ final class FeedBackfillCoordinator {
      * что у канала больше нечего дозагружать.
      */
     public void onMessagesDidLoad(Object... args) {
-        if ((Integer) args[10] != guid) {
+        if (!running || (Integer) args[10] != guid) {
             return;
         }
         Long dialogId = (Long) args[0];
+        if (!pending.contains(dialogId)) {
+            return;
+        }
         if (((ArrayList<?>) args[2]).size() < MESSAGES_PER_CHANNEL) {
             exhausted.add(dialogId);
         }
@@ -112,6 +116,12 @@ final class FeedBackfillCoordinator {
      * {@code {dialogId, maxId}}: канал и идентификатор, ниже которого просить историю.
      */
     public void startRound(ArrayList<long[]> candidates) {
+        cancel();
+        if (candidates.isEmpty()) {
+            onRoundFinished.run();
+            return;
+        }
+        guid = ConnectionsManager.generateClassGuid();
         running = true;
         final int startedRoundId = ++roundId;
         pending.clear();

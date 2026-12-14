@@ -825,17 +825,18 @@ def _installed_plugin_owner(full: str) -> Optional[str]:
 
 
 def _resolve_owner(path: str) -> Optional[str]:
-    full = os.path.normcase(os.path.abspath(path))
-    owner = _owner_files.get(full)
+    full = os.path.abspath(path)
+    owner = _owner_files.get(os.path.normcase(full))
     if owner is not None:
         return owner
     owner = _installed_plugin_owner(full)
     if owner is not None:
         return owner
     parts = full.split(os.sep)
+    normalized_parts = [os.path.normcase(part) for part in parts]
     for marker in _ELYX_DIR_MARKERS:
         try:
-            index = parts.index(os.path.normcase(marker))
+            index = normalized_parts.index(os.path.normcase(marker))
         except ValueError:
             continue
         if index + 1 < len(parts) and parts[index + 1]:

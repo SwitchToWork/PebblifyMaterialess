@@ -80,6 +80,11 @@ public class OpenExteraGlyphActivity extends BaseNekoSettingsActivity {
     }
 
     @Override
+    public String getSearchRowTitle(String key) {
+        return GlyphConfig.enabled.getKey().equals(key) ? getString(R.string.OEGlyphEnable) : null;
+    }
+
+    @Override
     protected String getKey() {
         return "exteraless_glyph";
     }

@@ -37,15 +37,14 @@ import org.telegram.ui.Components.UItem;
 import java.util.ArrayList;
 
 import app.exteraless.appearance.FloatingDockConfig;
-import app.exteraless.features.BuiltInFeatures;
 import app.exteraless.updater.GitHubUpdater;
 
 /**
  * Главный экран настроек в стиле Material 3 Expressive: заголовок, карточка профиля
- * (аватар в волнистой рамке, «Аккаунты» и карандаш), постоянная строка «Обновления», квадратные
- * плитки 1:1 (materialless, exteraless, ayugram, «Плагины») и карточка «О приложении». Включается переключателем в настройках materialless
+ * (аватар в волнистой рамке, «Аккаунты» и карандаш), строка «Обновления», компактные
+ * плитки materialless и плагинов и карточка «О приложении». Включается переключателем в настройках materialless
  * ({@link app.exteraless.features.BuiltInFeatures#expressiveSettings()}).
- * Все блоки отдаются в список как кастомные элементы фиксированной высоты (dp).
+ * Высота блоков зависит от содержимого.
  */
 public final class ExpressiveSettings {
 
@@ -62,10 +61,6 @@ public final class ExpressiveSettings {
 
         void openMaterialless();
 
-        void openExteraless();
-
-        void openAyugram();
-
         void openPlugins();
 
         void openUpdate();
@@ -75,9 +70,7 @@ public final class ExpressiveSettings {
         boolean aboutLongPress();
     }
 
-    private static final int H_CARD = 156;
-    private static final int H_BANNER = 96;
-    private static final int H_ABOUT = 116;
+    private static final int H_CARD = 112;
 
     private final Context context;
     private final ColorSource colors;
@@ -86,9 +79,8 @@ public final class ExpressiveSettings {
     public final FrameLayout titleBlock;
     public final FrameLayout profileBlock;
     public final FrameLayout bannerBlock;
-    /** Ряды квадратных плиток: в каждом по две. */
+    /** Компактный ряд настроек клиента и плагинов. */
     public final FrameLayout tilesBlock;
-    public final FrameLayout tilesBlock2;
     public final FrameLayout aboutBlock;
 
     public final AvatarDrawable avatarDrawable = new AvatarDrawable();
@@ -116,11 +108,8 @@ public final class ExpressiveSettings {
     private boolean bannerHasRelease;
 
     private final Tile tileMl;
-    private final Tile tileExtra;
-    private final Tile tileAyu;
     private final Tile tilePlugins;
-    private final FrameLayout[] slots = new FrameLayout[4];
-    private int contentWidthPx;
+    private final FrameLayout[] slots = new FrameLayout[2];
     private int topSpacePx;
 
     private final LinearLayout aboutSurface;
@@ -150,32 +139,34 @@ public final class ExpressiveSettings {
         // ------------------------------------------------------------ карточка профиля
         profileBlock = new FrameLayout(context);
         cardSurface = new FrameLayout(context);
-        profileBlock.addView(cardSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+        profileBlock.addView(cardSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
+        cardSurface.setMinimumHeight(dp(H_CARD - 8));
 
         avatarView = new CookieAvatarView(context);
-        cardSurface.addView(avatarView, fl(dp(112), dp(112), Gravity.LEFT | Gravity.CENTER_VERTICAL, dp(18), 0, 0, 0));
+        cardSurface.addView(avatarView, fl(dp(72), dp(72), Gravity.LEFT | Gravity.CENTER_VERTICAL, dp(16), 0, 0, 0));
         avatarView.setOnClickListener(v -> actions.openAvatarMenu());
         ScaleStateListAnimator.apply(avatarView);
 
         cameraButton = new FrameLayout(context);
         cameraIcon = icon(R.drawable.filled_premium_camera);
         cameraButton.addView(cameraIcon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
-        cardSurface.addView(cameraButton, fl(dp(40), dp(40), Gravity.LEFT | Gravity.BOTTOM, dp(92), 0, 0, dp(10)));
+        cardSurface.addView(cameraButton, fl(dp(40), dp(40), Gravity.LEFT | Gravity.BOTTOM, dp(56), 0, 0, dp(6)));
+        cameraButton.setContentDescription(LocaleController.getString(R.string.SetProfilePhoto));
         cameraButton.setOnClickListener(v -> actions.openAvatarMenu());
         ScaleStateListAnimator.apply(cameraButton);
 
         final LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
-        cardSurface.addView(column, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
-                Gravity.TOP | Gravity.LEFT, dp(146), dp(14), dp(16), dp(14)));
+        cardSurface.addView(column, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP | Gravity.LEFT, dp(104), dp(12), dp(12), dp(12)));
 
-        nameView = text(24, true, 1);
+        nameView = text(20, true, 1);
         column.addView(nameView, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
-        subView = text(15, false, 1);
+        subView = text(13, false, 1);
         column.addView(subView, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
 
-        column.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f, 0, 0, 0, 0));
+        column.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), 0, 0, 0, 0, 0));
 
         final LinearLayout buttons = new LinearLayout(context);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
@@ -184,10 +175,10 @@ public final class ExpressiveSettings {
         accountsButton = new LinearLayout(context);
         accountsButton.setOrientation(LinearLayout.HORIZONTAL);
         accountsButton.setGravity(Gravity.CENTER);
-        accountsButton.setPadding(dp(10), 0, dp(10), 0);
+        accountsButton.setPadding(dp(8), 0, dp(8), 0);
         accountsIcon = icon(R.drawable.msg_openprofile);
-        accountsButton.addView(accountsIcon, ll(dp(22), dp(22), 0, 0, 0, dp(6), 0));
-        accountsText = text(15, true, 1);
+        accountsButton.addView(accountsIcon, ll(dp(20), dp(20), 0, 0, 0, dp(4), 0));
+        accountsText = text(14, true, 1);
         accountsText.setText(tr("Аккаунты", "Accounts"));
         accountsButton.addView(accountsText, ll(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
         buttons.addView(accountsButton, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, 0, 0, 0, 0));
@@ -199,6 +190,7 @@ public final class ExpressiveSettings {
         editButton.addView(editIcon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
         buttons.addView(editButton, ll(dp(44), ViewGroup.LayoutParams.MATCH_PARENT, 0, dp(4), 0, 0, 0));
         editButton.setOnClickListener(v -> actions.editProfile());
+        editButton.setContentDescription(LocaleController.getString(R.string.Edit));
         ScaleStateListAnimator.apply(editButton);
 
         // ------------------------------------------------------------ баннер обновления
@@ -206,21 +198,22 @@ public final class ExpressiveSettings {
         bannerSurface = new LinearLayout(context);
         bannerSurface.setOrientation(LinearLayout.HORIZONTAL);
         bannerSurface.setGravity(Gravity.CENTER_VERTICAL);
-        bannerSurface.setPadding(dp(16), dp(12), dp(16), dp(12));
-        bannerBlock.addView(bannerSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+        bannerSurface.setPadding(dp(14), dp(12), dp(14), dp(12));
+        bannerBlock.addView(bannerSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
         bannerBadge = new Badge(R.drawable.msg_download, 12, 0.07f);
-        bannerSurface.addView(bannerBadge.view, ll(dp(60), dp(60), 0, 0, 0, dp(16), 0));
+        bannerSurface.addView(bannerBadge.view, ll(dp(40), dp(40), 0, 0, 0, dp(12), 0));
         final LinearLayout bannerColumn = new LinearLayout(context);
         bannerColumn.setOrientation(LinearLayout.VERTICAL);
         bannerSurface.addView(bannerColumn, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
-        bannerTitle = text(19, true, 1);
+        bannerTitle = text(16, true, 2);
         bannerColumn.addView(bannerTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
-        bannerSub = text(15, false, 2);
+        bannerSub = text(13, false, 2);
         bannerSub.setText(tr("Нажмите, чтобы посмотреть изменения", "Tap to see what’s new"));
         bannerColumn.addView(bannerSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
         bannerAction = text(16, true, 1);
         bannerAction.setText(tr("Открыть", "Open"));
+        bannerAction.setVisibility(View.GONE);
         bannerAction.setPadding(dp(8), dp(8), dp(4), dp(8));
         bannerSurface.addView(bannerAction, ll(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(8), 0, 0, 0));
         bannerSurface.setOnClickListener(v -> actions.openUpdate());
@@ -228,33 +221,27 @@ public final class ExpressiveSettings {
 
         // ------------------------------------------------------------ плитки (квадратные 1:1)
         tileMl = new Tile(R.drawable.ml_tile_materialless, 12, 0.07f, "materialless",
-                tr("Dock, уведомления, функции", "Dock, notifications, features"), actions::openMaterialless);
-        tileExtra = new Tile(R.drawable.ml_tile_exteraless, 4, 0.12f, "exteraless",
-                tr("Родные настройки exteraless", "Native exteraless settings"), actions::openExteraless);
-        tileAyu = new Tile(R.drawable.ml_tile_ayu_settings, 8, 0.08f, "ayugram",
-                tr("Настройки Ayumoments", "Ayumoments settings"), actions::openAyugram);
+                 tr("Все настройки клиента", "All client settings"), actions::openMaterialless);
         tilePlugins = new Tile(R.drawable.msg_plugins, 6, 0.10f, tr("Плагины", "Plugins"),
-                tr("Оформление, безопасность и т.д.", "Appearance, security, etc."), actions::openPlugins);
+                 tr("Установка и разрешения", "Install and permissions"), actions::openPlugins);
 
         tilesBlock = new FrameLayout(context);
-        tilesBlock2 = new FrameLayout(context);
         buildRow(tilesBlock, 0);
-        buildRow(tilesBlock2, 2);
 
         // ------------------------------------------------------------ «О приложении»
         aboutBlock = new FrameLayout(context);
         aboutSurface = new LinearLayout(context);
         aboutSurface.setOrientation(LinearLayout.HORIZONTAL);
         aboutSurface.setGravity(Gravity.CENTER_VERTICAL);
-        aboutSurface.setPadding(dp(20), dp(12), dp(16), dp(12));
-        aboutBlock.addView(aboutSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+        aboutSurface.setPadding(dp(14), dp(12), dp(14), dp(12));
+        aboutBlock.addView(aboutSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(12)));
         aboutBadge = new Badge(R.drawable.msg_info, 8, 0.06f);
-        aboutSurface.addView(aboutBadge.view, ll(dp(60), dp(60), 0, 0, 0, dp(16), 0));
+        aboutSurface.addView(aboutBadge.view, ll(dp(36), dp(36), 0, 0, 0, dp(12), 0));
         final LinearLayout aboutColumn = new LinearLayout(context);
         aboutColumn.setOrientation(LinearLayout.VERTICAL);
         aboutSurface.addView(aboutColumn, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
-        aboutTitle = text(22, true, 1);
+        aboutTitle = text(17, true, 2);
         aboutTitle.setText(tr("О приложении", "About"));
         aboutColumn.addView(aboutTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
         aboutSub = text(15, false, 2);
@@ -262,7 +249,7 @@ public final class ExpressiveSettings {
         chevronButton = new FrameLayout(context);
         chevronIcon = icon(R.drawable.msg_arrowright);
         chevronButton.addView(chevronIcon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
-        aboutSurface.addView(chevronButton, ll(dp(48), dp(48), 0, dp(8), 0, 0, 0));
+        aboutSurface.addView(chevronButton, ll(dp(32), dp(32), 0, dp(8), 0, 0, 0));
         aboutSurface.setOnClickListener(v -> actions.openAbout());
         aboutSurface.setOnLongClickListener(v -> actions.aboutLongPress());
         ScaleStateListAnimator.apply(aboutSurface);
@@ -271,11 +258,6 @@ public final class ExpressiveSettings {
     }
 
     // ---------------------------------------------------------------- элементы списка
-    /** Ширина списка в пикселях, если она не равна ширине экрана (планшет, разделённый экран). */
-    public void setContentWidthPx(int px) {
-        contentWidthPx = px;
-    }
-
     /** Отступ над карточкой профиля в пикселях: экран считает его по низу подложки и отступу списка. */
     public void setTopSpacePx(int px) {
         topSpacePx = px;
@@ -284,7 +266,7 @@ public final class ExpressiveSettings {
     public void addTo(ArrayList<UItem> items) {
         final int topDp = topSpacePx > 0 ? Math.max(4, Math.round(topSpacePx / AndroidUtilities.density)) : titleHeightDp;
         items.add(UItem.asCustomShadow(titleBlock, topDp));
-        items.add(UItem.asCustomShadow(profileBlock, H_CARD));
+        items.add(UItem.asCustomShadow(profileBlock, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         // строка обновлений есть всегда: при новом релизе она заметнее и пишет версию
         final GitHubUpdater.Release release = GitHubUpdater.available();
@@ -298,19 +280,13 @@ public final class ExpressiveSettings {
             bannerSub.setVisibility(View.GONE);
         }
         applyBannerColors();
-        items.add(UItem.asCustomShadow(bannerBlock, H_BANNER));
+        items.add(UItem.asCustomShadow(bannerBlock, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        // плитки: порядок materialless, exteraless, ayugram, «Плагины»; выключенные клиенты не показываем
+        // Один вход в настройки клиента; плагины доступны рядом.
         final ArrayList<Tile> visible = new ArrayList<>();
         visible.add(tileMl);
-        if (BuiltInFeatures.separateExteralessSettings()) {
-            visible.add(tileExtra);
-        }
-        if (BuiltInFeatures.separateAyuSettings()) {
-            visible.add(tileAyu);
-        }
         visible.add(tilePlugins);
-        for (Tile tile : new Tile[]{tileMl, tileExtra, tileAyu, tilePlugins}) {
+        for (Tile tile : new Tile[]{tileMl, tilePlugins}) {
             if (tile.view.getParent() instanceof ViewGroup) {
                 ((ViewGroup) tile.view.getParent()).removeView(tile.view);
             }
@@ -321,25 +297,14 @@ public final class ExpressiveSettings {
                 slots[i].addView(visible.get(i).view, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
             }
         }
-        final int rowDp = tileRowDp();
-        items.add(UItem.asCustomShadow(tilesBlock, rowDp));
-        if (visible.size() > 2) {
-            items.add(UItem.asCustomShadow(tilesBlock2, rowDp));
-        }
-        items.add(UItem.asCustomShadow(aboutBlock, H_ABOUT));
-    }
-
-    /** Высота ряда в dp: плитка квадратная, поэтому равна её ширине плюс вертикальные отступы. */
-    private int tileRowDp() {
-        final int width = contentWidthPx > 0 ? contentWidthPx : AndroidUtilities.displaySize.x;
-        final int tilePx = (width - dp(8) * 2 - dp(4) * 4) / 2;
-        return Math.round((tilePx + dp(4) * 2) / AndroidUtilities.density);
+        items.add(UItem.asCustomShadow(tilesBlock, ViewGroup.LayoutParams.WRAP_CONTENT));
+        items.add(UItem.asCustomShadow(aboutBlock, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
     private void buildRow(FrameLayout block, int firstSlot) {
         final LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        block.addView(row, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+        block.addView(row, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(8), dp(4), dp(8), dp(4)));
         for (int i = 0; i < 2; i++) {
             final FrameLayout slot = new FrameLayout(context);
@@ -389,7 +354,7 @@ public final class ExpressiveSettings {
 
         // плитки
         final int[] bases = {primary, tertiary, rotate(primary, -55f), rotate(primary, 110f)};
-        final Tile[] all = {tileMl, tileExtra, tileAyu, tilePlugins};
+        final Tile[] all = {tileMl, tilePlugins};
         for (int i = 0; i < all.length; i++) {
             final int badgeColor = blend(surface, bases[i], dark ? 0.50f : 0.28f);
             all[i].view.setBackground(round(surface, 28));
@@ -446,14 +411,14 @@ public final class ExpressiveSettings {
         Tile(int iconRes, int lobes, float amp, String name, String subtitle, Runnable click) {
             view = new LinearLayout(context);
             view.setOrientation(LinearLayout.VERTICAL);
-            view.setPadding(dp(16), dp(14), dp(16), dp(14));
+            view.setPadding(dp(14), dp(14), dp(14), dp(14));
             badge = new Badge(iconRes, lobes, amp);
-            view.addView(badge.view, ll(dp(52), dp(52), 0, 0, 0, 0, 0));
-            view.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f, 0, 0, 0, 0));
-            title = text(19, true, 1);
+            view.addView(badge.view, ll(dp(36), dp(36), 0, 0, 0, 0, 0));
+            view.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), 0, 0, 0, 0, 0));
+            title = text(16, true, 2);
             title.setText(name);
             view.addView(title, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
-            sub = text(14, false, 3);
+            sub = text(13, false, 3);
             sub.setText(subtitle);
             view.addView(sub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
             view.setOnClickListener(v -> click.run());
@@ -466,7 +431,11 @@ public final class ExpressiveSettings {
     }
 
     private static int on(int color) {
-        return ColorUtils.calculateLuminance(color) > 0.5 ? 0xFF10151C : 0xFFFFFFFF;
+        final int background = color | 0xFF000000;
+        final double light = ColorUtils.calculateContrast(0xFFFFFFFF, background);
+        final double dark = ColorUtils.calculateContrast(0xFF10151C, background);
+        if (dark >= 4.5 && dark >= light) return 0xFF10151C;
+        return light >= 4.5 ? 0xFFFFFFFF : 0xFF000000;
     }
 
     private static int rotate(int color, float degrees) {
@@ -518,7 +487,7 @@ public final class ExpressiveSettings {
 
     private TextView text(float sp, boolean bold, int lines) {
         final TextView v = new TextView(context);
-        v.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sp);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         v.setTypeface(bold ? AndroidUtilities.bold() : AndroidUtilities.regular());
         v.setMaxLines(lines);
         v.setEllipsize(TextUtils.TruncateAt.END);
