@@ -41,7 +41,6 @@ import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
-import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -82,6 +81,7 @@ public class AyuMessageHistory extends NekoDelegateFragment {
     private static final int OPTION_SAVE_TO_DOWNLOADS = 7;
     private static final int OPTION_TRANSLATE = 8;
     private final MessageObject messageObject;
+    private final long ownerId;
     private List<EditedMessage> messages = new ArrayList<>();
     private final ArrayList<MessageObject> allMessageObjects = new ArrayList<>();
     private final ArrayList<MessageObject> messageObjects = new ArrayList<>();
@@ -101,7 +101,13 @@ public class AyuMessageHistory extends NekoDelegateFragment {
 
     public AyuMessageHistory(MessageObject messageObject) {
         this.messageObject = messageObject;
+        setCurrentAccount(messageObject.currentAccount);
+        ownerId = getUserConfig().getClientUserId();
         loadHistoryAsync();
+    }
+
+    private boolean isCurrentOwner() {
+        return !isFinished && ownerId != 0 && getUserConfig().getClientUserId() == ownerId;
     }
 
     private void checkInsets() {
@@ -116,13 +122,19 @@ public class AyuMessageHistory extends NekoDelegateFragment {
     }
 
     private void loadHistoryAsync() {
+        if (!isCurrentOwner()) {
+            return;
+        }
         final int generation = ++loadGeneration;
         isLoading = true;
-        final long userId = getUserConfig().clientUserId;
+        final long userId = ownerId;
         final long dialogId = messageObject.messageOwner.dialog_id;
         final int msgId = messageObject.messageOwner.id;
         final int currentAccount = getCurrentAccount();
         Utilities.globalQueue.postRunnable(() -> {
+            if (!isCurrentOwner()) {
+                return;
+            }
             List<EditedMessage> result = AyuMessagesController.getInstance().getRevisions(userId, dialogId, msgId);
             final List<EditedMessage> loaded = result != null ? result : new ArrayList<>();
             boolean needsAttachments = false;
@@ -146,7 +158,7 @@ public class AyuMessageHistory extends NekoDelegateFragment {
                 builtObjects.add(built);
             }
             AndroidUtilities.runOnUIThread(() -> {
-                if (isFinished || generation != loadGeneration) {
+                if (!isCurrentOwner() || generation != loadGeneration) {
                     return;
                 }
                 messages = loaded;
@@ -168,7 +180,7 @@ public class AyuMessageHistory extends NekoDelegateFragment {
     public View createView(Context context) {
         long dialogId = messageObject.messageOwner.dialog_id;
         var peer = getMessagesController().getUserOrChat(dialogId);
-        int currentAccount = UserConfig.selectedAccount;
+        int currentAccount = getCurrentAccount();
 
         String name = switch (peer) {
             case null -> getString(R.string.EditsHistoryMenuText);
@@ -348,8 +360,8 @@ public class AyuMessageHistory extends NekoDelegateFragment {
     public boolean onFragmentCreate() {
         super.onFragmentCreate();
 
-        NotificationCenter.getInstance(UserConfig.selectedAccount).addObserver(this, AyuConstants.MESSAGE_EDITED_NOTIFICATION);
-        NotificationCenter.getInstance(UserConfig.selectedAccount).addObserver(this, NotificationCenter.voiceTranscriptionUpdate);
+        NotificationCenter.getInstance(currentAccount).addObserver(this, AyuConstants.MESSAGE_EDITED_NOTIFICATION);
+        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.voiceTranscriptionUpdate);
 
         return true;
     }
@@ -357,9 +369,10 @@ public class AyuMessageHistory extends NekoDelegateFragment {
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        loadGeneration++;
 
-        NotificationCenter.getInstance(UserConfig.selectedAccount).removeObserver(this, AyuConstants.MESSAGE_EDITED_NOTIFICATION);
-        NotificationCenter.getInstance(UserConfig.selectedAccount).removeObserver(this, NotificationCenter.voiceTranscriptionUpdate);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, AyuConstants.MESSAGE_EDITED_NOTIFICATION);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.voiceTranscriptionUpdate);
         if (scrimPopupWindow != null) {
             scrimPopupWindow.dismiss();
             scrimPopupWindow = null;
@@ -384,6 +397,9 @@ public class AyuMessageHistory extends NekoDelegateFragment {
     @SuppressLint("NotifyDataSetChanged")
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (account != currentAccount || !isCurrentOwner()) {
+            return;
+        }
         if (id == AyuConstants.MESSAGE_EDITED_NOTIFICATION) {
             var dialogId = (long) args[0];
             var messageId = (int) args[1];
@@ -421,6 +437,9 @@ public class AyuMessageHistory extends NekoDelegateFragment {
     }
 
     private void createMenu(View v, float x, float y, int position) {
+        if (!isCurrentOwner()) {
+            return;
+        }
         final MessageObject msg = (v instanceof ChatMessageCell) ? ((ChatMessageCell) v).getMessageObject() : null;
         if (msg == null || getParentActivity() == null) {
             return;
@@ -494,6 +513,9 @@ public class AyuMessageHistory extends NekoDelegateFragment {
             popupLayout.addView(cell);
             final int pos = position;
             cell.setOnClickListener(v1 -> {
+                if (!isCurrentOwner()) {
+                    return;
+                }
                 if (option == OPTION_DELETE) {
                     EditedMessage edited = filteredMessages.get(pos);
                     Utilities.globalQueue.postRunnable(() -> AyuMessagesController.getInstance().deleteRevision(edited.fakeId));

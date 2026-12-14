@@ -94,6 +94,7 @@ public class AyuViewDeleted extends NekoDelegateFragment {
     private static final int OPTION_SAVE_TO_DOWNLOADS = 8;
     private static final int OPTION_TRANSLATE = 9;
     private final long dialogId;
+    private final long ownerId;
     private final boolean isEncrypted;
     private final ArrayList<DeletedMessageFull> deletedMessages = new ArrayList<>();
     private final ArrayList<DeletedMessageFull> filteredMessages = new ArrayList<>();
@@ -102,6 +103,7 @@ public class AyuViewDeleted extends NekoDelegateFragment {
     private final int pageSize = 50;
     private final int pageSizeEncrypted = Integer.MAX_VALUE;
     private int rowCount;
+    private int loadGeneration;
     private RecyclerListView listView;
     private LinearLayoutManager layoutManager;
     private ChatActivitySideControlsButtonsLayout sideControlsButtonsLayout;
@@ -121,8 +123,18 @@ public class AyuViewDeleted extends NekoDelegateFragment {
     private final WindowInsetsStateHolder windowInsetsStateHolder = new WindowInsetsStateHolder(this::checkInsets);
 
     public AyuViewDeleted(long dialogId) {
+        this(UserConfig.selectedAccount, dialogId);
+    }
+
+    public AyuViewDeleted(int account, long dialogId) {
+        setCurrentAccount(account);
         this.dialogId = dialogId;
         this.isEncrypted = DialogObject.isEncryptedDialog(dialogId);
+        ownerId = getUserConfig().getClientUserId();
+    }
+
+    private boolean isCurrentOwner() {
+        return !isFinished && ownerId != 0 && getUserConfig().getClientUserId() == ownerId;
     }
 
     private void checkInsets() {
@@ -215,8 +227,17 @@ public class AyuViewDeleted extends NekoDelegateFragment {
     }
 
     private void reloadDeletedMessages(Runnable onComplete) {
-        long userId = getUserConfig().getClientUserId();
+        if (!isCurrentOwner()) {
+            return;
+        }
+        final int generation = ++loadGeneration;
+        loading = true;
+        noMoreOlder = false;
+        long userId = ownerId;
         Utilities.globalQueue.postRunnable(() -> {
+            if (!isCurrentOwner()) {
+                return;
+            }
             List<DeletedMessageFull> latest = AyuMessagesController.getInstance().getLatestMessages(userId, dialogId, isEncrypted ? pageSizeEncrypted : pageSize);
             if (latest == null) {
                 latest = new ArrayList<>();
@@ -231,6 +252,10 @@ public class AyuViewDeleted extends NekoDelegateFragment {
                 }
             }
             AndroidUtilities.runOnUIThread(() -> {
+                if (!isCurrentOwner() || generation != loadGeneration) {
+                    return;
+                }
+                loading = false;
                 deletedMessages.clear();
                 messageIdMap.clear();
                 deletedMessages.addAll(filtered);
@@ -239,9 +264,7 @@ public class AyuViewDeleted extends NekoDelegateFragment {
                     messageIdMap.put(m.message.messageId, m);
                 }
                 applySearchFilter();
-                if (!deletedMessages.isEmpty()) {
-                    oldestId = deletedMessages.get(0).message.messageId;
-                }
+                oldestId = deletedMessages.isEmpty() ? Integer.MAX_VALUE : deletedMessages.get(0).message.messageId;
                 if (onComplete != null) {
                     onComplete.run();
                 }
@@ -250,11 +273,15 @@ public class AyuViewDeleted extends NekoDelegateFragment {
     }
 
     private void updateDeletedMessages(ArrayList<Integer> messageIds) {
-        if (messageIds.isEmpty()) {
+        if (messageIds.isEmpty() || !isCurrentOwner()) {
             return;
         }
-        long userId = getUserConfig().getClientUserId();
+        final int generation = loadGeneration;
+        long userId = ownerId;
         Utilities.globalQueue.postRunnable(() -> {
+            if (!isCurrentOwner()) {
+                return;
+            }
             List<DeletedMessageFull> loaded = AyuMessagesController.getInstance().getMessagesByIds(userId, dialogId, messageIds);
             SparseArray<DeletedMessageFull> loadedById = new SparseArray<>();
             ArrayList<DeletedMessageFull> added = new ArrayList<>(loaded == null ? 0 : loaded.size());
@@ -267,7 +294,7 @@ public class AyuViewDeleted extends NekoDelegateFragment {
                 }
             }
             AndroidUtilities.runOnUIThread(() -> {
-                if (listView == null || listView.getAdapter() == null) {
+                if (!isCurrentOwner() || generation != loadGeneration || listView == null || listView.getAdapter() == null) {
                     return;
                 }
                 boolean wasAtBottom = !listView.canScrollVertically(1);
@@ -449,7 +476,7 @@ public class AyuViewDeleted extends NekoDelegateFragment {
 
         listView.setLayoutManager(layoutManager);
         listView.setVerticalScrollBarEnabled(true);
-        listView.setAdapter(new ListAdapter(context, UserConfig.selectedAccount));
+        listView.setAdapter(new ListAdapter(context, currentAccount));
         setupMessageListItemAnimator(listView);
         listView.setSelectorType(9);
         listView.setSelectorDrawableColor(0);
@@ -525,9 +552,10 @@ public class AyuViewDeleted extends NekoDelegateFragment {
     }
 
     private void loadOlder() {
-        if (loading) return;
+        if (loading || !isCurrentOwner()) return;
         loading = true;
-        long userId = getUserConfig().getClientUserId();
+        final int generation = loadGeneration;
+        long userId = ownerId;
         int currentOldestId = oldestId;
 
         int firstPos = layoutManager.findFirstVisibleItemPosition();
@@ -536,9 +564,15 @@ public class AyuViewDeleted extends NekoDelegateFragment {
         DeletedMessageFull anchorMessage = firstPos >= 0 && firstPos < filteredMessages.size() ? filteredMessages.get(firstPos) : null;
 
         Utilities.globalQueue.postRunnable(() -> {
+            if (!isCurrentOwner()) {
+                return;
+            }
             List<DeletedMessageFull> olderDesc = AyuMessagesController.getInstance().getOlderMessagesBefore(userId, dialogId, currentOldestId, isEncrypted ? pageSizeEncrypted : pageSize);
             if (olderDesc == null || olderDesc.isEmpty()) {
                 AndroidUtilities.runOnUIThread(() -> {
+                    if (!isCurrentOwner() || generation != loadGeneration) {
+                        return;
+                    }
                     noMoreOlder = true;
                     loading = false;
                 });
@@ -556,6 +590,9 @@ public class AyuViewDeleted extends NekoDelegateFragment {
             int newOldestId = older.isEmpty() ? olderDesc.get(0).message.messageId : older.get(0).message.messageId;
 
             AndroidUtilities.runOnUIThread(() -> {
+                if (!isCurrentOwner() || generation != loadGeneration) {
+                    return;
+                }
                 ArrayList<DeletedMessageFull> uniqueOlder = new ArrayList<>(older.size());
                 for (DeletedMessageFull message : older) {
                     if (messageIdMap.get(message.message.messageId) == null) {
@@ -605,9 +642,9 @@ public class AyuViewDeleted extends NekoDelegateFragment {
     public boolean onFragmentCreate() {
         super.onFragmentCreate();
 
-        NotificationCenter.getInstance(UserConfig.selectedAccount).addObserver(this, AyuConstants.MESSAGES_DELETED_NOTIFICATION);
-        NotificationCenter.getInstance(UserConfig.selectedAccount).addObserver(this, AyuConstants.DELETED_MEDIA_LOADED_NOTIFICATION);
-        NotificationCenter.getInstance(UserConfig.selectedAccount).addObserver(this, NotificationCenter.voiceTranscriptionUpdate);
+        NotificationCenter.getInstance(currentAccount).addObserver(this, AyuConstants.MESSAGES_DELETED_NOTIFICATION);
+        NotificationCenter.getInstance(currentAccount).addObserver(this, AyuConstants.DELETED_MEDIA_LOADED_NOTIFICATION);
+        NotificationCenter.getInstance(currentAccount).addObserver(this, NotificationCenter.voiceTranscriptionUpdate);
 
         return true;
     }
@@ -615,10 +652,11 @@ public class AyuViewDeleted extends NekoDelegateFragment {
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        loadGeneration++;
 
-        NotificationCenter.getInstance(UserConfig.selectedAccount).removeObserver(this, AyuConstants.MESSAGES_DELETED_NOTIFICATION);
-        NotificationCenter.getInstance(UserConfig.selectedAccount).removeObserver(this, AyuConstants.DELETED_MEDIA_LOADED_NOTIFICATION);
-        NotificationCenter.getInstance(UserConfig.selectedAccount).removeObserver(this, NotificationCenter.voiceTranscriptionUpdate);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, AyuConstants.MESSAGES_DELETED_NOTIFICATION);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, AyuConstants.DELETED_MEDIA_LOADED_NOTIFICATION);
+        NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.voiceTranscriptionUpdate);
         if (scrimPopupWindow != null) {
             scrimPopupWindow.dismiss();
             scrimPopupWindow = null;
@@ -675,11 +713,17 @@ public class AyuViewDeleted extends NekoDelegateFragment {
     @SuppressWarnings("unchecked")
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
+        if (account != currentAccount || !isCurrentOwner()) {
+            return;
+        }
         if (id == AyuConstants.MESSAGES_DELETED_NOTIFICATION) {
             long did = (long) args[0];
             if (did == dialogId) {
                 ArrayList<Integer> messageIds = new ArrayList<>((ArrayList<Integer>) args[1]);
                 AndroidUtilities.runOnUIThread(() -> {
+                    if (!isCurrentOwner()) {
+                        return;
+                    }
                     updateDeletedMessages(messageIds);
                     updateActionBarCount();
                 }, 500);
@@ -699,6 +743,9 @@ public class AyuViewDeleted extends NekoDelegateFragment {
     }
 
     private void createMenu(View v, float x, float y, int position) {
+        if (!isCurrentOwner()) {
+            return;
+        }
         final MessageObject msg = (v instanceof ChatMessageCell) ? ((ChatMessageCell) v).getMessageObject() : null;
         if (msg == null || getParentActivity() == null) {
             return;
@@ -776,6 +823,9 @@ public class AyuViewDeleted extends NekoDelegateFragment {
             popupLayout.addView(cell);
             final int pos = position;
             cell.setOnClickListener(v1 -> {
+                if (!isCurrentOwner()) {
+                    return;
+                }
                 if (option == OPTION_SHOW_IN_CHAT) {
                     Bundle args = new Bundle();
                     long did = msg.getDialogId();
@@ -987,14 +1037,14 @@ public class AyuViewDeleted extends NekoDelegateFragment {
     }
 
     private void updateActionBarCount() {
-        if (actionBar == null) {
+        if (actionBar == null || !isCurrentOwner()) {
             return;
         }
-        long userId = getUserConfig().getClientUserId();
+        long userId = ownerId;
         Utilities.globalQueue.postRunnable(() -> {
             int count = AyuMessagesController.getInstance().getDeletedCount(userId, dialogId);
             AndroidUtilities.runOnUIThread(() -> {
-                if (actionBar != null) {
+                if (actionBar != null && isCurrentOwner()) {
                     String label = getString(R.string.EventLogFilterDeletedMessages);
                     actionBar.setSubtitle(label + " (" + count + ")");
                 }

@@ -36,6 +36,7 @@
 - Saved dialogs restore after enabling the feature and signing in, and can retry after a temporary database failure. An older result cannot apply to a different owner of the account slot.
 - Temporary deletion, read and selection-reset permissions are isolated by account and reset when the owner changes. Manual reads, read-after-send and delayed offline updates retain the source account.
 - Fixed the history loading boundary when only one sent message remains in the list.
+- Deleted-message and edit-history screens retain the source account and remove their subscriptions after an account switch. Loads completed after closing the screen, changing the owner or starting a newer request cannot replace its contents.
 
 ## 1.7.3
 **Changed**
