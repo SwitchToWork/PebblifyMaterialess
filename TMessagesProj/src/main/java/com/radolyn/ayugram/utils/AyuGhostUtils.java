@@ -24,7 +24,49 @@ public class AyuGhostUtils {
 
     private static final int OFFLINE_DELAY_MS = 1000;
 
+    /** Legacy global override for plugins. Viewers use scoped sessions. */
     public static volatile boolean storyGhostSession;
+
+    private static final Set<StoryGhostSession> storyGhostSessions = Collections.newSetFromMap(new WeakHashMap<>());
+
+    public static final class StoryGhostSession {
+        private final int account;
+        private final long ownerId;
+
+        private StoryGhostSession(int account, long ownerId) {
+            this.account = account;
+            this.ownerId = ownerId;
+        }
+    }
+
+    public static synchronized StoryGhostSession beginStoryGhostSession(int account) {
+        final long ownerId = UserConfig.getInstance(account).getClientUserId();
+        if (ownerId == 0) {
+            return null;
+        }
+        final StoryGhostSession session = new StoryGhostSession(account, ownerId);
+        storyGhostSessions.add(session);
+        return session;
+    }
+
+    public static synchronized void endStoryGhostSession(StoryGhostSession session) {
+        storyGhostSessions.remove(session);
+    }
+
+    public static synchronized boolean isStoryGhostSession(int account) {
+        if (storyGhostSession) {
+            return true;
+        }
+        final long ownerId = UserConfig.getInstance(account).getClientUserId();
+        if (ownerId != 0) {
+            for (StoryGhostSession session : storyGhostSessions) {
+                if (session.account == account && session.ownerId == ownerId) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 
     private static final Set<TLObject> bypassed = Collections.synchronizedSet(Collections.newSetFromMap(new WeakHashMap<>()));
 
@@ -216,8 +258,9 @@ public class AyuGhostUtils {
                 return InterceptResult.Blocked(onCompleteOrig);
             }
         }
-        if ((!NekoConfig.sendReadStoriesPackets.Bool() || storyGhostSession) && isReadStoriesRequest(object)) {
-            if (storyGhostSession || !readExcluded) {
+        if (isReadStoriesRequest(object)) {
+            final boolean ghostSession = isStoryGhostSession(account);
+            if (ghostSession || !NekoConfig.sendReadStoriesPackets.Bool() && !readExcluded) {
                 FileLog.d("GhostMode: Blocking story read request.");
                 return InterceptResult.Blocked(onCompleteOrig);
             }

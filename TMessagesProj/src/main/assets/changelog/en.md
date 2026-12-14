@@ -38,6 +38,8 @@
 - Fixed the history loading boundary when only one sent message remains in the list.
 - Deleted-message and edit-history screens retain the source account and remove their subscriptions after an account switch. Loads completed after closing the screen, changing the owner or starting a newer request cannot replace its contents.
 - Merging saved history into a chat stops if the account slot changes owners before the database query or result delivery.
+- Dismissing the media-loading dialog, leaving the screen or signing out cancels forwarding. An older load cannot send messages for a different account owner.
+- Ghost story viewing is scoped to the account and viewer: closing one viewer preserves another viewer's session. Failed opens release their session, and a stale prompt cannot open stories after the owner changes.
 
 ## 1.7.3
 **Changed**

@@ -47,7 +47,7 @@ python3 -m unittest discover -s tests -p test_materialless_updater.py -v
 ## История AyuGram и ghost mode
 
 ```bash
-python3 -m pytest tests/test_ayu_history.py tests/test_ayu_ghost.py tests/test_ayu_screens.py tests/test_ayu_hook.py -q
+python3 -m pytest tests/test_ayu_history.py tests/test_ayu_ghost.py tests/test_ayu_screens.py tests/test_ayu_hook.py tests/test_ayu_forward.py -q
 ```
 
 SQL из DAO выполняется на SQLite с одинаковыми чатами и сообщениями двух владельцев.
@@ -67,6 +67,13 @@ Java harness проверяют очистку истории, редакций,
 `test_ayu_hook.py` проверяет подмешивание истории в чат: владелец фиксируется до
 очереди, смена владельца до запроса и до UI блокирует старое действие, а переключение
 выбранного аккаунта сохраняет доставку в исходный.
+
+`test_ayu_forward.py` проверяет настоящий загрузчик перед пересылкой: закрытие окна,
+отмену, уход с экрана, выход из аккаунта, смену владельца и снятие подписок. Проверяются
+и действующая пересылка, готовые файлы, повторные события и событие во время отмены.
+Проверки историй в `test_ayu_ghost.py` выполняют код выбора режима из `StoryViewer`
+вместе с настоящим interceptor: два окна, два аккаунта, смена владельца, старые окна
+выбора, ошибка открытия и совместимость публичного флага плагинов.
 
 Эти проверки используют настоящие классы или методы надстройки с заглушками
 Telegram-сервисов. Сценарии нескольких авторизованных аккаунтов нужно дополнительно

@@ -112,6 +112,38 @@ public class TL_account {public static class updateStatus extends org.telegram.t
 public class TL_stories {
     public static class TL_stories_readStories extends org.telegram.tgnet.TLRPC.Request {}
     public static class TL_stories_incrementStoryViews extends org.telegram.tgnet.TLRPC.Request {}
+    public static class StoryItem {public long dialogId;}
+    public static class PeerStories {}
+}""",
+        "org/telegram/ui/ActionBar/AlertDialog.java": """package org.telegram.ui.ActionBar;
+public class AlertDialog {
+    public static Builder last;
+    public interface Choice {void choose(Object dialog,int which);}
+    public interface Dismiss {void dismiss(Object dialog);}
+    public static class Builder {
+        Choice choice; Dismiss dismiss;
+        public Builder(Object context){}
+        public Builder setTitle(String title){return this;}
+        public Builder setItems(CharSequence[] labels,Choice callback){choice=callback;return this;}
+        public Builder setNegativeButton(String label,Choice callback){return this;}
+        public Builder setOnDismissListener(Dismiss callback){dismiss=callback;return this;}
+        public void show(){last=this;}
+        public void choose(int index){try{choice.choose(this,index);}finally{dismiss.dismiss(this);}}
+        public void cancel(){dismiss.dismiss(this);}
+    }
+}""",
+        "org/telegram/messenger/LocaleController.java": """package org.telegram.messenger;
+public class LocaleController {public static String getString(int id){return "text";}}""",
+        "org/telegram/messenger/R.java": """package org.telegram.messenger;
+public class R {public static class string {
+    public static int AskBeforeOpeningStoryTitle=1,AskBeforeOpeningStoryGhost=2,AskBeforeOpeningStoryNormal=3,Cancel=4;
+}}""",
+        "xyz/nextalone/nagram/NaConfig.java": """package xyz.nextalone.nagram;
+public class NaConfig {
+    public static final NaConfig INSTANCE=new NaConfig();
+    public tw.nekomimi.nekogram.NekoConfig.Config getAskBeforeOpeningStory(){
+        tw.nekomimi.nekogram.NekoConfig.Config c=new tw.nekomimi.nekogram.NekoConfig.Config();c.value=true;return c;
+    }
 }""",
         "tw/nekomimi/nekogram/NekoConfig.java": """package tw.nekomimi.nekogram;
 public class NekoConfig {
@@ -122,7 +154,8 @@ public class NekoConfig {
 }""",
         "com/radolyn/ayugram/utils/AyuGhostPreferences.java": """package com.radolyn.ayugram.utils;
 public class AyuGhostPreferences {
-    public static boolean getGhostModeReadExclusion(long id){return false;}
+    public static boolean readExcluded;
+    public static boolean getGhostModeReadExclusion(long id){return readExcluded;}
     public static boolean getGhostModeTypingExclusion(long id){return false;}
 }""",
         "android/util/LongSparseArray.java": """package android.util;
@@ -138,11 +171,21 @@ public class LongSparseArray<T> {
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(content, encoding="utf-8")
         files.append(path)
+    viewer = (JAVA / "org/telegram/ui/Stories/StoryViewer.java").read_text(encoding="utf-8")
+    fields = viewer[viewer.index("    private boolean storyAskPassed;"):viewer.index("    public StoriesViewPager storiesViewPager;")]
+    opening = viewer[viewer.index("        if (!isContextSafe(context)) {", viewer.index("    public void open(int account, Context context, TL_stories.StoryItem storyItem, ArrayList<Long>")):]
+    opening = opening[:opening.index("        if (openCloseAnimator != null) {")]
+    methods = viewer[viewer.index("    private boolean shouldAskBeforeOpening("):viewer.index("    public void close(boolean backAnimation)")]
+    harness = (ROOT / "tests/ayu/StoryGhostSessionTest.java").read_text(encoding="utf-8")
+    story_test = destination / "StoryGhostSessionTest.java"
+    story_test.write_text(harness.replace("// PRODUCTION_FIELDS", fields)
+                         .replace("// PRODUCTION_OPEN", opening)
+                         .replace("// PRODUCTION_METHODS", methods), encoding="utf-8")
     production = JAVA / "com/radolyn/ayugram/utils"
     subprocess.run(["javac", "-encoding", "UTF-8", "-d", str(destination),
                     *(str(path) for path in files),
                     *(str(production / name) for name in ("AyuState.java", "AyuStateVariable.java", "AyuGhostUtils.java")),
-                    str(ROOT / "tests/ayu/GhostAccountTest.java")], check=True)
+                    str(ROOT / "tests/ayu/GhostAccountTest.java"), str(story_test)], check=True)
     return destination
 
 
@@ -151,3 +194,12 @@ public class LongSparseArray<T> {
                                       "read-after-send", "read-after-send-owner", "offline", "offline-owner"])
 def test_ghost_actions_keep_the_original_account_and_owner(ghost_classes, scenario):
     subprocess.run(["java", "-cp", str(ghost_classes), "GhostAccountTest", scenario], check=True)
+
+
+@pytest.mark.parametrize("scenario", [
+    "active", "accounts", "two-viewers", "close-twice", "normal", "cancel",
+    "failed-open", "exception", "owner-change", "prompt-owner", "prompt-context",
+    "logged-out", "legacy", "read-exclusion", "prompt-fragment", "normal-owner", "parallel-prompts",
+])
+def test_story_ghost_sessions_belong_to_the_viewer_account_and_owner(ghost_classes, scenario):
+    subprocess.run(["java", "-cp", str(ghost_classes), "StoryGhostSessionTest", scenario], check=True)

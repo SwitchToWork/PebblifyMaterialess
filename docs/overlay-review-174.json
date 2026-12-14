@@ -707,12 +707,12 @@
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
     "TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuForwardLoader.java": {
-      "lines": 195,
-      "sha256": "30736f0c8f1650fd93719e155cc851a76e1b69d8cb94788f8fe542b2d8a3020e",
+      "lines": 243,
+      "sha256": "16b9adc23d8b71dc5ca288bccdde948b203384ba93cb92b59d477022e79dcb3e",
       "reviewed_ranges": [
         [
           1,
-          195
+          243
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
@@ -795,12 +795,12 @@
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
     "TMessagesProj/src/main/java/com/radolyn/ayugram/utils/AyuGhostUtils.java": {
-      "lines": 398,
-      "sha256": "4a926446fa615a89278114684a2687eb4efc108a7fc57dfd6ad8d1427f30a7e0",
+      "lines": 441,
+      "sha256": "3c976219d9ea7db00e97f4fd08cdc882b40b22e1190bd2d9394daab0ea4c69a9",
       "reviewed_ranges": [
         [
           1,
-          398
+          441
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
@@ -992,12 +992,39 @@
       "sha256": "95771af00ebf4a6827ce46286ebcf0dc8a2621d4204d87bac02461b9188beb85",
       "reviewed_ranges": [
         [
+          14495,
+          14566
+        ],
+        [
           37290,
           37464
         ],
         [
           49442,
           49488
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BaseFragment.java": {
+      "lines": 1776,
+      "sha256": "51dc9ed294a2138fb4146e8369a24cad5fe15cf6fe845caaaa51c866d7f3f10a",
+      "reviewed_ranges": [
+        [
+          245,
+          272
+        ],
+        [
+          655,
+          702
+        ],
+        [
+          714,
+          741
+        ],
+        [
+          998,
+          1075
         ]
       ],
       "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
@@ -1025,16 +1052,20 @@
       "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
     },
     "TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java": {
-      "lines": 3281,
-      "sha256": "4f7f2d349b392a4caa520bbd4c7aa4303f3459abcd34156b7eb53c7289166ecb",
+      "lines": 3289,
+      "sha256": "78c900d659fcee6d0d7446b9a2373fc19625947a58b177eabe14a7f7fec4d3d9",
       "reviewed_ranges": [
         [
-          350,
-          429
+          164,
+          169
         ],
         [
-          2700,
-          2759
+          317,
+          453
+        ],
+        [
+          2708,
+          2767
         ]
       ],
       "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
