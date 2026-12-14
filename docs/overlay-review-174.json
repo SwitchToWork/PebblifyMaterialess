@@ -751,12 +751,12 @@
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
     "TMessagesProj/src/main/java/com/radolyn/ayugram/proprietary/AyuHistoryHook.java": {
-      "lines": 264,
-      "sha256": "ef98d7289b40967a02b2b5f366074f2bb1bb82e0c0766fef24d5a9d2a871766f",
+      "lines": 273,
+      "sha256": "4097141d61da2ec5453db4677539caa5c67c14268330685c37797221bbd2aea0",
       "reviewed_ranges": [
         [
           1,
-          264
+          273
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."

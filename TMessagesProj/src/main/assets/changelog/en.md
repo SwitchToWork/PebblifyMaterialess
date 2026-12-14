@@ -37,6 +37,7 @@
 - Temporary deletion, read and selection-reset permissions are isolated by account and reset when the owner changes. Manual reads, read-after-send and delayed offline updates retain the source account.
 - Fixed the history loading boundary when only one sent message remains in the list.
 - Deleted-message and edit-history screens retain the source account and remove their subscriptions after an account switch. Loads completed after closing the screen, changing the owner or starting a newer request cannot replace its contents.
+- Merging saved history into a chat stops if the account slot changes owners before the database query or result delivery.
 
 ## 1.7.3
 **Changed**
