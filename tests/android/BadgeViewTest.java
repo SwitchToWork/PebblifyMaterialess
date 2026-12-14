@@ -18,6 +18,8 @@ public class BadgeViewTest extends android.app.Instrumentation {
     String getString(int id) {return "muted";}
     void checkActionBar(boolean animated) {}
     // TITLE_ICONS
+    MultiBadgeDrawable.Tap badgeTap;
+    // TITLE_TOUCH
 
     static class TLObject {
         long id, linked_monoforum_id;
@@ -29,9 +31,15 @@ public class BadgeViewTest extends android.app.Instrumentation {
         BadgeDTO(long id) {this.id = id;}
         long getDocumentId() {return id;}
     }
+    static class TLRPC {
+        static class User extends TLObject {User(long id) { super(id); }}
+        static class Chat extends TLObject {Chat(long id) { super(id); }}
+    }
     static class BadgesController {
         static final BadgesController INSTANCE = new BadgesController();
         List<BadgeDTO> shown = List.of();
+        long lastBadge;
+        void showBadgeBulletin(Chat fragment, BadgeDTO badge, TLObject peer, Object theme, int account) {lastBadge = badge.id;}
         List<BadgeDTO> getBadges(TLObject owner) {
             if (owner == null) return List.of();
             return owner.id == 0 ? shown : List.of(new BadgeDTO(owner.id));
@@ -42,11 +50,15 @@ public class BadgeViewTest extends android.app.Instrumentation {
         static class ChatObject {static boolean isMonoForum(TLObject chat) {return chat != null;}}
         boolean isSubscriberSuggestions;
         int chatMode;
+        int currentAccount = 2;
+        Object getResourceProvider() {return null;}
         TLObject currentUser, currentChat;
         long threadMessageId;
         class Header {
             long[] ids;
-            void setBadgeDocumentIds(long[] value) {ids = value;}
+            MultiBadgeDrawable.Tap tap;
+            void setBadgeDocumentIds(long[] value) {ids = value; tap = null;}
+            void setBadgeTap(MultiBadgeDrawable.Tap value) {tap = value;}
         }
         final Header avatarContainer = new Header();
         void updateFeedTabBackButton() {}
@@ -80,7 +92,22 @@ public class BadgeViewTest extends android.app.Instrumentation {
         final TLObject currentUser = new TLObject(14);
         final int currentAccount = 2;
         int nameWidth, nameBadgeWidth;
-        long nameBadgeVersion = -1;
+        long nameBadgeVersion = -1, nameBadgeOwner;
+        List<BadgeDTO> nameBadges = Collections.emptyList();
+        boolean drawNameLayout = true;
+        Object nameLayout = new Object();
+        MessageCell delegate = this;
+        long selected = -1;
+        float getEventX(MotionEvent e) {return e.getX();}
+        float getEventY(MotionEvent e) {return e.getY() - 8;}
+        void didPressNameBadge(MessageCell cell, TLObject user, int index) {
+            selected = cell.getNameBadge(user.id, index).getDocumentId();
+        }
+        void touch(int action, float x, float y) {
+            MotionEvent e = MotionEvent.obtain(0, 1, action, x, y, 0);
+            checkNameBadgeMotionEvent(e);
+            e.recycle();
+        }
         String currentNameString = "Sender";
         String getAuthorName() {return currentNameString;}
         boolean isNeedAuthorName() {return true;}
@@ -183,6 +210,60 @@ public class BadgeViewTest extends android.app.Instrumentation {
         } catch (Exception e) {throw new AssertionError(e);}
     }
     void checkViews() {
+        test("title owner, caption and refresh", () -> {
+            Chat chat = new Chat();
+            chat.currentUser = new TLRPC.User(0);
+            BadgesController.INSTANCE.shown = List.of(new BadgeDTO(15), new BadgeDTO(17));
+            chat.updateTitle(false);
+            chat.avatarContainer.tap.onBadge(1);
+            check(BadgesController.INSTANCE.lastBadge == 17, "wrong header caption");
+            BadgesRepository.INSTANCE.version++;
+            chat.avatarContainer.tap.onBadge(0);
+            check(BadgesController.INSTANCE.lastBadge == 17, "stale caption");
+        });
+        for (boolean second : new boolean[]{false,true}) test("header slot " + second, () -> {
+            create();
+            badgeTap = index -> clicked = index;
+            titleTextView.setRightDrawable2OnClick(null);
+            if (!second) {
+                titleTextView.setRightDrawable2(null);
+                titleTextView.setRightDrawable(badgeEmojiDrawable);
+            }
+            setTitleIcons(null, new Icon());
+            draw(320);
+            for (int i=0; i<4; i++) {
+                clicked = -1;
+                for (int action : new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP}) {
+                    MotionEvent ev = MotionEvent.obtain(0, 1, action, badgeEmojiDrawable.getBounds().left + 12 + i * 25, 30, 0);
+                    handleBadgeTouch(ev);
+                    ev.recycle();
+                }
+                check(clicked == (i==3 ? -1 : i), "hit " + i + " -> " + clicked);
+            }
+        });
+        for (int mode = 0; mode < 10; mode++) {
+            int scenario = mode;
+            test("message caption " + mode, () -> {
+                var cell = new MessageCell(getTargetContext());
+                cell.currentUser.id = 0;
+                BadgesController.INSTANCE.shown = List.of(new BadgeDTO(21),new BadgeDTO(22),new BadgeDTO(23));
+                cell.bind(true, false, false);
+                cell.nameBadgeDrawable.setBounds(70, 10, 126, 28);
+                int x = 79 + 19 * (scenario % 3);
+                cell.touch(MotionEvent.ACTION_DOWN, x, 27);
+                switch (scenario) {
+                    case 3: cell.touch(MotionEvent.ACTION_CANCEL, x, 27); break;
+                    case 4: cell.touch(MotionEvent.ACTION_MOVE, 150, 27); break;
+                    case 5: cell.bind(true, false, false); break;
+                    case 6: BadgesRepository.INSTANCE.version++; break;
+                    case 7: cell.currentUser.id = 99; break;
+                    case 8: x += 19; break;
+                    case 9: cell.attachedToWindow = false; break;
+                }
+                cell.touch(MotionEvent.ACTION_UP, x, 27);
+                check(cell.selected == (scenario < 3 ? scenario + 21 : -1), "unexpected caption " + cell.selected);
+            });
+        }
         test("same sender, different badge list", () -> {
             var cell = new MessageCell(getTargetContext());
             cell.bind(true, false, false);

@@ -4,6 +4,7 @@ import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.Drawable;
+import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -26,6 +27,42 @@ public class MultiBadgeDrawable extends Drawable {
     private final int gap;
     private int count;
     private boolean attached;
+    private int pressedIndex = -1;
+    private float downX, downY;
+    private boolean tracking;
+
+    public interface Tap { void onBadge(int index); }
+
+    public void cancelTap() {
+        tracking = false;
+        pressedIndex = -1;
+    }
+
+    /** Keep a drag off the row from opening the profile or selecting a neighbouring badge. */
+    public boolean handleTouch(MotionEvent event, float x, float y, Tap tap) {
+        int action = event.getActionMasked();
+        if (!tracking && action != MotionEvent.ACTION_DOWN) return false;
+        android.graphics.Rect b = getBounds();
+        boolean hit = count > 0 && !b.isEmpty() && x >= b.left && x < b.right
+                && y >= b.top - AndroidUtilities.dp(6) && y < b.bottom + AndroidUtilities.dp(6);
+        int index = hit ? indexAtX(x) : -1;
+        if (action == MotionEvent.ACTION_DOWN) {
+            downX = x;
+            downY = y;
+            pressedIndex = index;
+            return tracking = index >= 0;
+        }
+        if (event.getPointerCount() != 1 || index != pressedIndex
+                || Math.abs(x - downX) >= AndroidUtilities.touchSlop || Math.abs(y - downY) >= AndroidUtilities.touchSlop) {
+            pressedIndex = -1;
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            int selected = pressedIndex;
+            cancelTap();
+            if (selected >= 0 && action == MotionEvent.ACTION_UP) tap.onBadge(selected);
+        }
+        return true;
+    }
 
     public MultiBadgeDrawable(View parent, int sizePx, int cacheType) {
         this.size = sizePx;
@@ -47,6 +84,7 @@ public class MultiBadgeDrawable extends Drawable {
 
     /** Задаёт id эмодзи бейджей; лишние (больше трёх) отбрасываются. */
     public void set(long[] documentIds, boolean animated) {
+        cancelTap();
         int n = documentIds == null ? 0 : Math.min(MAX, documentIds.length);
         for (int i = 0; i < MAX; i++) {
             if (i < n) {
@@ -98,6 +136,7 @@ public class MultiBadgeDrawable extends Drawable {
     }
 
     public void detach() {
+        cancelTap();
         attached = false;
         for (AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable item : items) {
             item.detach();

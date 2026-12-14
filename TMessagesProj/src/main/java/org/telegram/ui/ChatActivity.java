@@ -22432,6 +22432,19 @@ public class ChatActivity extends BaseFragment implements
                 titleBadgeIds[i] = titleBadges.get(i).getDocumentId();
             }
             avatarContainer.setBadgeDocumentIds(titleBadgeIds);
+            if (!titleBadges.isEmpty()) {
+                final TLObject displayedOwner = owner;
+                final long version = app.exteraless.badges.BadgesRepository.INSTANCE.displayVersion();
+                avatarContainer.setBadgeTap(index -> {
+                    if (index < 0 || index >= titleBadges.size() || version != app.exteraless.badges.BadgesRepository.INSTANCE.displayVersion()) return;
+                    var controller = com.exteragram.messenger.badges.BadgesController.INSTANCE;
+                    if (displayedOwner instanceof TLRPC.User user) {
+                        controller.showBadgeBulletin(this, titleBadges.get(index), user, getResourceProvider(), currentAccount);
+                    } else if (displayedOwner instanceof TLRPC.Chat chat) {
+                        controller.showBadgeBulletin(this, titleBadges.get(index), chat, getResourceProvider(), currentAccount);
+                    }
+                });
+            }
         }
         if (chatMode == MODE_SUGGESTIONS && currentChat != null) {
             if (isSubscriberSuggestions) {
@@ -44856,6 +44869,18 @@ public class ChatActivity extends BaseFragment implements
         @Override
         public ChatActivityDraftMessageMeasureController getDraftMessageMeasureController() {
             return botDraftHeightController;
+        }
+
+        @Override
+        public void didPressNameBadge(ChatMessageCell cell, TLRPC.User user, int index) {
+            if (cell == null || user == null || cell.currentAccount != currentAccount || !cell.isAttachedToWindow()) return;
+            if (actionBar.isActionModeShowed() || isReport()) {
+                processRowSelect(cell, true, 0, 0);
+                return;
+            }
+            var badge = cell.getNameBadge(user.id, index);
+            if (badge != null) com.exteragram.messenger.badges.BadgesController.INSTANCE.showBadgeBulletin(
+                    ChatActivity.this, badge, user, getResourceProvider(), currentAccount);
         }
 
         @Override

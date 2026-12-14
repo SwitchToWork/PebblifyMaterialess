@@ -1283,7 +1283,6 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private int nameLayoutSelectorColor;
     private Drawable nameLayoutSelector;
     private boolean nameLayoutPressed;
-    private boolean nameBadgePressed;
     private boolean boostCounterPressed;
     private int boostCounterSelectorColor;
     private Drawable boostCounterLayoutSelector;
@@ -1798,6 +1797,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     // materialless: бейджи рядом с именем отправителя
     private app.exteraless.badges.MultiBadgeDrawable nameBadgeDrawable;
     private int nameBadgeWidth;
+    private long nameBadgeVersion = -1, nameBadgeOwner;
+    private java.util.List<com.exteragram.messenger.api.dto.BadgeDTO> nameBadges = java.util.Collections.emptyList();
 
     TLRPC.User currentForwardUser;
     private TLRPC.User currentViaBotUser;
@@ -2294,26 +2295,22 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private boolean checkNameBadgeMotionEvent(MotionEvent event) {
-        if (!drawNameLayout || nameLayout == null || currentUser == null || nameBadgeDrawable == null
-                || nameBadgeWidth <= 0 || nameBadgeDrawable.count() <= 0) {
-            nameBadgePressed = false;
+        if (nameBadgeDrawable == null) return false;
+        if (!drawNameLayout || nameLayout == null || currentUser == null || delegate == null
+                || currentUser.id != nameBadgeOwner || nameBadgeWidth <= 0 || !attachedToWindow
+                || nameBadgeVersion != app.exteraless.badges.BadgesRepository.INSTANCE.displayVersion()) {
+            nameBadgeDrawable.cancelTap();
             return false;
         }
-        final android.graphics.Rect hit = new android.graphics.Rect(nameBadgeDrawable.getBounds());
-        hit.inset(-dp(4), -dp(6));
-        final float x = getEventX(event);
-        final float y = getEventY(event);
-        if (event.getAction() == MotionEvent.ACTION_DOWN) {
-            nameBadgePressed = !hit.isEmpty() && hit.contains((int) x, (int) y);
-        } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
-            if (event.getAction() == MotionEvent.ACTION_UP && nameBadgePressed && delegate != null) {
-                delegate.didPressNameBadge(this, currentUser, nameBadgeDrawable.indexAtX(x));
-            }
-            final boolean was = nameBadgePressed;
-            nameBadgePressed = false;
-            return was;
-        }
-        return nameBadgePressed;
+        return nameBadgeDrawable.handleTouch(event, getEventX(event), getEventY(event),
+                index -> delegate.didPressNameBadge(this, currentUser, index));
+    }
+
+    public com.exteragram.messenger.api.dto.BadgeDTO getNameBadge(long owner, int index) {
+        if (owner != nameBadgeOwner || currentUser == null || owner != currentUser.id || index < 0
+                || index >= nameBadges.size() || nameBadgeDrawable == null || index >= nameBadgeDrawable.count()
+                || nameBadgeVersion != app.exteraless.badges.BadgesRepository.INSTANCE.displayVersion()) return null;
+        return nameBadges.get(index);
     }
 
     private boolean checkNameStatusMotionEvent(MotionEvent event) {
@@ -4536,6 +4533,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     public boolean onTouchEvent(MotionEvent event) {
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) lastTouchDownTime = event.getDownTime();
         if (currentMessageObject == null || delegate != null && !delegate.canPerformActions() || animationRunning) {
+            if (nameBadgeDrawable != null) nameBadgeDrawable.cancelTap();
             if (currentMessageObject != null && currentMessageObject.richLayout != null
                     && (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL)) {
                 // A press the rich layout began (a widget's button) still ends there, as a cancel: nothing stays pressed.
@@ -4605,6 +4603,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         if (!result) {
             result = checkNameBadgeMotionEvent(event);
+            if (result) disallowLongPress = true;
         }
         if (!result) {
             result = checkNameMotionEvent(event);
@@ -5927,6 +5926,8 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         String newNameString = isNeedAuthorName() ? getAuthorName() : null;
+        if (nameBadgeVersion >= 0 && (nameBadgeVersion != app.exteraless.badges.BadgesRepository.INSTANCE.displayVersion()
+                || currentUser == null || nameBadgeOwner != currentUser.id)) return true;
         if (currentNameString == null && newNameString != null || currentNameString != null && newNameString == null || currentNameString != null && !currentNameString.equals(newNameString)) {
             return true;
         }
@@ -16761,7 +16762,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } else {
                 currentNameString = "";
             }
-            nameBadgeWidth = viaBot ? 0 : updateNameBadges(messageObject);
+            nameBadgeWidth = updateNameBadges(needAuthorName && !viaBot && !viaGuestBot ? messageObject : null);
             final int bookmarkReservedWidth = cachedIsBookmarked ? dp(16) : 0;
             int additionalWidth = dp(currentMessageObject.isSponsored() ? -24 : 0);
             CharSequence nameStringFinal = AndroidUtilities.removeDiacritics(currentNameString.replace('\n', ' ').replace('\u200F', ' '));
@@ -16926,7 +16927,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             currentNameString = null;
             nameLayout = null;
             nameWidth = 0;
-            nameBadgeWidth = 0;
+            nameBadgeWidth = updateNameBadges(null);
             nameOffsetX = 0;
             cachedIsBookmarked = BookmarksHelper.isBookmarked(currentAccount, messageObject.getDialogId(), messageObject.getId());
         }
@@ -17672,24 +17673,35 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     /** @return ширина, которую занимают бейджи справа от имени (0, если бейджей нет). */
     private int updateNameBadges(MessageObject messageObject) {
         java.util.List<com.exteragram.messenger.api.dto.BadgeDTO> list = null;
-        if (messageObject.customName == null && currentUser != null) {
+        nameBadgeVersion = -1;
+        nameBadgeOwner = 0;
+        nameBadges = java.util.Collections.emptyList();
+        if (nameBadgeDrawable != null) {
+            nameBadgeDrawable.cancelTap();
+            nameBadgeDrawable.setBounds(0, 0, 0, 0);
+        }
+        if (messageObject != null && messageObject.customName == null && currentUser != null) {
+            nameBadgeOwner = currentUser.id;
+            nameBadgeVersion = app.exteraless.badges.BadgesRepository.INSTANCE.displayVersion();
             try {
                 list = com.exteragram.messenger.badges.BadgesController.INSTANCE.getBadges(currentUser);
             } catch (Throwable ignore) {
             }
         }
         if (list == null || list.isEmpty()) {
-            if (nameBadgeDrawable != null) {
+            if (nameBadgeDrawable != null && nameBadgeDrawable.count() > 0) {
                 nameBadgeDrawable.set(null, false);
             }
             return 0;
         }
         final long[] ids = new long[Math.min(list.size(), app.exteraless.badges.MultiBadgeDrawable.MAX)];
+        nameBadges = new java.util.ArrayList<>(list.subList(0, ids.length));
         for (int i = 0; i < ids.length; i++) {
-            ids[i] = list.get(i).getDocumentId();
+            ids[i] = nameBadges.get(i).getDocumentId();
         }
         if (nameBadgeDrawable == null) {
             nameBadgeDrawable = new app.exteraless.badges.MultiBadgeDrawable(this, dp(18), AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES);
+            nameBadgeDrawable.setCurrentAccount(currentAccount);
             if (attachedToWindow) {
                 nameBadgeDrawable.attach();
             }
