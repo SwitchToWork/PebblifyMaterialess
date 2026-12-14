@@ -34,6 +34,7 @@ public final class ExpressiveProfile {
     public ExpressiveStyle colors;
     private final Action action;
     private final boolean group;
+    private final boolean channel, topic;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path header = new Path();
     private int actions = -1;
@@ -41,8 +42,14 @@ public final class ExpressiveProfile {
     private final ArrayList<Integer> tiles = new ArrayList<>();
 
     public ExpressiveProfile(Context context, Theme.ResourcesProvider provider, boolean group, Action action) {
+        this(context, provider, group, false, false, action);
+    }
+
+    public ExpressiveProfile(Context context, Theme.ResourcesProvider provider, boolean group, boolean channel, boolean topic, Action action) {
         this.action = action;
         this.group = group;
+        this.channel = channel;
+        this.topic = topic;
         this.colors = new ExpressiveStyle(provider);
         primary = new LinearLayout(context);
         primary.setGravity(Gravity.CENTER_VERTICAL);
@@ -94,30 +101,47 @@ public final class ExpressiveProfile {
         ongoing = inCall;
         primary.removeAllViews();
         tiles.clear();
-        int main = has(KEY_JOIN) ? KEY_JOIN : has(KEY_MESSAGE) ? KEY_MESSAGE : -1;
-        int shortcut = group ? (has(KEY_VOICE_CHAT) ? KEY_VOICE_CHAT : KEY_STREAM) : KEY_CALL;
-        boolean split = main >= 0 && has(shortcut);
+        int main = -1;
+        for (int key : new int[]{KEY_JOIN, KEY_MESSAGE, KEY_EDIT_INFO, KEY_DISCUSS, KEY_NOTIFICATION, KEY_SHARE, KEY_SET_PHOTO, KEY_SETTINGS}) {
+            if (has(key)) { main = key; break; }
+        }
+        int shortcut = main == KEY_EDIT_INFO ? KEY_SET_PHOTO : group || channel
+                ? (has(KEY_VOICE_CHAT) ? KEY_VOICE_CHAT : KEY_STREAM) : KEY_CALL;
+        boolean split = main >= 0 && has(shortcut) && shortcut != main;
         if (main >= 0) {
-            String text = main == KEY_JOIN ? tr("Вступить", "Join") : group ? tr("Чат", "Chat") : tr("Написать", "Message");
-            LinearLayout button = pill(main, main == KEY_JOIN ? R.drawable.msg_contact_add : R.drawable.filled_profile_message_24, text, false, split);
+            int icon;
+            String text;
+            switch (main) {
+                case KEY_JOIN: icon = R.drawable.msg_contact_add; text = channel ? tr("Подписаться", "Join channel") : tr("Вступить", "Join"); break;
+                case KEY_DISCUSS: icon = R.drawable.msg_discussion; text = tr("Обсуждение", "Discussion"); break;
+                case KEY_EDIT_INFO: icon = R.drawable.msg_edit; text = tr("Изменить", "Edit profile"); break;
+                case KEY_SET_PHOTO: icon = R.drawable.filled_premium_camera; text = tr("Сменить фото", "Change photo"); break;
+                case KEY_SETTINGS: icon = R.drawable.msg_settings; text = tr("Настройки", "Settings"); break;
+                case KEY_SHARE: icon = R.drawable.msg_share; text = tr("Поделиться", "Share"); break;
+                case KEY_NOTIFICATION:
+                    icon = sound ? R.drawable.msg_notifications : R.drawable.msg_mute;
+                    text = sound ? tr("Звук включён", "Sound on") : tr("Звук выключен", "Sound off"); break;
+                default: icon = R.drawable.filled_profile_message_24;
+                    text = topic ? tr("Открыть тему", "Open topic") : group ? tr("Чат", "Chat") : tr("Написать", "Message");
+            }
+            LinearLayout button = pill(main, icon, text, false, split);
             primary.addView(button, row(0, MATCH_PARENT, 1, 0));
         }
         if (split) {
-            String text = group ? tr("Видеочат", "Voice chat") : tr("Позвонить", "Call");
-            LinearLayout button = pill(shortcut, group ? R.drawable.msg_voicechat : R.drawable.filled_profile_call_24, text, true, true);
+            String text = shortcut == KEY_SET_PHOTO ? tr("Сменить фото", "Change photo")
+                    : shortcut == KEY_STREAM ? tr("Трансляция", "Live stream") : shortcut == KEY_VOICE_CHAT
+                    ? tr("Видеочат", "Voice chat") : tr("Позвонить", "Call");
+            int icon = shortcut == KEY_SET_PHOTO ? R.drawable.filled_premium_camera
+                    : shortcut == KEY_CALL ? R.drawable.filled_profile_call_24 : R.drawable.msg_voicechat;
+            LinearLayout button = pill(shortcut, icon, text, true, true);
             LinearLayout.LayoutParams lp = row(dp(68), MATCH_PARENT, 0, 0);
             lp.setMarginStart(dp(7));
             primary.addView(button, lp);
         }
-        if (has(KEY_NOTIFICATION)) tiles.add(KEY_NOTIFICATION);
-        if (has(KEY_VIDEO)) tiles.add(KEY_VIDEO);
-        if (has(KEY_VOICE_CHAT) && !(split && shortcut == KEY_VOICE_CHAT)) tiles.add(KEY_VOICE_CHAT);
-        if (has(KEY_STREAM) && !(split && shortcut == KEY_STREAM)) tiles.add(KEY_STREAM);
-        if (has(KEY_STORY)) tiles.add(KEY_STORY);
-        if (has(KEY_GIFT)) tiles.add(KEY_GIFT);
-        if (has(KEY_SHARE)) tiles.add(KEY_SHARE);
-        if (has(KEY_LEAVE)) tiles.add(KEY_LEAVE);
-        if (has(KEY_REPORT)) tiles.add(KEY_REPORT);
+        for (int key : new int[]{KEY_NOTIFICATION, KEY_VIDEO, KEY_CALL, KEY_DISCUSS, KEY_VOICE_CHAT, KEY_STREAM,
+                KEY_STORY, KEY_GIFT, KEY_SHARE, KEY_SET_PHOTO, KEY_EDIT_USERNAME, KEY_SETTINGS, KEY_STOP, KEY_LEAVE, KEY_REPORT}) {
+            if (has(key) && key != main && !(split && shortcut == key)) tiles.add(key);
+        }
         return true;
     }
 
@@ -173,6 +197,24 @@ public final class ExpressiveProfile {
         String title, sub;
         int icon, shift, lobes;
         switch (key) {
+            case KEY_CALL:
+                title = tr("Звонок", "Call"); sub = tr("Позвонить", "Start call");
+                icon = R.drawable.filled_profile_call_24; shift = 68; lobes = 8; break;
+            case KEY_DISCUSS:
+                title = tr("Обсуждение", "Discussion"); sub = tr("Открыть чат", "Open chat");
+                icon = R.drawable.msg_discussion; shift = 48; lobes = 10; break;
+            case KEY_SET_PHOTO:
+                title = tr("Фото", "Photo"); sub = tr("Сменить фото", "Change photo");
+                icon = R.drawable.filled_premium_camera; shift = 102; lobes = 8; break;
+            case KEY_EDIT_USERNAME:
+                title = tr("Имя пользователя", "Username"); sub = tr("Изменить или скопировать", "Edit or copy");
+                icon = R.drawable.msg_edit; shift = -44; lobes = 10; break;
+            case KEY_SETTINGS:
+                title = tr("Настройки", "Settings"); sub = tr("Открыть настройки", "Open settings");
+                icon = R.drawable.msg_settings; shift = 55; lobes = 9; break;
+            case KEY_STOP:
+                title = tr("Остановить", "Stop"); sub = tr("Остановить бота", "Stop bot");
+                icon = R.drawable.msg_block; shift = -32; lobes = 8; break;
             case KEY_NOTIFICATION:
                 title = tr("Звук", "Sound");
                 sub = sound ? tr("Уведомления вкл.", "Notifications on") : tr("Уведомления выкл.", "Notifications off");
@@ -182,7 +224,7 @@ public final class ExpressiveProfile {
                 sub = ongoing ? tr("Присоединиться", "Join") : tr("Начать", "Start");
                 icon = R.drawable.msg_voicechat; shift = 61; lobes = 11; break;
             case KEY_STORY:
-                title = tr("Новая история", "New story"); sub = tr("Опубликовать", "Post to group");
+                title = tr("Новая история", "New story"); sub = channel ? tr("В канале", "Post to channel") : tr("Опубликовать", "Post to group");
                 icon = R.drawable.outline_profile_story; shift = -47; lobes = 7; break;
             case KEY_VIDEO:
                 title = tr("Видеозвонок", "Video call"); sub = tr("Позвонить", "Start call");
@@ -197,7 +239,7 @@ public final class ExpressiveProfile {
                 title = tr("Пожаловаться", "Report"); sub = tr("Выбрать причину", "Choose a reason");
                 icon = R.drawable.msg_report; shift = -25; lobes = 8; break;
             case KEY_LEAVE:
-                title = tr("Покинуть", "Leave"); sub = tr("Выйти из группы", "Leave group");
+                title = tr("Покинуть", "Leave"); sub = channel ? tr("Отписаться", "Leave channel") : tr("Выйти из группы", "Leave group");
                 icon = R.drawable.msg_leave; shift = -25; lobes = 8; break;
             default: throw new IllegalArgumentException();
         }

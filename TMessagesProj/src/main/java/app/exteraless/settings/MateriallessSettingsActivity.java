@@ -88,6 +88,14 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
         row(TYPE_CHECK, key, title, null, icon, action).checked = checked;
     }
 
+    private static String[] plateNames() {
+        return new String[]{tr("Классическая", "Classic"), "Telegram Liquid Glass", tr("Матовое стекло", "Frosted glass")};
+    }
+
+    private static String[] cardNames() {
+        return new String[]{tr("Компактные", "Compact"), tr("Большие", "Large")};
+    }
+
     @Override
     protected void updateRows() {
         super.updateRows();
@@ -100,11 +108,22 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
             toggle("expressiveSettings", "Material 3 Expressive", R.drawable.msg_customize,
                     BuiltInFeatures::expressiveSettings, () -> {
                         BuiltInFeatures.setBool(BuiltInFeatures.EXPRESSIVE_SETTINGS, !BuiltInFeatures.expressiveSettings());
-                        if (getParentLayout() != null) getParentLayout().rebuildAllFragmentViews(false, false);
+                        refreshDesign();
                     });
+            link("fontFamily", tr("Шрифт интерфейса", "Interface font"),
+                    tr("Предпросмотр и импорт TTF или OTF", "Preview and import TTF or OTF"), R.drawable.msg_edit,
+                    () -> presentFragment(new MaterialFontsActivity()));
+            link("cardSize", tr("Размер карточек настроек", "Settings card size"),
+                    cardNames()[BuiltInFeatures.largeCards() ? 1 : 0], R.drawable.msg_list, this::chooseCardSize);
+            toggle("materialMotion", tr("Анимации Material", "Material animations"), R.drawable.msg_autodelete,
+                    BuiltInFeatures::materialMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, !BuiltInFeatures.materialMotion()));
+
+            header("Подложки", "Surfaces");
+            link("plateStyle", tr("Стиль подложек", "Surface style"), plateNames()[BuiltInFeatures.plateStyle()],
+                    R.drawable.msg_theme, this::choosePlateStyle);
             toggle("inputPlate", tr("Подложка панели ввода", "Input plate"), R.drawable.msg_customize,
                     BuiltInFeatures::inputPlate, () -> changePlate(BuiltInFeatures.INPUT_PLATE, !BuiltInFeatures.inputPlate()));
-            toggle("inputPlateBlur", tr("Блюр панели ввода", "Input plate blur"), R.drawable.msg_customize,
+            toggle("inputPlateBlur", tr("Размытие под панелью ввода", "Blur behind the composer"), R.drawable.msg_customize,
                     BuiltInFeatures::inputPlateBlur, () -> changePlate(BuiltInFeatures.INPUT_PLATE_BLUR, !BuiltInFeatures.inputPlateBlur()));
             toggle("headerPlate", tr("Подложка шапки чата", "Chat header plate"), R.drawable.msg_customize,
                     BuiltInFeatures::headerPlate, () -> changePlate(BuiltInFeatures.HEADER_PLATE, !BuiltInFeatures.headerPlate()));
@@ -138,6 +157,8 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     R.drawable.msg_autodelete, this::chooseSplashSpeed);
             toggle("newYearHat", tr("Новогодняя шапочка", "New Year hat"), R.drawable.msg_emoji_smiles,
                     NewYearHat::enabled, () -> NewYearHat.setEnabled(!NewYearHat.enabled()));
+            toggle("selectionGarland", tr("Гирлянда при выборе чатов", "Lights when selecting chats"), R.drawable.deproko_baseline_lamp_filled_24,
+                    BuiltInFeatures::garland, () -> BuiltInFeatures.setBool(BuiltInFeatures.GARLAND, !BuiltInFeatures.garland()));
         } else if (page == PAGE_CHATS) {
             header("Чаты и сообщения", "Chats and messages");
             link("chats", tr("Поведение чатов", "Chat behavior"),
@@ -232,8 +253,35 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
 
     private void changePlate(String key, boolean value) {
         BuiltInFeatures.setBool(key, value);
-        BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
-                tr("Переоткройте чат, чтобы применить", "Reopen the chat to apply")).show();
+        refreshDesign();
+    }
+
+    private void refreshDesign() {
+        int position = layoutManager == null ? -1 : layoutManager.findFirstVisibleItemPosition();
+        View anchor = position < 0 ? null : layoutManager.findViewByPosition(position);
+        int offset = anchor == null ? 0 : anchor.getTop() - listView.getPaddingTop();
+        updateRows();
+        if (getParentLayout() != null) getParentLayout().rebuildAllFragmentViews(true, true);
+        if (listAdapter != null) listAdapter.notifyDataSetChanged();
+        if (layoutManager != null && position >= 0) layoutManager.scrollToPositionWithOffset(position, offset);
+    }
+
+    private void chooseCardSize() {
+        showDialog(org.telegram.ui.Components.AlertsCreator.createSingleChoiceDialog(getParentActivity(), cardNames(),
+                tr("Размер карточек настроек", "Settings card size"), BuiltInFeatures.largeCards() ? 1 : 0, (d, which) -> {
+                    if (BuiltInFeatures.largeCards() == (which == 1)) return;
+                    BuiltInFeatures.setBool(BuiltInFeatures.LARGE_CARDS, which == 1);
+                    refreshDesign();
+                }));
+    }
+
+    private void choosePlateStyle() {
+        showDialog(org.telegram.ui.Components.AlertsCreator.createSingleChoiceDialog(getParentActivity(), plateNames(),
+                tr("Стиль подложек", "Surface style"), BuiltInFeatures.plateStyle(), (d, which) -> {
+                    if (BuiltInFeatures.plateStyle() == which) return;
+                    BuiltInFeatures.setInt(BuiltInFeatures.PLATE_STYLE, which);
+                    refreshDesign();
+                }));
     }
 
     private void chooseSplashSpeed() {

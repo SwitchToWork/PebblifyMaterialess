@@ -49,6 +49,21 @@ public final class BuiltInFeatures {
 
     /** Главный экран настроек в стиле Material 3 Expressive (карточка профиля, плитки, баннер). */
     public static final String EXPRESSIVE_SETTINGS = "expressive_settings";
+    public static final String MATERIAL_MOTION = "material_motion";
+    public static final String LARGE_CARDS = "large_settings_cards";
+    public static final String GARLAND = "selection_garland";
+    public static final String PLATE_STYLE = "plate_style";
+
+    public static int plateStyle() {
+        int style = integer(PLATE_STYLE, 0);
+        return style >= 0 && style <= 2 ? style : 0;
+    }
+
+    public static boolean largeCards() { return bool(LARGE_CARDS, false); }
+
+    public static boolean garland() { return bool(GARLAND, true); }
+
+    public static boolean materialMotion() { return bool(MATERIAL_MOTION, true); }
 
     /** Скорость исчезновения заставки: 0 быстро, 1 обычно, 2 медленно. */
     public static final String SPLASH_SPEED = "splash_speed";

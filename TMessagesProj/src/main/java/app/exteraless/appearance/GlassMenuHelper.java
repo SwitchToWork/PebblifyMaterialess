@@ -44,6 +44,17 @@ public abstract class GlassMenuHelper {
      * обводки нет совсем.
      */
     private static BlurredBackgroundProviderBuilder scrimMenuGlass(Theme.ResourcesProvider resourcesProvider) {
+        int style = app.exteraless.features.BuiltInFeatures.plateStyle();
+        if (style != PlateStyle.CLASSIC) {
+            boolean liquid = PlateStyle.liquid();
+            return new BlurredBackgroundProviderBuilder(resourcesProvider)
+                    .setBackgroundColor((r, dark) -> PlateStyle.tint(liquid ? PlateStyle.LIQUID : PlateStyle.FROST,
+                            Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, r),
+                            Theme.getColor(Theme.key_featuredStickers_addButton, r), 210, true))
+                    .setStrokeColorTop(0x66ffffff, 0x40ffffff)
+                    .setStrokeColorBottom(0x16000000, 0x18ffffff)
+                    .setStrokeWidth(AndroidUtilities.dpf2(.85f), AndroidUtilities.dpf2(.55f));
+        }
         return new BlurredBackgroundProviderBuilder(resourcesProvider)
             .setBackgroundColor((r, isDark) -> Theme.multAlpha(
                 Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground), isDark ? 0.85f : 0.76f))
@@ -69,17 +80,21 @@ public abstract class GlassMenuHelper {
     public static BlurredBackgroundDrawable createPanelBackground(BlurredBackgroundDrawableViewFactory factory,
                                                                   Theme.ResourcesProvider resourcesProvider,
                                                                   View view) {
-        return factory.create(view, true)
+        BlurredBackgroundDrawable panel = factory.create(view, true)
             .setColorProvider(scrimMenuBackground(resourcesProvider))
             .setRadius(AndroidUtilities.dp(12.0f))
             .setPadding(AndroidUtilities.dp(8.0f))
             .setHasPadding(true);
+        if (app.exteraless.features.BuiltInFeatures.plateStyle() != PlateStyle.CLASSIC) panel.setLiquidGlassEffectAllowed(PlateStyle.liquid());
+        return panel;
     }
 
     public static BlurredBackgroundDrawable createFill(BlurredBackgroundDrawableViewFactory factory,
                                                        Theme.ResourcesProvider resourcesProvider,
                                                        View view) {
-        return factory.create(view, true).setColorProvider(scrimMenuBackgroundFill(resourcesProvider));
+        BlurredBackgroundDrawable fill = factory.create(view, true).setColorProvider(scrimMenuBackgroundFill(resourcesProvider));
+        if (app.exteraless.features.BuiltInFeatures.plateStyle() != PlateStyle.CLASSIC) fill.setLiquidGlassEffectAllowed(PlateStyle.liquid());
+        return fill;
     }
 
     public static void draw(BlurredBackgroundDrawable drawable, Canvas canvas, RectF rect, float radius, int alpha) {

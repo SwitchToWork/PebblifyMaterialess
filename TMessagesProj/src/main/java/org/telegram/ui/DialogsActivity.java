@@ -3249,6 +3249,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 super.onSearchFieldVisibilityChanged(visible);
             }
 
+            private final app.exteraless.appearance.SelectionGarland lights = new app.exteraless.appearance.SelectionGarland();
+
+            @Override protected void dispatchDraw(Canvas canvas) {
+                super.dispatchDraw(canvas);
+                if (isActionModeShowed() && !inPreviewMode && !isSearchActive()) {
+                    lights.draw(this, canvas, Math.max(0, getHeight() - getExtraHeight() - getCurrentActionBarHeight()), getActionModeFactor());
+                }
+            }
+
+            @Override public void onWindowFocusChanged(boolean focus) {
+                super.onWindowFocusChanged(focus);
+                if (focus && isActionModeShowed()) invalidate();
+            }
+
             @Override
             public void showActionMode(boolean animated, View extraView, View showingView, View[] hidingViews, boolean[] hideView, View translationView, int translation) {
                 super.showActionMode(animated, extraView, showingView, hidingViews, hideView, translationView, translation);
@@ -4938,7 +4952,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (headerPlateOn) {
-            headerPlate = new app.exteraless.appearance.HeaderPlate(context, iBlur3FactoryFrostedLiquidGlass);
+            headerPlate = new app.exteraless.appearance.HeaderPlate(context,
+                    app.exteraless.appearance.PlateStyle.factory(iBlur3FactoryFrostedLiquidGlass, iBlur3FactoryLiquidGlass));
             headerPlate.setFillAlpha(0.88f);
             contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         }

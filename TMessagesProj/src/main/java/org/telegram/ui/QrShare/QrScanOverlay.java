@@ -431,6 +431,15 @@ public final class QrScanOverlay extends FrameLayout {
         if (animator != null) {
             animator.cancel();
         }
+        if (app.exteraless.appearance.AppearanceConfig.md3QrScanner()) {
+            if (!app.exteraless.appearance.MaterialMotion.enabled()) {
+                progress = to;
+                applyProgress();
+                if (!destroyed && onEnd != null) onEnd.run();
+                return;
+            }
+            duration = closing ? 210 : app.exteraless.appearance.MaterialMotion.EMPHASIS;
+        }
         final ValueAnimator a = ValueAnimator.ofFloat(progress, to);
         a.addUpdateListener(anim -> {
             progress = (float) anim.getAnimatedValue();
@@ -492,7 +501,9 @@ public final class QrScanOverlay extends FrameLayout {
         camera.setOptimizeForBarcode(true);
         camera.setAlpha(0f);
         camera.setDelegate(() -> {
-            camera.animate().alpha(1f).setDuration(180).start();
+            if (destroyed || closing || camera != cameraView) return;
+            if (app.exteraless.appearance.AppearanceConfig.md3QrScanner() && !app.exteraless.appearance.MaterialMotion.enabled()) camera.setAlpha(1f);
+            else camera.animate().alpha(1f).setDuration(180).start();
             startScanning();
         });
         cameraView = camera;
@@ -816,8 +827,7 @@ public final class QrScanOverlay extends FrameLayout {
             return;
         }
         if (app.exteraless.appearance.AppearanceConfig.md3QrScanner()) {
-            fill.setColor(0x33FFFFFF);
-            fill.setAlpha((int) (0x33 * alpha));
+            QrGlass.applyMaterialFill(fill, false, alpha);
             canvas.drawRoundRect(rect, radius, radius, fill);
             return;
         }

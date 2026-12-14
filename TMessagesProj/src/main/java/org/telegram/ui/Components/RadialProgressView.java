@@ -153,6 +153,7 @@ public class RadialProgressView extends View implements Drawable.Callback, Theme
     }
 
     public void setNoProgress(boolean value) {
+        if (value != noProgress) invalidate();
         noProgress = value;
     }
 
@@ -163,6 +164,7 @@ public class RadialProgressView extends View implements Drawable.Callback, Theme
         }
         progressAnimationStart = animatedProgress;
         progressTime = 0;
+        invalidate();
     }
 
     public void sync(RadialProgressView from) {
@@ -183,6 +185,8 @@ public class RadialProgressView extends View implements Drawable.Callback, Theme
     }
 
     private void updateAnimation() {
+        if (currentStyle != M3CircularProgress.STYLE_LEGACY && !app.exteraless.appearance.MaterialMotion.enabled()) return;
+        if (currentStyle == M3CircularProgress.STYLE_LOADING_INDICATOR && m3Drawable != null && isAttachedToWindow()) return;
         long newTime = System.currentTimeMillis();
         long dt = newTime - lastUpdateTime;
         if (dt > 17) {
@@ -324,7 +328,7 @@ public class RadialProgressView extends View implements Drawable.Callback, Theme
         }
         if (m3Drawable != null) {
             m3Drawable.setCallback(this);
-            m3Drawable.setVisible(isAttachedToWindow(), true);
+            m3Drawable.setVisible(isAttachedToWindow() && isShown() && app.exteraless.appearance.MaterialMotion.enabled(), true);
         }
         if (M3CircularProgress.isCircular(style)) {
             if (m3 == null) {
@@ -392,6 +396,7 @@ public class RadialProgressView extends View implements Drawable.Callback, Theme
     }
 
     public void toCircle(boolean toCircle, boolean animated) {
+        invalidate();
         this.toCircle = toCircle;
         if (!animated) {
             toCircleProgress = toCircle ? 1f : 0f;
@@ -415,8 +420,16 @@ public class RadialProgressView extends View implements Drawable.Callback, Theme
 
     private void drawArc(Canvas canvas) {
         applyConfiguredStyle();
+        if (currentStyle != M3CircularProgress.STYLE_LEGACY && !app.exteraless.appearance.MaterialMotion.enabled()) {
+            if (m3Drawable != null && m3Drawable.isVisible()) m3Drawable.setVisible(false, false);
+            drawingCircleLenght = noProgress ? (toCircle ? 360 : 250) : Math.max(4, Math.min(360, 360 * currentProgress));
+            if (m3 != null && isMaterial3ProgressStyle()) m3.draw(canvas, cicleRect, -90, drawingCircleLenght, progressPaint);
+            else canvas.drawArc(cicleRect, -90, drawingCircleLenght, false, progressPaint);
+            return;
+        }
         drawingCircleLenght = currentCircleLength;
         if (currentStyle == M3CircularProgress.STYLE_LOADING_INDICATOR && m3Drawable != null) {
+            if (!m3Drawable.isVisible() && isAttachedToWindow() && isShown()) m3Drawable.setVisible(true, true);
             m3Drawable.setBounds((int) cicleRect.left, (int) cicleRect.top,
                     (int) cicleRect.right, (int) cicleRect.bottom);
             m3Drawable.draw(canvas);
@@ -437,8 +450,13 @@ public class RadialProgressView extends View implements Drawable.Callback, Theme
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         if (m3Drawable != null) {
-            m3Drawable.setVisible(true, true);
+            m3Drawable.setVisible(isShown() && app.exteraless.appearance.MaterialMotion.enabled(), true);
         }
+    }
+
+    @Override public void onVisibilityAggregated(boolean visible) {
+        super.onVisibilityAggregated(visible);
+        if (m3Drawable != null) m3Drawable.setVisible(visible && app.exteraless.appearance.MaterialMotion.enabled(), false);
     }
 
     @Override

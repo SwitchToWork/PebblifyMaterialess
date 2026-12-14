@@ -191,7 +191,7 @@ public final class MainTabsUiHelper {
     }
 
     public static int getMainTabSelectedIndicatorColor(int color, float factor) {
-        return Theme.multAlpha(color, factor * 0.125f);
+        return Theme.multAlpha(color, Math.max(0f, Math.min(1f, factor)) * (Theme.isCurrentThemeDark() ? .26f : .18f));
     }
 
     public static float getMaterial3MainTabIconTopDp() {
@@ -212,24 +212,25 @@ public final class MainTabsUiHelper {
     }
 
     public static float getSelectedBackgroundScaleX(boolean material3, float factor) {
-        return AndroidUtilities.lerp(material3 ? 0.4f : 0.6f, 1.0f, factor);
+        return AndroidUtilities.lerp(material3 ? .68f : .6f, 1.0f, factor);
     }
 
     public static float getSelectedBackgroundScaleY(boolean material3, float factor) {
-        return material3 ? 1.0f : getSelectedBackgroundScaleX(false, factor);
+        return material3 ? AndroidUtilities.lerp(.88f, 1f, factor) : getSelectedBackgroundScaleX(false, factor);
     }
 
     public static void applyMaterial3MainTabStyle(TextView textView, BoolAnimator animator) {
-        animator.setDuration(500L);
+        animator.setDuration(MaterialMotion.EMPHASIS);
         animator.setInterpolator(CubicBezierInterpolator.Emphasized);
         textView.setIncludeFontPadding(false);
-        textView.setLetterSpacing(0.04166667f);
+        textView.setLetterSpacing(0.012f);
         textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 16.0f, 49, 0.0f, 42.0f, 0.0f, 0.0f));
     }
 
     public static void setMaterial3MainTabSelected(BoolAnimator selected, BoolAnimator background, boolean value, boolean animated) {
+        animated &= MaterialMotion.enabled();
         selected.setValue(value, animated);
-        background.setDuration(value ? 100L : 200L);
+        background.setDuration(value ? MaterialMotion.ENTER : MaterialMotion.EXIT);
         background.setInterpolator(value ? CubicBezierInterpolator.Emphasized : CubicBezierInterpolator.EmphasizedAccelerate);
         background.setValue(value, animated);
     }

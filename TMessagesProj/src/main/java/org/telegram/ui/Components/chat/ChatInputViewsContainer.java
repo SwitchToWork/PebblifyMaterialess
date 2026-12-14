@@ -75,6 +75,19 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
 
     public boolean drawInputBackground = true;
+    private app.exteraless.appearance.PlateStyle actionPlate;
+    private float actionPlateVisibility;
+
+    public void setActionPlate(org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory factory) {
+        actionPlate = new app.exteraless.appearance.PlateStyle(this, factory);
+    }
+
+    public void setActionPlateVisibility(float visibility) {
+        float value = Math.min(1f, Math.max(0f, visibility));
+        if (actionPlateVisibility == value) return;
+        actionPlateVisibility = value;
+        invalidate();
+    }
 
     /** [DICTATION] draws the listening / enhancing glow right above the input island's glass. */
     public interface IslandDrawer {
@@ -286,6 +299,18 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         blurredBackgroundDrawable.setBounds(tmpRect);
         // materialless: пока работает своя подложка панели ввода, родной «остров» ввода не рисуем
         final boolean drawNativeIsland = drawInputBackground && !app.exteraless.appearance.InputPlate.enabled();
+        if (drawInputBackground && !drawNativeIsland && actionPlate != null && actionPlateVisibility > 0) {
+            int top = Math.round(getInputBubbleTop() - dp(12) + bubbleInputTranlationY);
+            int bottom = getHeight() - Math.round(imeBottomInset);
+            int save = actionPlateVisibility < 1 ? canvas.saveLayerAlpha(0, top, getWidth(), bottom,
+                    Math.round(255 * actionPlateVisibility)) : -1;
+            try {
+                actionPlate.draw(canvas, 0, top, getWidth(), bottom, dp(32), 0,
+                        app.exteraless.appearance.InputPlate.surfaceColor(), 199, app.exteraless.features.BuiltInFeatures.inputPlateBlur());
+            } finally {
+                if (save != -1) canvas.restoreToCount(save);
+            }
+        }
         if (drawNativeIsland)
             blurredBackgroundDrawable.draw(canvas);
         if (dictationDrawer != null && drawNativeIsland) { // [DICTATION] glow above the island's glass, under its content

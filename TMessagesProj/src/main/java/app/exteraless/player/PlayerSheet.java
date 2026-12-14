@@ -464,7 +464,13 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
                 seeking = true;
                 bubble.animate().cancel();
                 bubble.setVisibility(View.VISIBLE);
-                bubble.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(150).start();
+                if (app.exteraless.appearance.MaterialMotion.enabled()) {
+                    bubble.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(150).start();
+                } else {
+                    bubble.setAlpha(1f);
+                    bubble.setScaleX(1f);
+                    bubble.setScaleY(1f);
+                }
             }
 
             @Override
@@ -477,6 +483,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             @Override
             public void onSeekEnd(float progress, boolean commit) {
                 seeking = false;
+                if (detached) return;
                 MessageObject mo = current;
                 if (commit && mo != null) {
                     MediaController.getInstance().seekToProgress(mo, progress);
@@ -484,7 +491,11 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
                     mo.audioProgressSec = (int) (mo.getDuration() * progress);
                 }
                 bubble.animate().cancel();
-                bubble.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(150).withEndAction(() -> bubble.setVisibility(View.GONE)).start();
+                if (app.exteraless.appearance.MaterialMotion.enabled()) {
+                    bubble.animate().alpha(0f).scaleX(0.8f).scaleY(0.8f).setDuration(150).withEndAction(() -> bubble.setVisibility(View.GONE)).start();
+                } else {
+                    bubble.setVisibility(View.GONE);
+                }
                 updateProgress();
             }
         });
@@ -751,8 +762,10 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         startMorph(0f, 1f, 420, () -> {
             clearMorph();
             restoreMorphCover();
-            cover.setTranslationZ(-cover.getElevation());
-            cover.animate().translationZ(0).setDuration(250).start();
+            if (app.exteraless.appearance.MaterialMotion.enabled()) {
+                cover.setTranslationZ(-cover.getElevation());
+                cover.animate().translationZ(0).setDuration(250).start();
+            } else cover.setTranslationZ(0);
             morphBarsState = -1;
             applySystemBars(true);
             onOpenAnimationEnd();
@@ -935,6 +948,13 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             morphAnimator.removeAllListeners();
             morphAnimator.cancel();
         }
+        if (!app.exteraless.appearance.MaterialMotion.enabled()) {
+            morphAnimator = null;
+            morphProgress = to;
+            applyMorph();
+            onEnd.run();
+            return;
+        }
         morphProgress = from;
         applyMorph();
         morphAnimator = ValueAnimator.ofFloat(from, to);
@@ -1111,6 +1131,12 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             return;
         }
         detached = true;
+        cover.animate().cancel();
+        titleView.animate().cancel();
+        artistView.animate().cancel();
+        bubble.animate().cancel();
+        if (lyricsAnimator != null) { lyricsAnimator.removeAllListeners(); lyricsAnimator.cancel(); }
+        if (editorAnimator != null) { editorAnimator.removeAllListeners(); editorAnimator.cancel(); }
         if (instance == this) {
             instance = null;
         }
@@ -1190,6 +1216,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         if (mo == null) {
             return;
         }
+        animated &= app.exteraless.appearance.MaterialMotion.enabled();
         if (previewMode) {
             layout.setEnabled(true);
         }
@@ -1204,6 +1231,10 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         cover.setMessage(mo);
         smallCover.setMessage(mo);
         if (changed) {
+            if (animated) {
+                app.exteraless.appearance.MaterialMotion.changed(titleView, 6);
+                app.exteraless.appearance.MaterialMotion.changed(artistView, 4);
+            }
             Integer seed = PlayerStyle.themeColors() ? null : PlayerArt.cachedSeed(mo);
             if (seed != null) {
                 animateColors(PlayerColors.fromSeed(seed, dark), animated);
@@ -1259,6 +1290,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
     }
 
     private void updateLike(boolean animated) {
+        animated &= app.exteraless.appearance.MaterialMotion.enabled();
         MessageObject mo = current;
         boolean visible = PlayerStyle.showLike() && mo != null && mo.getDocument() != null && !PlayerActions.noForwards(mo);
         likeButton.setVisibility(visible ? View.VISIBLE : View.GONE);
@@ -1306,6 +1338,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
     }
 
     private void updateModes(boolean animated) {
+        animated &= app.exteraless.appearance.MaterialMotion.enabled();
         int mode = SharedConfig.repeatMode;
         boolean repeatActive = mode == 1 || mode == 2;
         boolean reversed = SharedConfig.playOrderReversed;
@@ -1389,6 +1422,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
     }
 
     private void updatePlayState(boolean animated) {
+        animated &= app.exteraless.appearance.MaterialMotion.enabled();
         boolean playing = previewMode || !MediaController.getInstance().isMessagePaused();
         controls.setPlaying(playing, animated);
         controls.play.setContentDescription(getString(playing ? R.string.AccActionPause : R.string.AccActionPlay));
@@ -1398,7 +1432,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         float scale = playing || !framed || previewMode ? 1f : 0.92f;
         if (cover.getScaleX() != scale) {
             if (animated) {
-                cover.animate().scaleX(scale).scaleY(scale).setDuration(450).setInterpolator(EMPHASIZED).start();
+                cover.animate().scaleX(scale).scaleY(scale).setDuration(app.exteraless.appearance.MaterialMotion.EMPHASIS).setInterpolator(EMPHASIZED).start();
             } else {
                 cover.setScaleX(scale);
                 cover.setScaleY(scale);
@@ -1454,8 +1488,9 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
     }
 
     private void layoutBubble() {
+        if (!seeking || detached) return;
         if (bubble.getWidth() == 0) {
-            bubble.post(this::layoutBubble);
+            bubble.postOnAnimation(this::layoutBubble);
             return;
         }
         float left = dp(3);
@@ -1468,6 +1503,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
     }
 
     private void setLyricsMode(boolean value, boolean animated) {
+        animated &= app.exteraless.appearance.MaterialMotion.enabled();
         if (lyricsMode == value) {
             return;
         }
@@ -1482,6 +1518,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             }
         }
         if (lyricsAnimator != null) {
+            lyricsAnimator.removeAllListeners();
             lyricsAnimator.cancel();
         }
         float target = value ? 1f : 0f;
@@ -1796,6 +1833,13 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
 
     private void finishCoverDrag(float dx) {
         boolean disc = coverStyle == PlayerStyle.COVER_DISC;
+        if (!app.exteraless.appearance.MaterialMotion.enabled()) {
+            cover.animate().cancel();
+            setCoverDrag(0);
+            coverAnimating = false;
+            if (Math.abs(dx) >= dp(70)) changeTrack(dx < 0);
+            return;
+        }
         if (Math.abs(dx) < dp(70)) {
             cover.animate().translationX(0).rotation(disc ? cover.getRotation() : 0).alpha(1f).setDuration(450).setInterpolator(EMPHASIZED).start();
             return;
@@ -1804,15 +1848,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         float out = (next ? -1 : 1) * layout.getWidth();
         coverAnimating = true;
         cover.animate().translationX(out).rotation(disc ? cover.getRotation() : out / dp(40) / 4f).alpha(0f).setDuration(180).setInterpolator(CubicBezierInterpolator.EASE_IN).withEndAction(() -> {
-            if (next) {
-                MediaController.getInstance().playNextMessage();
-            } else {
-                MessageObject mo = MediaController.getInstance().getPlayingMessageObject();
-                if (mo != null) {
-                    mo.audioProgressSec = 0;
-                }
-                MediaController.getInstance().playPreviousMessage();
-            }
+            changeTrack(next);
             cover.setTranslationX(-out * 0.35f);
             if (!disc) {
                 cover.setRotation(0);
@@ -1821,7 +1857,19 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         }).start();
     }
 
+    private void changeTrack(boolean next) {
+        if (detached) return;
+        if (next) {
+            MediaController.getInstance().playNextMessage();
+        } else {
+            MessageObject mo = MediaController.getInstance().getPlayingMessageObject();
+            if (mo != null) mo.audioProgressSec = 0;
+            MediaController.getInstance().playPreviousMessage();
+        }
+    }
+
     private void animateColors(PlayerColors target, boolean animated) {
+        animated &= !detached && app.exteraless.appearance.MaterialMotion.enabled();
         if (colorAnimator != null) {
             colorAnimator.cancel();
             colorAnimator = null;
@@ -1833,7 +1881,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         PlayerColors from = colors;
         colorAnimator = ValueAnimator.ofFloat(0f, 1f);
         colorAnimator.addUpdateListener(a -> applyColors(PlayerColors.lerp(from, target, (float) a.getAnimatedValue())));
-        colorAnimator.setDuration(600);
+        colorAnimator.setDuration(400);
         colorAnimator.setInterpolator(EMPHASIZED);
         colorAnimator.start();
     }
@@ -1958,6 +2006,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
 
     private void animateEditor(float target) {
         if (editorAnimator != null) {
+            editorAnimator.removeAllListeners();
             editorAnimator.cancel();
         }
         editorAnimator = ValueAnimator.ofFloat(editorFraction, target);
@@ -1972,7 +2021,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
                 }
             }
         });
-        editorAnimator.setDuration(420);
+        editorAnimator.setDuration(app.exteraless.appearance.MaterialMotion.enabled() ? 320 : 0);
         editorAnimator.setInterpolator(EMPHASIZED);
         editorAnimator.start();
     }
@@ -2207,7 +2256,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
     }
 
     private void updateSpin() {
-        boolean spin = coverStyle == PlayerStyle.COVER_DISC && PlayerStyle.discSpin()
+        boolean spin = coverStyle == PlayerStyle.COVER_DISC && PlayerStyle.discSpin() && app.exteraless.appearance.MaterialMotion.enabled()
                 && (previewMode || !MediaController.getInstance().isMessagePaused()) && !detached;
         if (spin) {
             if (spinAnimator == null) {

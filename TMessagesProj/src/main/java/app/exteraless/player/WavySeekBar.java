@@ -85,6 +85,7 @@ public class WavySeekBar extends View {
     }
 
     public void setProgress(float value) {
+        value = Float.isNaN(value) ? 0f : Math.max(0f, Math.min(1f, value));
         if (!dragging && progress != value) {
             progress = value;
             invalidate();
@@ -154,7 +155,8 @@ public class WavySeekBar extends View {
             case MotionEvent.ACTION_UP:
                 if (dragging) {
                     dragging = false;
-                    progress = dragProgress;
+                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+                    progress = progressAt(event.getX());
                     if (delegate != null) {
                         delegate.onSeekEnd(progress, true);
                     }
@@ -162,24 +164,39 @@ public class WavySeekBar extends View {
                 }
                 return true;
             case MotionEvent.ACTION_CANCEL:
-                if (dragging) {
-                    dragging = false;
-                    if (delegate != null) {
-                        delegate.onSeekEnd(progress, false);
-                    }
-                    invalidate();
-                }
+                cancelDrag();
                 return true;
         }
         return super.onTouchEvent(event);
     }
 
+    private void cancelDrag() {
+        if (!dragging) return;
+        dragging = false;
+        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+        if (delegate != null) delegate.onSeekEnd(progress, false);
+        invalidate();
+    }
+
+    @Override public void setEnabled(boolean enabled) {
+        if (!enabled) cancelDrag();
+        super.setEnabled(enabled);
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        cancelDrag();
+        lastFrame = 0;
+        super.onDetachedFromWindow();
+    }
+
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
+        boolean motion = app.exteraless.appearance.MaterialMotion.enabled();
         long now = SystemClock.elapsedRealtime();
         float dt = frozen ? 0f : lastFrame == 0 ? 0.016f : Math.min(0.05f, (now - lastFrame) / 1000f);
         lastFrame = frozen ? 0 : now;
-        float targetAmp = playing ? maxAmplitude : 0f;
+        float targetAmp = playing && motion ? maxAmplitude : 0f;
+        if (!motion) amplitude = 0;
         amplitude += (targetAmp - amplitude) * (1f - (float) Math.pow(0.85, dt / 0.04f));
         if (Math.abs(amplitude - targetAmp) < dpf2(0.05f)) {
             amplitude = targetAmp;
@@ -244,6 +261,7 @@ public class WavySeekBar extends View {
 
     @Override
     public boolean performAccessibilityAction(int action, Bundle arguments) {
+        if (!isEnabled() || dragging) return false;
         if (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD || action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) {
             float value = Math.max(0f, Math.min(1f, progress + (action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ? 0.05f : -0.05f)));
             progress = value;

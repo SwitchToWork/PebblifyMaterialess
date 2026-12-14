@@ -26,6 +26,7 @@ public class AboutModeTest {
         void addTo(ArrayList<UItem> items){items.add(UItem.asHeader(name));}
     }
     ExpressiveAbout about;
+    void styleHeader(){}
     Object getParentActivity(){return null;}int getThemedColor(int key){return key;}void refreshVersions(){}
     void create(){Object context=null;
         // PRODUCTION_MODE

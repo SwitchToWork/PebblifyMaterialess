@@ -765,9 +765,18 @@ public class BlurredBackgroundDrawable extends GlassDrawable implements Theme.Co
 
     /** The screen wants the liquid glass here: it is drawn while the glass settings have it on (Android 13+). */
     public void setLiquidGlassEffectAllowed() {
-        if (!liquidGlassEffectAllowed) {
-            liquidGlassEffectAllowed = true;
+        setLiquidGlassEffectAllowed(true);
+    }
+
+    public boolean isLiquidGlassEffectAllowed() {
+        return liquidGlassEffectAllowed;
+    }
+
+    public void setLiquidGlassEffectAllowed(boolean allowed) {
+        if (liquidGlassEffectAllowed != allowed) {
+            liquidGlassEffectAllowed = allowed;
             implInvalidated = true;
+            invalidateSelf();
         }
     }
 

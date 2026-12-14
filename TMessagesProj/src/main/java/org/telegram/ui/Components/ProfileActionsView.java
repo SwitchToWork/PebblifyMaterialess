@@ -687,6 +687,7 @@ public class ProfileActionsView extends View {
         if (isApplying) return;
         if (mode == MODE_MY_PROFILE) {
             activeCount = actions.size();
+            if (actionsChanged != null) actionsChanged.run();
             invalidate();
             return;
         }

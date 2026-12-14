@@ -339,7 +339,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
 
     private void rebuildAllAndSelf(View clicked, boolean checked) {
         if (clicked instanceof org.telegram.ui.Cells.CheckBoxCell) {
-            ((org.telegram.ui.Cells.CheckBoxCell) clicked).setChecked(checked, true);
+            ((org.telegram.ui.Cells.CheckBoxCell) clicked).setChecked(checked, app.exteraless.appearance.MaterialMotion.enabled());
         }
         if (listAdapter != null && md3GroupRow >= 0) {
             listAdapter.notifyItemChanged(md3GroupRow);
@@ -884,7 +884,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             notifyRow(foldersDividerRow);
         }
         if (clearTypefaces) {
-            AndroidUtilities.clearTypefaceCache();
+            app.exteraless.appearance.InterfaceFonts.apply(app.exteraless.appearance.InterfaceFonts.DEFAULT, null);
         }
         if (view instanceof TextCheckCell) {
             ((TextCheckCell) view).setChecked(value);

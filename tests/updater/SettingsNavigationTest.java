@@ -31,6 +31,10 @@ public class SettingsNavigationTest {
     static class NewYearHat { static boolean value; static boolean enabled(){return value;} static void setEnabled(boolean v){value=v;} }
     static class MslConfig { static final String KEY_ENABLED="list"; static boolean value; static boolean enabled(){return value;} static void setBool(String k,boolean v){value=v;} }
     static class BuiltInFeatures {
+        static final String MATERIAL_MOTION="material_motion",GARLAND="garland";
+        static boolean largeCards(){return large;} static boolean large;
+        static int plateStyle(){return style;} static int style;
+        static boolean garland(){return bool(GARLAND);} static boolean materialMotion(){return bool(MATERIAL_MOTION);}
         static final String EXPRESSIVE_SETTINGS="expressive",INPUT_PLATE="input",INPUT_PLATE_BLUR="blur",HEADER_PLATE="header",HIDE_SHORTCUTS="shortcuts",UNLINKED_STICKERS="unlinked",IN_APP="notifications";
         static final Map<String,Boolean> values=new HashMap<>();
         static boolean bool(String k){return values.getOrDefault(k,false);}
@@ -42,6 +46,7 @@ public class SettingsNavigationTest {
     static class Browser { static void openUrl(Object a,String u){} }
     static class AndroidUtilities { static void runOnUIThread(Runnable r){r.run();} }
     static class OpenExteraAppearanceActivity extends Fragment {}
+    static class MaterialFontsActivity extends Fragment {}
     static class FloatingDockSettingsActivity extends Fragment {}
     static class MaterialSettingsListActivity extends Fragment {}
     static class OpenExteraChatsActivity extends Fragment { static final int SCREEN_MENUS=1,SCREEN_MEDIA=2,SCREEN_HIDING=3;OpenExteraChatsActivity(){}OpenExteraChatsActivity(int p){page=p;} }
@@ -61,6 +66,7 @@ public class SettingsNavigationTest {
         @Override BaseNekoSettingsActivity getParentLayout(){return null;}
         void changePlate(String key,boolean value){BuiltInFeatures.setBool(key,value);}
         void showRestartHint(){} void chooseSplashSpeed(){}
+        void refreshDesign(){updateRows();} void chooseCardSize(){} void choosePlateStyle(){}
         Row find(String key){for(Row row:rows)if(key.equals(row.key))return row;throw new AssertionError("Missing setting "+key+" on page "+page);}
         Fragment open(String key){opened=null;find(key).action.run();return opened;}
         void verifyRows(){Set<String> seen=new HashSet<>();for(Row row:rows){if(row.key==null)continue;if(!seen.add(row.key))throw new AssertionError("Duplicate key "+row.key);if(row.title==null||row.title.isEmpty()||row.action==null)throw new AssertionError("Unusable setting "+row.key);}}
@@ -75,6 +81,20 @@ public class SettingsNavigationTest {
         expect(root.open("general") instanceof OpenExteraGeneralActivity,"exteraless general features remain reachable");
         expect(root.open("plugins") instanceof app.exteraless.plugins.ui.PluginsActivity,"plugin manager remains reachable");
         expect(appearance.open("appearance") instanceof OpenExteraAppearanceActivity,"original appearance settings remain reachable");
+        expect(appearance.open("fontFamily") instanceof MaterialFontsActivity,"font preview route");
+        expect(appearance.find("cardSize").subtitle.equals("Compact"),"default card size");
+        BuiltInFeatures.large=true;
+        for (String style : new String[]{"Classic", "Telegram Liquid Glass", "Frosted glass"}) {
+            appearance.updateRows();
+            expect(appearance.find("plateStyle").subtitle.equals(style),"selected surface: "+style);
+            expect(appearance.find("cardSize").subtitle.equals("Large"),"restored card size");
+            BuiltInFeatures.style = (BuiltInFeatures.style + 1) % 3;
+        }
+        for(String key:new String[]{"materialMotion","selectionGarland"}) {
+            appearance.open(key); appearance.updateRows();
+            expect(appearance.find(key).checked.getAsBoolean(),key+" enabled");
+            appearance.open(key); expect(!appearance.find(key).checked.getAsBoolean(),key+" disabled");
+        }
         expect(appearance.open("floatingDockSettings") instanceof FloatingDockSettingsActivity,"disabled dock can still be configured");
         expect(appearance.open("materialSettingsList") instanceof MaterialSettingsListActivity,"disabled list can still be configured");
         expect(chats.open("chats") instanceof OpenExteraChatsActivity,"original chat options remain reachable");

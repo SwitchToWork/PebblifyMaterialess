@@ -1,0 +1,158 @@
+package app.exteraless.appearance;
+
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.view.View;
+
+import androidx.core.graphics.ColorUtils;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.FileLog;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
+import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
+import org.telegram.utils.glass.GlassEngine;
+
+import app.exteraless.features.BuiltInFeatures;
+
+/** One drawable per plate. Only the user-selected material changes, never the source of another view. */
+public final class PlateStyle {
+    public static final int CLASSIC = 0, LIQUID = 1, FROST = 2;
+    private static final BlurredBackgroundColorProvider CLEAR = new BlurredBackgroundColorProvider() {
+        @Override public int getShadowColor() { return 0; }
+        @Override public int getBackgroundColor() { return 0; }
+        @Override public int getStrokeColorTop() { return 0; }
+        @Override public int getStrokeColorBottom() { return 0; }
+    };
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path path = new Path();
+    private final RectF rect = new RectF();
+    private final float[] corners = new float[8];
+    private BlurredBackgroundDrawable glass;
+    private float lastTop = -1, lastBottom = -1;
+    private int lastMode = -1;
+    private boolean defaultLiquid;
+
+    public static boolean liquid() {
+        return BuiltInFeatures.plateStyle() == LIQUID && Build.VERSION.SDK_INT >= 33
+                && GlassEngine.getCurrentGlassSettings().isLiquidGlassEnabled
+                && GlassEngine.getCurrentGlassSettings().isBlurEnabled;
+    }
+
+    public static BlurredBackgroundDrawableViewFactory factory(BlurredBackgroundDrawableViewFactory normal,
+                                                               BlurredBackgroundDrawableViewFactory liquid) {
+        return BuiltInFeatures.plateStyle() == LIQUID && liquid != null ? liquid : normal;
+    }
+
+    public static Drawable header(View host, BlurredBackgroundDrawableViewFactory factory, Theme.ResourcesProvider colors) {
+        PlateStyle plate = new PlateStyle(host, factory);
+        return new Drawable() {
+            private int alpha = 255;
+            @Override public void draw(Canvas canvas) {
+                if (alpha == 0) return;
+                int save = alpha < 255 ? canvas.saveLayerAlpha(getBounds().left, getBounds().top,
+                        getBounds().right, getBounds().bottom, alpha) : -1;
+                try {
+                    plate.draw(canvas, getBounds().left, getBounds().top, getBounds().right, getBounds().bottom,
+                            0, AndroidUtilities.dp(26), Theme.getColor(Theme.key_windowBackgroundWhite, colors), 211, true);
+                } finally {
+                    if (save != -1) canvas.restoreToCount(save);
+                }
+            }
+            @Override public void setAlpha(int value) { alpha = value; invalidateSelf(); }
+            @Override public int getAlpha() { return alpha; }
+            @Override public void setColorFilter(ColorFilter filter) {}
+            @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
+        };
+    }
+
+    public PlateStyle(View host, BlurredBackgroundDrawableViewFactory factory) {
+        if (factory == null) return;
+        try {
+            glass = factory.create(host, CLEAR);
+            defaultLiquid = glass.isLiquidGlassEffectAllowed();
+            glass.setShadowAlpha(0f);
+        } catch (RuntimeException e) {
+            glass = null;
+            FileLog.e(e);
+        }
+    }
+
+    public void updateColors() {
+        if (glass != null) glass.updateColors();
+    }
+
+    static int tint(int mode, int surface, int accent, int opacity, boolean blurred) {
+        int color = surface | 0xff000000;
+        if (mode == FROST) {
+            color = ColorUtils.blendARGB(color, accent | 0xff000000, .125f);
+            opacity = 213;
+        } else if (mode == LIQUID) {
+            opacity = 132;
+        }
+        return ColorUtils.setAlphaComponent(color, blurred ? Math.max(0, Math.min(255, opacity)) : 255);
+    }
+
+    public void draw(Canvas canvas, int l, int t, int r, int b, float topRadius, float bottomRadius,
+                     int surface, int opacity, boolean blur) {
+        if (r <= l || b <= t) return;
+        float limit = Math.min(b - t, r - l) * .5f;
+        float top = Math.min(limit, topRadius), bottom = Math.min(limit, bottomRadius);
+        int requested = BuiltInFeatures.plateStyle();
+        int mode = requested == LIQUID && !liquid() ? FROST : requested;
+        if (lastMode != mode || lastTop != top || lastBottom != bottom || rect.left != l || rect.top != t || rect.right != r || rect.bottom != b) {
+            rect.set(l, t, r, b);
+            corners[0] = corners[1] = corners[2] = corners[3] = top;
+            corners[4] = corners[5] = corners[6] = corners[7] = bottom;
+            path.rewind();
+            path.addRoundRect(rect, corners, Path.Direction.CW);
+            if (glass != null) {
+                glass.setLiquidGlassEffectAllowed(mode == LIQUID || mode == CLASSIC && defaultLiquid);
+                if (mode == LIQUID) glass.setRadius(top, top, bottom, bottom, false);
+                else glass.setRadius(0);
+            }
+            lastTop = top;
+            lastBottom = bottom;
+            lastMode = mode;
+        }
+        boolean drawn = false;
+        int save = canvas.save();
+        try {
+            canvas.clipPath(path);
+            if (blur && glass != null && GlassEngine.getCurrentGlassSettings().isBlurEnabled
+                    && Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()) {
+                int before = canvas.save();
+                try {
+                    glass.setBounds(l, t, r, b);
+                    glass.draw(canvas);
+                    drawn = glass.shouldHaveDisplayList();
+                } catch (RuntimeException e) {
+                    glass = null;
+                    FileLog.e(e);
+                } finally {
+                    canvas.restoreToCount(before);
+                }
+            }
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(tint(mode, surface, Theme.getColor(Theme.key_featuredStickers_addButton), opacity, drawn));
+            canvas.drawPaint(paint);
+            if (mode != CLASSIC) {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(AndroidUtilities.dpf2(mode == LIQUID ? 1.6f : 1f));
+                paint.setColor(ColorUtils.setAlphaComponent(Theme.isCurrentThemeDark() ? Color.WHITE : Color.BLACK,
+                        mode == LIQUID ? 72 : 32));
+                canvas.drawPath(path, paint);
+            }
+        } finally {
+            canvas.restoreToCount(save);
+        }
+    }
+}

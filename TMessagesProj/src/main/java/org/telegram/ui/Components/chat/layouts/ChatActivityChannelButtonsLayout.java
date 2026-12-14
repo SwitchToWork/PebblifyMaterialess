@@ -92,12 +92,24 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         for (ButtonHolder holder : buttonHolders) {
             if (holder != null && holder.button != null) {
                 holder.button.updateColors();
+                styleButton(holder.button);
             }
         }
     }
 
     public FrameLayout getContainer() {
         return container;
+    }
+
+    private void styleButton(ChatActivityBlurredRoundButton button) {
+        if (app.exteraless.appearance.InputPlate.enabled()) {
+            button.setOpaqueFill(app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider));
+            button.setIconColor(app.exteraless.appearance.ChatHeaderUiHelper.getButtonIconColor(resourcesProvider));
+        }
+    }
+
+    private static boolean allowMotion() {
+        return !app.exteraless.appearance.InputPlate.enabled() || app.exteraless.appearance.MaterialMotion.enabled();
     }
 
     public void makeViewWrapContent(View view) {
@@ -137,7 +149,8 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
                 button.setContentDescription(getString(R.string.BroadcastGroupInfo));
             }
 
-            ScaleStateListAnimator.apply(button, .13f, 2f);
+            styleButton(button);
+            if (allowMotion()) ScaleStateListAnimator.apply(button, .13f, 2f);
             button.setVisibility(GONE);
             button.setOnClickListener(v -> {
                 if (onClickListeners[buttonId] != null) {
@@ -150,7 +163,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
             checkButtonsPositionsAndVisibility();
         }
 
-        buttonHolders[buttonId].visibilityAnimator.setValue(show, animated);
+        buttonHolders[buttonId].visibilityAnimator.setValue(show, animated && allowMotion());
     }
 
     private BlurredBackgroundDrawable containerDrawable;
@@ -201,7 +214,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     );
 
     public void setCenterAccentBackground(boolean accent, boolean animated) {
-        animatorCenterAccentBackground.setValue(accent, animated);
+        animatorCenterAccentBackground.setValue(accent, animated && allowMotion());
     }
 
     private static final int VISIBILITY_ANIMATOR_ID = 1;
@@ -386,7 +399,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
                 }
             }
         }
-        animatorWrappingButton.setValue(hasVisibleWrapping, animated);
+        animatorWrappingButton.setValue(hasVisibleWrapping, animated && allowMotion());
     }
 
     @Override
@@ -431,6 +444,12 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (app.exteraless.appearance.InputPlate.enabled() && totalVisibilityFactor > 0 && containerDrawable == null) {
+            int surface = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
+            backgroundAccentPaint.setColor(Theme.multAlpha(surface, totalVisibilityFactor));
+            tmpRect.set(totalWidthLeft + dp(7), dp(6), getMeasuredWidth() - dp(7) - totalWidthRight, getMeasuredHeight() - dp(6));
+            canvas.drawRoundRect(tmpRect, dp(22), dp(22), backgroundAccentPaint);
+        }
         final int accentAlpha = (int) (255 * totalVisibilityFactor * animatorCenterAccentBackground.getFloatValue());
         if (accentAlpha > 0) {
             tmpRect.set(

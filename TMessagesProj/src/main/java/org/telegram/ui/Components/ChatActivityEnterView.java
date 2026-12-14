@@ -11475,6 +11475,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void onDestroy() {
+        app.exteraless.appearance.InputPlate.release(this);
         if (plateComposerAction != null) plateComposerAction.cancelGesture();
         aiAlwaysCancel(false); // [AI-ALWAYS]
         if (voiceLive != null) { // [VOICE-LIVE]

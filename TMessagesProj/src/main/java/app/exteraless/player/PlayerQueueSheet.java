@@ -536,22 +536,22 @@ public class PlayerQueueSheet extends BottomSheet implements NotificationCenter.
             long now = SystemClock.elapsedRealtime();
             float dt = lastFrame == 0 ? 0.016f : Math.min(0.05f, (now - lastFrame) / 1000f);
             lastFrame = now;
-            if (playing) {
+            boolean animate = playing && app.exteraless.appearance.MaterialMotion.enabled();
+            if (animate) {
                 phase += 6f * dt;
             }
-            float[] still = {6, 11, 8};
             float barW = dp(4);
             float gap = dp(3);
             float total = barW * 3 + gap * 2;
             float x = (getWidth() - total) / 2f;
             float bottom = getHeight();
             for (int k = 0; k < 3; k++) {
-                float h = playing ? dp(5 + Math.abs((float) Math.sin(phase * 1.6f + k * 2.1f)) * 13) : dp(still[k]);
+                float h = animate ? dp(5 + Math.abs((float) Math.sin(phase * 1.6f + k * 2.1f)) * 13) : dp(k == 0 ? 6 : k == 1 ? 11 : 8);
                 rect.set(x, bottom - h, x + barW, bottom);
                 canvas.drawRoundRect(rect, dp(2), dp(2), paint);
                 x += barW + gap;
             }
-            if (playing) {
+            if (animate) {
                 postInvalidateOnAnimation();
             } else {
                 lastFrame = 0;

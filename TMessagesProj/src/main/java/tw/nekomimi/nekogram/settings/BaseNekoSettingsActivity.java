@@ -99,6 +99,11 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     protected BlurredRecyclerView listView;
     protected BaseListAdapter listAdapter;
     protected LinearLayoutManager layoutManager;
+    private boolean materialHeader;
+
+    @Override protected RecyclerListView getListViewForSimpleGlass() {
+        return materialHeader ? listView : null;
+    }
     protected Theme.ResourcesProvider resourcesProvider;
 
     protected int rowCount;
@@ -117,11 +122,12 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
+        materialHeader = needActionBarBlur() && app.exteraless.features.BuiltInFeatures.expressiveSettings();
         fragmentView = new BlurContentView(context);
         fragmentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         SizeNotifierFrameLayout frameLayout = (SizeNotifierFrameLayout) fragmentView;
 
-        if (needActionBarBlur()) {
+        if (!materialHeader && needActionBarBlur()) {
             actionBar.setDrawBlurBackground(frameLayout);
         }
 
@@ -129,7 +135,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                frameLayout.invalidateBlur();
+                if (!materialHeader) frameLayout.invalidateBlur();
             }
         });
         listView.additionalClipBottom = dp(200);
@@ -166,7 +172,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         // Тень-elevation форсируется в SectionCardRecyclerView.drawBackgroundRect.
         // При sectionRadius == 0 — стоковый плоский вид (карточки визуально отсутствуют).
         listView.setSections(dp(12), dp(app.exteraless.appearance.AppearanceConfig.sectionRadius()), true);
-        setupAdaptiveBackground();
+        if (!materialHeader) setupAdaptiveBackground();
         return fragmentView;
     }
 
@@ -393,6 +399,12 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
 
     @Override
     public void onInsets(int left, int top, int right, int bottom) {
+        if (materialHeader) {
+            org.telegram.utils.glass.BaseFragmentSimpleGlass.setListViewParams(listView,
+                    actionBar.getOccupyStatusBar() ? top : 0, bottom, ActionBar.getCurrentActionBarHeight() + dp(8), 0);
+            listView.setPadding(left, listView.getPaddingTop(), right, listView.getPaddingBottom());
+            return;
+        }
         listView.setPadding(0, 0, 0, bottom);
         listView.setClipToPadding(false);
     }
@@ -404,7 +416,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
 
         public BlurContentView(Context context) {
             super(context);
-            needBlur = hasWhiteActionBar();
+            needBlur = !materialHeader && hasWhiteActionBar();
             blurBehindViews.add(this);
         }
 
@@ -424,7 +436,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         @Override
         protected void dispatchDraw(Canvas canvas) {
             super.dispatchDraw(canvas);
-            if (hasWhiteActionBar() && listView.canScrollVertically(-1)) {
+            if (!materialHeader && hasWhiteActionBar() && listView.canScrollVertically(-1)) {
                 rectTmp.set(0, 0, getMeasuredWidth(), 1);
                 blurScrimPaint.setColor(getThemedColor(Theme.key_divider));
                 drawBlurRect(canvas, getY(), rectTmp, blurScrimPaint, true);

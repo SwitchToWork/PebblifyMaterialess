@@ -317,7 +317,11 @@ public abstract class BaseFragment {
             }
 
             if (useFadeDrawableForActionBar() && header != null) {
-                header.setBackground(simpleGlass.createActionBarFadeDrawable(header));
+                if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+                    simpleGlass.applyMaterialHeader(header, getResourceProvider());
+                } else {
+                    header.setBackground(simpleGlass.createActionBarFadeDrawable(header));
+                }
             }
             BaseFragmentSimpleGlass.setListViewParams(listViewForSimpleGlass, mSystemInsets.top, mSystemInsets.bottom, ActionBar.getCurrentActionBarHeight(), 0);
 

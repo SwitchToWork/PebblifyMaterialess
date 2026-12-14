@@ -4504,8 +4504,7 @@ public class QrShareView extends View {
             return;
         }
         if (app.exteraless.appearance.AppearanceConfig.md3QrScanner()) {
-            fill.setColor(light ? 0x1F000000 : 0x33FFFFFF);
-            fill.setAlpha((int) (Color.alpha(fill.getColor()) * alpha));
+            QrGlass.applyMaterialFill(fill, light, alpha);
             c.drawPath(p, fill);
             return;
         }
@@ -4538,8 +4537,7 @@ public class QrShareView extends View {
             return;
         }
         if (app.exteraless.appearance.AppearanceConfig.md3QrScanner()) {
-            fill.setColor(light ? 0x1F000000 : 0x33FFFFFF);
-            fill.setAlpha((int) (Color.alpha(fill.getColor()) * alpha));
+            QrGlass.applyMaterialFill(fill, light, alpha);
             c.drawRoundRect(r, radius, radius, fill);
             return;
         }
