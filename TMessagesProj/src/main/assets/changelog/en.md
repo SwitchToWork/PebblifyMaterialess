@@ -18,6 +18,7 @@
 - Badges appear to the right of the sender's name in group chat messages (up to three, like in the profile and chat header). Private chats show no name above messages, so badges stay in the header there.
 - Issuing badges from a chat or profile (owner only): a “Give a badge” item in the message menu and in the profile “⋮” menu. If the user already has badges, you can add another, change the emoji or text, or revoke one or all; every change is signed and published immediately.
 - In the Badges screen: auto-update selection (1, 5, 15, 30 minutes, 1, 6, 24 hours or on app start only) and an “Update everyone now” button.
+- Tapping a badge next to a name in a message shows its text, like in the profile; with several badges, the one you tap is the one shown.
 
 **Changed**
 - Badges: an open chat picks up a newly loaded list right away, in messages and in the header, without leaving the chat.
