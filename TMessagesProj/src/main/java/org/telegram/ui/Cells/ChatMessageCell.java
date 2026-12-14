@@ -1789,6 +1789,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     private String nameStatusSlug;
     public AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable currentNameStatusDrawable;
     public AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable currentNameEmojiStatusDrawable;
+    // materialless: бейджи рядом с именем отправителя
+    private app.exteraless.badges.MultiBadgeDrawable nameBadgeDrawable;
+    private int nameBadgeWidth;
 
     TLRPC.User currentForwardUser;
     private TLRPC.User currentViaBotUser;
@@ -6068,6 +6071,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         if (currentNameEmojiStatusDrawable != null) {
             currentNameEmojiStatusDrawable.detach();
         }
+        if (nameBadgeDrawable != null) {
+            nameBadgeDrawable.detach();
+        }
         if (effectDrawable != null) {
             effectDrawable.detach();
         }
@@ -6206,6 +6212,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         if (currentNameEmojiStatusDrawable != null) {
             currentNameEmojiStatusDrawable.attach();
+        }
+        if (nameBadgeDrawable != null) {
+            nameBadgeDrawable.attach();
         }
         if (effectDrawable != null) {
             effectDrawable.attach();
@@ -16720,6 +16729,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } else {
                 currentNameString = "";
             }
+            nameBadgeWidth = viaBot ? 0 : updateNameBadges(messageObject);
             final int bookmarkReservedWidth = cachedIsBookmarked ? dp(16) : 0;
             int additionalWidth = dp(currentMessageObject.isSponsored() ? -24 : 0);
             CharSequence nameStringFinal = AndroidUtilities.removeDiacritics(currentNameString.replace('\n', ' ').replace('\u200F', ' '));
@@ -16728,6 +16738,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } catch (Exception ignore) {}
             if (currentNameStatus != null && !viaBot) {
                 nameWidth -= dp(4 + 12 + 4);
+            }
+            if (nameBadgeWidth > 0) {
+                nameWidth -= nameBadgeWidth;
             }
             if (currentNameBotVerificationId != 0) {
                 nameWidth -= dp(4 + 12 + 4);
@@ -16815,6 +16828,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 if (currentNameStatus != null && !viaBot) {
                     nameWidth += dp(4 + 12 + 4);
                 }
+                if (nameBadgeWidth > 0) {
+                    nameWidth += nameBadgeWidth;
+                }
                 if (currentNameBotVerificationId != 0) {
                     nameWidth += dp(4 + 12 + 4);
                 }
@@ -16878,6 +16894,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             currentNameString = null;
             nameLayout = null;
             nameWidth = 0;
+            nameBadgeWidth = 0;
             nameOffsetX = 0;
             cachedIsBookmarked = BookmarksHelper.isBookmarked(currentAccount, messageObject.getDialogId(), messageObject.getId());
         }
@@ -17618,6 +17635,35 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             return currentMessageObject.sponsoredTitle;
         }
         return "DELETED";
+    }
+
+    /** @return ширина, которую занимают бейджи справа от имени (0, если бейджей нет). */
+    private int updateNameBadges(MessageObject messageObject) {
+        java.util.List<com.exteragram.messenger.api.dto.BadgeDTO> list = null;
+        if (messageObject.customName == null && currentUser != null) {
+            try {
+                list = com.exteragram.messenger.badges.BadgesController.INSTANCE.getBadges(currentUser);
+            } catch (Throwable ignore) {
+            }
+        }
+        if (list == null || list.isEmpty()) {
+            if (nameBadgeDrawable != null) {
+                nameBadgeDrawable.set(null, false);
+            }
+            return 0;
+        }
+        final long[] ids = new long[Math.min(list.size(), app.exteraless.badges.MultiBadgeDrawable.MAX)];
+        for (int i = 0; i < ids.length; i++) {
+            ids[i] = list.get(i).getDocumentId();
+        }
+        if (nameBadgeDrawable == null) {
+            nameBadgeDrawable = new app.exteraless.badges.MultiBadgeDrawable(this, dp(18), AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES);
+            if (attachedToWindow) {
+                nameBadgeDrawable.attach();
+            }
+        }
+        nameBadgeDrawable.set(ids, false);
+        return dp(4) + nameBadgeDrawable.getIntrinsicWidth();
     }
 
     private Object getAuthorStatus() {
@@ -18927,6 +18973,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             drawNameLayout && nameLayout != null && currentNameEmojiStatusDrawable != null && !currentNameEmojiStatusDrawable.isEmpty() ||
             animatedEmojiStack != null && !animatedEmojiStack.holders.isEmpty() ||
             currentNameStatusDrawable != null && !currentNameStatusDrawable.isEmpty() ||
+            nameBadgeDrawable != null && nameBadgeDrawable.count() > 0 ||
             currentMessagesGroup == null &&
                 (transitionParams.animateReplaceCaptionLayout && transitionParams.animateChangeProgress != 1f || transitionParams.animateChangeProgress != 1.0f && transitionParams.animateMessageText) &&
                 transitionParams.animateOutAnimateEmoji != null && !transitionParams.animateOutAnimateEmoji.holders.isEmpty() ||
@@ -19122,7 +19169,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             Choreographer60FpsContent.getInstance().removeFrameCallback(invalidateOutboundsRunnable);
         }
 
-        if ((currentNameStatusDrawable != null || currentNameEmojiStatusDrawable != null || topicButton != null && (drawTopic || transitionParams.animateDrawTopic)) && drawNameLayout && nameLayout != null && (currentPosition == null || currentPosition.minX == 0 && currentPosition.minY == 0) && !(currentMessageObject.deleted && !drawingToBitmap && currentMessagesGroup != null && currentMessagesGroup.messages.size() >= 1)) {
+        if ((currentNameStatusDrawable != null || currentNameEmojiStatusDrawable != null || nameBadgeDrawable != null && nameBadgeWidth > 0 || topicButton != null && (drawTopic || transitionParams.animateDrawTopic)) && drawNameLayout && nameLayout != null && (currentPosition == null || currentPosition.minX == 0 && currentPosition.minY == 0) && !(currentMessageObject.deleted && !drawingToBitmap && currentMessagesGroup != null && currentMessagesGroup.messages.size() >= 1)) {
             int color;
             float nameX, nameY;
             if (currentMessageObject.shouldDrawWithoutBackground()) {
@@ -19232,6 +19279,15 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 );
                 currentNameStatusDrawable.setColor(ColorUtils.setAlphaComponent(color, 115));
                 currentNameStatusDrawable.draw(canvas);
+            }
+            if (nameBadgeDrawable != null && nameBadgeWidth > 0 && nameBadgeDrawable.count() > 0) {
+                final int bw = nameBadgeDrawable.getIntrinsicWidth();
+                final int bh = nameBadgeDrawable.getIntrinsicHeight();
+                final int bx = (int) (Math.abs(nx) + nameLayoutWidth + dp(currentNameStatus != null ? 24 : 2));
+                final int by = (int) (ny + nameLayout.getHeight() / 2f - bh / 2f);
+                nameBadgeDrawable.setBounds(bx, by, bx + bw, by + bh);
+                nameBadgeDrawable.setColor(ColorUtils.setAlphaComponent(color, 115));
+                nameBadgeDrawable.draw(canvas);
             }
 
             float end;
