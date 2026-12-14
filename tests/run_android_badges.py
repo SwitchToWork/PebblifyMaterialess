@@ -19,6 +19,13 @@ def generate(out):
 
     container = source('org/telegram/ui/Components/ChatAvatarContainer.java')
     cell = source('org/telegram/ui/Cells/DialogCell.java')
+    message = source('org/telegram/ui/Cells/ChatMessageCell.java')
+    author = java_block(message, 'private int updateNameBadges(')
+    author = re.sub(r'(?:com\.exteragram\.messenger\.(?:api\.dto|badges)|app\.exteraless\.badges)\.', '', author)
+    name_change = between(message, '        String newNameString = isNeedAuthorName()', '        if (drawForwardedName &&')
+    name_change = name_change.replace('app.exteraless.badges.', '')
+    assign = between(message, '            nameBadgeWidth = ', '            final int bookmarkReservedWidth')
+    clear = between(message, '            nameWidth = 0;\n            nameBadgeWidth = ', '            nameOffsetX = 0;')
     profile = source('org/telegram/ui/ProfileActivity.java')
     chat = source('org/telegram/ui/ChatActivity.java')
     header = between(chat, '    public void updateTitle(boolean animated)', '        if (chatMode == MODE_SUGGESTIONS && currentChat != null)')
@@ -33,6 +40,8 @@ def generate(out):
     layout = between(cell, 'final int left = nameMuteLeft - dp(2)', '                            extraBadges[i].setBounds(')
     test = (ROOT / 'tests/android/BadgeViewTest.java').read_text(encoding='utf-8')
     write('BadgeViewTest', test.replace('// TITLE_ICONS', java_block(container, 'public void setTitleIcons('))
+          .replace('// MESSAGE_BADGES', author).replace('// MESSAGE_ASSIGN', assign).replace('// MESSAGE_CLEAR', clear)
+          .replace('// NAME_CHANGE', name_change)
           .replace('// RTL_LAYOUT', rtl).replace('// LTR_LAYOUT', ltr).replace('// BADGE_X', layout)
           .replace('// PROFILE', bindings).replace('// CELL_UPDATE', update).replace('// CELL_RESET', reset)
           .replace('// CHAT_HEADER', header + '    }'))
@@ -47,7 +56,12 @@ class AndroidUtilities {
     static int dp(float v) {return (int)Math.ceil(v);}
     static Typeface regular() {return Typeface.DEFAULT;}
 }
-class BadgesRepository {static final int MAX_BADGES = 3;}
+class BadgesRepository {
+    static final int MAX_BADGES = 3;
+    static final BadgesRepository INSTANCE = new BadgesRepository();
+    long version;
+    long displayVersion() {return version;}
+}
 class Emoji {
     static boolean emojiDrawingUseAlpha;
     static CharSequence replaceEmoji(CharSequence text, Object metrics, boolean value) {return text;}

@@ -3077,7 +3077,6 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public boolean onFragmentCreate() {
-        app.exteraless.badges.BadgesRepository.INSTANCE.addListener(badgesListener);
         final long chatId = arguments.getLong("chat_id", 0);
         final long userId = arguments.getLong("user_id", 0);
         final int encId = arguments.getInt("enc_id", 0);
@@ -3610,6 +3609,7 @@ public class ChatActivity extends BaseFragment implements
             getMessagesController().getSavedMessagesController().checkSavedDialogCount(getTopicId());
         }
 
+        app.exteraless.badges.BadgesRepository.INSTANCE.addListener(badgesListener);
         return true;
     }
 

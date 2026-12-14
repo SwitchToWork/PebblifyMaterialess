@@ -74,6 +74,40 @@ public class BadgeViewTest extends android.app.Instrumentation {
         }
     }
 
+    static class MessageObject {String customName;}
+    static class MessageCell extends View {
+        MessageCell(android.content.Context context) {super(context);}
+        final TLObject currentUser = new TLObject(14);
+        final int currentAccount = 2;
+        int nameWidth, nameBadgeWidth;
+        long nameBadgeVersion = -1;
+        String currentNameString = "Sender";
+        String getAuthorName() {return currentNameString;}
+        boolean isNeedAuthorName() {return true;}
+        boolean needsRebind() {
+            // NAME_CHANGE
+            return false;
+        }
+        boolean attachedToWindow = true;
+        MultiBadgeDrawable nameBadgeDrawable;
+        // MESSAGE_BADGES
+        void bind(boolean needAuthorName, boolean viaBot, boolean viaGuestBot) {
+            MessageObject messageObject = new MessageObject();
+            if (needAuthorName || viaBot || viaGuestBot) {
+                // MESSAGE_ASSIGN
+            } else {
+                // MESSAGE_CLEAR
+            }
+        }
+        AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable first() {
+            try {
+                var field = MultiBadgeDrawable.class.getDeclaredField("items");
+                field.setAccessible(true);
+                return ((AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable[]) field.get(nameBadgeDrawable))[0];
+            } catch (Exception e) {throw new AssertionError(e);}
+        }
+    }
+
     static class Icon extends ColorDrawable {
         Icon() {super(0xff00ff00);}
         public int getIntrinsicWidth() {return 16;}
@@ -149,6 +183,32 @@ public class BadgeViewTest extends android.app.Instrumentation {
         } catch (Exception e) {throw new AssertionError(e);}
     }
     void checkViews() {
+        test("same sender, different badge list", () -> {
+            var cell = new MessageCell(getTargetContext());
+            cell.bind(true, false, false);
+            check(!cell.needsRebind(), "unchanged list caused a rebind");
+            BadgesRepository.INSTANCE.version++;
+            check(cell.needsRebind(), "row kept its previous badge list");
+            cell.bind(true, false, false);
+            check(!cell.needsRebind(), "rebind did not consume the new list");
+        });
+        test("sender account", () -> {
+            var cell = new MessageCell(getTargetContext());
+            cell.bind(true, false, false);
+            check(cell.nameBadgeWidth == 22 && cell.first().id == 14 && cell.first().account == 2, "wrong sender account");
+        });
+        for (int mode : new int[]{0, 1, 2}) {
+            test("rebind sender " + mode, () -> {
+                var cell = new MessageCell(getTargetContext());
+                cell.bind(true, false, false);
+                check(cell.first().attached, "sender badge missing");
+                cell.bind(false, mode == 1, mode == 2);
+                check(!cell.first().attached && cell.nameBadgeDrawable.count() == 0 && cell.nameBadgeWidth == 0,
+                        "still attached to previous author");
+                cell.bind(true, false, false);
+                check(cell.first().attached && cell.nameBadgeWidth == 22, "sender not restored");
+            });
+        }
         for (int id : new int[]{33, -12, 404}) {
             test("saved dialog " + id, () -> {
                 var chat = new Chat();

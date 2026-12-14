@@ -173,4 +173,9 @@ public final class BadgesConfig {
     public static void setFetchedAt(long time) {
         prefs().edit().putLong(KEY_FETCHED_AT, time).apply();
     }
+
+    static void saveCache(String json, long time, String etag, int minutes) {
+        prefs().edit().putString(KEY_CACHE, json).putLong(KEY_FETCHED_AT, time)
+                .putString(KEY_ETAG, etag).putInt(KEY_REMOTE_MINUTES, minutes < 0 ? -1 : clampMinutes(minutes)).apply();
+    }
 }

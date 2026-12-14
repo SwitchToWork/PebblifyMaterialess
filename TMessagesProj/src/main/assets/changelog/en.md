@@ -1,4 +1,8 @@
 ## 1.7.5
+**Fixed**
+- Badge refreshes preserve unpublished edits. If the server list changes, a manual refresh lets you retry publishing or load the server copy.
+- If badges move while a menu is open, editing or removing a badge no longer affects its neighbor.
+
 **Added**
 - Badges appear to the right of the sender's name in group chat messages (up to three, like in the profile and chat header). Private chats show no name above messages, so badges stay in the header there.
 - Issuing badges from a chat or profile (owner only): a “Give a badge” item in the message menu and in the profile “⋮” menu. If the user already has badges, you can add another, change the emoji or text, or revoke one or all; every change is signed and published immediately.

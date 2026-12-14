@@ -3,11 +3,12 @@ package com.exteragram.messenger.badges.source;
 import com.exteragram.messenger.api.dto.BadgeDTO;
 import com.exteragram.messenger.api.model.ProfileStatus;
 
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class ApiBadgeSource {
 
-    private final ConcurrentHashMap<Long, BadgeInfo> cache = new ConcurrentHashMap<>();
+    private volatile ConcurrentHashMap<Long, BadgeInfo> cache = new ConcurrentHashMap<>();
 
     public BadgeDTO getBadge(long id, boolean isUser) {
         BadgeInfo info = cache.get(Long.valueOf(id));
@@ -28,7 +29,7 @@ public final class ApiBadgeSource {
         return cache.get(Long.valueOf(id));
     }
 
-    public void put(long id, BadgeInfo info) {
+    public synchronized void put(long id, BadgeInfo info) {
         if (info == null) {
             cache.remove(Long.valueOf(id));
         } else {
@@ -36,7 +37,11 @@ public final class ApiBadgeSource {
         }
     }
 
-    public void clear() {
+    public synchronized void replaceAll(Map<Long, BadgeInfo> badges) {
+        cache = new ConcurrentHashMap<>(badges);
+    }
+
+    public synchronized void clear() {
         cache.clear();
     }
 }

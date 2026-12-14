@@ -57,6 +57,7 @@ public final class BadgeGrant {
     }
 
     private static boolean ready(BaseFragment f) {
+        if (f.isFinished || f.isRemovingFromStack() || f.getParentActivity() == null) return false;
         if (!BadgesConfig.isOwner()) {
             toast(f, false, tr("Сначала создай или импортируй ключи в экране «Бейджи»", "Generate or import keys in the Badges screen first"));
             return false;
@@ -87,6 +88,7 @@ public final class BadgeGrant {
             return;
         }
         pickEmoji(f, documentId -> prompt(f, tr("Подпись бейджа (по нажатию)", "Badge text (shown on tap)"), "", text -> {
+            if (!ready(f)) return;
             if (!BadgesRepository.INSTANCE.addBadge(id, documentId, text)) {
                 toast(f, false, tr("Уже три бейджа", "Already three badges"));
                 return;
@@ -115,17 +117,22 @@ public final class BadgeGrant {
             if (canAdd && which == 0) {
                 addBadge(f, e.id);
             } else if (which == labels.size() - 1) {
-                BadgesRepository.INSTANCE.remove(e.id);
-                publish(f, tr("Бейджи забраны", "Badges revoked"));
+                if (changed(f, BadgesRepository.INSTANCE.remove(e))) publish(f, tr("Бейджи забраны", "Badges revoked"));
             } else {
-                showBadgeMenu(f, e.id, which - (canAdd ? 1 : 0));
+                showBadgeMenu(f, e, which - (canAdd ? 1 : 0));
             }
         });
         f.showDialog(b.create());
     }
 
-    private static void showBadgeMenu(BaseFragment f, long userId, int index) {
-        BadgesRepository.Entry e = BadgesRepository.INSTANCE.get(userId);
+    private static boolean changed(BaseFragment f, boolean applied) {
+        if (!applied) {
+            toast(f, false, tr("Список изменился. Выбери бейдж ещё раз.", "The list changed. Select the badge again."));
+        }
+        return applied;
+    }
+
+    private static void showBadgeMenu(BaseFragment f, BadgesRepository.Entry e, int index) {
         if (e == null || index < 0 || index >= e.badges.size()) {
             return;
         }
@@ -142,17 +149,18 @@ public final class BadgeGrant {
             }
             if (which == 0) {
                 pickEmoji(f, doc -> {
-                    BadgesRepository.INSTANCE.setBadge(userId, index, doc, badge.text);
-                    publish(f, tr("Бейдж обновлён", "Badge updated"));
+                    if (ready(f) && changed(f, BadgesRepository.INSTANCE.setBadge(e, index, doc, badge.text))) {
+                        publish(f, tr("Бейдж обновлён", "Badge updated"));
+                    }
                 });
             } else if (which == 1) {
                 prompt(f, tr("Подпись бейджа", "Badge text"), badge.text, text -> {
-                    BadgesRepository.INSTANCE.setBadge(userId, index, badge.documentId, text);
-                    publish(f, tr("Бейдж обновлён", "Badge updated"));
+                    if (ready(f) && changed(f, BadgesRepository.INSTANCE.setBadge(e, index, badge.documentId, text))) {
+                        publish(f, tr("Бейдж обновлён", "Badge updated"));
+                    }
                 });
             } else {
-                BadgesRepository.INSTANCE.removeBadge(userId, index);
-                publish(f, tr("Бейдж забран", "Badge revoked"));
+                if (changed(f, BadgesRepository.INSTANCE.removeBadge(e, index))) publish(f, tr("Бейдж забран", "Badge revoked"));
             }
         });
         f.showDialog(b.create());
@@ -165,7 +173,7 @@ public final class BadgeGrant {
 
     private static void prompt(BaseFragment f, String title, String initial, Utilities.Callback<String> onDone) {
         final Context context = f.getParentActivity();
-        if (context == null) {
+        if (context == null || f.isFinished || f.isRemovingFromStack()) {
             return;
         }
         EditText edit = new EditText(context);
@@ -179,7 +187,9 @@ public final class BadgeGrant {
         AlertDialog.Builder b = new AlertDialog.Builder(context);
         b.setTitle(title);
         b.setView(frame);
-        b.setPositiveButton("OK", (d, w) -> onDone.run(edit.getText().toString()));
+        b.setPositiveButton("OK", (d, w) -> {
+            if (context == f.getParentActivity() && ready(f)) onDone.run(edit.getText().toString());
+        });
         b.setNegativeButton(context.getString(R.string.Cancel), null);
         f.showDialog(b.create());
     }
@@ -212,6 +222,7 @@ public final class BadgeGrant {
     }
 
     private static void toast(BaseFragment f, boolean ok, String text) {
+        if (f.isFinished || f.isRemovingFromStack() || f.getParentActivity() == null) return;
         BulletinFactory factory = BulletinFactory.of(f);
         if (factory != null) {
             factory.createSimpleBulletin(ok ? R.raw.done : R.raw.error, text).show();
