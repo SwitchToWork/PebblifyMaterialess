@@ -146,16 +146,34 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private final app.exteraless.badges.MultiBadgeDrawable badgeEmojiDrawable;
     private long badgeDocumentId;
     private long[] badgeDocumentIds = new long[0];
+    private app.exteraless.badges.MultiBadgeDrawable.Tap badgeTap;
+
+    public void setBadgeTap(app.exteraless.badges.MultiBadgeDrawable.Tap tap) {
+        badgeEmojiDrawable.cancelTap();
+        badgeTap = tap;
+    }
+
+    private boolean handleBadgeTouch(MotionEvent event) {
+        if (badgeTap == null || !titleTextView.showsRightDrawables()) return false;
+        Drawable second = titleTextView.getRightDrawable2();
+        boolean visible = titleTextView.getRightDrawable() == badgeEmojiDrawable || second == badgeEmojiDrawable
+                || second instanceof LayerDrawable row && row.getNumberOfLayers() > 0 && row.getDrawable(0) == badgeEmojiDrawable;
+        if (!visible) {
+            badgeEmojiDrawable.cancelTap();
+            return false;
+        }
+        return badgeEmojiDrawable.handleTouch(event, event.getX(), event.getY(), badgeTap);
+    }
 
     /** Бейджи в шапке чата: до трёх эмодзи. */
     public void setBadgeDocumentIds(long[] documentIds) {
-        badgeDocumentIds = documentIds == null ? new long[0] : documentIds;
+        setBadgeTap(null);
+        badgeDocumentIds = documentIds == null ? new long[0] : documentIds.clone();
         badgeDocumentId = badgeDocumentIds.length > 0 ? badgeDocumentIds[0] : 0;
     }
 
     public void setBadgeDocumentId(long documentId) {
-        badgeDocumentIds = documentId != 0 ? new long[]{documentId} : new long[0];
-        badgeDocumentId = documentId;
+        setBadgeDocumentIds(documentId != 0 ? new long[]{documentId} : null);
     }
     private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable botVerificationDrawable;
 
@@ -490,6 +508,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         emojiStatusDrawable.setCurrentAccount(currentAccount);
         badgeEmojiDrawable = new app.exteraless.badges.MultiBadgeDrawable(titleTextView, dp(24));
         badgeEmojiDrawable.setCurrentAccount(currentAccount);
+        titleTextView.setOnTouchListener((view, event) -> handleBadgeTouch(event));
         botVerificationDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(titleTextView, dp(17));
         botVerificationDrawable.setCurrentAccount(currentAccount);
     }

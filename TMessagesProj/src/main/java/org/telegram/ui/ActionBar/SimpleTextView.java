@@ -129,6 +129,10 @@ public class SimpleTextView extends View implements Drawable.Callback {
     private boolean usaAlphaForEmoji;
     private boolean canHideRightDrawable;
     private boolean rightDrawableHidden;
+
+    public boolean showsRightDrawables() {
+        return !rightDrawableHidden && rightDrawableScale > 0;
+    }
     private OnClickListener rightDrawableOnClickListener;
     private OnClickListener rightDrawable2OnClickListener;
     private float lastRightDrawable2TapX;
