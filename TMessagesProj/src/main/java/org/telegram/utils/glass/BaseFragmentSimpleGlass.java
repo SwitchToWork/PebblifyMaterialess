@@ -153,6 +153,7 @@ public class BaseFragmentSimpleGlass {
     private View clipView;
 
     private IBlur3Capture capture;
+    private boolean capturePositionsPending = true;
 
 
 
@@ -288,8 +289,10 @@ public class BaseFragmentSimpleGlass {
             bar.setSolidButtons(true);
             bar.setTitleColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, colors));
         }
-        header.setBackground(app.exteraless.appearance.PlateStyle.header(header,
-                app.exteraless.appearance.PlateStyle.factory(frostedFactory, factory), colors));
+        // A separate action bar (e.g. About) has no scrolling content behind it.
+        final BlurredBackgroundDrawableViewFactory source = contentView != null && capture != null
+                ? app.exteraless.appearance.PlateStyle.factory(frostedFactory, factory) : null;
+        header.setBackground(app.exteraless.appearance.PlateStyle.header(header, source, colors));
     }
 
     public void setCapture(IBlur3Capture capture) {
@@ -297,29 +300,32 @@ public class BaseFragmentSimpleGlass {
     }
 
     private void invalidate(int flags) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || glassCaptureSourceCanvas == null || !captureIgnoresBlurSetting && !GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || glassCaptureSourceCanvas == null) {
             return;
         }
 
+        // The engine can already have a root while the fragment has only requested a color factory.
+        if (contentView == null || capture == null || contentView.getWidth() <= 0 || contentView.getHeight() <= 0
+                || !captureIgnoresBlurSetting && !GlassEngine.getCurrentGlassSettings().isBlurEnabled) {
+            capturePositionsPending = true;
+            return;
+        }
 
-        if (BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS) || BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES)) {
+        if (capturePositionsPending || BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_POSITIONS)
+                || BitwiseUtils.hasFlag(flags, GlassEngine.FLAG_INVALIDATED_SCROLL_EDGES)) {
             GlassPositionsArray glassPositionsArray = glassEngine.getAllVisibleDrawablesWithDisplayListPositionsMerged();
             if (clipView != null) {
                 glassPositionsArray.clip(0, clipView.getY(), contentView.getWidth(), clipView.getY() + clipView.getHeight());
             }
-
-            if (glassCaptureSourceCanvas != null) {
-                glassCaptureSourceCanvas.setPositions(glassPositionsArray);
-            }
+            glassCaptureSourceCanvas.setPositions(glassPositionsArray);
+            capturePositionsPending = false;
         }
 
-        if (glassCaptureSourceCanvas != null) {
-            glassCaptureSourceCanvas.setCapture(capture);
-            glassCaptureSourceCanvas.setRootView(contentView);
-            glassCaptureSourceCanvas.setAllowDownsample(!glassEngine.hasScrollEdges());
-            glassCaptureSourceCanvas.setOffset(glassEngine.getScrollOffsetX(), glassEngine.getScrollOffsetY());
-            glassCaptureSourceCanvas.invalidate();
-        }
+        glassCaptureSourceCanvas.setCapture(capture);
+        glassCaptureSourceCanvas.setRootView(contentView);
+        glassCaptureSourceCanvas.setAllowDownsample(!glassEngine.hasScrollEdges());
+        glassCaptureSourceCanvas.setOffset(glassEngine.getScrollOffsetX(), glassEngine.getScrollOffsetY());
+        glassCaptureSourceCanvas.invalidate();
 
         if (onCaptured != null) {
             onCaptured.run();
