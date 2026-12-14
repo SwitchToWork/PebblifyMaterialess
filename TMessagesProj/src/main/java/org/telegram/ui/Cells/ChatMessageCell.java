@@ -1792,6 +1792,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     // materialless: бейджи рядом с именем отправителя
     private app.exteraless.badges.MultiBadgeDrawable nameBadgeDrawable;
     private int nameBadgeWidth;
+    private long nameBadgeVersion = -1;
 
     TLRPC.User currentForwardUser;
     private TLRPC.User currentViaBotUser;
@@ -5895,6 +5896,9 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
 
         String newNameString = isNeedAuthorName() ? getAuthorName() : null;
+        if (nameBadgeVersion >= 0 && nameBadgeVersion != app.exteraless.badges.BadgesRepository.INSTANCE.displayVersion()) {
+            return true;
+        }
         if (currentNameString == null && newNameString != null || currentNameString != null && newNameString == null || currentNameString != null && !currentNameString.equals(newNameString)) {
             return true;
         }
@@ -16729,7 +16733,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             } else {
                 currentNameString = "";
             }
-            nameBadgeWidth = viaBot ? 0 : updateNameBadges(messageObject);
+            nameBadgeWidth = updateNameBadges(needAuthorName && !viaBot && !viaGuestBot ? messageObject : null);
             final int bookmarkReservedWidth = cachedIsBookmarked ? dp(16) : 0;
             int additionalWidth = dp(currentMessageObject.isSponsored() ? -24 : 0);
             CharSequence nameStringFinal = AndroidUtilities.removeDiacritics(currentNameString.replace('\n', ' ').replace('\u200F', ' '));
@@ -16894,7 +16898,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
             currentNameString = null;
             nameLayout = null;
             nameWidth = 0;
-            nameBadgeWidth = 0;
+            nameBadgeWidth = updateNameBadges(null);
             nameOffsetX = 0;
             cachedIsBookmarked = BookmarksHelper.isBookmarked(currentAccount, messageObject.getDialogId(), messageObject.getId());
         }
@@ -17640,14 +17644,16 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     /** @return ширина, которую занимают бейджи справа от имени (0, если бейджей нет). */
     private int updateNameBadges(MessageObject messageObject) {
         java.util.List<com.exteragram.messenger.api.dto.BadgeDTO> list = null;
-        if (messageObject.customName == null && currentUser != null) {
+        nameBadgeVersion = -1;
+        if (messageObject != null && messageObject.customName == null && currentUser != null) {
+            nameBadgeVersion = app.exteraless.badges.BadgesRepository.INSTANCE.displayVersion();
             try {
                 list = com.exteragram.messenger.badges.BadgesController.INSTANCE.getBadges(currentUser);
             } catch (Throwable ignore) {
             }
         }
         if (list == null || list.isEmpty()) {
-            if (nameBadgeDrawable != null) {
+            if (nameBadgeDrawable != null && nameBadgeDrawable.count() > 0) {
                 nameBadgeDrawable.set(null, false);
             }
             return 0;
@@ -17658,6 +17664,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         }
         if (nameBadgeDrawable == null) {
             nameBadgeDrawable = new app.exteraless.badges.MultiBadgeDrawable(this, dp(18), AnimatedEmojiDrawable.CACHE_TYPE_MESSAGES);
+            nameBadgeDrawable.setCurrentAccount(currentAccount);
             if (attachedToWindow) {
                 nameBadgeDrawable.attach();
             }

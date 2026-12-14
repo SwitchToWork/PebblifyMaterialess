@@ -24,6 +24,7 @@ import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.LayerDrawable;
 import android.os.Bundle;
 import android.text.TextPaint;
 import android.text.TextUtils;
@@ -108,7 +109,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private ChatActivity parentFragment;
     private StatusDrawable[] statusDrawables = new StatusDrawable[6];
     private AvatarDrawable avatarDrawable = new AvatarDrawable();
-    private int currentAccount = UserConfig.selectedAccount;
+    private final int currentAccount;
     private boolean occupyStatusBar = true;
     private int leftPadding = dp(8);
     private int rightAvatarPadding = 0;
@@ -146,7 +147,6 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     private long badgeDocumentId;
     private long[] badgeDocumentIds = new long[0];
 
-    /** Документ бейджа exteraGram для собеседника/чата в шапке (0 — без бейджа). */
     /** Бейджи в шапке чата: до трёх эмодзи. */
     public void setBadgeDocumentIds(long[] documentIds) {
         badgeDocumentIds = documentIds == null ? new long[0] : documentIds;
@@ -211,6 +211,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     public ChatAvatarContainer(Context context, BaseFragment baseFragment, boolean needTime, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
+        currentAccount = baseFragment == null ? UserConfig.selectedAccount : baseFragment.getCurrentAccount();
         if (baseFragment instanceof ChatActivity) {
             parentFragment = (ChatActivity) baseFragment;
         }
@@ -486,8 +487,11 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
 
         emojiStatusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(titleTextView, dp(24));
+        emojiStatusDrawable.setCurrentAccount(currentAccount);
         badgeEmojiDrawable = new app.exteraless.badges.MultiBadgeDrawable(titleTextView, dp(24));
+        badgeEmojiDrawable.setCurrentAccount(currentAccount);
         botVerificationDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(titleTextView, dp(17));
+        botVerificationDrawable.setCurrentAccount(currentAccount);
     }
 
     public void setAvatarOptionsMenuItem(ActionBarMenuItem menuItem) {
@@ -1171,7 +1175,18 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             } else {
                 rightDrawable2ContentDescription = null;
             }
-            titleTextView.setRightDrawable2(mutedIcon);
+            Drawable second = titleTextView.getRightDrawable2();
+            boolean hasBadges = second == badgeEmojiDrawable || second instanceof LayerDrawable
+                    && ((LayerDrawable) second).getNumberOfLayers() > 0 && ((LayerDrawable) second).getDrawable(0) == badgeEmojiDrawable;
+            if (hasBadges && mutedIcon != null) {
+                LayerDrawable row = new LayerDrawable(new Drawable[]{badgeEmojiDrawable, mutedIcon});
+                row.setLayerGravity(0, Gravity.LEFT | Gravity.CENTER_VERTICAL);
+                row.setLayerGravity(1, Gravity.LEFT | Gravity.CENTER_VERTICAL);
+                row.setLayerInset(1, badgeEmojiDrawable.getIntrinsicWidth() + dp(4), 0, 0, 0);
+                titleTextView.setRightDrawable2(row);
+            } else {
+                titleTextView.setRightDrawable2(hasBadges ? badgeEmojiDrawable : mutedIcon);
+            }
         }
         checkActionBar(true);
     }
@@ -1268,6 +1283,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             } else if (secondaryDrawable == null) {
                 secondaryDrawable = badgeEmojiDrawable;
             }
+        } else if (badgeEmojiDrawable.count() > 0) {
+            badgeEmojiDrawable.set(null, false);
         }
         titleTextView.setRightDrawable(primaryDrawable);
         titleTextView.setRightDrawable2(secondaryDrawable);
@@ -2010,6 +2027,9 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         }
         if (emojiStatusDrawable != null) {
             emojiStatusDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
+        }
+        if (badgeEmojiDrawable != null) {
+            badgeEmojiDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
         }
         if (verifiedBackground != null) {
             verifiedBackground.setColorFilter(verifiedBackgroundFilter());

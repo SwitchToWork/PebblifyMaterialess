@@ -10,6 +10,8 @@ import android.text.TextUtils;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessagesController;
@@ -17,6 +19,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.LaunchActivity;
 import org.telegram.ui.LauncherIconController;
 import org.telegram.ui.LauncherIconController.LauncherIcon;
 
@@ -27,7 +30,29 @@ public final class AppIcons {
 
     private static final HashMap<String, Integer> DESCRIPTIONS = new HashMap<>();
     private static final HashMap<LauncherIcon, Integer> accents = new HashMap<>();
-    private static volatile LauncherIcon pending;
+    private static volatile Change pending;
+
+    private static final class Change {
+        final LauncherIcon icon;
+        final Utilities.Callback<Boolean> callback;
+
+        Change(LauncherIcon icon, Utilities.Callback<Boolean> callback) {
+            this.icon = icon;
+            this.callback = callback;
+        }
+
+        void finish(boolean success) {
+            AndroidUtilities.runOnUIThread(() -> {
+                boolean latest;
+                synchronized (AppIcons.class) {
+                    latest = pending == this;
+                    if (latest) pending = null;
+                }
+                if (latest && success) LauncherIconController.applySplashTheme(LaunchActivity.instance, icon);
+                if (callback != null) callback.run(latest && success);
+            });
+        }
+    }
 
     // пока все подписи пустые, строка под названием не показывается
     static {
@@ -87,28 +112,53 @@ public final class AppIcons {
     }
 
     public static LauncherIcon current() {
-        LauncherIcon applying = pending;
+        Change applying = pending;
         if (applying != null) {
-            return applying;
+            return applying.icon;
         }
-        for (LauncherIcon icon : LauncherIcon.values()) {
-            if (LauncherIconController.isEnabled(icon)) {
-                return icon;
-            }
+        try {
+            LauncherIcon enabled = enabledIcon();
+            if (enabled != null) return enabled;
+        } catch (RuntimeException e) {
+            FileLog.e(e);
         }
         return LauncherIcon.MATERIALLESS_LIGHT;
     }
 
+    private static LauncherIcon enabledIcon() {
+        for (LauncherIcon icon : LauncherIcon.values()) {
+            if (LauncherIconController.isEnabled(icon)) return icon;
+        }
+        return null;
+    }
+
     public static void apply(LauncherIcon icon) {
-        pending = icon;
-        Utilities.globalQueue.postRunnable(() -> {
-            LauncherIconController.setIcon(icon);
-            org.telegram.messenger.AndroidUtilities.runOnUIThread(() ->
-                    LauncherIconController.applySplashTheme(org.telegram.ui.LaunchActivity.instance, icon));
-            if (pending == icon) {
-                pending = null;
+        apply(icon, null);
+    }
+
+    static synchronized void apply(LauncherIcon icon, Utilities.Callback<Boolean> callback) {
+        if (icon == null) {
+            if (callback != null) AndroidUtilities.runOnUIThread(() -> callback.run(false));
+            return;
+        }
+        Change change = new Change(icon, callback);
+        pending = change;
+        if (!Utilities.globalQueue.postRunnable(() -> {
+            boolean success = false;
+            try {
+                if (pending != change) return;
+                Context context = ApplicationLoader.applicationContext;
+                boolean custom = CustomAppIcon.hasSelection(context);
+                LauncherIcon previous = custom ? enabledIcon() : null;
+                if (!LauncherIconController.isEnabled(icon)) LauncherIconController.setIcon(icon);
+                success = !custom || CustomAppIcon.disable(context, false);
+                if (!success && previous != null && previous != icon) LauncherIconController.setIcon(previous);
+            } catch (RuntimeException e) {
+                FileLog.e(e);
+            } finally {
+                change.finish(success);
             }
-        });
+        })) change.finish(false);
     }
 
     // слои 108dp, а видно только 72dp в центре

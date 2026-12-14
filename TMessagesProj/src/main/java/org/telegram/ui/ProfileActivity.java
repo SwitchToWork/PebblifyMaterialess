@@ -12158,37 +12158,42 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return emojiStatusDrawable;
     }
 
-    /** Бейдж, на который нажали: при нескольких бейджах определяется по месту нажатия, иначе первый. */
-    private BadgeDTO tappedBadge(TLObject owner, BadgeDTO fallback) {
-        java.util.List<BadgeDTO> all = BadgesController.INSTANCE.getBadges(owner);
-        if (badgeDrawable == null || all.size() < 2) {
-            return fallback;
-        }
+    // Resolve taps against the badges actually drawn, even after a background refresh.
+    private List<BadgeDTO> displayedBadges = Collections.emptyList();
+
+    private BadgeDTO tappedBadge() {
+        if (badgeDrawable == null || displayedBadges.isEmpty()) return null;
         int index = badgeDrawable.indexAtX(nameTextView.getLastRightDrawable2TapX());
-        return index >= 0 && index < all.size() ? all.get(index) : fallback;
+        return index >= 0 && index < displayedBadges.size() ? displayedBadges.get(index) : null;
     }
 
-    private Drawable getBadgeDrawable(BadgeDTO badge, TLObject owner, boolean animated) {
+    private Drawable getBadgeDrawable(List<BadgeDTO> badges, boolean animated) {
         if (badgeDrawable == null) {
             badgeDrawable = new app.exteraless.badges.MultiBadgeDrawable(nameTextView, AndroidUtilities.dp(24), AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD);
+            badgeDrawable.setCurrentAccount(currentAccount);
             if (fragmentViewAttached) {
                 badgeDrawable.attach();
             }
         }
-        java.util.List<BadgeDTO> all = BadgesController.INSTANCE.getBadges(owner);
-        long[] ids;
-        if (all.isEmpty()) {
-            ids = new long[]{badge.getDocumentId()};
-        } else {
-            ids = new long[all.size()];
-            for (int i = 0; i < ids.length; i++) {
-                ids[i] = all.get(i).getDocumentId();
-            }
+        displayedBadges = new ArrayList<>(badges);
+        long[] ids = new long[displayedBadges.size()];
+        for (int i = 0; i < ids.length; i++) {
+            ids[i] = displayedBadges.get(i).getDocumentId();
         }
         badgeDrawable.set(ids, animated);
         badgeDrawable.setParticles(false, animated);
         updateEmojiStatusDrawableColor();
         return badgeDrawable;
+    }
+
+    private List<BadgeDTO> profileBadges(TLObject owner, boolean hidden) {
+        nameTextView.setRightDrawable2OnClick(null);
+        List<BadgeDTO> badges = hidden ? Collections.emptyList() : BadgesController.INSTANCE.getBadges(owner);
+        if (badges.isEmpty() && !displayedBadges.isEmpty()) {
+            displayedBadges = Collections.emptyList();
+            badgeDrawable.set(null, false);
+        }
+        return badges;
     }
 
     private float lastEmojiStatusProgress;
@@ -12450,18 +12455,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 Drawable leftIcon = currentEncryptedChat != null ? getLockIconDrawable() : null;
                 boolean rightIconIsPremium = false, rightIconIsStatus = false;
                 nameTextView.setRightDrawableOutside(false);
-                BadgeDTO userBadge = BadgesController.INSTANCE.getBadge(user);
-                nameTextView.setRightDrawable2OnClick(null);
+                List<BadgeDTO> userBadges = profileBadges(user, user.scam || user.fake || user.verified);
                 if (user.scam || user.fake) {
                     nameTextView.setRightDrawable2(getScamDrawable(user.scam ? 0 : 1));
                     nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.ScamMessage);
                 } else if (user.verified) {
                     nameTextView.setRightDrawable2(getVerifiedCrossfadeDrawable());
                     nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.AccDescrVerified);
-                } else if (userBadge != null) {
-                    nameTextView.setRightDrawable2(getBadgeDrawable(userBadge, user, true));
-                    nameTextView.setRightDrawable2OnClick(v -> BadgesController.INSTANCE.showBadgeBulletin(this, tappedBadge(user, userBadge), user, resourcesProvider, currentAccount));
-                    nameTextViewRightDrawable2ContentDescription = userBadge.getText();
+                } else if (!userBadges.isEmpty()) {
+                    nameTextView.setRightDrawable2(getBadgeDrawable(userBadges, true));
+                    nameTextView.setRightDrawable2OnClick(v -> BadgesController.INSTANCE.showBadgeBulletin(this, tappedBadge(), user, resourcesProvider, currentAccount));
+                    nameTextViewRightDrawable2ContentDescription = userBadges.get(0).getText();
                 } else {
                     nameTextView.setRightDrawable2(null);
                     nameTextViewRightDrawable2ContentDescription = null;
@@ -12727,23 +12731,22 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 nameTextView.setLeftDrawable(null);
                 nameTextView.setRightDrawableOutside(false);
                 nameTextView.setRightDrawableOnClick(null);
-                nameTextViewRightDrawable2ContentDescription = null;
-                BadgeDTO chatBadge = BadgesController.INSTANCE.getBadge(chat);
-                nameTextView.setRightDrawable2OnClick(null);
+                nameTextViewRightDrawableContentDescription = null;
+                List<BadgeDTO> chatBadges = profileBadges(chat, chat.scam || chat.fake || chat.verified);
                 if (chat.scam || chat.fake) {
                     nameTextView.setRightDrawable2(getScamDrawable(chat.scam ? 0 : 1));
-                    nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.ScamMessage);
+                    nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.ScamMessage);
                 } else if (chat.verified) {
                     nameTextView.setRightDrawable2(getVerifiedCrossfadeDrawable());
-                    nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrVerified);
-                } else if (chatBadge != null) {
-                    nameTextView.setRightDrawable2(getBadgeDrawable(chatBadge, chat, true));
+                    nameTextViewRightDrawable2ContentDescription = LocaleController.getString(R.string.AccDescrVerified);
+                } else if (!chatBadges.isEmpty()) {
+                    nameTextView.setRightDrawable2(getBadgeDrawable(chatBadges, true));
                     final TLRPC.Chat badgeChat = chat;
-                    nameTextView.setRightDrawable2OnClick(v -> BadgesController.INSTANCE.showBadgeBulletin(this, tappedBadge(badgeChat, chatBadge), badgeChat, resourcesProvider, currentAccount));
-                    nameTextViewRightDrawableContentDescription = chatBadge.getText();
+                    nameTextView.setRightDrawable2OnClick(v -> BadgesController.INSTANCE.showBadgeBulletin(this, tappedBadge(), badgeChat, resourcesProvider, currentAccount));
+                    nameTextViewRightDrawable2ContentDescription = chatBadges.get(0).getText();
                 } else {
                     nameTextView.setRightDrawable2(null);
-                    nameTextViewRightDrawableContentDescription = null;
+                    nameTextViewRightDrawable2ContentDescription = null;
                 }
                 if (DialogObject.getEmojiStatusDocumentId(chat.emoji_status) != 0) {
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(chat.emoji_status, true, false));

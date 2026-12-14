@@ -394,11 +394,9 @@ public class IconPacksActivity extends BaseNekoSettingsActivity {
         builder.setTitle(getString(R.string.IconPackDelete));
         builder.setMessage(LocaleController.formatString(R.string.IconPackDeleteInfo, pack.getName()));
         builder.setPositiveButton(getString(R.string.Delete), (dialog, which) -> {
-            IconPackManager.getInstance().deletePack(pack.getId());
-            updateRows();
-            if (listAdapter != null) {
-                listAdapter.notifyDataSetChanged();
-            }
+            IconPackManager.getInstance().deletePack(pack.getId(), () -> {
+                if (!isFinished && !isFinishing()) updateRowsAndNotify();
+            });
         });
         builder.setNegativeButton(getString(R.string.Cancel), null);
         AlertDialog dialog = builder.create();

@@ -51,10 +51,9 @@ public class BadgesAdminActivity extends BaseFragment {
     private static final int ID_PUSH = -411;
     /** Варианты автообновления для всех пользователей, минуты (0 = только при запуске приложения). */
     private static final int[] AUTO_MINUTES = {1, 5, 15, 30, 60, 360, 1440, 0};
-    private static final int ID_USER_BASE = 1_000_000; // позиция в списке выданных бейджей
+    private static final int ID_USER = 1_000_000;
 
     private UniversalRecyclerView listView;
-    private ArrayList<BadgesRepository.Entry> shown = new ArrayList<>();
 
     private static String tr(String ru, String en) {
         return FloatingDockConfig.tr(ru, en);
@@ -87,7 +86,7 @@ public class BadgesAdminActivity extends BaseFragment {
     }
 
     private void update() {
-        if (listView != null && listView.adapter != null) {
+        if (!isFinished && !isFinishing() && listView != null && listView.adapter != null) {
             listView.adapter.update(true);
         }
     }
@@ -129,10 +128,10 @@ public class BadgesAdminActivity extends BaseFragment {
 
         items.add(UItem.asHeader(tr("Выданные бейджи", "Issued badges")));
         items.add(UItem.asButton(ID_GIVE, R.drawable.msg_add, tr("Выдать бейдж", "Give a badge")));
-        shown = BadgesRepository.INSTANCE.list();
-        for (int i = 0; i < shown.size(); i++) {
-            BadgesRepository.Entry e = shown.get(i);
-            items.add(UItem.asButton(ID_USER_BASE + i, userTitle(e.id), entrySubtitle(e)));
+        for (BadgesRepository.Entry e : BadgesRepository.INSTANCE.list()) {
+            UItem row = UItem.asButton(ID_USER, userTitle(e.id), entrySubtitle(e));
+            row.dialogId = e.id;
+            items.add(row);
         }
         items.add(UItem.asButton(ID_REFRESH, tr("Обновить список с сервера", "Reload list from the server")));
         items.add(UItem.asShadow(tr(
@@ -194,11 +193,10 @@ public class BadgesAdminActivity extends BaseFragment {
         if (getParentActivity() == null) {
             return;
         }
-        if (item.id >= ID_USER_BASE) {
-            int index = item.id - ID_USER_BASE;
-            if (index < shown.size()) {
-                showEntryMenu(shown.get(index));
-            }
+        if (item.id == ID_USER) {
+            BadgesRepository.Entry entry = BadgesRepository.INSTANCE.get(item.dialogId);
+            if (entry != null) showEntryMenu(entry);
+            else update();
             return;
         }
         switch (item.id) {
@@ -248,13 +246,33 @@ public class BadgesAdminActivity extends BaseFragment {
                 }
                 break;
             case ID_REFRESH:
-                BadgesRepository.INSTANCE.refresh((ok, message) -> {
-                    toast(ok, ok ? tr("Список обновлён", "List reloaded")
-                            : tr("Не удалось обновить: ", "Reload failed: ") + message);
-                    update();
-                });
+                long revision = BadgesRepository.INSTANCE.pendingRevision();
+                if (revision < 0) {
+                    reload(revision);
+                } else {
+                    AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity());
+                    b.setTitle(tr("Есть неопубликованные изменения", "Unpublished changes"));
+                    b.setMessage(tr("Повторить публикацию или заменить свои правки списком с сервера?",
+                            "Retry publishing or replace your edits with the list from the server?"));
+                    b.setPositiveButton(tr("Опубликовать", "Publish"), (d, w) -> {
+                        if (ready() && revision == BadgesRepository.INSTANCE.pendingRevision()) {
+                            publish(tr("Список опубликован", "List published"));
+                        }
+                    });
+                    b.setNegativeButton(tr("Загрузить с сервера", "Reload from server"), (d, w) -> reload(revision));
+                    showDialog(b.create());
+                }
                 break;
         }
+    }
+
+    private void reload(long revision) {
+        if (isFinished || isFinishing() || getParentActivity() == null) return;
+        BadgesRepository.INSTANCE.refresh(revision, (ok, message) -> {
+            toast(ok, ok ? tr("Список обновлён", "List reloaded")
+                    : tr("Не удалось обновить: ", "Reload failed: ") + message);
+            update();
+        });
     }
 
     // ------------------------------------------------------------------ ключи
@@ -306,6 +324,7 @@ public class BadgesAdminActivity extends BaseFragment {
     // ------------------------------------------------------------------ выдача
 
     private boolean ready() {
+        if (isFinished || isFinishing() || getParentActivity() == null) return false;
         if (!BadgesConfig.isOwner()) {
             toast(false, tr("Сначала создай или импортируй ключи", "Generate or import keys first"));
             return false;
@@ -342,6 +361,7 @@ public class BadgesAdminActivity extends BaseFragment {
     private void addBadgeTo(long id) {
         pickEmoji(documentId -> prompt(tr("Подпись бейджа (по нажатию)", "Badge text (shown on tap)"), "", false,
                 text -> {
+                    if (!ready()) return;
                     if (!BadgesRepository.INSTANCE.addBadge(id, documentId, text)) {
                         toast(false, tr("У пользователя уже 3 бейджа", "The user already has 3 badges"));
                         return;
@@ -398,17 +418,23 @@ public class BadgesAdminActivity extends BaseFragment {
             if (canAdd && which == 0) {
                 addBadgeTo(e.id);
             } else if (which == labels.size() - 1) {
-                BadgesRepository.INSTANCE.remove(e.id);
-                publish(tr("Бейджи забраны", "Badges revoked"));
+                if (changed(BadgesRepository.INSTANCE.remove(e))) publish(tr("Бейджи забраны", "Badges revoked"));
             } else {
-                showBadgeMenu(e.id, index);
+                showBadgeMenu(e, index);
             }
         });
         showDialog(b.create());
     }
 
-    private void showBadgeMenu(long userId, int index) {
-        BadgesRepository.Entry e = BadgesRepository.INSTANCE.get(userId);
+    private boolean changed(boolean applied) {
+        if (!applied) {
+            toast(false, tr("Список изменился. Выбери бейдж ещё раз.", "The list changed. Select the badge again."));
+            update();
+        }
+        return applied;
+    }
+
+    private void showBadgeMenu(BadgesRepository.Entry e, int index) {
         if (e == null || index < 0 || index >= e.badges.size()) {
             return;
         }
@@ -425,17 +451,18 @@ public class BadgesAdminActivity extends BaseFragment {
             }
             if (which == 0) {
                 pickEmoji(doc -> {
-                    BadgesRepository.INSTANCE.setBadge(userId, index, doc, badge.text);
-                    publish(tr("Бейдж обновлён", "Badge updated"));
+                    if (ready() && changed(BadgesRepository.INSTANCE.setBadge(e, index, doc, badge.text))) {
+                        publish(tr("Бейдж обновлён", "Badge updated"));
+                    }
                 });
             } else if (which == 1) {
                 prompt(tr("Подпись бейджа", "Badge text"), badge.text, false, text -> {
-                    BadgesRepository.INSTANCE.setBadge(userId, index, badge.documentId, text);
-                    publish(tr("Бейдж обновлён", "Badge updated"));
+                    if (ready() && changed(BadgesRepository.INSTANCE.setBadge(e, index, badge.documentId, text))) {
+                        publish(tr("Бейдж обновлён", "Badge updated"));
+                    }
                 });
             } else {
-                BadgesRepository.INSTANCE.removeBadge(userId, index);
-                publish(tr("Бейдж забран", "Badge revoked"));
+                if (changed(BadgesRepository.INSTANCE.removeBadge(e, index))) publish(tr("Бейдж забран", "Badge revoked"));
             }
         });
         showDialog(b.create());
@@ -453,6 +480,7 @@ public class BadgesAdminActivity extends BaseFragment {
 
     private void prompt(String title, String initial, boolean secret, Utilities.Callback<String> onDone) {
         final Context context = getParentActivity();
+        if (context == null || isFinished || isFinishing()) return;
         EditText edit = new EditText(context);
         edit.setText(initial);
         edit.setSingleLine(true);
@@ -465,7 +493,9 @@ public class BadgesAdminActivity extends BaseFragment {
         AlertDialog.Builder b = new AlertDialog.Builder(context);
         b.setTitle(title);
         b.setView(frame);
-        b.setPositiveButton("OK", (d, w) -> onDone.run(edit.getText().toString()));
+        b.setPositiveButton("OK", (d, w) -> {
+            if (!isFinished && !isFinishing() && context == getParentActivity()) onDone.run(edit.getText().toString());
+        });
         b.setNegativeButton(context.getString(R.string.Cancel), null);
         showDialog(b.create());
     }
@@ -494,6 +524,7 @@ public class BadgesAdminActivity extends BaseFragment {
     }
 
     private void toast(boolean ok, String text) {
+        if (isFinished || isFinishing() || getParentActivity() == null) return;
         BulletinFactory factory = BulletinFactory.of(this);
         if (factory != null) {
             factory.createSimpleBulletin(ok ? R.raw.done : R.raw.error, text).show();

@@ -80,7 +80,8 @@ public final class BadgesController {
         if (!all.isEmpty()) {
             return all;
         }
-        BadgeDTO single = getBadgeFor(id);
+        // Keep the public lookup as the fallback for plugins providing a single badge.
+        BadgeDTO single = getBadge(object);
         return single == null ? java.util.Collections.<BadgeDTO>emptyList() : java.util.Collections.singletonList(single);
     }
 

@@ -35,6 +35,22 @@ public class IconPack {
     private final Map<String, String> icons;
     private final File location;
 
+    /** Имена ресурсов exteraGram, которые в этом клиенте называются иначе. */
+    static String localResourceName(String name) {
+        switch (name) {
+            case "ic_ab_search": return "outline_header_search";
+            case "message": return "filled_profile_message_24";
+            case "mute": return "filled_profile_mute_24";
+            case "unmute": return "filled_profile_unmute_24";
+            case "video": return "filled_profile_video_24";
+            case "block": return "filled_profile_stop_24";
+            case "join": return "filled_profile_member_24";
+            case "story": return "filled_profile_story";
+            case "msg_bots": return "msg_bot";
+            default: return name;
+        }
+    }
+
     public IconPack(String id, String name, String author, String version, Map<String, String> icons, File location) {
         this.id = id;
         this.name = name;
