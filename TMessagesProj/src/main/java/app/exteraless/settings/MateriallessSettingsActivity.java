@@ -295,17 +295,27 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
         return null;
     }
 
-    @Override
-    public void scrollToRow(String key, Runnable unknown) {
-        if (page == PAGE_MAIN && !rowMap.containsKey(key)) {
-            for (int candidate = PAGE_INTERFACE; candidate <= PAGE_NOTIFICATIONS; candidate++) {
+    /** Resolve before presentation so a link needs only one navigation transition. */
+    public static MateriallessSettingsActivity forRow(String key) {
+        if (key != null && !key.isEmpty()) {
+            for (int candidate = PAGE_MAIN; candidate <= PAGE_NOTIFICATIONS; candidate++) {
                 MateriallessSettingsActivity target = new MateriallessSettingsActivity(candidate);
                 target.buildRowsForSearch();
-                if (target.rowMap.containsKey(key)) {
-                    presentFragment(target);
-                    AndroidUtilities.runOnUIThread(() -> target.scrollToRow(key, unknown));
-                    return;
-                }
+                if (target.rowMap.containsKey(key)) return target;
+            }
+        }
+        return new MateriallessSettingsActivity();
+    }
+
+    @Override
+    public void scrollToRow(String key, Runnable unknown) {
+        if (isFinished || isFinishing()) return;
+        if (page == PAGE_MAIN && fragmentView != null && !rowMap.containsKey(key)) {
+            MateriallessSettingsActivity target = forRow(key);
+            if (target.page != PAGE_MAIN) {
+                if (presentFragment(target)) target.scrollToRow(key, unknown);
+                else if (unknown != null) unknown.run();
+                return;
             }
         }
         super.scrollToRow(key, unknown);
