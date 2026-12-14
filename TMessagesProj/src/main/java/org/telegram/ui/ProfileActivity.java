@@ -671,6 +671,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
+    private final static int give_badge = 9501; // materialless: выдать бейдж (только владелец)
 
     private final static int event_log = 102;
     private final static int message_filter = 103;
@@ -2948,6 +2949,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 //                        return;
 //                    }
                     presentFragment(new PeerColorActivity(0).startOnProfile().setOnApplied(ProfileActivity.this));
+                } else if (id == give_badge) {
+                    app.exteraless.badges.BadgeGrant.show(ProfileActivity.this, userId != 0 ? userId : -chatId);
                 } else if (id == copy_link_profile) {
                     TLRPC.User user = getMessagesController().getUser(userId);
                     if (AndroidUtilities.addToClipboard(getMessagesController().linkPrefix + "/" + UserObject.getPublicUsername(user))) {
@@ -13333,6 +13336,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
             actionsView.commitActions();
+        }
+
+        if (otherItem != null && app.exteraless.badges.BadgeGrant.available() && (userId != 0 || chatId != 0)) {
+            otherItem.addSubItem(give_badge, R.drawable.msg_gift_premium, app.exteraless.appearance.FloatingDockConfig.tr("Выдать бейдж", "Give a badge"));
         }
 
         // exteraless plugins: подменю PROFILE_ACTION_MENU в конце меню «⋮».
