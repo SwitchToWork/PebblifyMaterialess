@@ -1445,6 +1445,23 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
     BlurredBackgroundDrawable blurredBackgroundDrawable;
 
+    /** materialless: сплошная подложка вкладок вместо прозрачного стекла (под общей подложкой шапки). */
+    private boolean solidFill;
+    private final Paint solidFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF solidFillRect = new RectF();
+
+    public void setSolidFill(boolean value) {
+        if (solidFill != value) {
+            solidFill = value;
+            if (value) {
+                setBackground(null);
+            } else if (blurredBackgroundDrawable != null) {
+                setBackground(blurredBackgroundDrawable);
+            }
+            invalidate();
+        }
+    }
+
     public void setBlurredBackground(BlurredBackgroundDrawable drawable) {
         setBackground(blurredBackgroundDrawable = drawable);
     }
@@ -1878,6 +1895,13 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (solidFill) {
+            final int color = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
+            solidFillPaint.setColor(color);
+            solidFillRect.set(dp(6.666f), dp(6.666f), getWidth() - dp(6.666f), getHeight() - dp(6.666f));
+            final float r = Math.min(solidFillRect.height() / 2f, AndroidUtilities.dpf2(com.exteragram.messenger.ExteraConfig.getPillRadius(16)) + dp(2.5f));
+            canvas.drawRoundRect(solidFillRect, r, r, solidFillPaint);
+        }
         canvas.save();
         canvas.clipPath(clipPath);
         super.dispatchDraw(canvas);

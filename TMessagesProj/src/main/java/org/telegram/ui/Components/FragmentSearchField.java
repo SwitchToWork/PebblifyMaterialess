@@ -198,6 +198,18 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
 
     private Drawable bg;
 
+    /** materialless: сплошная (непрозрачная) таблетка вместо прозрачного стекла, как подложки кнопок шапки. */
+    private boolean solidFill;
+    private final android.graphics.Paint solidPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.RectF solidRect = new android.graphics.RectF();
+
+    public void setSolidFill(boolean value) {
+        if (solidFill != value) {
+            solidFill = value;
+            invalidate();
+        }
+    }
+
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         canvas.save();
@@ -210,7 +222,17 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             );
             bg.draw(canvas);
         }
-        if (blurredBackgroundDrawable != null) {
+        if (solidFill) {
+            final int alpha = blurredBackgroundDrawable != null ? blurredBackgroundDrawable.getAlpha() : 255;
+            if (alpha > 0) {
+                final int color = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
+                solidPaint.setColor(color);
+                solidPaint.setAlpha(Math.round(android.graphics.Color.alpha(color) * alpha / 255f));
+                solidRect.set(getPaddingLeft(), getPaddingTop(), getWidth() - getPaddingRight(), getHeight() - getPaddingBottom());
+                final float r = solidRect.height() / 2f;
+                canvas.drawRoundRect(solidRect, r, r, solidPaint);
+            }
+        } else if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.setBounds(
                     getPaddingLeft() - dp(4),
                     getPaddingTop() - dp(4),
