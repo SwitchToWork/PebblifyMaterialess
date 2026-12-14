@@ -3,7 +3,6 @@ package app.exteraless.updater;
 import static app.exteraless.appearance.FloatingDockConfig.tr;
 
 import android.content.Context;
-import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 
@@ -44,8 +43,13 @@ final class ChangelogActivity extends BaseFragment {
         FrameLayout frame = new FrameLayout(context);
         frame.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         fragmentView = frame;
-        frame.addView(new ExpressiveChangelog(context, getResourceProvider(), versions, bodies, start,
-                this::finishFragment), -1, -1);
+        ExpressiveChangelog document = new ExpressiveChangelog(context, getResourceProvider(), versions, bodies, start,
+                this::finishFragment);
+        frame.addView(document, -1, -1);
+        var glass = getBaseSimpleGlass();
+        glass.setViews(frame, null, getResourceProvider());
+        glass.setCapture((canvas, position) -> document.captureDocument(canvas));
+        document.setupFooter(glass.frostedFactory, glass.factory, glassEngine::invalidate);
         onInsets(mSystemInsets.left, mSystemInsets.top, mSystemInsets.right, mSystemInsets.bottom);
         return frame;
     }
@@ -56,7 +60,4 @@ final class ChangelogActivity extends BaseFragment {
         if (fragmentView != null) fragmentView.setPadding(left, 0, right, bottom);
     }
 
-    @Override public boolean isSwipeBackEnabled(MotionEvent event) {
-        return event == null || event.getX() <= org.telegram.messenger.AndroidUtilities.dp(24);
-    }
 }

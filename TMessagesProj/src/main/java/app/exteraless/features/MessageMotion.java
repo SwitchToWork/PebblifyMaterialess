@@ -15,11 +15,12 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessageObject;
-import org.telegram.messenger.MessagesController;
 import org.telegram.ui.Cells.ChatMessageCell;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.ChatActivityEnterView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
+
+import app.exteraless.appearance.MaterialMotion;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -100,14 +101,6 @@ public final class MessageMotion {
         return BuiltInFeatures.bool(CASCADE, true);
     }
 
-    private static boolean animationsOn() {
-        try {
-            return MessagesController.getGlobalMainSettings().getBoolean("view_animations", true);
-        } catch (Throwable ignore) {
-            return true;
-        }
-    }
-
     private static Interpolator spring() {
         if (spring == null) {
             final double omega = SPRING_DECAY / SPRING_DAMPING;
@@ -135,7 +128,7 @@ public final class MessageMotion {
     public static void prepare(View itemView) {
         mode = MODE_NONE;
         nativeTransition = false;
-        if (!enabled()) {
+        if (!enabled() || !MaterialMotion.enabled()) {
             return;
         }
         MessageObject message = message(itemView);
@@ -184,20 +177,19 @@ public final class MessageMotion {
 
     // ------------------------------------------------------------------ открытие и закрытие чата
     public static void opened(ChatActivity chat) {
-        if (chat == null || !enabled()) {
-            return;
-        }
+        if (chat == null) return;
         RecyclerView list = chat.getChatListView();
-        if (list == null) {
+        if (list == null || !enabled()) {
+            closed(chat);
             return;
         }
-        track(chat, list);
-        if (!cascadeEnabled() || !animationsOn()) {
-            return;
-        }
-        final Waiter waiter = new Waiter(list);
-        list.getViewTreeObserver().addOnPreDrawListener(waiter);
-        AndroidUtilities.runOnUIThread(waiter::disarm, CASCADE_TIMEOUT_MS);
+        Tracker previous = trackers.get(chat);
+        if (previous != null && previous.list == list) return;
+        closed(chat);
+        Tracker tracker = new Tracker(list);
+        trackers.put(chat, tracker);
+        list.addOnChildAttachStateChangeListener(tracker);
+        if (cascadeEnabled() && MaterialMotion.enabled()) tracker.waiter = new Waiter(list);
     }
 
     public static void closed(ChatActivity chat) {
@@ -210,20 +202,16 @@ public final class MessageMotion {
         }
     }
 
-    private static void track(ChatActivity chat, RecyclerView list) {
-        if (trackers.containsKey(chat)) {
-            return;
-        }
-        Tracker tracker = new Tracker(list);
-        list.addOnChildAttachStateChangeListener(tracker);
-        trackers.put(chat, tracker);
-    }
-
     private static final class Waiter implements ViewTreeObserver.OnPreDrawListener {
         private RecyclerView list;
+        private final Runnable timeout = this::disarm;
+        private ViewTreeObserver observer;
 
         Waiter(RecyclerView list) {
             this.list = list;
+            observer = list.getViewTreeObserver();
+            observer.addOnPreDrawListener(this);
+            AndroidUtilities.runOnUIThread(timeout, CASCADE_TIMEOUT_MS);
         }
 
         @Override
@@ -232,7 +220,7 @@ public final class MessageMotion {
                 return true;
             }
             try {
-                if (cascade(list)) {
+                if (!enabled() || !cascadeEnabled() || !MaterialMotion.enabled() || cascade(list)) {
                     disarm();
                 }
             } catch (Throwable e) {
@@ -247,13 +235,11 @@ public final class MessageMotion {
             if (l == null) {
                 return;
             }
-            try {
-                ViewTreeObserver observer = l.getViewTreeObserver();
-                if (observer.isAlive()) {
-                    observer.removeOnPreDrawListener(this);
-                }
-            } catch (Throwable ignore) {
-            }
+            AndroidUtilities.cancelRunOnUIThread(timeout);
+            // An observer created before attachment may have been merged into the window's observer.
+            if (!observer.isAlive()) observer = l.getViewTreeObserver();
+            if (observer.isAlive()) observer.removeOnPreDrawListener(this);
+            observer = null;
         }
     }
 
@@ -261,6 +247,7 @@ public final class MessageMotion {
         private final RecyclerView list;
         private final HashSet<View> pending = new HashSet<>();
         private ViewTreeObserver observer;
+        private Waiter waiter;
 
         Tracker(RecyclerView list) {
             this.list = list;
@@ -271,7 +258,7 @@ public final class MessageMotion {
             if (!(view instanceof ChatMessageCell) || list.getScrollState() == RecyclerView.SCROLL_STATE_IDLE) {
                 return;
             }
-            if (!enabled() || style(SIDE_SCROLL) == OFF || !animationsOn()) {
+            if (!enabled() || style(SIDE_SCROLL) == OFF || !MaterialMotion.enabled()) {
                 return;
             }
             pending.add(view);
@@ -280,7 +267,7 @@ public final class MessageMotion {
 
         @Override
         public void onChildViewDetachedFromWindow(View view) {
-            pending.remove(view);
+            if (pending.remove(view) && pending.isEmpty()) disarm();
             if (live.containsKey(view)) {
                 stop(view);
             }
@@ -298,6 +285,11 @@ public final class MessageMotion {
         }
 
         private void reveal() {
+            if (!enabled() || !MaterialMotion.enabled()) {
+                pending.clear();
+                disarm();
+                return;
+            }
             final int height = list.getHeight();
             final boolean idle = list.getScrollState() == RecyclerView.SCROLL_STATE_IDLE;
             final int style = style(SIDE_SCROLL);
@@ -308,7 +300,7 @@ public final class MessageMotion {
                 if (view.getBottom() > 0 && view.getTop() < height) {
                     it.remove();
                     MessageObject message = message(view);
-                    if (message != null) {
+                    if (message != null && view.getParent() == list && !live.containsKey(view)) {
                         play(view, style, speed, 0, message.isOutOwner());
                     }
                 } else if (idle) {
@@ -334,21 +326,16 @@ public final class MessageMotion {
             if (o == null) {
                 return;
             }
-            try {
-                if (o.isAlive()) {
-                    o.removeOnPreDrawListener(this);
-                }
-            } catch (Throwable ignore) {
-            }
+            if (!o.isAlive()) o = list.getViewTreeObserver();
+            if (o.isAlive()) o.removeOnPreDrawListener(this);
         }
 
         void release() {
+            if (waiter != null) waiter.disarm();
             disarm();
             pending.clear();
-            try {
-                list.removeOnChildAttachStateChangeListener(this);
-            } catch (Throwable ignore) {
-            }
+            list.removeOnChildAttachStateChangeListener(this);
+            for (int i = 0; i < list.getChildCount(); i++) stop(list.getChildAt(i));
         }
     }
 
@@ -453,7 +440,7 @@ public final class MessageMotion {
     /** Проигрывает эффект на ячейке сообщения или на любом View (превью в настройках). */
     public static void play(View view, int style, int speed, long delay, boolean out) {
         stop(view);
-        if (style == OFF) {
+        if (style == OFF || !MaterialMotion.enabled()) {
             return;
         }
         final boolean cell = view instanceof ChatMessageCell;

@@ -66,12 +66,14 @@ public class ExpressiveTest extends Instrumentation {
         check(sheet.getLeft()==dp(6) && sheet.getTop()==0 && sheet.getBottom()==frame.getHeight()-dp(24),"double top inset or hidden footer");
         check(fragment.actionBar.material,"missing changelog header");
         MotionEvent center=MotionEvent.obtain(0,20,0,width/2f,dp(128),0);
-        check(!fragment.isSwipeBackEnabled(center),"version swipe would close page");center.recycle();
+        check(fragment.isSwipeBackEnabled(center),"back gesture blocked in the document");center.recycle();
         check(sheet.getHeight()==height && sheet.getWidth()==width, "release notes not full screen");
         checkText(sheet);
-        View done = sheet.getChildAt(1);
+        ViewGroup footer = (ViewGroup)sheet.getChildAt(1);
+        View done = footer.getChildAt(0);
         ScrollView scroll = (ScrollView)sheet.getChildAt(0);
-        check(done.getBottom() <= height && done.getHeight() >= dp(48) && done.getTop() > scroll.getBottom(), "acknowledgement outside screen");
+        check(footer.getBottom()==height && done.getHeight()>=dp(48) && footer.getTop()<scroll.getBottom(), "footer does not overlay the document");
+        check(scroll.getPaddingBottom()>=footer.getHeight(),"last release note hidden by footer");
         save(sheet, "changelog-" + id, height);
         LinearLayout content = (LinearLayout)scroll.getChildAt(0);
         View stamp = ((LinearLayout)content.getChildAt(0)).getChildAt(0);
@@ -96,7 +98,7 @@ public class ExpressiveTest extends Instrumentation {
         scroll.scrollTo(0, dp(86));
         int offset = scroll.getScrollY();
         float y = sections.getTop() - offset + dp(6);
-        float start = LocaleController.isRTL ? dp(18) : width - dp(54);
+        float start = width - dp(54);
         for (int action : new int[]{MotionEvent.ACTION_DOWN,MotionEvent.ACTION_UP}) {
             MotionEvent e = MotionEvent.obtain(0, 50, action, action == 0 ? start : width - dp(36) - start, y, 0);
             scroll.dispatchTouchEvent(e);
@@ -180,9 +182,13 @@ public class ExpressiveTest extends Instrumentation {
         check(observed == mask && clicks.size() == Integer.bitCount(mask), "missing or duplicate action " + clicks);
         profile.position(bar, bottom, true, 1);
         check(profile.primary.getVisibility()==View.VISIBLE && profile.primary.getAlpha()==1f,"gallery replaced primary controls");
+        float previous=1f;
         for(int dy:new int[]{90,74,64,36,22}){
             profile.position(bar, bar + dp(dy), false, 1);
-            check(profile.primary.getVisibility()==View.VISIBLE && profile.primary.getAlpha()==1f,"lost actions at "+dy);
+            float current=profile.primary.getAlpha();
+            check(profile.primary.getVisibility()==View.VISIBLE && current>0 && current<=previous,"lost actions at "+dy);
+            if(dy<=36)check(current<previous && current<1,"opaque controls outside the card at "+dy);
+            previous=current;
         }
         profile.position(bar, bar, false, 1);
         check(profile.primary.getVisibility() != View.VISIBLE, "fully collapsed actions remain clickable");
@@ -267,14 +273,16 @@ public class ExpressiveTest extends Instrumentation {
         Bitmap b=Bitmap.createBitmap(width,bar+dp(230),Bitmap.Config.ARGB_8888);
         Canvas canvas=new Canvas(b);
         int[] baseline=new int[width*bar],next=new int[width*bar];
+        var plate=PlateStyle.header(controls,new BlurredBackgroundDrawableViewFactory(),null);
+        plate.setBounds(0,0,width,bar);
         for(int d:new int[]{208,155,130,84,73,32,14,7,5,1,0,1,36,120}){
-            b.eraseColor(0);p.drawBar(canvas,width,bar,radius);
+            b.eraseColor(0);plate.draw(canvas);
             canvas.save();p.clipCard(canvas,width,bar,bar+dp(d));canvas.drawColor(Color.MAGENTA);canvas.restore();
             controls.draw(canvas);
             b.getPixels(next,0,width,0,0,width,bar);
             if(d==208)System.arraycopy(next,0,baseline,0,next.length);
             check(Arrays.equals(baseline,next),"profile header changed during collapse "+d);
-            check(b.getPixel(0,bar-1)==0 && b.getPixel(width-1,bar-1)==0 && b.getPixel(width/2,bar-1)==p.headerColor(),"header corner");
+            check(b.getPixel(0,bar-1)==0 && b.getPixel(width-1,bar-1)==0 && b.getPixel(width/2,bar-1)==Theme.getColor(4,null),"header corner");
             check(b.getPixel(edge+dp(23),bar/2)==Theme.getColor(4,null) && b.getPixel(width-edge-dp(23),bar/2)==Theme.getColor(4,null),"opaque buttons");
         }
         b.eraseColor(0);controls.draw(canvas);
@@ -298,6 +306,28 @@ public class ExpressiveTest extends Instrumentation {
         touch(balance,wallet.centerX(),wallet.centerY(),wallet.centerX());
         touch(balance,wallet.centerX(),wallet.centerY(),0);
         check(taps[0]==1,"Gram press outside");
+        music.setLevelVisible(true);
+        TextView rating=ExpressiveStyle.label(context,"12",14,p.colors.text,true);
+        rating.setGravity(Gravity.CENTER);rating.setBackground(ExpressiveStyle.shape(p.colors.hero,22,22));
+        pills.addView(rating,new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.LEFT|Gravity.CENTER_VERTICAL));
+        int[] releases={0};rating.setOnTouchListener((v,e)->{if(e.getAction()==MotionEvent.ACTION_UP)releases[0]++;return true;});
+        for(int bits:new int[]{3,2,1,0,3}){
+            music.setVisibility((bits&1)==0?View.GONE:View.VISIBLE);
+            balance.setVisibility((bits&2)==0?View.GONE:View.VISIBLE);
+            rating.setTranslationX(music.levelLeft(width));
+            layout(pills,width,dp(48));
+            save(pills,"level-"+bits+"-"+id,dp(48));
+            RectF level=new RectF(rating.getX(),0,rating.getX()+rating.getWidth(),dp(48));
+            check(level.left>=0&&level.right<=width,"level offscreen "+level);
+            for(ProfileMusicView pill:new ProfileMusicView[]{music,balance}){
+                if(pill.getVisibility()!=View.VISIBLE)continue;
+                RectF area=new RectF();pill.getButtonBoundsOnScreen(area);
+                check(!RectF.intersects(area,level)&&area.left>=0&&area.right<=width,"pill overlap "+area+level);
+                check(LocaleController.isRTL ? area.left>=level.right : area.right<=level.left,"level direction");
+                if(pill==balance){int n=taps[0];touch(pills,area.centerX(),area.centerY(),area.centerX());check(n+1==taps[0],"Gram not reachable");}
+            }
+            int n=releases[0];touch(pills,level.centerX(),level.centerY(),level.centerX());check(n+1==releases[0],"level touch missed");
+        }
         for(var gift:gifts.gifts){
             float x=gift.bounds.centerX(),y=gift.bounds.centerY();
             check(gifts.getGiftUnder(x,y)==gift,"gift hit mismatch");touch(gifts,x,y,x);
@@ -428,6 +458,10 @@ public class ExpressiveTest extends Instrumentation {
         for (UItem item : items) if (item.view != s.titleBlock) page.addView(item.view, -1, -2);
         layout(page, width, 0);
         checkText(page);
+        for (FrameLayout block : new FrameLayout[]{s.bannerBlock, s.aboutBlock}) {
+            View badge=((ViewGroup)block.getChildAt(0)).getChildAt(0);
+            check(badge.getWidth()>=dp(46),"small project icon");
+        }
         check(s.tilesBlock.getHeight() >= dp(large ? 184 : 126), "tile size " + s.tilesBlock.getHeight());
         ViewGroup pair = (ViewGroup)s.tilesBlock.getChildAt(0);
         if (width <= dp(320) && context.getResources().getConfiguration().fontScale >= 1.5f) {
@@ -528,9 +562,23 @@ public class ExpressiveTest extends Instrumentation {
     }
 
     private void motion(int width, String id) throws Exception {
-        LiteMode.saver=true;check(!MaterialMotion.expressive(),"power saving");LiteMode.saver=false;
+        LiteMode.saver=true;check(!MaterialMotion.expressive()&&ExpressiveProfile.photoDuration(1,true)==0,"power saving");LiteMode.saver=false;
         BuiltInFeatures.animated=false;check(!MaterialMotion.enabled(),"disable motion");BuiltInFeatures.animated=true;
-        MessagesController.animated=false;check(!MaterialMotion.enabled(),"Telegram animations");MessagesController.animated=true;
+        MessagesController.animated=false;check(!MaterialMotion.enabled()&&ExpressiveProfile.photoDuration(1,false)==0,"Telegram animations");MessagesController.animated=true;
+        for(boolean open:new boolean[]{true,false}){
+            int full=ExpressiveProfile.photoDuration(1,open),part=ExpressiveProfile.photoDuration(.25f,open);
+            check(full>part&&part>0&&ExpressiveProfile.photoDuration(0,open)==0,"photo timing");
+        }
+        Path outline=new Path();Region area=new Region(),bounds=new Region(0,0,200,140);
+        int previous=0;
+        for(int i=0;i<=10;i++){
+            ExpressiveProfile.avatarMask(outline,200,140,i/10f);area.setPath(outline,bounds);
+            int pixels=0;for(int y=0;y<140;y++)for(int x=0;x<200;x++)if(area.contains(x,y))pixels++;
+            check(pixels>previous&&area.contains(100,70),"mask jump at "+i);previous=pixels;
+        }
+        check(previous==28000,"gallery gaps");
+        ExpressiveProfile.avatarMask(outline,200,140,0);area.setPath(outline,bounds);
+        check(!area.contains(1,1)&&area.contains(100,70),"failed to collapse");
         ScrollMotion scroll = new ScrollMotion();
         View list = new View(context);list.layout(0,0,width,dp(500));
         View row = new View(context);row.layout(0,dp(470),width,dp(530));
@@ -568,6 +616,83 @@ public class ExpressiveTest extends Instrumentation {
         layout(controls,width,dp(86));save(controls,"motion-"+id,dp(86));
     }
 
+    private void preferences(int width,String id,boolean large)throws Exception{
+        LinearLayout page=new LinearLayout(context);page.setOrientation(LinearLayout.VERTICAL);
+        ExpressiveStyle style=new ExpressiveStyle(null);
+        page.setBackgroundColor(style.canvas);page.setPadding(dp(14),dp(8),dp(14),dp(14));
+        TextView label=ExpressiveStyle.label(context,"Оформление",14,style.primary,true);
+        label.setPadding(dp(14),dp(14),dp(14),dp(8));page.addView(label,-1,-2);
+        String[] names={"Темы и элементы интерфейса","Material 3 Expressive","Шрифт интерфейса","Размытие под панелью ввода"};
+        for(int i=0;i<4;i++){
+            boolean toggle=i%2!=0;
+            ExpressivePreference v=new ExpressivePreference(context,null,toggle,large);
+            v.bind(R.drawable.msg_notifications,"Old","Stale",true,true,false);
+            v.bind(i==0?R.drawable.msg_theme:i==2?R.drawable.msg_edit:R.drawable.msg_customize,names[i],
+                    toggle?null:i==0?"Material, аватары, шрифты и значки":"Предпросмотр и импорт TTF или OTF",i==0,i==3,i==1);
+            page.addView(v,-1,-2);
+            check(!v.getContentDescription().toString().contains("Stale"),"recycled description");
+            if(toggle){
+                for(boolean value:new boolean[]{i==1,i!=1}){
+                    var info=android.view.accessibility.AccessibilityNodeInfo.obtain();v.onInitializeAccessibilityNodeInfo(info);
+                    check(info.isCheckable()&&info.isChecked()==value,"a11y switch");info.recycle();v.setChecked(!value);
+                }
+            }
+        }
+        layout(page,width,0);checkText(page);
+        for(int i=1;i<=4;i++){
+            ViewGroup body=(ViewGroup)((ViewGroup)page.getChildAt(i)).getChildAt(0);
+            View copy=body.getChildAt(1),end=body.getChildAt(2);
+            check(body.getHeight()>=dp(60)&&copy.getWidth()>dp(85),"compressed preference");
+            check(LocaleController.isRTL?end.getRight()<=copy.getLeft():copy.getRight()<=end.getLeft(),"preference overlap");
+        }
+        save(page,"preferences-"+(large?"large-":"compact-")+id,page.getHeight());
+        for(int ink:new int[]{Color.BLACK,Color.WHITE,style.text,0xff767676}){
+            int fill=ExpressiveStyle.actionSurface(style.hero,style.primary,ink);
+            check(ColorUtils.calculateContrast(ink,fill)>=4.5,"edit/accounts contrast");
+        }
+    }
+
+    private void selection(int width){
+        SelectionMenu menu=new SelectionMenu(context);
+        View count=new View(context);LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-1,1);
+        params.setMargins(dp(85),0,dp(5),0);menu.addView(count,params);
+        for(int i=0;i<6;i++)menu.addView(new SelectionMenu.ActionBarMenuItem(context),dp(54),-1);
+        for(int n:new int[]{6,4,2,5,3}){
+            for(int i=1;i<=6;i++)menu.getChildAt(i).setVisibility(i<=n?View.VISIBLE:View.GONE);
+            layout(menu,width,dp(56));check(count.getWidth()>=dp(42),"count collapsed");
+            for(int i=1;i<=n;i++){
+                View v=menu.getChildAt(i),prev=menu.getChildAt(i-1);
+                check(v.getLeft()>=0&&v.getRight()<=width&&v.getWidth()>=dp(30),"action out of bounds");
+                check(v.getRight()<=prev.getLeft()||v.getLeft()>=prev.getRight(),"selection actions overlap");
+            }
+        }
+        SelectionPlate plate=new SelectionPlate(context);plate.setActionPlateVisibility(1f);
+        check(plate.opacity()==1&&plate.top()==dp(578),"recipient comment plate");
+        plate.bubbleInputTranlationY=dp(54);plate.setActionPlateVisibility(0,1);
+        check(plate.opacity()==1&&plate.top()==dp(634),"selection plate scrolled away");
+        plate.setActionPlateVisibility(0,.5f);check(plate.opacity()==.5f&&plate.top()==dp(634),"selection fade");
+        plate.setActionPlateVisibility(0);check(plate.opacity()==0,"stale plate after closing");
+    }
+
+    private void arrows(){
+        IconsResources icons=new IconsResources(context.getResources());
+        Context custom=new android.content.ContextWrapper(context){@Override public android.content.res.Resources getResources(){return icons;}};
+        Bitmap bitmap=Bitmap.createBitmap(dp(24),dp(24),Bitmap.Config.ARGB_8888);Canvas canvas=new Canvas(bitmap);
+        for(boolean active:new boolean[]{false,true,false}){
+            IconPackManager.instance.active=active;
+            BackDrawable back=new BackDrawable(false);back.useHeaderIcon(custom);back.setColor(Color.RED);
+            MenuDrawable menu=new MenuDrawable();menu.useHeaderIcon(custom);menu.setIconColor(Color.RED);menu.setRotation(1,false);
+            for(var icon:new android.graphics.drawable.Drawable[]{back,menu}){
+                bitmap.eraseColor(0);icon.draw(canvas);
+                check((bitmap.getPixel(1,1)==Color.RED)==active,"pack substitution "+icon.getClass());
+                icon.setAlpha(0);bitmap.eraseColor(0);icon.draw(canvas);check(bitmap.getPixel(dp(12),dp(12))==0,"arrow alpha");
+            }
+            back.setAlpha(255);back.setRotation(1,false);bitmap.eraseColor(0);back.draw(canvas);
+            check(bitmap.getPixel(0,0)==0&&bitmap.getPixel(dp(12),dp(12))!=0,"back did not turn into close");
+        }
+        bitmap.recycle();
+    }
+
     private void render(boolean dark, boolean russian, boolean rtl, int width, float scale) throws Exception {
         String id = (dark ? "dark" : "light") + "-" + width;
         Configuration config = new Configuration(getTargetContext().getResources().getConfiguration());
@@ -580,6 +705,7 @@ public class ExpressiveTest extends Instrumentation {
         FloatingDockConfig.ru = russian;
         Theme.dark = dark;
         LocaleController.isRTL = rtl;
+        preferences(dp(width),id,false);preferences(dp(width),id,true);selection(dp(width));arrows();
         mediaTabs(dp(width),id);
         profile(dp(width), dp(800), id, true);
         sheet(dp(width), dp(772), id);
@@ -594,6 +720,136 @@ public class ExpressiveTest extends Instrumentation {
         preview(dp(width),id);
     }
 
+    private void messageMotion(){
+        ChatActivity chat=new ChatActivity(context);
+        MessageMotion.opened(chat);MessageMotion.closed(chat);
+        ChatMessageCell cell=chat.list.insert();chat.list.frame();
+        check(cell.getAlpha()==1&&cell.getScaleX()==1,"cascade started after closing chat");
+        MessageMotion.opened(chat);MessageMotion.opened(chat);
+        check(chat.list.listeners.size()==1,"duplicate tracker");chat.list.frame();
+        check(cell.getAlpha()<1,"opening animation missing");
+        RecyclerView previous=chat.list;chat.list=new RecyclerView(context);
+        MessageMotion.opened(chat);
+        check(previous.listeners.isEmpty()&&cell.getAlpha()==1&&chat.list.listeners.size()==1,"rebuilt chat retained old list");
+        BuiltInFeatures.motion=false;cell=chat.list.insert();chat.list.frame();
+        check(cell.getAlpha()==1,"late cascade after toggle");
+        BuiltInFeatures.motion=true;chat.list.state=1;
+        cell=chat.list.insert();LiteMode.saver=true;chat.list.frame();
+        check(cell.getAlpha()==1,"power saver ignored while scrolling");
+        cell.message.out=true;MessageMotion.prepare(cell);
+        ChatActivityEnterView enter=new ChatActivityEnterView();
+        check(MessageMotion.onCanShowMessageTransition(enter,true)&&enter.transitions==0,"disabled effect blocked native transition");
+        MessageMotion.entered(cell);check(cell.getAlpha()==1,"power saver ignored on send");
+        LiteMode.saver=false;cell.message.voice=true;MessageMotion.prepare(cell);
+        check(MessageMotion.onCanShowMessageTransition(enter,true),"voice transition replaced");MessageMotion.entered(cell);
+        check(cell.getAlpha()==1,"two voice animations");
+        MessageMotion.closed(chat);MessageMotion.closed(chat);check(chat.list.listeners.isEmpty(),"listener leaked");
+        for(int style=1;style<MessageMotion.STYLE_COUNT;style++){
+            MessageMotion.play(cell,style,1,300,false);check(cell.getAlpha()==0,"missing delay");
+            MessageMotion.stop(cell);check(cell.getAlpha()==1&&cell.getScaleX()==1&&cell.getTranslationX()==0,"cancel left transforms");
+        }
+    }
+
+    private void headerCapture(WindowControls host) throws Exception {
+        HeaderCapture[] holder=new HeaderCapture[1];
+        runOnMainSync(()->{
+            GlassEngine.settings.isBlurEnabled=true;
+            holder[0]=new HeaderCapture(host);host.root.addView(holder[0],0,new LinearLayout.LayoutParams(-1,dp(168)));
+        });
+        waitForIdleSync();HeaderCapture header=holder[0];
+        for(int color:new int[]{Color.RED,Color.BLUE,Color.RED}){
+            var frame=new java.util.concurrent.CountDownLatch(1);
+            runOnMainSync(()->header.capture(color,frame::countDown));
+            check(frame.await(3,java.util.concurrent.TimeUnit.SECONDS),"hardware frame missing");
+            int[] pos=new int[2];runOnMainSync(()->header.getLocationInWindow(pos));
+            Bitmap b=Bitmap.createBitmap(header.getWidth(),header.bar,Bitmap.Config.ARGB_8888);
+            Rect crop=new Rect(pos[0],pos[1],pos[0]+b.getWidth(),pos[1]+b.getHeight());
+            var copied=new java.util.concurrent.CountDownLatch(1);int[] result={-1};
+            PixelCopy.request(host.getWindow(),crop,b,r->{result[0]=r;copied.countDown();},host.root.getHandler());
+            check(copied.await(3,java.util.concurrent.TimeUnit.SECONDS)&&result[0]==PixelCopy.SUCCESS,"pixel copy failed");
+            int center=b.getPixel(b.getWidth()/2,b.getHeight()/2);
+            int contrast=Color.red(center)-Color.blue(center);
+            check(header.captured>0&&(color==Color.RED?contrast>12:contrast< -12),"opaque or stale glass "+Integer.toHexString(center));
+            int button=b.getPixel(ChatHeaderUiHelper.getEdgeMargin()+dp(23),b.getHeight()/2);
+            check(button==Theme.getColor(4,null),"header button translucent "+Integer.toHexString(button));
+            b.recycle();
+        }
+        runOnMainSync(()->{host.root.removeView(header);GlassEngine.settings.isBlurEnabled=false;});
+    }
+
+    private void attachedControls() throws Exception {
+        var intent = new android.content.Intent(getTargetContext(), WindowControls.class)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        WindowControls host = (WindowControls) startActivitySync(intent);
+        try {
+            headerCapture(host);
+            runOnMainSync(host::addLevel);
+            waitForIdleSync();
+            runOnMainSync(()->{
+                host.level.setTranslationX(host.song.levelLeft(host.pills.getWidth()));
+                float x=host.level.getX()+host.level.getWidth()/2f;
+                touch(host.pills,x,dp(24),x);
+            });
+            waitForIdleSync();
+            check(host.levelClicks==1,"level did not receive a click in the window");
+            runOnMainSync(()->{
+                host.level.setVisibility(false);
+                float x=host.level.getX()+host.level.getWidth()/2f;
+                touch(host.pills,x,dp(24),x);
+            });
+            waitForIdleSync();
+            check(host.levelClicks==1,"hidden level intercepted the click");
+            runOnMainSync(host::addLights);
+            check(host.lightsAnimated.await(3,java.util.concurrent.TimeUnit.SECONDS),"lights not advancing in a focused window");
+            runOnMainSync(()->{
+                Bitmap b=Bitmap.createBitmap(host.lightsView.getWidth(),dp(30),Bitmap.Config.ARGB_8888);
+                Bitmap blank=b.copy(Bitmap.Config.ARGB_8888,true);Canvas canvas=new Canvas(b);
+                BuiltInFeatures.lights=false;host.lights.draw(host.lightsView,canvas,0,1f);
+                check(b.sameAs(blank),"disabled lights visible");BuiltInFeatures.lights=true;
+                host.lights.draw(host.lightsView,canvas,0,0);check(b.sameAs(blank),"lights after deselection");
+                LiteMode.saver=true;host.lights.draw(host.lightsView,canvas,0,1);
+                check(!b.sameAs(blank),"power saver hid static lights");
+                host.lights.render(new Canvas(blank),b.getWidth(),0,1f,0);check(b.sameAs(blank),"power saver animated lights");
+                LiteMode.saver=false;host.root.removeView(host.lightsView);b.eraseColor(0);blank.eraseColor(0);
+                host.lights.draw(host.lightsView,canvas,0,1);check(b.sameAs(blank),"lights after detach");b.recycle();blank.recycle();
+            });
+            for (boolean material : new boolean[]{true,false}) {
+                runOnMainSync(() -> host.addTabs(material));
+                waitForIdleSync();
+                runOnMainSync(() -> host.select(1));
+                check(host.finished.await(3, java.util.concurrent.TimeUnit.SECONDS), "no last tab frame");
+                waitForIdleSync();
+                check(host.frames > 1 && host.last == 1 && host.selected == 2, "no transition to voice");
+                check(host.unlockedAtEnd && host.endings == 1, "voice transition finished before unlocking");
+                runOnMainSync(() -> {
+                    host.select(2);
+                    host.root.removeView(host.tabs);
+                });
+                check(host.last == 1 && host.selected == 3 && host.tabs.isEnabled(), "detach lost music selection");
+                check(!host.tabs.isAnimatingIndicator(), "detached animation still running");
+            }
+            runOnMainSync(() -> {
+                BuiltInFeatures.animated = false;
+                host.addTabs(true);
+                host.editor.focus(PlayerStyleEditor.TARGET_ACTIONS);
+            });
+            waitForIdleSync();
+            runOnMainSync(() -> host.select(1));
+            check(host.frames == 1 && host.last == 1 && host.tabs.isEnabled(), "disabled animation queued a frame");
+            check(host.editorSelected(1), "preview focus left wrong style tab highlighted");
+            check(host.scroll.getScrollY() > 0, "instant editor focus did not reach actions");
+            runOnMainSync(() -> {
+                BuiltInFeatures.animated = true;
+                host.editor.focus(PlayerStyleEditor.TARGET_CONTROLS);
+                host.editor.focus(PlayerStyleEditor.TARGET_COVER);
+            });
+            waitForIdleSync();
+            check(host.editorSelected(0) && host.scroll.getScrollY() == 0, "cover tab lost selection");
+        } finally {
+            runOnMainSync(host::finish);
+        }
+    }
+
     @Override public void onCreate(Bundle args) { start(); }
     @Override public void onStart() {
         runOnMainSync(() -> {
@@ -606,8 +862,12 @@ public class ExpressiveTest extends Instrumentation {
                 fonts();
                 settings(dp(720), "tablet", true);
                 settings(dp(640), "landscape", false);
+                messageMotion();
             } catch(Throwable t) { error = android.util.Log.getStackTraceString(t); }
         });
+        if (error == null) {
+            try { attachedControls(); } catch (Throwable t) { error = android.util.Log.getStackTraceString(t); }
+        }
         Bundle result = new Bundle();
         result.putString("stream", error == null ? passed + " Android expressive checks passed\n" : error);
         finish(error == null ? -1 : 0, result);

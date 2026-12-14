@@ -63,6 +63,27 @@ public class ProfileMusicView extends View {
 
     protected boolean isMaterial() { return material != null; }
 
+    private boolean reserveLevel;
+
+    public void setLevelVisible(boolean visible) {
+        if (reserveLevel == visible) return;
+        reserveLevel = visible;
+        if (trailingView != null) trailingView.setLevelVisible(visible);
+        invalidate();
+    }
+
+    /** The rating has its own touch target after the last visible pill. */
+    public float levelLeft(int width) {
+        float space = Math.max(0, width - dp(64) - dp(48));
+        ProfileMusicView last = trailingView != null && trailingView.getVisibility() == VISIBLE ? trailingView : this;
+        if (last.getVisibility() != VISIBLE) return (width - dp(44)) / 2f;
+        boolean both = getVisibility() == VISIBLE && last != this;
+        float total = last.getPillWidth(both ? space / 2f : space);
+        if (both) total += dp(6) + getPillWidth(Math.max(0, space - total - dp(6)));
+        float left = (width - dp(48) + total) / 2f + dp(4);
+        return LocaleController.isRTL ? width - left - dp(44) : left;
+    }
+
     // The two pills share a centered row and the same profile/blur animation state.
     public void setTrailingView(ProfileMusicView view) {
         trailingView = view;
@@ -364,7 +385,8 @@ public class ProfileMusicView extends View {
         }
 
         final int padding = dp(isMaterial() ? 32 : 12);
-        final int maxWidth = getWidth() - padding * 2;
+        final int rowWidth = getWidth() - (isMaterial() && reserveLevel ? dp(48) : 0);
+        final int maxWidth = Math.max(0, rowWidth - padding * 2);
 
         float containerWidth;
         float left;
@@ -374,17 +396,18 @@ public class ProfileMusicView extends View {
             // Reserve the balance first so long song titles cannot push it offscreen.
             float trailingWidth = trailing.getPillWidth(maxWidth / 2f);
             float leadingWidth = leading.getPillWidth(Math.max(0, maxWidth - trailingWidth - dp(6)));
-            left = (getWidth() - leadingWidth - dp(6) - trailingWidth) / 2f;
+            left = (rowWidth - leadingWidth - dp(6) - trailingWidth) / 2f;
             containerWidth = leadingView != null ? trailingWidth : leadingWidth;
             if (leadingView != null) left += leadingWidth + dp(6);
         } else {
             containerWidth = getPillWidth(maxWidth);
-            left = (getWidth() - containerWidth) / 2f;
+            left = (rowWidth - containerWidth) / 2f;
         }
 
         if (isMaterial()) {
+            if (LocaleController.isRTL) left = getWidth() - left - containerWidth;
             float extra = Math.max(0f, Math.min(dp(16), maxWidth - containerWidth));
-            if (hasVisibleCompanion()) extra = 0;
+            if (hasVisibleCompanion() || reserveLevel) extra = 0;
             rect.set(left - extra / 2f, dp(6), left + containerWidth + extra / 2f, getHeight() - dp(6));
         } else {
             rect.set(left, dp(10), left + containerWidth, dp(10) + dp(17) * alpha);

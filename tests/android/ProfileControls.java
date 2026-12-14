@@ -6,9 +6,39 @@ import android.widget.*;
 import java.util.ArrayList;
 
 class BlurredBackgroundProviderImpl {static Object simpleActionBar(Theme.ResourcesProvider provider){return null;}}
+class TL_stars { static class Tl_starsRating { int level=12; } }
+class BadgeLevelDrawable extends android.graphics.drawable.ColorDrawable {
+    BadgeLevelDrawable(Context c){}void setBadgeLevel(int level,boolean animated){}
+    void setOuterColor(int color){}void setInnerColor(int color){setColor(color);}void setTextColor(int color){}
+    void debugUpdateStart(){}void debugUpdateStop(){}
+}
 class GlassEngine {
     boolean isLiquidGlassEnabled,isBlurEnabled;
-    static GlassEngine getCurrentGlassSettings(){return new GlassEngine();}
+    static final GlassEngine settings=new GlassEngine();
+    static GlassEngine getCurrentGlassSettings(){return settings;}
+}
+class Switch extends android.widget.Switch {
+    Switch(Context c,Theme.ResourcesProvider colors){super(c);}
+    void setChecked(boolean value,boolean animate){setChecked(value);if(!animate)jumpDrawablesToCurrentState();}
+}
+class SelectionMenu extends LinearLayout {
+    static class ActionBarMenuItem extends View {
+        ActionBarMenuItem(Context c){super(c);}
+        View getIconView(){return this;}
+    }
+    boolean glassMode=true,isActionMode=true,separateButtons=true;
+    SelectionMenu(Context c){super(c);}
+    // MEASURE_SELECTION
+}
+class SelectionPlate extends View {
+    SelectionPlate(Context c){super(c);}
+    PlateStyle actionPlate;
+    float bubbleInputTranlationY;
+    float getInputBubbleBottom(){return dp(690);}
+    float getInputBubbleTop(){return getInputBubbleBottom()-dp(100);}
+    int top(){return actionPlateTop();}
+    float opacity(){return actionPlateVisibility;}
+    // SELECTION_PLATE
 }
 interface BlurredBackgroundColorProvider {int getShadowColor();int getBackgroundColor();int getStrokeColorTop();int getStrokeColorBottom();}
 class BlurredBackgroundDrawableViewFactory {BlurredBackgroundDrawable create(View view,Object colors){return new BlurredBackgroundDrawable();}}

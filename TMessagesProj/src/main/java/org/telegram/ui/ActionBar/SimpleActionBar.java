@@ -865,6 +865,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     }
 
     public void setBackButtonDrawable(@Nullable Drawable drawable) {
+        if (drawable instanceof BackDrawable back) back.useHeaderIcon(getContext());
+        if (drawable instanceof MenuDrawable menuIcon) menuIcon.useHeaderIcon(getContext());
         backButton.setDrawable(drawable);
         applyFactors();
         requestLayout();

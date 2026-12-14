@@ -24,6 +24,7 @@ import android.widget.TextView;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
+import app.exteraless.appearance.MaterialMotion;
 
 import java.util.ArrayList;
 
@@ -67,6 +68,28 @@ public final class ExpressiveProfile {
     public static int titleStart(int width) { return dp(48) + avatarSize(width); }
     public static int titleWidth(int width) { return Math.max(dp(48), width - titleStart(width) - dp(32)); }
 
+    public static int photoDuration(float remaining, boolean opening) {
+        if (!MaterialMotion.enabled() || remaining <= 0) return 0;
+        return Math.round((opening ? 410 : 360) * (float) Math.sqrt(Math.min(1f, remaining)));
+    }
+
+    /** Interpolate the same eight-lobed outline all the way to the edges of the gallery. */
+    public static void avatarMask(Path path, int width, int height, float progress) {
+        path.rewind();
+        float t = Math.max(0, Math.min(1, progress));
+        float x = width * .5f, y = height * .5f;
+        for (int i = 0; i < 128; i++) {
+            double angle = i * Math.PI / 64;
+            float dx = (float) Math.cos(angle), dy = (float) Math.sin(angle);
+            float petal = .914f + .086f * (float) Math.cos(8 * angle);
+            float edge = 1f / Math.max(Math.abs(dx), Math.abs(dy));
+            float scale = petal + (edge - petal) * t;
+            if (i == 0) path.moveTo(width, y);
+            else path.lineTo(x * (1 + dx * scale), y * (1 + dy * scale));
+        }
+        path.close();
+    }
+
     public int headerColor() {
         return ExpressiveStyle.mix(colors.canvas, colors.primary, .095f) | 0xff000000;
     }
@@ -107,15 +130,20 @@ public final class ExpressiveProfile {
         int height = dp(74);
         float y = bottom - height;
         primary.setTranslationY(y);
-        int clipped = photo ? 0 : Math.max(0, Math.round(top - y));
+        int clipped = photo ? 0 : Math.max(0, Math.round(top + dp(6) - y));
         if (clipped > 0) {
             visibleActions.set(0, Math.min(height, clipped), primary.getWidth(), height);
             primary.setClipBounds(visibleActions);
         } else {
             primary.setClipBounds(null);
         }
-        primary.setVisibility(clipped < height - primary.getPaddingBottom() && alpha > 0 ? View.VISIBLE : View.INVISIBLE);
-        primary.setAlpha(alpha);
+        int padding = primary.getPaddingBottom();
+        float visible = Math.max(0, Math.min(1, (height - padding - clipped) / (float) (height - 2 * padding)));
+        float progress = visible * visible * (3f - 2f * visible);
+        primary.setVisibility(visible > 0 && alpha > 0 ? View.VISIBLE : View.INVISIBLE);
+        primary.setAlpha(alpha * progress);
+        primary.setPivotY(height - padding);
+        primary.setScaleY(.88f + .12f * progress);
     }
 
     private boolean has(int key) { return (actions & (1 << key)) != 0; }
@@ -175,8 +203,8 @@ public final class ExpressiveProfile {
         Context c = primary.getContext();
         LinearLayout button = new LinearLayout(c);
         button.setGravity(Gravity.CENTER);
-        int bg = colors.dark ? ExpressiveStyle.mix(colors.hero, colors.primary, .8f) : colors.primary;
-        int ink = ExpressiveStyle.ink(bg);
+        int ink = colors.text;
+        int bg = ExpressiveStyle.actionSurface(colors.surface, colors.primary, ink);
         GradientDrawable shape = ExpressiveStyle.shape(bg, 28, 28);
         if (split) {
             float left = iconOnly != LocaleController.isRTL ? dp(14) : dp(28);

@@ -34,6 +34,7 @@ import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 import app.exteraless.appearance.AppearanceConfig;
+import app.exteraless.appearance.MaterialMotion;
 import tw.nekomimi.nekogram.config.ConfigItem;
 
 @SuppressLint("ViewConstructor")
@@ -73,7 +74,10 @@ public class PlayerStyleEditor extends LinearLayout {
     private ChipGroup coverChips;
     private final LinearLayout[] sections = new LinearLayout[3];
     private LinearLayout section;
-    private static int selectedSection;
+    private final Segmented tabs;
+    private static int lastSection;
+    private int selectedSection = lastSection;
+    private ElementCard pendingFocus;
 
     public PlayerStyleEditor(Context context, PlayerColors colors, Listener listener) {
         super(context);
@@ -82,7 +86,7 @@ public class PlayerStyleEditor extends LinearLayout {
         setOrientation(VERTICAL);
         setPadding(0, 0, 0, dp(16));
 
-        Segmented tabs = new Segmented(context, new String[]{
+        tabs = new Segmented(context, new String[]{
                 getString(R.string.OEPlayerStyleCover), getString(R.string.OEPlayerStyleElements), getString(R.string.OEPlayerStyleMini)
         }, () -> selectedSection, this::selectSection);
         addView(tabs, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44, 16, 8, 16, 4));
@@ -196,6 +200,7 @@ public class PlayerStyleEditor extends LinearLayout {
     }
 
     public void focus(int target) {
+        cancelFocus();
         if (target == TARGET_COVER) {
             selectSection(0);
             return;
@@ -210,7 +215,28 @@ public class PlayerStyleEditor extends LinearLayout {
             selectSection(1);
         }
         expand(card, true);
-        postDelayed(() -> scrollToCard(card), 260);
+        pendingFocus = card;
+        requestLayout();
+    }
+
+    void cancelFocus() {
+        pendingFocus = null;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        cancelFocus();
+        super.onDetachedFromWindow();
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        ElementCard card = pendingFocus;
+        pendingFocus = null;
+        if (selectedSection == 1 && card != null && card.expanded && card.isShown()) {
+            scrollToCard(card);
+        }
     }
 
     private void scrollToCard(View card) {
@@ -221,11 +247,15 @@ public class PlayerStyleEditor extends LinearLayout {
         for (View view = card; view != null && view != this; view = view.getParent() instanceof View ? (View) view.getParent() : null) {
             y += view.getTop();
         }
-        ((ScrollView) getParent()).smoothScrollTo(0, Math.max(0, y - dp(8)));
+        ScrollView scroll = (ScrollView) getParent();
+        int top = Math.max(0, y - dp(8));
+        if (MaterialMotion.enabled()) scroll.smoothScrollTo(0, top);
+        else scroll.scrollTo(0, top);
     }
 
     private void expand(ElementCard card, boolean animated) {
-        if (animated && isLaidOut()) {
+        cancelFocus();
+        if (animated && isLaidOut() && MaterialMotion.enabled()) {
             TransitionManager.beginDelayedTransition(this, new AutoTransition().setDuration(220));
         }
         for (ElementCard item : new ElementCard[]{titleCard, blockCard[0], blockCard[1], blockCard[2]}) {
@@ -257,7 +287,7 @@ public class PlayerStyleEditor extends LinearLayout {
         order[index] = order[target];
         order[target] = tmp;
         PlayerStyle.setOrder(order);
-        if (isLaidOut()) {
+        if (isLaidOut() && MaterialMotion.enabled()) {
             TransitionManager.beginDelayedTransition(blockCards, new ChangeBounds().setDuration(220));
         }
         layoutBlockCards();
@@ -278,7 +308,9 @@ public class PlayerStyleEditor extends LinearLayout {
     }
 
     private void selectSection(int index) {
-        selectedSection = Math.max(0, Math.min(sections.length - 1, index));
+        cancelFocus();
+        lastSection = selectedSection = Math.max(0, Math.min(sections.length - 1, index));
+        tabs.refresh();
         for (int i = 0; i < sections.length; i++) {
             sections[i].setVisibility(i == selectedSection ? VISIBLE : GONE);
         }
@@ -295,6 +327,7 @@ public class PlayerStyleEditor extends LinearLayout {
     }
 
     public void refresh() {
+        cancelFocus();
         for (Part part : parts) {
             part.refresh();
         }
@@ -444,8 +477,8 @@ public class PlayerStyleEditor extends LinearLayout {
                 GradientDrawable bg = new GradientDrawable();
                 float outer = dp(22);
                 float inner = dp(6);
-                float l = i == 0 ? outer : inner;
-                float r = i == options.length - 1 ? outer : inner;
+                float l = (LocaleController.isRTL ? i == options.length - 1 : i == 0) ? outer : inner;
+                float r = (LocaleController.isRTL ? i == 0 : i == options.length - 1) ? outer : inner;
                 bg.setCornerRadii(new float[]{l, l, r, r, r, r, l, l});
                 backgrounds[i] = bg;
                 item.setBackground(bg);
@@ -457,7 +490,9 @@ public class PlayerStyleEditor extends LinearLayout {
                     }
                 });
                 items[i] = item;
-                addView(item, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, i == 0 ? 0 : 2, 0, 0, 0));
+                LinearLayout.LayoutParams params = LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f);
+                params.setMarginStart(i == 0 ? 0 : dp(2));
+                addView(item, params);
             }
         }
 

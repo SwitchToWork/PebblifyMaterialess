@@ -1483,7 +1483,8 @@ public class FilteredSearchView extends FrameLayout implements Theme.Colorable, 
                                 MediaController.getInstance().setVoiceMessagesPlaylist(result ? messages : null, false);
                                 return result;
                             } else if (messageObject.isMusic()) {
-                                MediaController.PlaylistGlobalSearchParams params = new MediaController.PlaylistGlobalSearchParams(currentDataQuery, currentSearchDialogId, currentSearchMinDate, currentSearchMinDate, currentSearchFilter);
+                                MediaController.PlaylistGlobalSearchParams params = new MediaController.PlaylistGlobalSearchParams(currentDataQuery, currentSearchDialogId, currentSearchMinDate, currentSearchMaxDate, currentSearchFilter);
+                                params.communityId = currentSearchCommunityId;
                                 params.endReached = endReached;
                                 params.nextSearchRate = nextSearchRate;
                                 params.totalCount = totalCount;

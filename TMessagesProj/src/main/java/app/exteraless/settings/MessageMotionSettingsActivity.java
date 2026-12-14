@@ -6,7 +6,6 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -55,6 +54,7 @@ public class MessageMotionSettingsActivity extends BaseNekoSettingsActivity {
     private final ArrayList<Row> rows = new ArrayList<>();
     private TextView incoming;
     private TextView outgoing;
+    private Runnable pendingDemo;
 
     private static String tr(String ru, String en) {
         return FloatingDockConfig.tr(ru, en);
@@ -170,15 +170,40 @@ public class MessageMotionSettingsActivity extends BaseNekoSettingsActivity {
             builder.setItems(style ? styles() : speeds(), (dialog, which) -> {
                 BuiltInFeatures.setInt(style ? MessageMotion.styleKey(row.side) : MessageMotion.speedKey(row.side), which);
                 listAdapter.notifyItemChanged(position);
-                AndroidUtilities.runOnUIThread(() -> demo(row.side == MessageMotion.SIDE_SCROLL ? MessageMotion.SIDE_SCROLL : -1), DEMO_DELAY_MS);
+                scheduleDemo(row.side == MessageMotion.SIDE_SCROLL ? MessageMotion.SIDE_SCROLL : -1);
             });
             showDialog(builder.create());
         }
     }
 
+    private void scheduleDemo(int side) {
+        cancelDemo();
+        pendingDemo = () -> demo(side);
+        AndroidUtilities.runOnUIThread(pendingDemo, DEMO_DELAY_MS);
+    }
+
+    private void cancelDemo() {
+        if (pendingDemo != null) AndroidUtilities.cancelRunOnUIThread(pendingDemo);
+        pendingDemo = null;
+        if (incoming != null) MessageMotion.stop(incoming);
+        if (outgoing != null) MessageMotion.stop(outgoing);
+    }
+
+    @Override public void onPause() {
+        cancelDemo();
+        super.onPause();
+    }
+
+    @Override public void onFragmentDestroy() {
+        cancelDemo();
+        incoming = outgoing = null;
+        super.onFragmentDestroy();
+    }
+
     /** Проигрывает эффекты на превью. side = -1: входящее и своё, иначе оба пузыря по этой стороне. */
     private void demo(int side) {
-        if (incoming == null || outgoing == null || !incoming.isAttachedToWindow()) {
+        cancelDemo();
+        if (incoming == null || outgoing == null || !incoming.isAttachedToWindow() || !outgoing.isAttachedToWindow()) {
             return;
         }
         final int in = side < 0 ? MessageMotion.SIDE_IN : side;
@@ -194,7 +219,8 @@ public class MessageMotionSettingsActivity extends BaseNekoSettingsActivity {
         root.setPadding(dp16, AndroidUtilities.dp(10), dp16, AndroidUtilities.dp(12));
         root.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
 
-        FrameLayout stage = new FrameLayout(context);
+        LinearLayout stage = new LinearLayout(context);
+        stage.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable backdrop = new GradientDrawable();
         backdrop.setCornerRadius(AndroidUtilities.dp(14));
         backdrop.setColor(getThemedColor(Theme.key_windowBackgroundGray));
@@ -205,20 +231,36 @@ public class MessageMotionSettingsActivity extends BaseNekoSettingsActivity {
         stage.setClipChildren(false);
         stage.setClipToPadding(false);
 
-        incoming = bubble(context, tr("привет! как тебе анимация?", "hi! how do you like the animation?"),
+        TextView first = bubble(context, tr("привет! как тебе анимация?", "hi! how do you like the animation?"),
                 getThemedColor(Theme.key_chat_inBubble), getThemedColor(Theme.key_chat_messageTextIn), false);
-        outgoing = bubble(context, tr("очень плавно ✨", "so smooth ✨"),
+        TextView second = bubble(context, tr("очень плавно ✨", "so smooth ✨"),
                 getThemedColor(Theme.key_chat_outBubble), getThemedColor(Theme.key_chat_messageTextOut), true);
-        stage.addView(incoming, new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.LEFT));
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.RIGHT);
-        params.topMargin = AndroidUtilities.dp(48);
-        stage.addView(outgoing, params);
+        LinearLayout.LayoutParams left = new LinearLayout.LayoutParams(-2, -2);
+        left.gravity = Gravity.LEFT;
+        stage.addView(first, left);
+        LinearLayout.LayoutParams right = new LinearLayout.LayoutParams(-2, -2);
+        right.gravity = Gravity.RIGHT;
+        right.topMargin = AndroidUtilities.dp(8);
+        stage.addView(second, right);
+        stage.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) {
+                cancelDemo();
+                incoming = first;
+                outgoing = second;
+                scheduleDemo(-1);
+            }
+            @Override public void onViewDetachedFromWindow(View v) {
+                if (incoming != first) return;
+                cancelDemo();
+                incoming = outgoing = null;
+            }
+        });
         stage.setOnClickListener(v -> demo(-1));
         root.addView(stage, new LinearLayout.LayoutParams(-1, -2));
 
         TextView hint = new TextView(context);
         hint.setText(tr("Нажми, чтобы посмотреть ещё раз", "Tap to replay"));
-        hint.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         hint.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText2));
         hint.setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(8), AndroidUtilities.dp(4), 0);
         root.addView(hint, new LinearLayout.LayoutParams(-1, -2));
@@ -229,7 +271,7 @@ public class MessageMotionSettingsActivity extends BaseNekoSettingsActivity {
         TextView view = new TextView(context);
         view.setText(text);
         view.setTextColor(ink);
-        view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         view.setMaxWidth(AndroidUtilities.dp(250));
         view.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(8), AndroidUtilities.dp(12), AndroidUtilities.dp(8));
         final float big = AndroidUtilities.dp(17);
@@ -288,9 +330,6 @@ public class MessageMotionSettingsActivity extends BaseNekoSettingsActivity {
                 }
                 case TYPE_INFO_PRIVACY:
                     ((TextInfoPrivacyCell) holder.itemView).setText(row.title);
-                    break;
-                case TYPE_PREVIEW:
-                    AndroidUtilities.runOnUIThread(() -> demo(-1), DEMO_DELAY_MS);
                     break;
             }
         }

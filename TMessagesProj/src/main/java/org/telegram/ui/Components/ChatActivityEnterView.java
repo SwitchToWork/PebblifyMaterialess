@@ -905,6 +905,16 @@ public class ChatActivityEnterView extends FrameLayout implements
     private ViewPropertyAnimator attachButtonAnimator;
     private ImageView attachButton;
     private app.exteraless.components.ComposerActionButton plateComposerAction;
+    private boolean forwardPlateInParent;
+
+    public void setForwardPlateInParent(boolean value) {
+        forwardPlateInParent = value;
+        if (value) app.exteraless.appearance.InputPlate.release(this);
+    }
+
+    public boolean hasForwardPlateInParent() { return forwardPlateInParent; }
+
+    public Theme.ResourcesProvider getPlateResourcesProvider() { return resourcesProvider; }
     private AiButtonDrawable aiButtonIcon;
     private ImageView aiButton;
     private ImageView richButton;
@@ -20928,6 +20938,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                         public void onPrimary(app.exteraless.components.ComposerActionState.Action action) {
                             if (action == app.exteraless.components.ComposerActionState.Action.BOT) {
                                 if (botCommandsMenuButton != null) botCommandsMenuButton.performClick();
+                            } else if (botMenuButtonType != BotMenuButtonType.NO_BUTTON && delegate != null) {
+                                delegate.didPressAttachButton();
                             } else if (attachButton != null) {
                                 attachButton.performClick();
                             }
@@ -20952,6 +20964,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                     || hasText() || botButton != null && botButton.getVisibility() == VISIBLE);
             plateComposerAction.configure(bot, channel, title, silent, diameter,
                     botMenuButtonType == BotMenuButtonType.COMMANDS, compact);
+            plateComposerAction.setPlateColors(resourcesProvider);
             int visibility = visible ? VISIBLE : GONE;
             if (plateComposerAction.getVisibility() != visibility) {
                 plateComposerAction.setVisibility(visibility);

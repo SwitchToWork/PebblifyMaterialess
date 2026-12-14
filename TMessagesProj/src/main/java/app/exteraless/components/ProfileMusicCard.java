@@ -82,7 +82,9 @@ public class ProfileMusicCard extends FrameLayout {
     public ProfileMusicCard(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
         this.resourcesProvider = resourcesProvider;
-        setPadding(dp(12), 0, dp(12), 0);
+        boolean material = app.exteraless.features.BuiltInFeatures.expressiveSettings();
+        int side = dp(material ? 14 : 12);
+        setPadding(side, material ? dp(12) : 0, side, 0);
 
         background = new GradientDrawable() {
             @Override
@@ -94,7 +96,7 @@ public class ProfileMusicCard extends FrameLayout {
         background.setDither(true);
         background.setGradientType(GradientDrawable.RADIAL_GRADIENT);
         background.setGradientCenter(1f, 0.5f);
-        background.setCornerRadius(dpf2(AppearanceConfig.sectionRadius()));
+        background.setCornerRadius(dpf2(material ? 28 : AppearanceConfig.sectionRadius()));
 
         cardLayout = new FrameLayout(context) {
             @Override
@@ -131,7 +133,8 @@ public class ProfileMusicCard extends FrameLayout {
 
         imageView = new BackupImageView(context);
         imageView.setClipToOutline(true);
-        imageView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, coverCornerRadius()));
+        imageView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, material ? dpf2(18) : coverCornerRadius()));
+        if (material) imageView.setRoundRadius(dp(18));
         imageView.getImageReceiver().setDelegate(new ImageReceiver.ImageReceiverDelegate() {
             @Override
             public void didSetImage(ImageReceiver imageReceiver, boolean set, boolean thumb, boolean memCache) {
@@ -241,7 +244,7 @@ public class ProfileMusicCard extends FrameLayout {
                 if (swatch == null) swatch = palette.getMutedSwatch();
                 if (swatch == null) swatch = palette.getDarkMutedSwatch();
                 if (swatch == null) swatch = palette.getDominantSwatch();
-                base = swatch != null ? swatch.getRgb() : AndroidUtilities.getDominantColor(copy);
+                base = (swatch != null ? swatch.getRgb() : AndroidUtilities.getDominantColor(copy)) | 0xff000000;
             } catch (Throwable ignore) {
                 return;
             }

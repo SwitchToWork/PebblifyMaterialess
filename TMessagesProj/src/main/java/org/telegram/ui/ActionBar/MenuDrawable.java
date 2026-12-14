@@ -57,6 +57,15 @@ public class MenuDrawable extends Drawable {
     public static int TYPE_UDPATE_DOWNLOADING = 2;
 
     private int alpha = 255;
+    private Drawable headerArrow;
+
+    void useHeaderIcon(android.content.Context context) {
+        Drawable icon = context.getDrawable(org.telegram.messenger.R.drawable.ic_ab_back);
+        if (icon != null) {
+            headerArrow = icon.mutate();
+            headerArrow.setBounds(0, 0, getIntrinsicWidth(), getIntrinsicHeight());
+        }
+    }
 
     public MenuDrawable() {
         this(TYPE_DEFAULT);
@@ -145,7 +154,16 @@ public class MenuDrawable extends Drawable {
         }
         lastFrameTime = newTime;
 
-        canvas.save();
+        if (headerArrow != null && rotateToBack && !miniIcon && currentRotation > .65f) {
+            float fraction = Math.min(1f, (currentRotation - .65f) / .35f);
+            headerArrow.setTint(iconColor == 0 ? Theme.getColor(Theme.key_actionBarDefaultIcon) : iconColor);
+            headerArrow.setAlpha(Math.round(alpha * fraction));
+            headerArrow.draw(canvas);
+            if (fraction >= 1f) return;
+            canvas.saveLayerAlpha(0, 0, getIntrinsicWidth(), getIntrinsicHeight(), Math.round(255 * (1f - fraction)));
+        } else {
+            canvas.save();
+        }
 
         canvas.translate(getIntrinsicWidth() / 2 - dp(9) - dp(1) * currentRotation, getIntrinsicHeight() / 2);
         float endYDiff;

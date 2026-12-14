@@ -848,6 +848,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     };
 
     private class ContentView extends SizeNotifierFrameLayout {
+        private final app.exteraless.appearance.SelectionGarland lights = new app.exteraless.appearance.SelectionGarland();
+
+        @Override public void onWindowFocusChanged(boolean focus) {
+            super.onWindowFocusChanged(focus);
+            if (focus && !selectedDialogs.isEmpty()) invalidate();
+        }
 
         private Paint actionBarSearchPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
@@ -1156,6 +1162,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             updateHeaderPlate();
             updateStoriesViewAlpha(storiesAlpha);
             super.dispatchDraw(canvas);
+            // The search field and stories are separate siblings above the action bar.
+            if (!inPreviewMode && actionBar != null && !selectedDialogs.isEmpty()
+                    && (actionBar.isActionModeShowed() || onlySelect)) {
+                int topEdge = Math.round(actionBar.getY()) + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
+                lights.draw(this, canvas, Math.max(0, topEdge), onlySelect ? 1f : Math.max(progressToActionMode, actionBar.getActionModeFactor()));
+            }
             if (headerPlate == null || searchAnimationProgress > 0f) {
                 drawHeaderShadow(canvas, top + actionBarHeight);
             }
@@ -3249,20 +3261,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 super.onSearchFieldVisibilityChanged(visible);
             }
 
-            private final app.exteraless.appearance.SelectionGarland lights = new app.exteraless.appearance.SelectionGarland();
-
-            @Override protected void dispatchDraw(Canvas canvas) {
-                super.dispatchDraw(canvas);
-                if (isActionModeShowed() && !inPreviewMode && !isSearchActive()) {
-                    lights.draw(this, canvas, Math.max(0, getHeight() - getExtraHeight() - getCurrentActionBarHeight()), getActionModeFactor());
-                }
-            }
-
-            @Override public void onWindowFocusChanged(boolean focus) {
-                super.onWindowFocusChanged(focus);
-                if (focus && isActionModeShowed()) invalidate();
-            }
-
             @Override
             public void showActionMode(boolean animated, View extraView, View showingView, View[] hidingViews, boolean[] hideView, View translationView, int translation) {
                 super.showActionMode(animated, extraView, showingView, hidingViews, hideView, translationView, translation);
@@ -5132,6 +5130,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
 
             chatInputViewsContainer.setBackgroundWithFadeDrawable(fadeDrawable);
+            if (app.exteraless.appearance.InputPlate.enabled()) {
+                chatInputViewsContainer.setActionPlate(app.exteraless.appearance.PlateStyle.factory(
+                        iBlur3FactoryBlur, iBlur3FactoryLiquidGlass));
+                // The entire container already follows animatorForwardButtonVisible.
+                chatInputViewsContainer.setActionPlateVisibility(1f);
+            }
 
             chatInputBubbleContainer = chatInputViewsContainer.getInputIslandBubbleContainer();
             chatInputBubbleContainer.setClipChildren(false);
@@ -5178,6 +5182,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             };
             commentView.setInAppInsetsController(windowInsetsStateHolder);
+            commentView.setForwardPlateInParent(true);
             commentView.shouldDrawBackground = false;
             contentView.setClipChildren(false);
             contentView.setClipToPadding(false);

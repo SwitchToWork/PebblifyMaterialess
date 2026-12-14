@@ -44,4 +44,5 @@ def generate(out):
 
 
 if __name__ == '__main__':
-    run_instrumentation(sys.argv[1], PACKAGE, 'ComposerLayoutTest', 'composer', generate, screenshots=Path(sys.argv[2]))
+    run_instrumentation(sys.argv[1], PACKAGE, 'ComposerLayoutTest', 'composer', generate, screenshots=Path(sys.argv[2]),
+                        components='<activity android:name=".ComposerLayoutTest$Host" android:theme="@android:style/Theme.Material.Light.NoActionBar"/>')

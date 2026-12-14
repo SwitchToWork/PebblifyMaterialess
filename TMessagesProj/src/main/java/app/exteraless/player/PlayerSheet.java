@@ -1522,6 +1522,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         } else {
             lyricsKey = null;
             lyricsRequest++;
+            lyricsView.stopFollowing();
         }
         if (lyricsAnimator != null) {
             lyricsAnimator.removeAllListeners();
@@ -2005,6 +2006,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             return;
         }
         editing = false;
+        if (styleEditor != null) styleEditor.cancelFocus();
         if (previewMode) {
             skipMorph = true;
             dismiss();

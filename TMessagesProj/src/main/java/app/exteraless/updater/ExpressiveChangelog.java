@@ -27,15 +27,18 @@ import android.widget.TextView;
 
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.CubicBezierInterpolator;
+import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 
 import java.util.List;
 
 import app.exteraless.settingslist.ExpressiveSettings;
 import app.exteraless.settingslist.ExpressiveStyle;
 import app.exteraless.appearance.MaterialMotion;
+import app.exteraless.appearance.PlateStyle;
+import app.exteraless.features.BuiltInFeatures;
 
 /** A single scrolling document with a persistent acknowledgement button. */
-final class ExpressiveChangelog extends LinearLayout {
+final class ExpressiveChangelog extends FrameLayout {
     private final ExpressiveStyle colors;
     private final List<String> versions, bodies;
     private final int[] offsets;
@@ -43,6 +46,8 @@ final class ExpressiveChangelog extends LinearLayout {
     private final ChangelogSections sections;
     private final ScrollView scroll;
     private final HorizontalScrollView strip;
+    private final FrameLayout footer;
+    private PlateStyle footerPlate;
     private final TextView subtitle, number;
     private final Stamp stamp;
     private int page;
@@ -56,9 +61,7 @@ final class ExpressiveChangelog extends LinearLayout {
         colors = new ExpressiveStyle(provider);
         offsets = new int[versions.size()];
         page = start;
-        setOrientation(VERTICAL);
         setClickable(true);
-        setPadding(dp(16), 0, dp(16), dp(12));
         setBackgroundColor(colors.canvas);
 
         scroll = new ScrollView(context) {
@@ -68,12 +71,12 @@ final class ExpressiveChangelog extends LinearLayout {
                     downX = event.getX(); downY = event.getY();
                 } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
                     float dx = event.getX() - downX, dy = event.getY() - downY;
-                    if (downY + getScrollY() >= sections.getTop() && Math.abs(dx) > dp(64) && Math.abs(dx) > 2 * Math.abs(dy)) {
+                    if (downY + getScrollY() >= sections.getTop() && dx < -dp(64) && -dx > 2 * Math.abs(dy)) {
                         MotionEvent cancel = MotionEvent.obtain(event);
                         cancel.setAction(MotionEvent.ACTION_CANCEL);
                         super.dispatchTouchEvent(cancel);
                         cancel.recycle();
-                        select(page + ((dx < 0) != (getLayoutDirection() == LAYOUT_DIRECTION_RTL) ? 1 : -1));
+                        select(page + 1);
                         return true;
                     }
                 }
@@ -83,7 +86,8 @@ final class ExpressiveChangelog extends LinearLayout {
         scroll.setVerticalScrollBarEnabled(false);
         content = column(context);
         scroll.addView(content, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-        addView(scroll, row(MATCH_PARENT, 0, 1, 0));
+        scroll.setClipToPadding(false);
+        addView(scroll, MATCH_PARENT, MATCH_PARENT);
 
         LinearLayout header = new LinearLayout(context);
         header.setGravity(Gravity.CENTER_VERTICAL);
@@ -124,7 +128,7 @@ final class ExpressiveChangelog extends LinearLayout {
                 chip.setMinWidth(dp(56));
                 chip.setOnClickListener(v -> select(index));
                 chip.setContentDescription(tr("Версия ", "Version ") + versions.get(i));
-                LayoutParams lp = row(WRAP_CONTENT, WRAP_CONTENT, 0, 0);
+                LinearLayout.LayoutParams lp = row(WRAP_CONTENT, WRAP_CONTENT, 0, 0);
                 if (i + 1 < versions.size()) lp.setMarginEnd(dp(3));
                 tabs.addView(chip, lp);
             }
@@ -141,13 +145,36 @@ final class ExpressiveChangelog extends LinearLayout {
             done.setEnabled(false);
             close.run();
         });
-        addView(done, row(MATCH_PARENT, WRAP_CONTENT, 0, 12));
+        footer = new FrameLayout(context) {
+            @Override protected void onDraw(Canvas canvas) {
+                footerPlate.draw(canvas, 0, 0, getWidth(), getHeight(), dp(32), 0, colors.surface, 199,
+                        BuiltInFeatures.inputPlateBlur());
+            }
+        };
+        footerPlate = new PlateStyle(footer, null);
+        footer.setWillNotDraw(false);
+        footer.addView(done, MATCH_PARENT, WRAP_CONTENT);
+        addView(footer, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT, Gravity.BOTTOM));
         bind(false);
+    }
+
+    void setupFooter(BlurredBackgroundDrawableViewFactory frosted, BlurredBackgroundDrawableViewFactory liquid, Runnable invalidateGlass) {
+        footerPlate = new PlateStyle(footer, PlateStyle.factory(frosted, liquid));
+        scroll.setOnScrollChangeListener((v, x, y, oldX, oldY) -> invalidateGlass.run());
+        content.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> invalidateGlass.run());
+    }
+
+    void captureDocument(Canvas canvas) {
+        int saved = canvas.save();
+        canvas.translate(getLeft() + scroll.getLeft(), getTop() + scroll.getTop());
+        canvas.drawColor(colors.canvas);
+        scroll.draw(canvas);
+        canvas.restoreToCount(saved);
     }
 
     private static LinearLayout column(Context c) {
         LinearLayout group = new LinearLayout(c);
-        group.setOrientation(VERTICAL);
+        group.setOrientation(LinearLayout.VERTICAL);
         return group;
     }
 
@@ -155,7 +182,9 @@ final class ExpressiveChangelog extends LinearLayout {
 
     @Override protected void onMeasure(int w, int h) {
         int side = Math.max(dp(16), (MeasureSpec.getSize(w) - dp(640)) / 2);
-        if (getPaddingLeft() != side) setPadding(side, 0, side, dp(12));
+        footer.setPadding(side, dp(12), side, dp(12));
+        measureChild(footer, w, h);
+        scroll.setPadding(side, 0, side, footer.getMeasuredHeight() + dp(12));
         super.onMeasure(w, h);
     }
 

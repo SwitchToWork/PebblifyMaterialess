@@ -145,12 +145,13 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             long dt = Math.max(0, newTime - lastAnimationTime);
             lastAnimationTime = newTime;
             animationTime = Math.min(1f, animationTime + dt / (float) Math.max(1, animationDuration));
-            setAnimationIdicatorProgress(interpolator.getInterpolation(animationTime));
-            if (animationTime < 1.0f) {
-                postOnAnimation(animationRunnable);
+            float progress = interpolator.getInterpolation(animationTime);
+            if (animationTime >= 1f || progress >= 1f) {
+                // SharedMediaLayout swaps the two pages when it receives 1f.
+                finishTabAnimation();
             } else {
-                animatingIndicator = false;
-                setEnabled(true);
+                postOnAnimation(animationRunnable);
+                setAnimationIdicatorProgress(progress);
             }
         }
     };
@@ -925,7 +926,8 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
                 indicatorX = child.getLeft() + (child.getMeasuredWidth() - indicatorWidth) / 2;
 
                 if (animateFromIndicaxtorX > 0 && animateFromIndicatorWidth > 0) {
-                    if (animateFromIndicaxtorX != indicatorX || animateFromIndicatorWidth != indicatorWidth) {
+                    if ((profileStyle == null || app.exteraless.appearance.MaterialMotion.enabled())
+                            && (animateFromIndicaxtorX != indicatorX || animateFromIndicatorWidth != indicatorWidth)) {
                         final int dX = animateFromIndicaxtorX - indicatorX;
                         final int dW = animateFromIndicatorWidth - indicatorWidth;
                         final ValueAnimator valueAnimator = ValueAnimator.ofFloat(1f, 0);

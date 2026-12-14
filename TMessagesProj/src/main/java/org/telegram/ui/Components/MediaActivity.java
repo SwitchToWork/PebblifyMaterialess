@@ -205,6 +205,8 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         sharedMediaLayout = createSharedMediaLayout(context, glass.factory);
         sharedMediaLayout.setOnTopPanelShiftChanged(this::applyInsets);
         sharedMediaLayout.scrollSlidingTextTabStrip.setOpen(true);
+        final boolean material = app.exteraless.features.BuiltInFeatures.expressiveSettings();
+        if (material) sharedMediaLayout.scrollSlidingTextTabStrip.setMaterialProfile();
         sharedMediaLayout.setPinnedToTop(true);
         frameLayout.addView(sharedMediaLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
@@ -217,7 +219,7 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
 
         listTopOverlay = new View(context);
         sharedMediaLayout.addPagesOverlay(listTopOverlay, 0);
-        listTopOverlay.setBackground(glass.createActionBarFadeDrawable(listTopOverlay));
+        if (!material) listTopOverlay.setBackground(glass.createActionBarFadeDrawable(listTopOverlay));
 
         navigationBarFadeView = new View(context);
         navigationBarFadeView.setBackground(glass.createNavigationBarFadeDrawable(navigationBarFadeView));
@@ -226,7 +228,8 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         glass.setViews(frameLayout, simpleActionBar, getResourceProvider());
         glass.setCapture((canvas, position) -> sharedMediaLayout.capturePages(canvas, position, frameLayout));
         sharedMediaLayout.setPagesGlassEngine(glassEngine);
-        simpleActionBar.setBackground(null);
+        if (material) glass.applyMaterialHeader(simpleActionBar, getResourceProvider());
+        else simpleActionBar.setBackground(null);
 
         updateTitle(false);
         if (type == TYPE_STORIES_SEARCH && storiesCount != -1) {
@@ -424,7 +427,8 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         // the tabs pill right under the glass header, the same overscan as the lists of other simple screens
         final int bottomTabsHeight = storiesTabsView != null ? dp(DialogsActivity.MAIN_TABS_HEIGHT_WITH_MARGINS) : 0;
         sharedMediaLayout.setPagesInsets(
-            SharedMediaLayout.getPagesTabsTop(mSystemInsets.top + ActionBar.getCurrentActionBarHeight()),
+            simpleActionBar.isSolidButtons() ? mSystemInsets.top + ActionBar.getCurrentActionBarHeight() + dp(4)
+                    : SharedMediaLayout.getPagesTabsTop(mSystemInsets.top + ActionBar.getCurrentActionBarHeight()),
             BaseFragmentSimpleGlass.getOverscan(mSystemInsets.top),
             BaseFragmentSimpleGlass.getOverscan(mSystemInsets.bottom + bottomTabsHeight),
             mSystemInsets.bottom + bottomTabsHeight

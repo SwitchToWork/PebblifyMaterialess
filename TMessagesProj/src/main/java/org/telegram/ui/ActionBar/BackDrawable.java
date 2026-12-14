@@ -39,6 +39,19 @@ public class BackDrawable extends Drawable {
     private float animationTime = 300.0f;
     private boolean rotated = true;
     private int arrowRotation;
+    private Drawable arrow;
+    private int drawableAlpha = 255;
+
+    void useHeaderIcon(android.content.Context context) {
+        if (alwaysClose) return;
+        Drawable icon = context.getDrawable(org.telegram.messenger.R.drawable.ic_ab_back);
+        if (icon != null) {
+            arrow = icon.mutate();
+            arrow.setBounds(0, 0, getIntrinsicWidth(), getIntrinsicHeight());
+            arrow.setTint(color);
+            arrow.setColorFilter(paint.getColorFilter());
+        }
+    }
 
     public float getRotation() {
         return finalRotation;
@@ -55,6 +68,7 @@ public class BackDrawable extends Drawable {
 
     public void setColor(int value) {
         color = value;
+        if (arrow != null) arrow.setTint(value);
         invalidateSelf();
     }
 
@@ -120,6 +134,18 @@ public class BackDrawable extends Drawable {
         }
 
         paint.setColor(ColorUtils.blendARGB(color, rotatedColor, currentRotation));
+        paint.setAlpha(drawableAlpha);
+
+        if (arrow != null && currentRotation < 1f) {
+            int save = canvas.save();
+            float cx = getIntrinsicWidth() / 2f, cy = getIntrinsicHeight() / 2f;
+            canvas.rotate(arrowRotation + currentRotation * 45f, cx, cy);
+            arrow.setAlpha(Math.round(drawableAlpha * (1f - currentRotation)));
+            arrow.draw(canvas);
+            canvas.restoreToCount(save);
+            if (currentRotation == 0f) return;
+            paint.setAlpha(Math.round(drawableAlpha * currentRotation));
+        }
 
         canvas.save();
         canvas.translate(getIntrinsicWidth() / 2f, getIntrinsicHeight() / 2f);
@@ -146,12 +172,14 @@ public class BackDrawable extends Drawable {
 
     @Override
     public void setAlpha(int alpha) {
+        drawableAlpha = alpha;
         paint.setAlpha(alpha);
     }
 
     @Override
     public void setColorFilter(ColorFilter cf) {
         paint.setColorFilter(cf);
+        if (arrow != null) arrow.setColorFilter(cf);
     }
 
     @Override

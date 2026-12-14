@@ -1,6 +1,10 @@
 public class InputPlateBlurTest {
     static class View { void invalidate(){} }
-    static class ChatActivityEnterView extends View {int getWidth(){return 900;} int getHeight(){return 120;}}
+    static class ChatActivityEnterView extends View {
+        boolean inParent;
+        boolean hasForwardPlateInParent(){return inParent;}
+        int getWidth(){return 900;} int getHeight(){return 120;}
+    }
     static class Canvas {
         int depth, color, strokes;
         boolean hardware = true;
@@ -48,6 +52,10 @@ public class InputPlateBlurTest {
         setGlassFactory(view,PlateStyle.factory(normal,liquid));
         drawPlate(view,c);
         expect(normal.glass.draws==1&&c.color==state(view).plateArgb&&c.depth==0&&c.strokes==0,"classic tint");
+        view.inParent=true;
+        drawPlate(view,c);
+        expect(normal.glass.draws==1&&state(view).plateDrawable.draws==0,"double forward plate");
+        view.inParent=false;
         BuiltInFeatures.blur=false;
         drawPlate(view,c);
         expect(normal.glass.draws==1&&state(view).plateDrawable.draws==1,"disabled blur");

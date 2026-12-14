@@ -75,7 +75,6 @@ public final class InputPlate {
     /** Центр круглой кнопки справа: симметрично скрепке (32 px от края). */
     private static final float RIGHT_CX = 978f;
     /** Иконки скрепки и эмодзи: цвет кнопки отправки, чуть темнее. */
-    private static final float ICON_DARKEN = 0.16f;
     /** Значок на круглой кнопке справа: тёмный оттенок её цвета. */
     private static final float ON_ACCENT_DARKEN = 0.72f;
 
@@ -345,7 +344,7 @@ public final class InputPlate {
 
     /** Цвет значков на тёмных кругах (как у скрепки и эмодзи). */
     public static int circleIconColor() {
-        return iconTint();
+        return ChatHeaderUiHelper.getButtonIconColor(null);
     }
 
     /** Тёмный цвет значков на «светлых» кнопках записи (смена камеры, вспышка, пауза, «один раз», выбранный зум): тёмный оттенок акцента темы. */
@@ -388,16 +387,6 @@ public final class InputPlate {
     }
 
     /** Цвет иконок скрепки и эмодзи. */
-    private static int iconTint() {
-        int send;
-        try {
-            send = Theme.getColor(Theme.key_chat_messagePanelSend);
-        } catch (Throwable e) {
-            send = 0xFFEBBD88;
-        }
-        return blend(send | 0xFF000000, 0, ICON_DARKEN);
-    }
-
     /** Вызывается из ChatActivityEnterView.updateColors: родные цвета иконок перекрашиваем обратно. */
     public static void onColorsUpdated(ChatActivityEnterView view) {
         if (!styled(view)) {
@@ -410,15 +399,15 @@ public final class InputPlate {
             st.attFilter = null;
             st.emoFilter = null;
             try {
-                tintIcons(st, true);
+                tintIcons(view, st, true);
             } catch (Throwable e) {
                 FileLog.e(e);
             }
         }
     }
 
-    private static void tintIcons(State st, boolean force) {
-        int tint = iconTint();
+    private static void tintIcons(ChatActivityEnterView view, State st, boolean force) {
+        int tint = ChatHeaderUiHelper.getButtonIconColor(view.getPlateResourcesProvider());
         if (tint != st.tintColor) {
             st.tintColor = tint;
             st.attFilter = null;
@@ -426,7 +415,7 @@ public final class InputPlate {
             force = true;
         }
         if (st.attFilter == null) {
-            st.attFilter = new PorterDuffColorFilter(tint, PorterDuff.Mode.MULTIPLY);
+            st.attFilter = new PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN);
         }
         if (st.emoFilter == null) {
             st.emoFilter = new PorterDuffColorFilter(tint, PorterDuff.Mode.SRC_IN);
@@ -494,7 +483,7 @@ public final class InputPlate {
 
     /** Вызывается из ChatActivityEnterView в тех же местах, что хуки плагина. */
     public static void onHook(ChatActivityEnterView view) {
-        if (!enabled() || view == null) {
+        if (!enabled() || view == null || view.hasForwardPlateInParent()) {
             return;
         }
         try {
@@ -689,7 +678,7 @@ public final class InputPlate {
     // ------------------------------------------------------------------ подложка
 
     public static void apply(ChatActivityEnterView view) {
-        if (!enabled() || view == null) {
+        if (!enabled() || view == null || view.hasForwardPlateInParent()) {
             return;
         }
         try {
@@ -769,7 +758,7 @@ public final class InputPlate {
 
     /** Подложка с блюром рисуется перед детьми; вызывается из начала dispatchDraw. */
     public static void drawPlate(ChatActivityEnterView view, Canvas canvas) {
-        if (!enabled() || canvas == null) {
+        if (!enabled() || canvas == null || view == null || view.hasForwardPlateInParent()) {
             return;
         }
         State st = existing(view);
@@ -805,7 +794,7 @@ public final class InputPlate {
             return;
         }
         float s = view.getWidth() / 1080f;
-        int dark = headerFill();
+        int dark = ChatHeaderUiHelper.getButtonFillColor(view.getPlateResourcesProvider()) | 0xff000000;
 
         // панель выбора чата для пересылки: только подложка, кнопки не трогаем
         if (isForwardBar(view, st)) {
@@ -862,7 +851,7 @@ public final class InputPlate {
         }
         boolean firstLayout = !st.layoutOk;
         st.layoutOk = true;
-        tintIcons(st, true);
+        tintIcons(view, st, true);
         if (firstLayout) {
             watchSystemBar(view, st);
             try {
@@ -1307,7 +1296,7 @@ public final class InputPlate {
         }
         ensurePill(view, st, s);
         fadeBigPill(view, st);
-        tintIcons(st, false);
+        tintIcons(view, st, false);
 
         // аватарка «от имени»: со скрепки внутрь «таблетки», остальное сдвигаем
         float shift = st.actionExtra / s;

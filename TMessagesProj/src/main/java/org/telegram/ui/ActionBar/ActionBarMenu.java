@@ -717,12 +717,35 @@ public class ActionBarMenu extends LinearLayout {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         if (glassMode) {
+            // The selection counter has weight 1. Leave space for its digits even with five or six actions.
+            int slot = 0;
+            if (isActionMode && separateButtons && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+                int available = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
+                int icons = 0;
+                for (int i = 0; i < getChildCount(); i++) {
+                    View child = getChildAt(i);
+                    if (child.getVisibility() == GONE) continue;
+                    LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) child.getLayoutParams();
+                    if (child instanceof ActionBarMenuItem item && item.getIconView() != null) {
+                        icons++;
+                    } else {
+                        available -= params.leftMargin + params.rightMargin;
+                        available -= params.weight > 0 ? dp(42) : Math.max(params.width, child.getMeasuredWidth());
+                    }
+                }
+                if (icons > 0) slot = Math.max(dp(24), Math.min(dp(52), available / icons));
+            }
             for (int a = 0, N = getChildCount(); a < N; a++) {
                 final View view = getChildAt(a);
                 if (view instanceof ActionBarMenuItem) {
                     final ViewGroup.LayoutParams lp = view.getLayoutParams();
                     if (lp instanceof MarginLayoutParams) {
                         MarginLayoutParams mlp = (MarginLayoutParams) lp;
+                        if (slot > 0 && ((ActionBarMenuItem) view).getIconView() != null) {
+                            mlp.width = slot;
+                            mlp.leftMargin = mlp.rightMargin = 0;
+                            continue;
+                        }
                         // кнопка 48dp + 2*2dp = шаг 52dp при круге 46dp -> зазор 6dp между подложками
                         final int m = separateButtons ? dp(2) : -dp(5);
                         mlp.leftMargin = m;

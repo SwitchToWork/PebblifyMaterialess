@@ -77,16 +77,31 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     public boolean drawInputBackground = true;
     private app.exteraless.appearance.PlateStyle actionPlate;
     private float actionPlateVisibility;
+    private float selectionPlateVisibility;
 
     public void setActionPlate(org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory factory) {
         actionPlate = new app.exteraless.appearance.PlateStyle(this, factory);
     }
 
     public void setActionPlateVisibility(float visibility) {
-        float value = Math.min(1f, Math.max(0f, visibility));
-        if (actionPlateVisibility == value) return;
+        setActionPlateVisibility(visibility, 0f);
+    }
+
+    public void setActionPlateVisibility(float overlay, float selection) {
+        selection = Math.min(1f, Math.max(0f, selection));
+        float value = Math.min(1f, Math.max(0f, overlay) + selection);
+        if (actionPlateVisibility == value && selectionPlateVisibility == selection) return;
         actionPlateVisibility = value;
+        selectionPlateVisibility = selection;
         invalidate();
+    }
+
+    private int actionPlateTop() {
+        // Selection buttons stay at the bottom while the old composer slides offscreen.
+        float composerTop = getInputBubbleTop() - dp(12) + bubbleInputTranlationY;
+        float selectionTop = getInputBubbleBottom() - dp(56);
+        float progress = actionPlateVisibility > 0 ? selectionPlateVisibility / actionPlateVisibility : 0f;
+        return Math.round(composerTop + (selectionTop - composerTop) * progress);
     }
 
     /** [DICTATION] draws the listening / enhancing glow right above the input island's glass. */
@@ -300,7 +315,7 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         // materialless: пока работает своя подложка панели ввода, родной «остров» ввода не рисуем
         final boolean drawNativeIsland = drawInputBackground && !app.exteraless.appearance.InputPlate.enabled();
         if (drawInputBackground && !drawNativeIsland && actionPlate != null && actionPlateVisibility > 0) {
-            int top = Math.round(getInputBubbleTop() - dp(12) + bubbleInputTranlationY);
+            int top = actionPlateTop();
             int bottom = getHeight() - Math.round(imeBottomInset);
             int save = actionPlateVisibility < 1 ? canvas.saveLayerAlpha(0, top, getWidth(), bottom,
                     Math.round(255 * actionPlateVisibility)) : -1;

@@ -134,6 +134,7 @@ import java.nio.channels.FileChannel;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -1181,13 +1182,15 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
 
     public MessagesController.SavedMusicList currentSavedMusicList;
     private ArrayList<MessageObject> playlist = new ArrayList<>();
-    private HashMap<Integer, MessageObject> playlistMap = new HashMap<>();
+    private final HashSet<String> playlistKeys = new HashSet<>();
     private ArrayList<MessageObject> shuffledPlaylist = new ArrayList<>();
     private int currentPlaylistNum;
     private boolean playlistReordered;
     private boolean forceLoopCurrentPlaylist;
     private boolean[] playlistEndReached = new boolean[]{false, false};
     private boolean loadingPlaylist;
+    private long playlistDialogId;
+    private MessageObject playlistSearchCursor;
     private long playlistMergeDialogId;
     private int playlistClassGuid;
     private long playlistTopicId;
@@ -1853,7 +1856,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     private void clearPlaylist() {
         currentSavedMusicList = null;
         playlist.clear();
-        playlistMap.clear();
+        playlistKeys.clear();
+        playlistDialogId = 0;
+        playlistSearchCursor = null;
         shuffledPlaylist.clear();
         playlistClassGuid = 0;
         playlistEndReached[0] = playlistEndReached[1] = false;
@@ -2001,7 +2006,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                         playMusicAgain = true;
                         playMessage(playingMessageObject);
                     } else if (audioInfo == null) {
-                        loadAudioInfo(playingMessageObject, FileLoader.getInstance(UserConfig.selectedAccount).getPathToMessage(playingMessageObject.messageOwner));
+                        loadAudioInfo(playingMessageObject, FileLoader.getInstance(account).getPathToMessage(playingMessageObject.messageOwner));
                     }
                 }
             }
@@ -2041,62 +2046,38 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         } else if (id == NotificationCenter.musicDidLoad) {
             long did = (Long) args[0];
             long topicId = (Long) args[3];
-            if (playingMessageObject != null && playingMessageObject.isMusic() && playingMessageObject.getDialogId() == did && playlistTopicId == topicId && !playingMessageObject.scheduled) {
-                ArrayList<MessageObject> arrayListBegin = (ArrayList<MessageObject>) args[1];
-                ArrayList<MessageObject> arrayListEnd = (ArrayList<MessageObject>) args[2];
-                playlist.addAll(0, arrayListBegin);
-                playlist.addAll(arrayListEnd);
-                for (int a = 0, N = playlist.size(); a < N; a++) {
-                    MessageObject object = playlist.get(a);
-                    playlistMap.put(object.getId(), object);
-                    playlistMaxId[0] = Math.min(playlistMaxId[0], object.getId());
-                }
-                sortPlaylist();
-                if (SharedConfig.shuffleMusic) {
-                    buildShuffledPlayList();
-                } else if (playingMessageObject != null) {
-                    int newIndex = playlist.indexOf(playingMessageObject);
-                    if (newIndex >= 0) {
-                        currentPlaylistNum = newIndex;
-                    }
-                }
-                playlistClassGuid = ConnectionsManager.generateClassGuid();
+            if (args.length < 5 || !ownsMusicPage(account, (Integer) args[4]) || playlistDialogId != did || playlistTopicId != topicId) return;
+            loadingPlaylist = false;
+            ArrayList<MessageObject> older = (ArrayList<MessageObject>) args[1];
+            ArrayList<MessageObject> newer = (ArrayList<MessageObject>) args[2];
+            int insertAt = 0;
+            for (MessageObject message : older) {
+                if (registerMusic(message, account)) playlist.add(insertAt++, message);
             }
+            for (MessageObject message : newer) {
+                if (registerMusic(message, account)) playlist.add(message);
+            }
+            refreshMusicOrder();
         } else if (id == NotificationCenter.mediaDidLoad) {
             int guid = (Integer) args[3];
-            if (guid == playlistClassGuid && playingMessageObject != null) {
+            if (ownsMusicPage(account, guid) && (Integer) args[4] == MediaDataController.MEDIA_MUSIC) {
                 long did = (Long) args[0];
-                int type = (Integer) args[4];
-
+                int loadIndex = playlistEndReached[0] ? 1 : 0;
+                if (did == 0 || did != (loadIndex == 0 ? playlistDialogId : playlistMergeDialogId)) return;
                 ArrayList<MessageObject> arr = (ArrayList<MessageObject>) args[2];
-                boolean enc = DialogObject.isEncryptedDialog(did);
-                int loadIndex = did == playlistMergeDialogId ? 1 : 0;
-                if (!arr.isEmpty()) {
-                    playlistEndReached[loadIndex] = (Boolean) args[5];
-                }
+                playlistEndReached[loadIndex] = (Boolean) args[5];
+                loadingPlaylist = false;
                 int addedCount = 0;
-                for (int a = 0; a < arr.size(); a++) {
-                    MessageObject message = arr.get(a);
-                    if (message.isVoiceOnce()) continue;
-                    if (playlistMap.containsKey(message.getId())) {
-                        continue;
-                    }
+                for (MessageObject message : arr) {
+                    if (message.getDialogId() != did || !registerMusic(message, account)) continue;
                     addedCount++;
                     playlist.add(0, message);
-                    playlistMap.put(message.getId(), message);
-                    playlistMaxId[loadIndex] = Math.min(playlistMaxId[loadIndex], message.getId());
-                }
-                sortPlaylist();
-                int newIndex = playlist.indexOf(playingMessageObject);
-                if (newIndex >= 0) {
-                    currentPlaylistNum = newIndex;
-                }
-                loadingPlaylist = false;
-                if (SharedConfig.shuffleMusic) {
-                    buildShuffledPlayList();
                 }
                 if (addedCount != 0) {
-                    NotificationCenter.getInstance(playingMessageObject.currentAccount).postNotificationName(NotificationCenter.moreMusicDidLoad, addedCount);
+                    refreshMusicOrder();
+                    NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.moreMusicDidLoad, addedCount);
+                } else if (loadIndex == 0 && playlistEndReached[0] && playlistMergeDialogId != 0) {
+                    loadMoreMusic();
                 }
             }
         } else if (id == NotificationCenter.didReceiveNewMessages) {
@@ -2911,73 +2892,94 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         }
     }
 
+    // Voice and video playback can temporarily take over while a music page is in flight.
+    private MessageObject playlistTrack() {
+        if (savedMusicPlaylistState != null && (playingMessageObject == null || !playingMessageObject.isMusic())) {
+            return savedMusicPlaylistState.playingMessage;
+        }
+        return playingMessageObject;
+    }
+
+    private boolean ownsMusicPage(int account, int guid) {
+        MessageObject track = playlistTrack();
+        return guid != 0 && guid == playlistClassGuid && loadingPlaylist && playlistGlobalSearchParams == null
+                && track != null && track.currentAccount == account && track.isMusic() && !track.scheduled;
+    }
+
+    void onMusicPageFailed(int account, int guid) {
+        if (ownsMusicPage(account, guid)) loadingPlaylist = false;
+    }
+
+    private boolean registerMusic(MessageObject message, int account) {
+        if (message.currentAccount != account || !message.isMusic() || message.isVoiceOnce()) return false;
+        long dialog = message.getDialogId();
+        int id = message.getId();
+        if (playlistGlobalSearchParams == null && id > 0) {
+            int index = dialog == playlistMergeDialogId ? 1 : 0;
+            playlistMaxId[index] = Math.min(playlistMaxId[index], id);
+        }
+        return playlistKeys.add(dialog + ":" + id + ":" + message.eventId);
+    }
+
+    private void refreshMusicOrder() {
+        sortPlaylist();
+        int current = playlist.indexOf(playlistTrack());
+        if (current >= 0) currentPlaylistNum = current;
+        if (SharedConfig.shuffleMusic) buildShuffledPlayList();
+    }
+
     public void loadMoreMusic() {
         if (currentSavedMusicList != null) {
             currentSavedMusicList.load();
             return;
         }
-        if (loadingPlaylist || playingMessageObject == null || playingMessageObject.scheduled || DialogObject.isEncryptedDialog(playingMessageObject.getDialogId()) || playlistClassGuid == 0) {
+        final MessageObject track = playlistTrack();
+        if (loadingPlaylist || track == null || !track.isMusic() || track.scheduled || DialogObject.isEncryptedDialog(track.getDialogId()) || playlistClassGuid == 0) {
             return;
         }
         if (playlistGlobalSearchParams != null) {
-            int finalPlaylistGuid = playlistClassGuid;
-            if (!playlistGlobalSearchParams.endReached && !playlist.isEmpty()) {
-                int currentAccount = playlist.get(0).currentAccount;
+            final int finalPlaylistGuid = playlistClassGuid;
+            final PlaylistGlobalSearchParams params = playlistGlobalSearchParams;
+            final MessageObject lastMessage = playlistSearchCursor;
+            if (!params.endReached && !playlist.isEmpty() && lastMessage != null && lastMessage.currentAccount == track.currentAccount) {
+                int currentAccount = lastMessage.currentAccount;
                 TLObject request;
-                if (playlistGlobalSearchParams.dialogId != 0) {
+                if (params.dialogId != 0 && params.communityId == 0) {
                     final TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
-                    req.q = playlistGlobalSearchParams.query;
+                    req.q = params.query;
                     req.limit = 20;
-                    req.filter = playlistGlobalSearchParams.filter == null ? new TLRPC.TL_inputMessagesFilterEmpty() : playlistGlobalSearchParams.filter.filter;
-                    req.peer = AccountInstance.getInstance(currentAccount).getMessagesController().getInputPeer(playlistGlobalSearchParams.dialogId);
-                    MessageObject lastMessage = playlist.get(playlist.size() - 1);
+                    req.filter = params.filter == null ? new TLRPC.TL_inputMessagesFilterEmpty() : params.filter.filter;
+                    req.peer = MessagesController.getInstance(currentAccount).getInputPeer(params.dialogId);
+                    if (req.peer == null) return;
                     req.offset_id = lastMessage.getId();
-                    if (playlistGlobalSearchParams.minDate > 0) {
-                        req.min_date = (int) (playlistGlobalSearchParams.minDate / 1000);
-                    }
-                    if (playlistGlobalSearchParams.maxDate > 0) {
-                        req.min_date = (int) (playlistGlobalSearchParams.maxDate / 1000);
-                    }
+                    if (params.minDate > 0) req.min_date = (int) (params.minDate / 1000);
+                    if (params.maxDate > 0) req.max_date = (int) (params.maxDate / 1000);
                     request = req;
                 } else {
                     final TLRPC.TL_messages_searchGlobal req = new TLRPC.TL_messages_searchGlobal();
                     req.limit = 20;
-                    req.q = playlistGlobalSearchParams.query;
-                    req.filter = playlistGlobalSearchParams.filter.filter;
-                    MessageObject lastMessage = playlist.get(playlist.size() - 1);
+                    req.q = params.query;
+                    req.filter = params.filter == null ? new TLRPC.TL_inputMessagesFilterEmpty() : params.filter.filter;
+                    if (params.communityId != 0) req.community = MessagesController.getInstance(currentAccount).getInputChannel(params.communityId);
                     req.offset_id = lastMessage.getId();
-                    req.offset_rate = playlistGlobalSearchParams.nextSearchRate;
+                    req.offset_rate = params.nextSearchRate;
                     req.flags |= 1;
-                    req.folder_id = playlistGlobalSearchParams.folderId;
-                    long id;
-                    if (lastMessage.messageOwner.peer_id.channel_id != 0) {
-                        id = -lastMessage.messageOwner.peer_id.channel_id;
-                    } else if (lastMessage.messageOwner.peer_id.chat_id != 0) {
-                        id = -lastMessage.messageOwner.peer_id.chat_id;
-                    } else {
-                        id = lastMessage.messageOwner.peer_id.user_id;
-                    }
-                    req.offset_peer = MessagesController.getInstance(currentAccount).getInputPeer(id);
-                    if (playlistGlobalSearchParams.minDate > 0) {
-                        req.min_date = (int) (playlistGlobalSearchParams.minDate / 1000);
-                    }
-                    if (playlistGlobalSearchParams.maxDate > 0) {
-                        req.min_date = (int) (playlistGlobalSearchParams.maxDate / 1000);
-                    }
+                    req.folder_id = params.folderId;
+                    req.offset_peer = MessagesController.getInstance(currentAccount).getInputPeer(lastMessage.getDialogId());
+                    if (req.offset_peer == null) return;
+                    if (params.minDate > 0) req.min_date = (int) (params.minDate / 1000);
+                    if (params.maxDate > 0) req.max_date = (int) (params.maxDate / 1000);
                     request = req;
                 }
                 loadingPlaylist = true;
                 ConnectionsManager.getInstance(currentAccount).sendRequest(request, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-                    if (playlistClassGuid != finalPlaylistGuid || playlistGlobalSearchParams == null || playingMessageObject == null) {
-                        return;
-                    }
-                    if (error != null) {
-                        return;
-                    }
+                    if (playlistClassGuid != finalPlaylistGuid || playlistGlobalSearchParams != params) return;
                     loadingPlaylist = false;
+                    MessageObject active = playlistTrack();
+                    if (error != null || !(response instanceof TLRPC.messages_Messages) || active == null
+                            || !active.isMusic() || active.currentAccount != currentAccount) return;
 
                     TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
-                    playlistGlobalSearchParams.nextSearchRate = res.next_rate;
                     MessagesStorage.getInstance(currentAccount).putUsersAndChats(res.users, res.chats, true, true);
                     MessagesController.getInstance(currentAccount).putUsers(res.users, false);
                     MessagesController.getInstance(currentAccount).putChats(res.chats, false);
@@ -2985,34 +2987,33 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
                     int addedCount = 0;
                     for (int i = 0; i < n; i++) {
                         MessageObject messageObject = new MessageObject(currentAccount, res.messages.get(i), false, true);
-                        if (messageObject.isVoiceOnce()) continue;
-                        if (playlistMap.containsKey(messageObject.getId())) {
-                            continue;
-                        }
+                        // The cursor follows the server page, regardless of filtering and manual reordering.
+                        playlistSearchCursor = messageObject;
+                        if (!registerMusic(messageObject, currentAccount)) continue;
                         playlist.add(0, messageObject);
-                        playlistMap.put(messageObject.getId(), messageObject);
                         addedCount++;
                     }
-                    sortPlaylist();
-                    loadingPlaylist = false;
-                    playlistGlobalSearchParams.endReached = playlist.size() == playlistGlobalSearchParams.totalCount;
-                    if (SharedConfig.shuffleMusic) {
-                        buildShuffledPlayList();
-                    }
+                    boolean repeated = playlistSearchCursor.getId() == lastMessage.getId()
+                            && playlistSearchCursor.getDialogId() == lastMessage.getDialogId()
+                            && (request instanceof TLRPC.TL_messages_search || params.nextSearchRate == res.next_rate);
+                    params.nextSearchRate = res.next_rate;
+                    params.endReached = n == 0 || repeated || (params.totalCount > 0 && playlist.size() >= params.totalCount);
                     if (addedCount != 0) {
-                        NotificationCenter.getInstance(playingMessageObject.currentAccount).postNotificationName(NotificationCenter.moreMusicDidLoad, addedCount);
+                        refreshMusicOrder();
+                        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.moreMusicDidLoad, addedCount);
                     }
                 }));
             }
             return;
         }
-        if (!playlistEndReached[0]) {
-            loadingPlaylist = true;
-            AccountInstance.getInstance(playingMessageObject.currentAccount).getMediaDataController().loadMedia(playingMessageObject.getDialogId(), 50, playlistMaxId[0], 0, MediaDataController.MEDIA_MUSIC, playlistTopicId, 1, playlistClassGuid, 0, null, null);
-        } else if (playlistMergeDialogId != 0 && !playlistEndReached[1]) {
-            loadingPlaylist = true;
-            AccountInstance.getInstance(playingMessageObject.currentAccount).getMediaDataController().loadMedia(playlistMergeDialogId, 50, playlistMaxId[0], 0, MediaDataController.MEDIA_MUSIC, 0, 1, playlistClassGuid, 0, null, null);
-        }
+        int index = playlistEndReached[0] ? 1 : 0;
+        long dialog = index == 0 ? playlistDialogId : playlistMergeDialogId;
+        if (dialog == 0 || playlistEndReached[index]) return;
+        int offset = playlistMaxId[index] == Integer.MAX_VALUE ? 0 : playlistMaxId[index];
+        loadingPlaylist = true;
+        playlistClassGuid = ConnectionsManager.generateClassGuid();
+        MediaDataController.getInstance(track.currentAccount).loadMedia(dialog, 50, offset, 0,
+                MediaDataController.MEDIA_MUSIC, index == 0 ? playlistTopicId : 0, 1, playlistClassGuid, 0, null, null);
     }
 
     public boolean setPlaylist(ArrayList<MessageObject> messageObjects, MessageObject current, long mergeDialogId, PlaylistGlobalSearchParams globalSearchParams) {
@@ -3028,51 +3029,74 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     public boolean setPlaylist(ArrayList<MessageObject> messageObjects, MessageObject current, long mergeDialogId, boolean loadMusic, PlaylistGlobalSearchParams params, long topicId) {
+        if (current == null) return false;
         if (playingMessageObject == current) {
-            int newIdx = playlist.indexOf(current);
+            int newIdx = (SharedConfig.shuffleMusic ? shuffledPlaylist : playlist).indexOf(current);
             if (newIdx >= 0) {
                 currentPlaylistNum = newIdx;
             }
             return playMessage(current);
         }
         forceLoopCurrentPlaylist = !loadMusic;
-        playlistMergeDialogId = mergeDialogId;
         playMusicAgain = !playlist.isEmpty();
         clearPlaylist();
+        playlistDialogId = current.getDialogId();
+        if (mergeDialogId != 0 && playlistDialogId == mergeDialogId) {
+            for (MessageObject message : messageObjects) {
+                if (message.currentAccount == current.currentAccount && message.getDialogId() != mergeDialogId && message.isMusic()) {
+                    playlistDialogId = message.getDialogId();
+                    break;
+                }
+            }
+        }
+        playlistMergeDialogId = mergeDialogId == playlistDialogId ? 0 : mergeDialogId;
         playlistGlobalSearchParams = params;
         playlistTopicId = topicId;
-        boolean isSecretChat = !messageObjects.isEmpty() && DialogObject.isEncryptedDialog(messageObjects.get(0).getDialogId());
+        boolean isSecretChat = DialogObject.isEncryptedDialog(playlistDialogId);
         int minId = Integer.MAX_VALUE;
         int maxId = Integer.MIN_VALUE;
         for (int a = messageObjects.size() - 1; a >= 0; a--) {
             MessageObject messageObject = messageObjects.get(a);
-            if (messageObject.isMusic()) {
+            if (params != null && playlistSearchCursor == null && messageObject.currentAccount == current.currentAccount) {
+                playlistSearchCursor = messageObject;
+            }
+            if (messageObject != current && messageObject.currentAccount == current.currentAccount
+                    && messageObject.getId() == current.getId() && messageObject.getDialogId() == current.getDialogId()
+                    && messageObject.eventId == current.eventId) {
+                messageObject = current;
+            }
+            if (registerMusic(messageObject, current.currentAccount)) {
                 int id = messageObject.getId();
-                if (id > 0 || isSecretChat) {
+                if (messageObject.getDialogId() == playlistDialogId && (id > 0 || isSecretChat)) {
                     minId = Math.min(minId, id);
                     maxId = Math.max(maxId, id);
                 }
                 playlist.add(messageObject);
-                playlistMap.put(id, messageObject);
             }
         }
         sortPlaylist();
         currentPlaylistNum = playlist.indexOf(current);
         if (currentPlaylistNum == -1) {
-            clearPlaylist();
-            currentPlaylistNum = playlist.size();
+            playlist.clear();
+            playlistKeys.clear();
+            playlistMaxId[0] = playlistMaxId[1] = Integer.MAX_VALUE;
+            currentPlaylistNum = 0;
+            minId = maxId = current.getId();
+            playlistDialogId = current.getDialogId();
+            if (playlistMergeDialogId == playlistDialogId) playlistMergeDialogId = 0;
+            if (params != null) playlistSearchCursor = current;
             playlist.add(current);
-            playlistMap.put(current.getId(), current);
+            registerMusic(current, current.currentAccount);
         }
         if (current.isMusic() && !current.scheduled) {
             if (SharedConfig.shuffleMusic) {
                 buildShuffledPlayList();
             }
             if (loadMusic) {
+                playlistClassGuid = ConnectionsManager.generateClassGuid();
                 if (playlistGlobalSearchParams == null) {
-                    MediaDataController.getInstance(current.currentAccount).loadMusic(current.getDialogId(), playlistTopicId, minId, maxId);
-                } else {
-                    playlistClassGuid = ConnectionsManager.generateClassGuid();
+                    loadingPlaylist = true;
+                    MediaDataController.getInstance(current.currentAccount).loadMusic(playlistDialogId, playlistTopicId, minId, maxId, playlistClassGuid);
                 }
             }
         }
@@ -3096,10 +3120,14 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     private void sortPlaylist() {
-        if (playlistReordered) {
+        if (playlistReordered || playlistGlobalSearchParams != null) {
             return;
         }
         Collections.sort(playlist, (o1, o2) -> {
+            if (playlistMergeDialogId != 0) {
+                int order = Boolean.compare(o2.getDialogId() == playlistMergeDialogId, o1.getDialogId() == playlistMergeDialogId);
+                if (order != 0) return order;
+            }
             int mid1 = o1.getId();
             int mid2 = o2.getId();
             long group1 = o1.messageOwner.grouped_id;
@@ -3137,12 +3165,14 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     public void playMessageAtIndex(int index) {
-        if (currentPlaylistNum < 0 || currentPlaylistNum >= playlist.size()) {
-            return;
+        if (index < 0 || index >= playlist.size()) return;
+        MessageObject messageObject = playlist.get(index);
+        currentPlaylistNum = SharedConfig.shuffleMusic ? shuffledPlaylist.indexOf(messageObject) : index;
+        if (currentPlaylistNum < 0) {
+            currentPlaylistNum = index;
+            buildShuffledPlayList();
         }
-        currentPlaylistNum = index;
         playMusicAgain = true;
-        MessageObject messageObject = playlist.get(currentPlaylistNum);
         if (playingMessageObject != null && !isSamePlayingMessage(messageObject)) {
             playingMessageObject.resetPlayingProgress();
         }
@@ -3247,9 +3277,10 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     private boolean traversePlaylist(ArrayList<MessageObject> playlist, int direction) {
+        if (currentPlaylistNum < 0 || currentPlaylistNum >= playlist.size()) return true;
         boolean last = false;
         final int wasCurrentPlaylistNum = currentPlaylistNum;
-        int connectionState = ConnectionsManager.getInstance(UserConfig.selectedAccount).getConnectionState();
+        int connectionState = ConnectionsManager.getInstance(playlist.get(currentPlaylistNum).currentAccount).getConnectionState();
         boolean offline = connectionState == ConnectionsManager.ConnectionStateWaitingForNetwork;
         currentPlaylistNum += direction;
         if (offline) {
@@ -7613,6 +7644,7 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         final String query;
         final FiltersView.MediaFilterData filter;
         final long dialogId;
+        public long communityId;
         public long topicId;
         final long minDate;
         final long maxDate;
@@ -7689,7 +7721,9 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
             return false;
         }
 
-        if (messageObject.getDialogId() != state.playingMessage.getDialogId()
+        if (messageObject.currentAccount != state.playingMessage.currentAccount
+                || messageObject.eventId != state.playingMessage.eventId
+                || messageObject.getDialogId() != state.playingMessage.getDialogId()
                 || messageObject.getId() != state.playingMessage.getId()) {
             return false;
         }

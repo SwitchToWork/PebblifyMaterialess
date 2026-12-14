@@ -257,12 +257,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (value) {
             setItemsColor(itemsColor, false);
+            setItemsColor(itemsActionModeColor, true);
         }
         if (menu != null) {
             menu.setSeparateButtons(value);
             // правый круг должен стоять на том же отступе от края, что и круг «назад» слева (6dp)
             menu.setTranslationX(value ? dp(3) - app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() : -dp(10));
         }
+        if (actionMode != null) actionMode.setSeparateButtons(value);
         invalidate();
     }
 
@@ -674,11 +676,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         backButtonImageView.setImageDrawable(backButtonDrawable = drawable);
         if (drawable instanceof BackDrawable) {
             BackDrawable backDrawable = (BackDrawable) drawable;
+            backDrawable.useHeaderIcon(getContext());
             backDrawable.setRotation(isActionModeShowed() ? 1 : 0, false);
             backDrawable.setRotatedColor(itemsActionModeColor);
             backDrawable.setColor(itemsColor);
         } else if (drawable instanceof MenuDrawable) {
             MenuDrawable menuDrawable = (MenuDrawable) drawable;
+            menuDrawable.useHeaderIcon(getContext());
             menuDrawable.setBackColor(actionBarColor);
             menuDrawable.setIconColor(itemsColor);
         } else if (drawable instanceof BitmapDrawable || drawable instanceof VectorDrawable) {
@@ -1214,6 +1218,19 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     blurScrimPaint.setColor(actionModeColor);
                     contentView.drawBlurRect(canvas, 0, rectTmp, blurScrimPaint, true);
                 }
+                if (separateGlassButtons && ActionBar.this.glassMode) {
+                    final int size = dp(46);
+                    final int center = getPaddingTop() + (getHeight() - getPaddingTop()) / 2;
+                    for (int i = 0; i < getChildCount(); i++) {
+                        View child = getChildAt(i);
+                        if (!(child instanceof ActionBarMenuItem item) || item.getIconView() == null
+                                || child.getVisibility() != VISIBLE || child.getAlpha() <= 0) continue;
+                        int radius = Math.min(size, child.getWidth() - dp(4)) / 2;
+                        if (radius <= 0) continue;
+                        int cx = Math.round(child.getX() + child.getWidth() / 2f);
+                        drawSolidShape(canvas, cx - radius, center - radius, cx + radius, center + radius, 0, child.getAlpha());
+                    }
+                }
                 super.dispatchDraw(canvas);
             }
 
@@ -1244,6 +1261,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         };
         actionMode.setTranslationX(glassMode ? -dp(10) : 0);
         actionMode.setGlassMode(glassMode);
+        actionMode.setSeparateButtons(separateGlassButtons);
         actionMode.isActionMode = true;
         actionMode.setClickable(true);
         if (!glassMode) {
@@ -2381,7 +2399,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     public void setItemsColor(int color, boolean isActionMode) {
-        if (!isActionMode && separateGlassButtons) {
+        if (separateGlassButtons) {
             color = app.exteraless.appearance.ChatHeaderUiHelper.getButtonIconColor(resourcesProvider);
         }
         if (isActionMode) {
@@ -2949,7 +2967,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         // --- отдельные круглые подложки под кнопки меню ---
         // стиль отдельных кнопок: подложки сплошные и в поиске тоже; круги меню рисуются только вне поиска
-        final boolean separateStyle = separateGlassButtons && (menu != null || centerTitleAndGlass) && actionModeFactor == 0
+        final boolean selecting = separateGlassButtons && actionMode != null && actionModeFactor > 0 && actionMode.getVisibility() == VISIBLE;
+        final boolean separateStyle = separateGlassButtons && (menu != null || centerTitleAndGlass) && !selecting
                 && !glassOnlyBack && !doNotDrawGlassMenu && !hideGlassPills;
         final boolean separate = separateStyle && menu != null && searchFactor == 0;
         int separateCount = 0;
@@ -2978,7 +2997,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         // видимый левый край плашки = правый край круга «назад» + gapLeft (-p на тень)
         final int stretchedLeft = hasBackButton ? edgeMargin + s + gapLeft - p : edgeMargin - p;
 
-        if (glassDrawable != null && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle && !hideGlassPills) {
+        if (!selecting && glassDrawable != null && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle && !hideGlassPills) {
             if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
                 int titleWidth = (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(48);
                 int titleLeft = (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX());
@@ -3042,9 +3061,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
         }
         if (glassDrawableBack != null && hasBackButton) {
-            glassDrawableBack.setBounds(separateStyle ? edgeMargin - p : 0, t, (separateStyle ? edgeMargin - p : 0) + s + p * 2, b);
+            glassDrawableBack.setBounds(separateStyle || selecting ? edgeMargin - p : 0, t, (separateStyle || selecting ? edgeMargin - p : 0) + s + p * 2, b);
             if (!hideGlassPills) {
-                if (separateStyle) {
+                if (separateStyle || selecting) {
                     drawSolidShape(canvas, edgeMargin - p, t, edgeMargin - p + s + p * 2, b, p, 1f);
                 } else {
                     glassDrawableBack.draw(canvas);
@@ -3074,7 +3093,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
         }
         // в стиле отдельных кнопок стандартную стеклянную плашку меню не рисуем никогда (в том числе при закрытии поиска)
-        if (!separateStyle && glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !hideGlassPills && !isMenuPillInOverlay()) {
+        if (!selecting && !separateStyle && glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !hideGlassPills && !isMenuPillInOverlay()) {
             int menuLeft = getWidth() - Math.max(s, menuWidth) - p * 2;
             int menuTop = t;
             int menuRight = getWidth();

@@ -53,7 +53,23 @@ public final class ExpressiveStyle {
     public int accent(float shift) { return tone(shift, dark ? .765f : .315f, 1f); }
     public static int mix(int from, int to, float t) { return ColorUtils.blendARGB(from, to, t); }
 
+    /** A tonal action that keeps the theme's text and icons legible together. */
+    public static int actionSurface(int background, int accent, int foreground) {
+        int base = background | 0xff000000;
+        int ink = foreground | 0xff000000;
+        if (ColorUtils.calculateContrast(ink, base) < 4.5) {
+            base = ColorUtils.calculateLuminance(ink) > .18 ? Color.BLACK : Color.WHITE;
+        }
+        for (int i = 10; i > 0; i--) {
+            // Float interpolation can round two opaque alphas down to 254.
+            int surface = mix(base, accent, i * .045f) | 0xff000000;
+            if (ColorUtils.calculateContrast(ink, surface) >= 4.5) return surface;
+        }
+        return base;
+    }
+
     public static int ink(int bg) {
+        bg |= 0xff000000;
         if (ColorUtils.calculateContrast(0xff211812, bg) >= 4.5) return 0xff211812;
         return ColorUtils.calculateContrast(Color.WHITE, bg) >= 4.5 ? Color.WHITE : Color.BLACK;
     }

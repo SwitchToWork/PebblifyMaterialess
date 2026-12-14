@@ -1,27 +1,29 @@
 package app.exteraless.components;
 
+import android.animation.ValueAnimator;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.PorterDuff;
 import android.graphics.Rect;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewConfiguration;
 import android.view.accessibility.AccessibilityNodeInfo;
-import android.widget.PopupWindow;
+import android.view.animation.PathInterpolator;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.Theme;
 
 import app.exteraless.appearance.FloatingDockConfig;
 import app.exteraless.appearance.InputPlate;
+import app.exteraless.appearance.ChatHeaderUiHelper;
 import app.exteraless.appearance.MaterialMotion;
 import tw.nekomimi.nekogram.NekoConfig;
 
@@ -47,7 +49,10 @@ public final class ComposerActionButton extends View {
     private int diameter;
     private float downX, downY;
     private boolean tracking, held, moved;
-    private PopupWindow popup;
+    private ViewGroup overlayHost;
+    private Theme.ResourcesProvider colors;
+    private ValueAnimator resize;
+    private int displayedWidth, targetWidth;
     private AlertDialog accessibilityDialog;
     private AlternateView alternateView;
     private final Rect alternateBounds = new Rect();
@@ -93,8 +98,9 @@ public final class ComposerActionButton extends View {
         state.configure(bot, channel);
         String caption = title == null || title.isEmpty() ? FloatingDockConfig.tr("Открыть", "Open") : title;
         boolean changed = before != state.primary() || oldAlternate != state.alternate()
-                || this.commands != commands || this.compact != compact
+                || this.commands != commands
                 || !botTitle.equals(caption) || this.silent != silent || this.diameter != diameter;
+        boolean resizeBot = !changed && this.compact != compact;
         this.commands = commands;
         this.compact = compact;
         botTitle = caption;
@@ -103,13 +109,44 @@ public final class ComposerActionButton extends View {
         if (changed) {
             cancelGesture();
             updateDescription();
-            requestLayout();
             invalidate();
         }
+        if (changed || resizeBot) updateWidth(resizeBot);
+    }
+
+    public void setPlateColors(Theme.ResourcesProvider provider) {
+        colors = provider;
+    }
+
+    private void updateWidth(boolean animated) {
+        if (resize != null) {
+            resize.cancel();
+            resize = null;
+        }
+        targetWidth = actionWidth(state.primary());
+        if (!animated || !isAttachedToWindow() || !isShown() || !MaterialMotion.enabled()
+                || displayedWidth <= 0 || displayedWidth == targetWidth) {
+            displayedWidth = targetWidth;
+            requestLayout();
+            invalidate();
+            return;
+        }
+        resize = ValueAnimator.ofInt(displayedWidth, targetWidth);
+        resize.setDuration(230);
+        resize.setInterpolator(new PathInterpolator(.2f, 0f, .2f, 1f));
+        resize.addUpdateListener(a -> {
+            int width = (int) a.getAnimatedValue();
+            if (width == displayedWidth) return;
+            displayedWidth = width;
+            requestLayout();
+            invalidate();
+            delegate.onSelectionChanged();
+        });
+        resize.start();
     }
 
     public int desiredWidth() {
-        return actionWidth(state.primary());
+        return Math.max(diameter, displayedWidth);
     }
 
     private int actionWidth(ComposerActionState.Action action) {
@@ -124,8 +161,7 @@ public final class ComposerActionButton extends View {
         cancelGesture();
         state.reset();
         updateDescription();
-        requestLayout();
-        invalidate();
+        updateWidth(false);
     }
 
     @Override
@@ -139,11 +175,13 @@ public final class ComposerActionButton extends View {
     }
 
     private void drawAction(Canvas canvas, ComposerActionState.Action action, int width, int height, boolean selected) {
-        paint.setColor(selected ? InputPlate.circleLightIconColor() : InputPlate.circleColor());
+        if (action == null) return;
+        paint.setColor(selected ? InputPlate.circleLightIconColor() : ChatHeaderUiHelper.getButtonFillColor(colors) | 0xff000000);
         canvas.drawRoundRect(0, 0, width, height, height / 2f, height / 2f, paint);
-        int color = selected ? InputPlate.circleOnLightColor() : InputPlate.circleIconColor();
+        int color = selected ? InputPlate.circleOnLightColor() : ChatHeaderUiHelper.getButtonIconColor(colors);
         boolean showLabel = action == ComposerActionState.Action.BOT && width > height;
-        float cx = showLabel ? AndroidUtilities.dp(20) : width / 2f;
+        float labelFraction = showLabel ? Math.min(1f, (width - height) / AndroidUtilities.dpf2(32)) : 0f;
+        float cx = height / 2f + (AndroidUtilities.dp(20) - height / 2f) * labelFraction;
         float cy = height / 2f;
         int icon = AndroidUtilities.dp(23);
         paint.setColor(color);
@@ -165,6 +203,7 @@ public final class ComposerActionButton extends View {
             paint.setStyle(Paint.Style.FILL);
             if (!showLabel) return;
             textPaint.setColor(color);
+            textPaint.setAlpha(Math.round(255 * labelFraction));
             float left = AndroidUtilities.dp(34);
             float available = Math.max(0, width - left - AndroidUtilities.dp(12));
             labelPaint.set(textPaint);
@@ -192,25 +231,27 @@ public final class ComposerActionButton extends View {
 
     private void showAlternate() {
         if (!tracking || moved || state.alternate() == null || !isAttachedToWindow() || !isShown()) return;
+        if (!(getRootView() instanceof ViewGroup root) || held) return;
         held = true;
+        removeCallbacks(longPress);
         setPressed(false);
         int[] screen = new int[2], window = new int[2];
         getLocationOnScreen(screen);
-        getLocationInWindow(window);
+        root.getLocationOnScreen(window);
         Rect visible = new Rect();
         getWindowVisibleDisplayFrame(visible);
-        int x = screen[0];
+        final int width = actionWidth(state.alternate());
+        int x = Math.max(visible.left + AndroidUtilities.dp(4), Math.min(visible.right - width - AndroidUtilities.dp(4),
+                screen[0] + (getWidth() - width) / 2));
         int y = screen[1] - diameter - AndroidUtilities.dp(8);
         if (y < visible.top) y = screen[1] + getHeight() + AndroidUtilities.dp(8);
-        final int width = actionWidth(state.alternate());
         alternateBounds.set(x, y, x + width, y + diameter);
         alternateView = new AlternateView(getContext());
-        popup = new PopupWindow(alternateView, width, diameter, false);
-        popup.setTouchable(false);
-        popup.setBackgroundDrawable(new ColorDrawable(0));
-        popup.setElevation(AndroidUtilities.dp(6));
-        popup.showAtLocation(this, Gravity.TOP | Gravity.LEFT,
-                x - screen[0] + window[0], y - screen[1] + window[1]);
+        alternateView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(diameter, MeasureSpec.EXACTLY));
+        alternateView.layout(x - window[0], y - window[1], x - window[0] + width, y - window[1] + diameter);
+        overlayHost = root;
+        root.getOverlay().add(alternateView);
         if (MaterialMotion.enabled()) {
             alternateView.setAlpha(0f);
             alternateView.setTranslationY(AndroidUtilities.dp(10));
@@ -223,8 +264,7 @@ public final class ComposerActionButton extends View {
         ComposerActionState.Action action = state.selectAlternate();
         if (action == ComposerActionState.Action.TOGGLE_SILENT) delegate.onSilentToggle();
         updateDescription();
-        requestLayout();
-        invalidate();
+        updateWidth(true);
         delegate.onSelectionChanged();
     }
 
@@ -248,6 +288,8 @@ public final class ComposerActionButton extends View {
                 return true;
             case MotionEvent.ACTION_MOVE:
                 if (!tracking) return true;
+                if (!held && state.alternate() != null && downY - event.getY() > slop
+                        && Math.abs(event.getX() - downX) < getWidth() / 2f + slop) showAlternate();
                 if (!held && Math.hypot(event.getX() - downX, event.getY() - downY) > slop) {
                     moved = true;
                     removeCallbacks(longPress);
@@ -279,9 +321,10 @@ public final class ComposerActionButton extends View {
         if (tracking && getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
         tracking = held = moved = false;
         setPressed(false);
-        if (popup != null) {
-            popup.dismiss();
-            popup = null;
+        if (overlayHost != null) {
+            alternateView.animate().cancel();
+            overlayHost.getOverlay().remove(alternateView);
+            overlayHost = null;
             alternateView = null;
         }
         if (accessibilityDialog != null) {
@@ -294,6 +337,7 @@ public final class ComposerActionButton extends View {
     @Override
     protected void onDetachedFromWindow() {
         cancelGesture();
+        if (resize != null) updateWidth(false);
         super.onDetachedFromWindow();
     }
 

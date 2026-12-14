@@ -43,6 +43,7 @@ public class PlayerResultsTest {
         void setRadius(int r,boolean a){}
         void invalidate(){}
         void refresh(){}
+        void cancelFocus(){}
         List<Runnable> posts=new ArrayList<>();
         void post(Runnable task){posts.add(task);}
         void removeCallbacks(Runnable task){posts.remove(task);}
@@ -52,6 +53,7 @@ public class PlayerResultsTest {
         int state;
         void showState(int value){state=value;}
         void setPosition(long ms){}
+        void stopFollowing(){}
     }
     boolean detached,lyricsMode,dark,editing,closing,previewMode,skipMorph;
     int colorsApplied,lyricsRequest;

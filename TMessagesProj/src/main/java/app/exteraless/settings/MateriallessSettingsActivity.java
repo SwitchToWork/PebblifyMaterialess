@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -14,6 +16,7 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.Cells.TextCheckCell;
 import org.telegram.ui.Cells.TextDetailSettingsCell;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.LaunchActivity;
 
 import java.util.ArrayList;
@@ -27,6 +30,8 @@ import app.exteraless.features.BuiltInFeatures;
 import app.exteraless.features.MessageMotion;
 import app.exteraless.features.QuickStickers;
 import app.exteraless.settingslist.MslConfig;
+import app.exteraless.settingslist.ExpressivePreference;
+import app.exteraless.settingslist.ExpressiveStyle;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.AppRestartHelper;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
@@ -48,6 +53,7 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
     }
 
     private final int page;
+    private boolean material;
     private final ArrayList<Row> rows = new ArrayList<>();
 
     public MateriallessSettingsActivity() {
@@ -305,7 +311,14 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
 
     @Override
     public View createView(Context context) {
+        material = BuiltInFeatures.expressiveSettings();
         View view = super.createView(context);
+        if (material) {
+            view.setBackgroundColor(new ExpressiveStyle(getResourceProvider()).canvas);
+            listView.setSelectorRadius(AndroidUtilities.dp(22));
+            listView.disableSections();
+            listView.setDrawSelectorBehind(false);
+        }
         actionBar.createMenu().addItem(MENU_SEARCH, R.drawable.outline_header_search, getResourceProvider());
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -315,6 +328,14 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
             }
         });
         return view;
+    }
+
+    @Override public void onInsets(int left, int top, int right, int bottom) {
+        super.onInsets(left, top, right, bottom);
+        if (material) {
+            int edge = AndroidUtilities.dp(14);
+            listView.setPadding(left + edge, listView.getPaddingTop(), right + edge, listView.getPaddingBottom());
+        }
     }
 
     @Override
@@ -376,6 +397,7 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
         if (row.action == null) return;
         row.action.run();
         if (row.checked != null && view instanceof TextCheckCell) ((TextCheckCell) view).setChecked(row.checked.getAsBoolean());
+        if (row.checked != null && view instanceof ExpressivePreference cell) cell.setChecked(row.checked.getAsBoolean());
     }
 
     @Override
@@ -383,13 +405,39 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
 
     private final class ListAdapter extends BaseListAdapter {
         ListAdapter(Context context) { super(context); }
+        @Override public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int type) {
+            if (!material) return super.onCreateViewHolder(parent, type);
+            View view;
+            if (type == TYPE_HEADER) {
+                TextView label = ExpressiveStyle.label(mContext, null, 14, 0, true);
+                label.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(14), AndroidUtilities.dp(8));
+                if (android.os.Build.VERSION.SDK_INT >= 28) label.setAccessibilityHeading(true);
+                view = label;
+            } else if (type == TYPE_SHADOW) {
+                view = new View(mContext);
+                view.setMinimumHeight(AndroidUtilities.dp(8));
+            } else {
+                view = new ExpressivePreference(mContext, getResourceProvider(), type == TYPE_CHECK, BuiltInFeatures.largeCards());
+            }
+            view.setLayoutParams(new RecyclerView.LayoutParams(-1, -2));
+            return new RecyclerListView.Holder(view);
+        }
+        @Override protected void applySectionBackground(RecyclerView.ViewHolder holder, int position) {
+            if (!material) super.applySectionBackground(holder, position);
+        }
         @Override
         public int getItemViewType(int position) { return rows.get(position).type; }
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
             Row row = rows.get(position);
             boolean divider = position + 1 < rows.size() && rows.get(position + 1).key != null;
-            if (holder.itemView instanceof HeaderCell) {
+            if (holder.itemView instanceof ExpressivePreference cell) {
+                boolean first = position == 0 || rows.get(position - 1).key == null;
+                cell.bind(row.icon, row.title, row.subtitle, first, !divider, row.checked != null && row.checked.getAsBoolean());
+            } else if (material && holder.itemView instanceof TextView label) {
+                label.setText(row.title);
+                label.setTextColor(new ExpressiveStyle(getResourceProvider()).primary);
+            } else if (holder.itemView instanceof HeaderCell) {
                 ((HeaderCell) holder.itemView).setText(row.title);
             } else if (holder.itemView instanceof TextCheckCell) {
                 TextCheckCell cell = (TextCheckCell) holder.itemView;

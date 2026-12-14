@@ -26,7 +26,11 @@ class AndroidUtilities {
 }
 class FileLog {static void e(Throwable e){throw new AssertionError(e);}}
 class BuiltInFeatures {static boolean on=true;static boolean inputPlate(){return on;} static boolean inputPlateBlur(){return false;}}
-class MaterialMotion {static boolean enabled(){return false;}}
+class MaterialMotion {static boolean animate;static boolean enabled(){return animate;}}
+class ChatHeaderUiHelper {
+    static int getButtonIconColor(Theme.ResourcesProvider provider){return 0xfff4dbcb;}
+    static int getButtonFillColor(Theme.ResourcesProvider provider){return 0xff221a15;}
+}
 class BlurredBackgroundDrawableViewFactory {}
 class PlateStyle {
     PlateStyle(View view,BlurredBackgroundDrawableViewFactory factory){} void updateColors(){}
@@ -36,6 +40,7 @@ class ChatActivityEnterViewStaticIconView extends FrameLayout {
     ChatActivityEnterViewStaticIconView(Context c){super(c);} void setColorFilter(ColorFilter filter){}
 }
 class Theme {
+    interface ResourcesProvider {}
     static final int key_chat_messagePanelBackground=0,key_chat_messagePanelSend=1;
     static int getColor(int key){return key==0?0xff221a15:0xffffc69f;}
 }
@@ -48,6 +53,11 @@ class LocaleController {static String getString(String id){return "Attach";}}
 class FloatingDockConfig {static String tr(String a,String b){return a;}}
 class DialogObject {static boolean isChatDialog(long id){return id<0;}}
 class ChatActivityEnterView extends FrameLayout {
+    Theme.ResourcesProvider resourcesProvider;
+    Theme.ResourcesProvider getPlateResourcesProvider(){return resourcesProvider;}
+    boolean hasForwardPlateInParent(){return false;}
+    interface Delegate {void didPressAttachButton();}
+    final Delegate delegate=()->this.attachments++;
     static class SendButton extends View {
         SendButton(Context c){super(c);} void setCircleSize(int size){} void setCirclePadding(float a,float b){} void setPlate(int d,int color){}
     }
@@ -146,6 +156,7 @@ class ChatActivityEnterView extends FrameLayout {
     void keyboard(boolean show,boolean persistent){botReplyMarkup=show?new Keyboard():null;if(show)botReplyMarkup.is_persistent=persistent;updateBotButton(false);}
 }
 public class ComposerLayoutTest extends Instrumentation {
+    public static class Host extends android.app.Activity {}
     int passed;
     String error;
     final List<String> failures=new ArrayList<>();
@@ -216,6 +227,58 @@ public class ComposerLayoutTest extends Instrumentation {
         BuiltInFeatures.on=false;v=new ChatActivityEnterView(c);v.setDialogId(1,0);v.menu(COMMANDS);layout(v,width);
         check(!InputPlate.styled(v)&&v.plateComposerAction==null && v.botCommandsMenuButton.isEnabled() && v.messageEditText.getLeft()>dp(100),"native mode");
     }
+    void drag(ComposerActionButton button,int action,float dy) {
+        int[] xy=new int[2];button.getLocationOnScreen(xy);
+        MotionEvent e=MotionEvent.obtain(2,4,action,xy[0]+button.getWidth()/2f,xy[1]+button.getHeight()/2f+dy,0);
+        e.offsetLocation(-xy[0],-xy[1]);button.dispatchTouchEvent(e);e.recycle();
+    }
+    void window() throws Exception {
+        Host host=(Host)startActivitySync(new android.content.Intent(getTargetContext(),Host.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+        ChatActivityEnterView[] holder=new ChatActivityEnterView[1];
+        runOnMainSync(()->{
+            BuiltInFeatures.on=true;
+            ChatActivityEnterView v=holder[0]=new ChatActivityEnterView(host);
+            FrameLayout root=new FrameLayout(host);host.setContentView(root);
+            FrameLayout.LayoutParams p=new FrameLayout.LayoutParams(dp(360),-2,Gravity.CENTER);
+            root.addView(v,p);v.setDialogId(1,0);v.botMenuWebViewTitle="Open";v.menu(WEB_VIEW);
+        });
+        waitForIdleSync();
+        ChatActivityEnterView v=holder[0];
+        runOnMainSync(()->InputPlate.place(v));waitForIdleSync();
+        ComposerActionButton button=v.plateComposerAction;
+        int wide=button.getWidth();float before=v.messageEditText.getX();
+        check(wide>button.getHeight(),"Open is not wide at rest");
+        var resized=new java.util.concurrent.CountDownLatch(1);
+        Set<Integer> intermediate=new HashSet<>();
+        runOnMainSync(()->{
+            button.addOnLayoutChangeListener((b,l,t,r,bottom,ol,ot,or,ob)->{
+                if (b.getWidth()<wide && b.getWidth()>b.getHeight()) intermediate.add(b.getWidth());
+                if (b.getWidth()==b.getHeight()) resized.countDown();
+            });
+            MaterialMotion.animate=true;v.keyboardVisible=true;InputPlate.place(v);
+        });
+        check(resized.await(2,java.util.concurrent.TimeUnit.SECONDS),"Open did not shrink");
+        waitForIdleSync();
+        check(!intermediate.isEmpty() && v.messageEditText.getX()<before,"field and Open did not resize together");
+        var held=new java.util.concurrent.CountDownLatch(1);
+        runOnMainSync(()->{
+            drag(button,MotionEvent.ACTION_DOWN,0);
+            button.postDelayed(held::countDown,ViewConfiguration.getLongPressTimeout()+50L);
+        });
+        check(held.await(3,java.util.concurrent.TimeUnit.SECONDS),"long press stalled");
+        runOnMainSync(()->{
+            float up=-button.getHeight()-dp(8);
+            drag(button,MotionEvent.ACTION_UP,up);
+            check("Attach".contentEquals(button.getContentDescription()),"long press did not swap");
+            button.performClick();check(v.attachments==1 && v.menuTaps==0,"wrong primary after swap");
+            drag(button,MotionEvent.ACTION_DOWN,0);drag(button,MotionEvent.ACTION_MOVE,up);drag(button,MotionEvent.ACTION_CANCEL,up);
+            check("Attach".contentEquals(button.getContentDescription()),"cancel changed primary");
+            drag(button,MotionEvent.ACTION_DOWN,0);drag(button,MotionEvent.ACTION_MOVE,up);drag(button,MotionEvent.ACTION_UP,up);
+            check("Open".contentEquals(button.getContentDescription()),"slide back did not swap");
+            button.performClick();check(v.menuTaps==1,"Open lost after switch");
+            host.finish();
+        });
+    }
     @Override public void onCreate(Bundle args){start();}
     @Override public void onStart(){
         runOnMainSync(()->{try{
@@ -223,6 +286,8 @@ public class ComposerLayoutTest extends Instrumentation {
             for(int width:new int[]{320,360,411})exercise(width);
             if(!failures.isEmpty())throw new AssertionError(failures.toString());
         }catch(Throwable t){error=android.util.Log.getStackTraceString(t);}});
+        try{if(error==null)window();if(!failures.isEmpty())throw new AssertionError(failures.toString());}
+        catch(Throwable t){error=android.util.Log.getStackTraceString(t);}
         Bundle result=new Bundle();result.putString("stream",error==null?passed+" Android composer checks passed\n":error);finish(error==null?-1:0,result);
     }
 }

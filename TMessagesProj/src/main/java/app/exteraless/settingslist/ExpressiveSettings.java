@@ -215,7 +215,7 @@ public final class ExpressiveSettings {
         bannerBlock.addView(bannerSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
         bannerBadge = new Badge(R.drawable.msg_download, 12, 0.07f);
-        bannerSurface.addView(bannerBadge.view, ll(dp(40), dp(40), 0, 0, 0, dp(12), 0));
+        bannerSurface.addView(bannerBadge.view, ll(dp(48), dp(48), 0, 0, 0, dp(12), 0));
         final LinearLayout bannerColumn = new LinearLayout(context);
         bannerColumn.setOrientation(LinearLayout.VERTICAL);
         bannerSurface.addView(bannerColumn, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
@@ -250,7 +250,7 @@ public final class ExpressiveSettings {
         aboutBlock.addView(aboutSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(12)));
         aboutBadge = new Badge(R.drawable.msg_info, 8, 0.06f);
-        aboutSurface.addView(aboutBadge.view, ll(dp(36), dp(36), 0, 0, 0, dp(12), 0));
+        aboutSurface.addView(aboutBadge.view, ll(dp(48), dp(48), 0, 0, 0, dp(12), 0));
         final LinearLayout aboutColumn = new LinearLayout(context);
         aboutColumn.setOrientation(LinearLayout.VERTICAL);
         aboutSurface.addView(aboutColumn, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
@@ -356,8 +356,8 @@ public final class ExpressiveSettings {
         // карточка профиля
         final int cardBg = blend(bg, primary, dark ? 0.45f : 0.22f);
         final int onCard = on(cardBg);
-        final int buttonBg = dark ? blend(primary, 0xFFFFFFFF, 0.28f) : primary;
-        final int onButton = on(buttonBg);
+        final int onButton = text | 0xff000000;
+        final int buttonBg = ExpressiveStyle.actionSurface(surface, primary, onButton);
         cardSurface.setBackground(round(cardBg, 32));
         nameView.setTextColor(onCard);
         subView.setTextColor(onCard);
@@ -544,6 +544,10 @@ public final class ExpressiveSettings {
             view.setBackground(shape);
             icon = ExpressiveSettings.this.icon(iconRes);
             if (iconRes == R.drawable.ml_tile_materialless) icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            if (iconRes == R.drawable.msg_download || iconRes == R.drawable.msg_info) {
+                icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                icon.setPadding(dp(8), dp(8), dp(8), dp(8));
+            }
             view.addView(icon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
         }
 

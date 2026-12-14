@@ -83,6 +83,7 @@ public class LyricsView extends FrameLayout {
     private long positionMs;
     private long positionAt;
     private final Runnable resumeFollow = () -> {
+        if (userDragging || userScrollAt == 0 || lyrics == null || !lyrics.synced) return;
         userScrollAt = 0;
         updateBlur();
         scrollToActive(true);
@@ -106,19 +107,21 @@ public class LyricsView extends FrameLayout {
         list.setSelectorDrawableColor(0);
         list.setOnItemClickListener((view, position) -> {
             if (lyrics != null && lyrics.synced && position >= 0 && position < lyrics.lines.size() && delegate != null) {
-                delegate.onSeek(lyrics.lines.get(position).time);
-                userScrollAt = 0;
+                long time = lyrics.lines.get(position).time;
+                stopFollowing();
+                updateBlur();
+                delegate.onSeek(time);
             }
         });
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
                 userDragging = newState == RecyclerView.SCROLL_STATE_DRAGGING;
-                if (newState != RecyclerView.SCROLL_STATE_IDLE && userDragging) {
+                if (userDragging) {
                     userScrollAt = SystemClock.elapsedRealtime();
                     removeCallbacks(resumeFollow);
                     updateBlur();
-                } else if (newState == RecyclerView.SCROLL_STATE_IDLE && userScrollAt != 0) {
+                } else if (newState == RecyclerView.SCROLL_STATE_IDLE && userScrollAt != 0 && lyrics != null && lyrics.synced) {
                     userScrollAt = SystemClock.elapsedRealtime();
                     removeCallbacks(resumeFollow);
                     postDelayed(resumeFollow, FOLLOW_RESUME_MS);
@@ -205,6 +208,19 @@ public class LyricsView extends FrameLayout {
         return lyrics;
     }
 
+    void stopFollowing() {
+        userDragging = false;
+        userScrollAt = 0;
+        removeCallbacks(resumeFollow);
+        list.stopScroll();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        stopFollowing();
+        super.onDetachedFromWindow();
+    }
+
     public void showState(int newState) {
         state = newState;
         if (newState == STATE_LYRICS) {
@@ -212,6 +228,7 @@ public class LyricsView extends FrameLayout {
             empty.setVisibility(GONE);
             return;
         }
+        stopFollowing();
         lyrics = null;
         active = -1;
         adapter.notifyDataSetChanged();
@@ -249,6 +266,7 @@ public class LyricsView extends FrameLayout {
     }
 
     public void setLyrics(Lyrics value, long positionMs) {
+        stopFollowing();
         lyrics = value;
         state = STATE_LYRICS;
         list.setVisibility(VISIBLE);
@@ -256,10 +274,9 @@ public class LyricsView extends FrameLayout {
         active = value != null ? value.indexAt(positionMs) : -1;
         this.positionMs = positionMs;
         positionAt = SystemClock.elapsedRealtime();
-        userScrollAt = 0;
         applyPadding();
         adapter.notifyDataSetChanged();
-        list.post(() -> scrollToActive(false));
+        if (value != null && !value.isEmpty()) layoutManager.scrollToPositionWithOffset(Math.max(0, active), 0);
     }
 
     public void setPosition(long ms) {
@@ -281,9 +298,7 @@ public class LyricsView extends FrameLayout {
                 ((LineView) child).setRole(roleFor(pos), true);
             }
         }
-        boolean following = !userDragging && (userScrollAt == 0 || SystemClock.elapsedRealtime() - userScrollAt > FOLLOW_RESUME_MS);
-        if (following) {
-            userScrollAt = 0;
+        if (!userDragging && userScrollAt == 0) {
             scrollToActive(old >= 0 && Math.abs(index - old) <= 3);
         }
         updateBlur();
@@ -338,7 +353,7 @@ public class LyricsView extends FrameLayout {
         if (target >= adapter.getItemCount()) {
             return;
         }
-        if (smooth && layoutManager.findViewByPosition(target) != null) {
+        if (smooth && app.exteraless.appearance.MaterialMotion.enabled() && layoutManager.findViewByPosition(target) != null) {
             LinearSmoothScroller scroller = new LinearSmoothScroller(getContext()) {
                 @Override
                 public int calculateDtToFit(int viewStart, int viewEnd, int boxStart, int boxEnd, int snapPreference) {
@@ -397,7 +412,9 @@ public class LyricsView extends FrameLayout {
         bottomFade = new LinearGradient(0, h - dp(40), 0, h, 0x00000000, 0xff000000, Shader.TileMode.CLAMP);
         if (h != oldh) {
             applyPadding();
-            list.post(() -> scrollToActive(false));
+            if (lyrics != null && lyrics.synced && !userDragging && userScrollAt == 0) {
+                layoutManager.scrollToPositionWithOffset(Math.max(0, active), 0);
+            }
         }
     }
 

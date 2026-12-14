@@ -4433,10 +4433,13 @@ public class MediaDataController extends BaseController {
                 }
             }
             if (req.peer == null) {
+                if (type == MEDIA_MUSIC) {
+                    AndroidUtilities.runOnUIThread(() -> MediaController.getInstance().onMusicPageFailed(currentAccount, classGuid));
+                }
                 return;
             }
             int reqId = getConnectionsManager().sendRequest(req, (response, error) -> {
-                if (error == null) {
+                if (error == null && response instanceof TLRPC.messages_Messages) {
                     TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
                     getMessagesController().removeDeletedMessagesFromArray(dialogId, res.messages);
                     boolean topReached;
@@ -4447,6 +4450,8 @@ public class MediaDataController extends BaseController {
                     }
 
                     processLoadedMedia(res, dialogId, count, max_id, min_id, type, topicId, 0, classGuid, isChannel, topReached, requestIndex, skipPhotos);
+                } else if (type == MEDIA_MUSIC) {
+                    AndroidUtilities.runOnUIThread(() -> MediaController.getInstance().onMusicPageFailed(currentAccount, classGuid));
                 }
             });
             getConnectionsManager().bindRequestToGuid(reqId, classGuid);
@@ -5168,6 +5173,10 @@ public class MediaDataController extends BaseController {
     }
 
     public void loadMusic(long dialogId, long topicId, long maxId, long minId) {
+        loadMusic(dialogId, topicId, maxId, minId, 0);
+    }
+
+    void loadMusic(long dialogId, long topicId, long maxId, long minId, int playlistGuid) {
         getMessagesStorage().getStorageQueue().postRunnable(() -> {
             ArrayList<MessageObject> arrayListBegin = new ArrayList<>();
             ArrayList<MessageObject> arrayListEnd = new ArrayList<>();
@@ -5209,7 +5218,7 @@ public class MediaDataController extends BaseController {
             } catch (Exception e) {
                 FileLog.e(e);
             }
-            AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.musicDidLoad, dialogId, arrayListBegin, arrayListEnd, topicId));
+            AndroidUtilities.runOnUIThread(() -> getNotificationCenter().postNotificationName(NotificationCenter.musicDidLoad, dialogId, arrayListBegin, arrayListEnd, topicId, playlistGuid));
         });
     }
     //---------------- MEDIA END ----------------

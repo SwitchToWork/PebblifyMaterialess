@@ -159,9 +159,15 @@ public class PlayerQueueSheet extends BottomSheet implements NotificationCenter.
         list.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
+                final MediaController controller = MediaController.getInstance();
+                final MessageObject playing = controller.getPlayingMessageObject();
+                if (playing == null || playing.currentAccount != account || !playing.isMusic()) return;
+                // Chat pages prepend and saved music appends. Both are mirrored in reverse order.
+                int first = layoutManager.findFirstVisibleItemPosition();
                 int last = layoutManager.findLastVisibleItemPosition();
-                if (last >= adapter.getItemCount() - 5) {
-                    MediaController.getInstance().loadMoreMusic();
+                if (first < 0 || last < 0) return;
+                if (SharedConfig.playOrderReversed ? first < 5 : last >= adapter.getItemCount() - 5) {
+                    controller.loadMoreMusic();
                 }
             }
         });

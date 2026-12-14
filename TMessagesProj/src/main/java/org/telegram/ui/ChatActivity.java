@@ -53169,7 +53169,9 @@ public class ChatActivity extends BaseFragment implements
         if (chatInputViewsContainer != null) {
             float overlay = bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_CHAT_CONTAINER)
                     + bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_TEXT_CONTAINER);
-            chatInputViewsContainer.setActionPlateVisibility(overlay * (1f - hideFactor) * (1f - animatorPullingDownContainerVisibility.getFloatValue()));
+            float visible = 1f - animatorPullingDownContainerVisibility.getFloatValue();
+            chatInputViewsContainer.setActionPlateVisibility(overlay * (1f - hideFactor) * visible,
+                    actionFactor * (1f - pollAddOptionVisibility) * visible);
             chatInputViewsContainer.setInputBubbleAlpha((int) (255 * (1f - hideFactor)));
             chatInputViewsContainer.setInputBubbleTranslationY(dp(54) * hideFactor);
         }
