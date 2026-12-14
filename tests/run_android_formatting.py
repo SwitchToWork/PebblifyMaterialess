@@ -116,26 +116,34 @@ def run(serial):
     run_instrumentation(serial, PACKAGE, 'FormatTest', 'formatting', generate, jars)
 
 
-def run_instrumentation(serial, package, entry, suite, generate, jars=(), components=''):
+def run_instrumentation(serial, package, entry, suite, generate, jars=(), components='', permissions=(), target=37,
+                        screenshots=None):
     if not re.fullmatch(r'emulator-\d+', serial):
         raise SystemExit('Pass the emulator serial shown by adb devices')
     with tempfile.TemporaryDirectory() as temp:
         out = Path(temp)
         generate(out)
-        classpath = os.pathsep.join(map(str, [PLATFORM, *jars]))
-        subprocess.run(['javac', '--release', '17', '-encoding', 'UTF-8', '-cp', classpath, '-d', out, *out.glob('*.java')], check=True)
-        subprocess.run(['jar', 'cf', 'tests.jar', 'app'], cwd=out, check=True)
-        subprocess.run(['java', '-cp', TOOLS / 'lib/d8.jar', 'com.android.tools.r8.D8', '--min-api', '36',
-                        '--lib', PLATFORM, '--output', out, out / 'tests.jar', *jars], check=True)
         manifest = out / 'AndroidManifest.xml'
+        uses = ''.join(f'<uses-permission android:name="{name}"/>' for name in permissions)
         manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">
-            <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="37"/>
-            <application android:label="{suite} tests" android:debuggable="true">{components}</application>
+            <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="{target}"/>
+            {uses}
+            <application android:label="{suite} tests" android:debuggable="true" android:supportsRtl="true">{components}</application>
             <instrumentation android:name=".{entry}" android:targetPackage="{package}"/>
         </manifest>''', encoding='utf-8')
         suffix = '.exe' if os.name == 'nt' else ''
-        subprocess.run([TOOLS / ('aapt2' + suffix), 'link', '-I', PLATFORM, '--manifest', manifest,
-                        '-o', 'test.apk'], cwd=out, check=True)
+        aapt = TOOLS / ('aapt2' + suffix)
+        resources = []
+        if (out / 'res').is_dir():
+            subprocess.run([aapt, 'compile', '--dir', 'res', '-o', 'res.zip'], cwd=out, check=True)
+            resources.append('res.zip')
+        subprocess.run([aapt, 'link', '-I', PLATFORM, '--manifest', manifest,
+                        *(['--java', out] if screenshots else []), '-o', 'test.apk', *resources], cwd=out, check=True)
+        classpath = os.pathsep.join(map(str, [PLATFORM, *jars]))
+        subprocess.run(['javac', '--release', '17', '-encoding', 'UTF-8', '-cp', classpath, '-d', out, *out.rglob('*.java')], check=True)
+        subprocess.run(['jar', 'cf', 'tests.jar', 'app'], cwd=out, check=True)
+        subprocess.run(['java', '-cp', TOOLS / 'lib/d8.jar', 'com.android.tools.r8.D8', '--min-api', '36',
+                        '--lib', PLATFORM, '--output', out, out / 'tests.jar', *jars], check=True)
         with zipfile.ZipFile(out / 'test.apk', 'a') as apk:
             apk.write(out / 'classes.dex', 'classes.dex')
         subprocess.run([TOOLS / ('zipalign' + suffix), '4', 'test.apk', 'aligned.apk'], cwd=out, check=True)
@@ -144,10 +152,16 @@ def run_instrumentation(serial, package, entry, suite, generate, jars=(), compon
         subprocess.run(['java', '-jar', TOOLS / 'lib/apksigner.jar', 'sign', '--ks', 'test.jks', '--ks-pass',
                         'pass:android', '--out', 'signed.apk', 'aligned.apk'], cwd=out, check=True)
         adb = [ADB, '-s', serial]
-        subprocess.run([*adb, 'install', '-t', out / 'signed.apk'], check=True)
+        subprocess.run([*adb, 'install', '-t', *(['-g'] if permissions else []), out / 'signed.apk'], check=True)
         try:
             report = subprocess.check_output([*adb, 'shell', 'am', 'instrument', '-w', '-r', f'{package}/.{entry}'], timeout=30).decode('utf-8')
             print(report)
+            if screenshots:
+                screenshots.mkdir(exist_ok=True, parents=True)
+                for name in subprocess.check_output([*adb, 'shell', 'run-as', package, 'ls', 'files']).decode().split():
+                    if re.fullmatch(r'[a-z0-9-]+\.png', name):
+                        image = subprocess.check_output([*adb, 'exec-out', 'run-as', package, 'cat', 'files/' + name])
+                        (screenshots / name).write_bytes(image)
             if 'INSTRUMENTATION_CODE: -1' not in report or f'Android {suite} checks passed' not in report:
                 raise SystemExit(1)
         finally:

@@ -18,6 +18,7 @@ import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildConfig;
+import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
@@ -94,6 +95,7 @@ public class NekoPasscodeSettingsActivity extends BaseNekoSettingsActivity {
                 hideAccount.setOnClickListener(view13 -> {
                     boolean hide = !hideAccount.isChecked();
                     PasscodeHelper.setHideAccount(account, hide);
+                    ContactsController.getInstance(account).checkAppAccount();
                     hideAccount.setChecked(hide);
                     getNotificationCenter().postNotificationName(NotificationCenter.mainUserInfoChanged);
                 });
@@ -133,6 +135,7 @@ public class NekoPasscodeSettingsActivity extends BaseNekoSettingsActivity {
                                 PasscodeHelper.removePasscodeForAccount(account);
                                 listAdapter.notifyItemChanged(position);
                                 if (hidden) {
+                                    ContactsController.getInstance(account).checkAppAccount();
                                     getNotificationCenter().postNotificationName(NotificationCenter.mainUserInfoChanged);
                                 }
                             }).create();
@@ -147,6 +150,7 @@ public class NekoPasscodeSettingsActivity extends BaseNekoSettingsActivity {
             showDialog(builder.create());
         } else if (position == clearPasscodesRow) {
             PasscodeHelper.clearAll();
+            for (int account : accounts) ContactsController.getInstance(account).checkAppAccount();
             finishFragment();
         } else if (position == setPanicCodeRow) {
             presentFragment(new PasscodeActivity(PasscodeActivity.TYPE_SETUP_CODE, Integer.MAX_VALUE));

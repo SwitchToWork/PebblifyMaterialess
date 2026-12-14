@@ -26,7 +26,6 @@ import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
-import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.UItem;
@@ -37,7 +36,7 @@ import java.util.ArrayList;
 import app.exteraless.appearance.FloatingDockConfig;
 
 /**
- * Экран «О приложении» в том же языке, что и {@link ExpressiveSettings}: заголовок в контенте,
+ * Содержимое экрана «О приложении» в стиле {@link ExpressiveSettings}.
  * большая карточка-герой с «печенькой», секции «Информация», «Ссылки», сетка 2×2 «Проект» и
  * список авторов. Блоки измеряются по содержимому и добавляются в список через {@link #addTo(ArrayList)}.
  *
@@ -85,8 +84,8 @@ public final class ExpressiveAbout {
     private final ArrayList<Row> rows = new ArrayList<>();
     private final ArrayList<Tile> tiles = new ArrayList<>();
 
-    public final FrameLayout titleBlock;
-    private final TextView titleText;
+    /** @deprecated The title is now in the action bar. Kept for existing plugins. */
+    @Deprecated public final FrameLayout titleBlock;
 
     private final FrameLayout heroBlock;
     private final FrameLayout heroSurface;
@@ -112,13 +111,7 @@ public final class ExpressiveAbout {
         this.actions = actions;
         this.colors = colors;
 
-        // ------------------------------------------------------------ заголовок
         titleBlock = new FrameLayout(context);
-        titleText = text(24, true, 2);
-        titleText.setText(tr("О приложении", "About"));
-        titleBlock.addView(titleText, fl(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.LEFT, dp(24), dp(16), dp(24), dp(12)));
-        add(titleBlock, LayoutHelper.WRAP_CONTENT);
 
         // ------------------------------------------------------------ карточка-герой
         heroBlock = new FrameLayout(context);
@@ -165,10 +158,10 @@ public final class ExpressiveAbout {
 
         pillTelegram = pill(14, false);
         pillTelegram.setText("Telegram API");
-        pills.addView(pillTelegram, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, dp(6), 0));
+        pills.addView(pillTelegram, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, 0, 0, dp(6), 0));
         pillApi = pill(14, false);
         pillApi.setText("Python SDK");
-        pills.addView(pillApi, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
+        pills.addView(pillApi, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, 0, 0, 0, 0));
 
         add(heroBlock, LayoutHelper.WRAP_CONTENT);
 
@@ -274,8 +267,6 @@ public final class ExpressiveAbout {
         final int tertiary = rotate(primary, 55f);
         final int valueColor = dark ? blend(primary, 0xFFFFFFFF, 0.45f) : primary;
 
-        titleText.setTextColor(text);
-
         // герой
         final int heroBg = blend(bg, primary, dark ? 0.45f : 0.22f);
         final int onHero = on(heroBg);
@@ -317,6 +308,7 @@ public final class ExpressiveAbout {
 
         // «печеньки»
         for (int i = 0; i < badges.size(); i++) {
+            if (badges.get(i) == heroBadge) continue;
             final int tone = tones.get(i);
             final int base = tone == 1 ? tertiary : primary;
             final int badgeColor = blend(surface, base, dark ? 0.45f : 0.25f);
@@ -495,12 +487,16 @@ public final class ExpressiveAbout {
     private static FrameLayout.LayoutParams fl(int w, int h, int gravity, int l, int t, int r, int b) {
         final FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, gravity);
         lp.setMargins(l, t, r, b);
+        lp.setMarginStart(l);
+        lp.setMarginEnd(r);
         return lp;
     }
 
     private static LinearLayout.LayoutParams ll(int w, int h, float weight, int l, int t, int r, int b) {
         final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h, weight);
         lp.setMargins(l, t, r, b);
+        lp.setMarginStart(l);
+        lp.setMarginEnd(r);
         return lp;
     }
 
@@ -510,7 +506,7 @@ public final class ExpressiveAbout {
         view.setTypeface(bold ? AndroidUtilities.bold() : AndroidUtilities.regular());
         view.setMaxLines(lines);
         view.setEllipsize(TextUtils.TruncateAt.END);
-        view.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        view.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         return view;
     }
 

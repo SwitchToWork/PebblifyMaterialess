@@ -8849,21 +8849,37 @@ public class MessagesStorage extends BaseController {
     }
 
     public void applyPhoneBookUpdates(String adds, String deletes) {
-        if (TextUtils.isEmpty(adds)) {
+        if (TextUtils.isEmpty(adds) && TextUtils.isEmpty(deletes)) {
             return;
         }
         storageQueue.postRunnable(() -> {
             try {
-                if (adds.length() != 0) {
-                    database.executeFast(String.format(Locale.US, "UPDATE user_phones_v7 SET deleted = 0 WHERE sphone IN(%s)", adds)).stepThis().dispose();
-                }
-                if (deletes.length() != 0) {
-                    database.executeFast(String.format(Locale.US, "UPDATE user_phones_v7 SET deleted = 1 WHERE sphone IN(%s)", deletes)).stepThis().dispose();
-                }
+                updatePhoneFlags(adds, false);
+                updatePhoneFlags(deletes, true);
             } catch (Exception e) {
                 checkSQLException(e);
             }
         });
+    }
+
+    private void updatePhoneFlags(String list, boolean deleted) throws Exception {
+        if (TextUtils.isEmpty(list)) return;
+        String[] phones = list.split(",");
+        for (int start = 0; start < phones.length; start += 500) {
+            int count = Math.min(500, phones.length - start);
+            String placeholders = TextUtils.join(",", Collections.nCopies(count, "?"));
+            SQLitePreparedStatement statement = database.executeFast("UPDATE user_phones_v7 SET deleted = ? WHERE sphone IN (" + placeholders + ")");
+            try {
+                statement.bindInteger(1, deleted ? 1 : 0);
+                for (int i = 0; i < count; i++) {
+                    String phone = phones[start + i];
+                    statement.bindString(i + 2, phone.startsWith("+") ? phone.substring(1) : phone);
+                }
+                statement.step();
+            } finally {
+                statement.dispose();
+            }
+        }
     }
 
     public void putCachedPhoneBook(HashMap<String, ContactsController.Contact> contactHashMap, boolean migrate, boolean delete) {
@@ -9086,7 +9102,7 @@ public class MessagesStorage extends BaseController {
                 cursor = database.queryFinalized("SELECT * FROM contacts WHERE 1");
                 ArrayList<Long> uids = new ArrayList<>();
                 while (cursor.next()) {
-                    long userId = cursor.intValue(0);
+                    long userId = cursor.longValue(0);
                     TLRPC.TL_contact contact = new TLRPC.TL_contact();
                     contact.user_id = userId;
                     contact.mutual = cursor.intValue(1) == 1;

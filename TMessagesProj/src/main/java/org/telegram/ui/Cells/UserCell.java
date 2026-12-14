@@ -288,6 +288,32 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
     }
 
     private boolean isAdmin, isOwner;
+    private boolean expressiveMember;
+
+    public void styleProfileMember(app.exteraless.settingslist.ExpressiveStyle colors, boolean first, boolean last) {
+        expressiveMember = true;
+        setNameTypeface(AndroidUtilities.bold());
+        setStatusColors(colors.secondary, colors.accent(0));
+        android.graphics.drawable.GradientDrawable bg = app.exteraless.settingslist.ExpressiveStyle.shape(colors.surface, first ? 23 : 5, last ? 23 : 5);
+        setBackground(new android.graphics.drawable.InsetDrawable(bg, 0, dp(1), 0, dp(1)));
+        if (adminTextView == null) return;
+        adminTextView.setSingleLine(true);
+        adminTextView.setEllipsize(TextUtils.TruncateAt.END);
+        adminTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+        adminTextView.setTypeface(AndroidUtilities.bold());
+        adminTextView.setPadding(dp(11), dp(6), dp(11), dp(6));
+        adminTextView.setTranslationX(0);
+        int hue = isOwner ? 0 : isAdmin ? 66 : -43;
+        int fill = app.exteraless.settingslist.ExpressiveStyle.mix(colors.surface, colors.accent(hue), .18f);
+        adminTextView.setBackground(app.exteraless.settingslist.ExpressiveStyle.button(fill, 18, 0));
+        adminTextView.setTextColor(app.exteraless.settingslist.ExpressiveStyle.ink(fill));
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) adminTextView.getLayoutParams();
+        params.gravity = Gravity.END | Gravity.CENTER_VERTICAL;
+        params.setMargins(0, 0, 0, 0);
+        params.setMarginEnd(dp(14));
+        adminTextView.setLayoutParams(params);
+    }
+
     public void setAdminRole(String role, boolean isAdmin, boolean isOwner, boolean canAddTag, View.OnClickListener onClick) {
         if (adminTextView == null) {
             return;
@@ -380,7 +406,7 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
         storiable = !(object instanceof String);
         currentObject = object;
         currentDrawable = resId;
-        needDivider = divider;
+        needDivider = divider && !expressiveMember;
         setWillNotDraw(!needDivider);
         update(0);
     }
@@ -515,6 +541,15 @@ public class UserCell extends FrameLayout implements NotificationCenter.Notifica
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (expressiveMember && adminTextView != null) {
+            int limit = Math.max(dp(40), MeasureSpec.getSize(widthMeasureSpec) / 3);
+            if (adminTextView.getMaxWidth() != limit) adminTextView.setMaxWidth(limit);
+            int width = adminTextView.getVisibility() != VISIBLE ? 0 : Math.min(limit,
+                    (int) Math.ceil(adminTextView.getPaint().measureText(adminTextView.getText().toString())) + dp(22));
+            if (nameTextView.getPaddingEnd() != (width == 0 ? 0 : width + dp(6)) || statusTextView.getPaddingEnd() != nameTextView.getPaddingEnd()) {
+                setRightPadding(width, true, true);
+            }
+        }
         super.onMeasure(
             MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(dp(callCellStyle ? 56 : 58) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));

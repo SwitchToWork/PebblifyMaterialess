@@ -21186,7 +21186,7 @@ public class MessagesController extends BaseController implements NotificationCe
                         TLRPC.User currentUser = getUser(update.user_id);
                         if (currentUser != null) {
                             currentUser.phone = update.phone;
-                            Utilities.phoneBookQueue.postRunnable(() -> getContactsController().addContactToPhoneBook(currentUser, true));
+                            getContactsController().queueContactToPhoneBook(currentUser);
                             if (UserObject.isUserSelf(currentUser)) {
                                 getNotificationCenter().postNotificationName(NotificationCenter.mainUserInfoChanged);
                             }

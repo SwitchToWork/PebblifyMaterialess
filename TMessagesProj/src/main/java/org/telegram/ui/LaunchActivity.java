@@ -281,6 +281,7 @@ import tw.nekomimi.nekogram.helpers.remote.EmojiHelper;
 import tw.nekomimi.nekogram.helpers.remote.PagePreviewRulesHelper;
 import tw.nekomimi.nekogram.helpers.remote.UpdateHelper;
 import app.exteraless.chats.UserLookup;
+import app.exteraless.contacts.SystemContacts;
 import app.exteraless.settings.OpenExteraSettingsActivity;
 import tw.nekomimi.nekogram.utils.AlertUtil;
 import tw.nekomimi.nekogram.utils.AndroidUtil;
@@ -3179,22 +3180,19 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                     if (cursor != null) {
                                         if (cursor.moveToFirst()) {
                                             long userId = cursor.getLong(cursor.getColumnIndex(ContactsContract.Data.DATA4));
-                                            int accountId = Utilities.parseInt(cursor.getString(cursor.getColumnIndex(ContactsContract.RawContacts.ACCOUNT_NAME)));
-                                            for (int a = -1; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                                                int i = a == -1 ? intentAccount[0] : a;
-                                                if ((a == -1 && MessagesStorage.getInstance(i).containsLocalDialog(userId)) || UserConfig.getInstance(i).getClientUserId() == accountId) {
-                                                    intentAccount[0] = i;
-                                                    switchToAccount(intentAccount[0], true);
-                                                    break;
-                                                }
-                                            }
-                                            NotificationCenter.getInstance(intentAccount[0]).postNotificationName(NotificationCenter.closeChats);
-                                            push_user_id = userId;
                                             String mimeType = cursor.getString(cursor.getColumnIndex(ContactsContract.Data.MIMETYPE));
-                                            if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd." + BuildConfig.APPLICATION_ID + ".android.call")) {
-                                                audioCallUser = true;
-                                            } else if (TextUtils.equals(mimeType, "vnd.android.cursor.item/vnd." + BuildConfig.APPLICATION_ID + ".android.call.video")) {
-                                                videoCallUser = true;
+                                            boolean voice = (SystemContacts.MIME + "call").equals(mimeType);
+                                            boolean video = (SystemContacts.MIME + "call.video").equals(mimeType);
+                                            if (userId > 0 && (voice || video || (SystemContacts.MIME + "profile").equals(mimeType))) {
+                                                int owner = SystemContacts.resolve(cursor, userId);
+                                                if (owner >= 0) {
+                                                    intentAccount[0] = owner;
+                                                    switchToAccount(owner, true);
+                                                    NotificationCenter.getInstance(owner).postNotificationName(NotificationCenter.closeChats);
+                                                    push_user_id = userId;
+                                                    audioCallUser = voice;
+                                                    videoCallUser = video;
+                                                }
                                             }
                                         }
                                     }

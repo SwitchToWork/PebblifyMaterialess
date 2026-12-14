@@ -1,0 +1,80 @@
+package app.exteraless.updater;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Turns the existing bilingual Markdown into sections without discarding untitled notes. */
+final class ChangelogEntries {
+    static final class Section {
+        final String title;
+        final List<Entry> entries = new ArrayList<>();
+
+        Section(String title) { this.title = title; }
+
+        int kind() {
+            String lower = title.toLowerCase(Locale.ROOT);
+            if (lower.startsWith("исправ") || lower.startsWith("fix")) return 2;
+            if (lower.startsWith("добав") || lower.startsWith("нов") || lower.startsWith("add") || lower.startsWith("new")) return 0;
+            return 1;
+        }
+    }
+
+    static final class Entry {
+        final String title;
+        String body;
+
+        Entry(String line) {
+            int end = line.startsWith("**") ? line.indexOf("**", 2) : -1;
+            int colon = line.indexOf(": ");
+            if (end > 2) {
+                title = line.substring(2, end);
+                body = line.substring(end + 2).replaceFirst("^\\s*[:—–-]?\\s*", "");
+            } else if (colon > 0 && colon <= 42 && !line.substring(0, colon).matches(".*[\\[(`*].*")) {
+                title = line.substring(0, colon);
+                body = line.substring(colon + 2);
+            } else {
+                title = "";
+                body = line;
+            }
+        }
+    }
+
+    static List<Section> parse(String notes) {
+        List<Section> sections = new ArrayList<>();
+        Section group = new Section("");
+        for (String raw : (notes == null ? "" : notes).split("\n")) {
+            String line = raw.trim();
+            if (line.isEmpty()) continue;
+            if (line.matches("\\*\\*[^*]+\\*\\*") || line.startsWith("### ")) {
+                group = new Section(line.startsWith("#") ? line.substring(4).trim() : line.substring(2, line.length() - 2));
+                continue;
+            }
+            boolean bullet = line.startsWith("- ") || line.startsWith("* ") || line.startsWith("• ");
+            if (group.entries.isEmpty()) sections.add(group);
+            if (bullet || group.entries.isEmpty()) group.entries.add(new Entry(bullet ? line.substring(2).trim() : line));
+            else group.entries.get(group.entries.size() - 1).body += "\n" + line;
+        }
+        return sections;
+    }
+
+    static String more(int n, boolean ru) {
+        if (!ru) return n + (n == 1 ? " more change" : " more changes");
+        int last = n % 10;
+        String noun = n % 100 >= 11 && n % 100 <= 14 ? "изменений" : last == 1 ? "изменение" : last >= 2 && last <= 4 ? "изменения" : "изменений";
+        return "Ещё " + n + " " + noun;
+    }
+
+    // Dates of version bumps in the repository. Older notes without a date show just the version.
+    static String date(String version, boolean ru) {
+        int day;
+        switch (version) {
+            case "1.7.6": case "1.7.5": case "1.7.4": day = 14; break;
+            case "1.7.3": case "1.7.1": case "1.7.0": day = 13; break;
+            case "1.6.9": case "1.6.8": case "1.6.7": case "1.6.6": case "1.6.5": day = 12; break;
+            case "1.6.3": case "1.6.2": case "1.5.9": day = 11; break;
+            default: return "";
+        }
+        return " · " + (ru ? day + " декабря" : "December " + day);
+    }
+}

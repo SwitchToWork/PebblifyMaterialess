@@ -76,6 +76,27 @@ public class ProfileActionsView extends View {
     private float currentHeight = 0;
 
     private OnActionClickListener onActionClickListener = null;
+    private Runnable actionsChanged;
+
+    public void setActionsChangedListener(Runnable listener) {
+        actionsChanged = listener;
+    }
+
+    public int visibleActionsMask() {
+        int mask = 0;
+        for (Action action : actions) {
+            if (!action.isDeleting && !action.isDeleted) mask |= 1 << action.key;
+        }
+        return mask;
+    }
+
+    public boolean notificationsEnabled() {
+        return isNotificationsEnabled;
+    }
+
+    public void performProfileAction(int key) {
+        if (onActionClickListener != null && find(key) != null) onActionClickListener.onClick(key, 0, 0);
+    }
 
     private final Set<Integer> allAvailableActions = new HashSet<>();
 
@@ -582,6 +603,7 @@ public class ProfileActionsView extends View {
         Action notificationAction = find(KEY_NOTIFICATION);
         if (notificationAction != null) {
             updateNotification(notificationAction, animated);
+            if (animated && actionsChanged != null) actionsChanged.run();
             invalidate();
         } else {
             allAvailableActions.add(KEY_NOTIFICATION);
@@ -754,6 +776,7 @@ public class ProfileActionsView extends View {
 
             actions.clear();
             actions.addAll(out);
+            if (actionsChanged != null) actionsChanged.run();
             invalidate();
         });
     }
