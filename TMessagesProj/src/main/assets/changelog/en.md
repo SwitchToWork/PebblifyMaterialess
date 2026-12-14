@@ -1,3 +1,14 @@
+## 1.7.5
+**Added**
+- Badges appear to the right of the sender's name in group chat messages (up to three, like in the profile and chat header). Private chats show no name above messages, so badges stay in the header there.
+- Issuing badges from a chat or profile (owner only): a “Give a badge” item in the message menu and in the profile “⋮” menu. If the user already has badges, you can add another, change the emoji or text, or revoke one or all; every change is signed and published immediately.
+- In the Badges screen: auto-update selection (1, 5, 15, 30 minutes, 1, 6, 24 hours or on app start only) and an “Update everyone now” button.
+
+**Changed**
+- Badges: an open chat picks up a newly loaded list right away, in messages and in the header, without leaving the chat.
+- Badges: checks bypass the GitHub cache and use ETag, so published changes reach users within one check interval and an empty check costs almost nothing.
+- Badges: the check interval is stored in the list itself (15 minutes by default) and applies to every user; the list is always checked when the app starts.
+
 ## 1.7.4
 **Fixed**
 - Update: cards and check-frequency buttons no longer clip when an update appears or a download starts. Content follows its measured height.

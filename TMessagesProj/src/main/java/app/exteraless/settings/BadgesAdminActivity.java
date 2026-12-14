@@ -47,6 +47,10 @@ public class BadgesAdminActivity extends BaseFragment {
     private static final int ID_TOKEN = -407;
     private static final int ID_GIVE = -408;
     private static final int ID_REFRESH = -409;
+    private static final int ID_AUTO = -410;
+    private static final int ID_PUSH = -411;
+    /** Варианты автообновления для всех пользователей, минуты (0 = только при запуске приложения). */
+    private static final int[] AUTO_MINUTES = {1, 5, 15, 30, 60, 360, 1440, 0};
     private static final int ID_USER_BASE = 1_000_000; // позиция в списке выданных бейджей
 
     private UniversalRecyclerView listView;
@@ -116,6 +120,13 @@ public class BadgesAdminActivity extends BaseFragment {
                 "Репозиторий в формате владелец/название. Токен: fine-grained, доступ только к этому репозиторию и только Contents: Read and write. Хранится на устройстве, в клиент не вшивается.",
                 "Repository as owner/name. Token: fine-grained, access to this repository only with Contents: Read and write. Stored on the device, never built into the client.")));
 
+        items.add(UItem.asHeader(tr("Обновление у пользователей", "Updates for users")));
+        items.add(UItem.asButton(ID_AUTO, tr("Автообновление", "Auto-update"), autoLabel(BadgesConfig.autoMinutes())));
+        items.add(UItem.asButton(ID_PUSH, tr("Обновить у всех сейчас", "Update everyone now")));
+        items.add(UItem.asShadow(tr(
+                "Интервал уходит в опубликованный список, и все клиенты проверяют его с этим периодом. «Обновить у всех сейчас» публикует список заново: пользователи получат его при ближайшей проверке, то есть не позже выбранного интервала.",
+                "The interval is stored in the published list and every client checks it at that period. “Update everyone now” republishes the list: users get it on their next check, no later than the chosen interval.")));
+
         items.add(UItem.asHeader(tr("Выданные бейджи", "Issued badges")));
         items.add(UItem.asButton(ID_GIVE, R.drawable.msg_add, tr("Выдать бейдж", "Give a badge")));
         shown = BadgesRepository.INSTANCE.list();
@@ -125,8 +136,35 @@ public class BadgesAdminActivity extends BaseFragment {
         }
         items.add(UItem.asButton(ID_REFRESH, tr("Обновить список с сервера", "Reload list from the server")));
         items.add(UItem.asShadow(tr(
-                "Любое изменение сразу подписывается и публикуется. Бейдж появляется у пользователя после следующего обновления списка (до 6 часов).",
-                "Every change is signed and published right away. The badge appears for the user after their next list refresh (up to 6 hours).")));
+                "Любое изменение сразу подписывается и публикуется. Бейдж появляется у пользователя при его следующей проверке списка (период задан выше).",
+                "Every change is signed and published right away. The badge appears for the user on their next list check (period is set above).")));
+    }
+
+    private static String autoLabel(int minutes) {
+        if (minutes <= 0) {
+            return tr("только при запуске", "on app start only");
+        }
+        if (minutes % 60 == 0) {
+            return tr("каждые ", "every ") + (minutes / 60) + tr(" ч", " h");
+        }
+        return tr("каждые ", "every ") + minutes + tr(" мин", " min");
+    }
+
+    private void chooseAuto() {
+        final CharSequence[] labels = new CharSequence[AUTO_MINUTES.length];
+        for (int i = 0; i < labels.length; i++) {
+            labels[i] = autoLabel(AUTO_MINUTES[i]);
+        }
+        AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity());
+        b.setTitle(tr("Как часто проверять", "Check frequency"));
+        b.setItems(labels, (d, which) -> {
+            BadgesConfig.setAutoMinutes(AUTO_MINUTES[which]);
+            update();
+            if (ready()) {
+                publish(tr("Интервал сохранён и опубликован", "Interval saved and published"));
+            }
+        });
+        showDialog(b.create());
     }
 
     private String entrySubtitle(BadgesRepository.Entry e) {
@@ -200,6 +238,14 @@ public class BadgesAdminActivity extends BaseFragment {
                 break;
             case ID_GIVE:
                 giveBadge();
+                break;
+            case ID_AUTO:
+                chooseAuto();
+                break;
+            case ID_PUSH:
+                if (ready()) {
+                    publish(tr("Список опубликован", "List published"));
+                }
                 break;
             case ID_REFRESH:
                 BadgesRepository.INSTANCE.refresh((ok, message) -> {
