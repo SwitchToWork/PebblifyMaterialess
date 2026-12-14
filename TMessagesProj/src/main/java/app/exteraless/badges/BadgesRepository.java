@@ -19,6 +19,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.TreeMap;
 
 /**
@@ -31,6 +33,11 @@ public final class BadgesRepository {
 
     public interface Result {
         void done(boolean ok, String message);
+    }
+
+    /** Вызывается в главном потоке, когда список бейджей изменился (загружен новый или правка владельца). */
+    public interface Listener {
+        void onBadgesChanged();
     }
 
     /** Максимум бейджей у одного пользователя. */
@@ -77,6 +84,21 @@ public final class BadgesRepository {
     private final java.util.concurrent.ConcurrentHashMap<Long, java.util.List<BadgeDTO>> allBadges =
             new java.util.concurrent.ConcurrentHashMap<>();
     private boolean started;
+    private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
+    private final AtomicBoolean refreshing = new AtomicBoolean();
+    private String lastContent = "";
+
+    /** Раз в полминуты смотрит, не пора ли перекачать список; сам интервал берётся из настроек и badges.json. */
+    private final Runnable autoTick = new Runnable() {
+        @Override
+        public void run() {
+            long interval = BadgesConfig.refreshIntervalMs();
+            if (interval > 0 && System.currentTimeMillis() - BadgesConfig.fetchedAt() >= interval - 1000) {
+                refresh(null);
+            }
+            AndroidUtilities.runOnUIThread(this, 30_000);
+        }
+    };
 
     private BadgesRepository() {
     }
@@ -95,9 +117,28 @@ public final class BadgesRepository {
             load(BadgesConfig.cachedJson());
         } catch (Throwable ignore) {
         }
-        if (System.currentTimeMillis() - BadgesConfig.fetchedAt() > BadgesConfig.REFRESH_INTERVAL_MS) {
-            refresh(null);
+        // при запуске проверяем всегда: интервал отсчитывается уже от этого момента
+        refresh(null);
+        AndroidUtilities.runOnUIThread(autoTick, 30_000);
+    }
+
+    public void addListener(Listener listener) {
+        listeners.addIfAbsent(listener);
+    }
+
+    public void removeListener(Listener listener) {
+        listeners.remove(listener);
+    }
+
+    private void notifyChanged() {
+        if (listeners.isEmpty()) {
+            return;
         }
+        AndroidUtilities.runOnUIThread(() -> {
+            for (Listener l : listeners) {
+                l.onBadgesChanged();
+            }
+        });
     }
 
     public synchronized ArrayList<Entry> list() {
@@ -166,6 +207,10 @@ public final class BadgesRepository {
     }
 
     private void apply() {
+        applyInternal(true);
+    }
+
+    private void applyInternal(boolean notify) {
         com.exteragram.messenger.badges.source.ApiBadgeSource source = BadgesController.INSTANCE.getApiBadgeSource();
         source.clear();
         allBadges.clear();
@@ -179,6 +224,9 @@ public final class BadgesRepository {
                 all.add(new BadgeDTO(b.documentId, b.text));
             }
             allBadges.put(e.id, java.util.Collections.unmodifiableList(all));
+        }
+        if (notify) {
+            notifyChanged();
         }
     }
 
@@ -231,9 +279,14 @@ public final class BadgesRepository {
         if (!verifyAny(canonical(updated, parsed.values()), root.optString("sig", null))) {
             return false;
         }
+        // интервал проверки задаёт владелец; в подпись он не входит (чтобы не ломать прежние версии), но ограничен
+        BadgesConfig.setRemoteAutoMinutes(root.optInt("refresh", -1));
+        final String content = canonical(0, parsed.values());
+        final boolean changed = !content.equals(lastContent);
+        lastContent = content;
         entries.clear();
         entries.putAll(parsed);
-        apply();
+        applyInternal(changed);
         return true;
     }
 
@@ -245,6 +298,7 @@ public final class BadgesRepository {
         JSONObject root = new JSONObject();
         root.put("v", 1);
         root.put("updated", updated);
+        root.put("refresh", BadgesConfig.autoMinutes());
         JSONArray users = new JSONArray();
         for (Map.Entry<Long, Entry> me : entries.entrySet()) {
             Entry e = me.getValue();
@@ -286,21 +340,38 @@ public final class BadgesRepository {
         return out.toString("UTF-8");
     }
 
-    /** Скачать список (для обычных клиентов — по DATA_URL). */
+    /** Скачать список (для обычных клиентов — по DATA_URL). Запросы без кэша GitHub, с ETag: пустая проверка почти ничего не стоит. */
     public void refresh(Result cb) {
+        if (!refreshing.compareAndSet(false, true)) {
+            post(cb, false, "busy");
+            return;
+        }
         new Thread(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(BadgesConfig.DATA_URL).openConnection();
+                String url = BadgesConfig.DATA_URL + (BadgesConfig.DATA_URL.contains("?") ? "&" : "?") + "t=" + System.currentTimeMillis();
+                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
                 c.setConnectTimeout(10000);
                 c.setReadTimeout(15000);
+                c.setUseCaches(false);
                 c.setRequestProperty("Cache-Control", "no-cache");
-                if (c.getResponseCode() != 200) {
-                    post(cb, false, "HTTP " + c.getResponseCode());
+                String etag = BadgesConfig.etag();
+                if (!etag.isEmpty() && !BadgesConfig.cachedJson().isEmpty()) {
+                    c.setRequestProperty("If-None-Match", etag);
+                }
+                int code = c.getResponseCode();
+                if (code == 304) {
+                    BadgesConfig.setFetchedAt(System.currentTimeMillis());
+                    post(cb, true, null);
+                    return;
+                }
+                if (code != 200) {
+                    post(cb, false, "HTTP " + code);
                     return;
                 }
                 String json = readAll(c.getInputStream());
                 if (load(json)) {
                     BadgesConfig.setCachedJson(json);
+                    BadgesConfig.setEtag(c.getHeaderField("ETag"));
                     BadgesConfig.setFetchedAt(System.currentTimeMillis());
                     post(cb, true, null);
                 } else {
@@ -308,6 +379,8 @@ public final class BadgesRepository {
                 }
             } catch (Throwable t) {
                 post(cb, false, String.valueOf(t.getMessage()));
+            } finally {
+                refreshing.set(false);
             }
         }, "badges-refresh").start();
     }
@@ -363,6 +436,7 @@ public final class BadgesRepository {
                 code = put.getResponseCode();
                 if (code == 200 || code == 201) {
                     BadgesConfig.setCachedJson(json);
+                    BadgesConfig.setEtag(null);
                     BadgesConfig.setFetchedAt(System.currentTimeMillis());
                     post(cb, true, null);
                 } else {

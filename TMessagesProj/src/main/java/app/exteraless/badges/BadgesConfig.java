@@ -27,8 +27,13 @@ public final class BadgesConfig {
      */
     public static final String OWNER_PUBLIC_KEY = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEercGP/xx4zF2BIZuZh+GhRvWyUGrYItLkSjvxa23QhQ7NQ0+Ydy8VeeUiIcfTDL9NkeW+n50RcmHILyJGkELDQ==";
 
-    /** Не чаще, чем раз в столько миллисекунд клиент перекачивает список. */
+    /** Интервал проверки по умолчанию, пока в списке нет интервала владельца. */
     public static final long REFRESH_INTERVAL_MS = 6L * 60 * 60 * 1000;
+
+    /** Границы интервала автообновления, минуты (0 = только при запуске приложения). */
+    public static final int MIN_AUTO_MINUTES = 1;
+    public static final int MAX_AUTO_MINUTES = 24 * 60;
+    public static final int DEFAULT_AUTO_MINUTES = 15;
 
     private static final String PREFS = "materialless_badges";
 
@@ -40,6 +45,9 @@ public final class BadgesConfig {
     private static final String KEY_TOKEN = "gh_token";
     private static final String KEY_CACHE = "cache_json";
     private static final String KEY_FETCHED_AT = "fetched_at";
+    private static final String KEY_AUTO_MINUTES = "auto_minutes";
+    private static final String KEY_REMOTE_MINUTES = "remote_auto_minutes";
+    private static final String KEY_ETAG = "etag";
 
     private BadgesConfig() {
     }
@@ -117,6 +125,45 @@ public final class BadgesConfig {
 
     public static void setCachedJson(String json) {
         set(KEY_CACHE, json);
+    }
+
+    /** Интервал, который владелец выбрал и который уходит в badges.json при публикации. */
+    public static int autoMinutes() {
+        return prefs().getInt(KEY_AUTO_MINUTES, DEFAULT_AUTO_MINUTES);
+    }
+
+    public static void setAutoMinutes(int minutes) {
+        prefs().edit().putInt(KEY_AUTO_MINUTES, clampMinutes(minutes)).apply();
+    }
+
+    /** Интервал, прочитанный из последнего проверенного badges.json; -1, если его там не было. */
+    public static int remoteAutoMinutes() {
+        return prefs().getInt(KEY_REMOTE_MINUTES, -1);
+    }
+
+    public static void setRemoteAutoMinutes(int minutes) {
+        prefs().edit().putInt(KEY_REMOTE_MINUTES, minutes < 0 ? -1 : clampMinutes(minutes)).apply();
+    }
+
+    private static int clampMinutes(int minutes) {
+        return minutes <= 0 ? 0 : Math.max(MIN_AUTO_MINUTES, Math.min(MAX_AUTO_MINUTES, minutes));
+    }
+
+    /** @return период проверки в миллисекундах; 0 — проверять только при запуске. */
+    public static long refreshIntervalMs() {
+        int minutes = remoteAutoMinutes();
+        if (minutes < 0) {
+            return isOwner() ? autoMinutes() * 60_000L : REFRESH_INTERVAL_MS;
+        }
+        return minutes * 60_000L;
+    }
+
+    public static String etag() {
+        return get(KEY_ETAG, "");
+    }
+
+    public static void setEtag(String etag) {
+        set(KEY_ETAG, etag);
     }
 
     public static long fetchedAt() {
