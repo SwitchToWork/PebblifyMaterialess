@@ -55,9 +55,41 @@ public class Client {
     private final Service serviceOverride;
     private final Role roleOverride;
     private final ToolHandler toolHandler;
-    private final java.util.Set<String> cancelled = ConcurrentHashMap.newKeySet();
-    private final AtomicBoolean generating = new AtomicBoolean();
-    private final ConcurrentHashMap<String, Call> activeCalls = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, RequestState> requests = new ConcurrentHashMap<>();
+
+    private static final class RequestState {
+        final String id;
+        final AtomicBoolean terminalQueued = new AtomicBoolean();
+        volatile boolean cancelled;
+        volatile boolean completed;
+        private Call call;
+
+        RequestState(String id) {
+            this.id = id;
+        }
+
+        Call markCancelled() {
+            synchronized (this) {
+                cancelled = true;
+                return call;
+            }
+        }
+
+        synchronized boolean attach(Call next) {
+            if (cancelled || completed) {
+                next.cancel();
+                return false;
+            }
+            call = next;
+            return true;
+        }
+
+        synchronized void detach(Call finishedCall) {
+            if (call == finishedCall) {
+                call = null;
+            }
+        }
+    }
 
     public static class Builder {
 
@@ -173,28 +205,62 @@ public class Client {
     }
 
     public boolean isGenerating() {
-        return generating.get();
+        for (RequestState request : requests.values()) {
+            if (!request.cancelled && !request.completed) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public void cancel(String requestId) {
-        if (requestId != null) {
-            cancelled.add(requestId);
+        if (requestId == null) {
+            return;
         }
-        Call call = requestId == null ? null : activeCalls.remove(requestId);
+        final RequestState request;
+        final Call call;
+        synchronized (requests) {
+            request = requests.get(requestId);
+            call = request == null ? null : request.markCancelled();
+            if (request != null) {
+                requests.remove(requestId, request);
+            }
+        }
         if (call != null) {
             call.cancel();
-        }
-        if (activeCalls.isEmpty()) {
-            generating.set(false);
         }
     }
 
     public void cancelAll() {
-        for (Call call : activeCalls.values()) {
+        final ArrayList<RequestState> active;
+        final ArrayList<Call> calls = new ArrayList<>();
+        synchronized (requests) {
+            active = new ArrayList<>(requests.values());
+            for (RequestState request : active) {
+                Call call = request.markCancelled();
+                if (call != null) {
+                    calls.add(call);
+                }
+            }
+            requests.clear();
+        }
+        for (Call call : calls) {
             call.cancel();
         }
-        activeCalls.clear();
-        generating.set(false);
+    }
+
+    private RequestState begin(String requestId) {
+        final RequestState request = new RequestState(requestId);
+        final RequestState previous;
+        final Call previousCall;
+        synchronized (requests) {
+            previous = requests.put(requestId, request);
+            previousCall = previous == null ? null : previous.markCancelled();
+        }
+        if (previousCall != null) {
+            previousCall.cancel();
+        }
+        return request;
     }
 
     private Service service() {
@@ -226,11 +292,20 @@ public class Client {
 
     public String getResponse(String prompt, boolean useHistory, boolean streaming, String imagePath, GenerationCallback callback) {
         final String requestId = UUID.randomUUID().toString();
+        final RequestState request = begin(requestId);
         Utilities.globalQueue.postRunnable(() -> {
+            if (request.cancelled) {
+                finish(request);
+                return;
+            }
             final ImagePayload image = loadImage(imagePath);
+            if (request.cancelled) {
+                finish(request);
+                return;
+            }
             final ArrayList<Message> messages = useHistory ? trimHistory(AiConfig.getConversationHistory()) : new ArrayList<>();
             messages.add(image == null ? new Message("user", prompt) : new Message("user", prompt, image.data, image.mimeType));
-            generate(requestId, messages, streaming, useHistory ? new HistoryCallback(prompt, callback) : callback);
+            generate(request, messages, streaming, useHistory ? new HistoryCallback(prompt, callback) : callback);
         });
         return requestId;
     }
@@ -244,67 +319,85 @@ public class Client {
     }
 
     public void generate(String requestId, List<Message> messages, boolean streaming, GenerationCallback callback) {
-        if (toolHandler != null) {
-            generateWithTools(requestId, messages, streaming, callback);
-            return;
-        }
-        generatePlain(requestId, messages, streaming, callback);
+        generate(begin(requestId), messages, streaming, callback);
     }
 
-    private void generatePlain(String requestId, List<Message> messages, boolean streaming, GenerationCallback callback) {
+    private void generate(RequestState request, List<Message> messages, boolean streaming, GenerationCallback callback) {
+        if (request.cancelled) {
+            finish(request);
+            return;
+        }
+        if (toolHandler != null) {
+            generateWithTools(request, messages, streaming, callback);
+            return;
+        }
+        generatePlain(request, messages, streaming, callback);
+    }
+
+    private void generatePlain(RequestState state, List<Message> messages, boolean streaming, GenerationCallback callback) {
+        if (state.cancelled) {
+            finish(state);
+            return;
+        }
         final Service service = service();
         if (service == null || TextUtils.isEmpty(service.getUrl())
                 || TextUtils.isEmpty(service.getModel())) {
-            notifyError(requestId, callback, 0, "service is not configured");
+            notifyError(state, callback, 0, "service is not configured");
             return;
         }
         if (TextUtils.isEmpty(service.getKey())) {
-            notifyError(requestId, callback, 0, "api key is not set");
+            notifyError(state, callback, 0, "api key is not set");
             return;
         }
         final Request request;
         try {
             request = buildRequest(service, messages, streaming);
         } catch (Exception e) {
-            notifyError(requestId, callback, 0, e.getMessage());
+            notifyError(state, callback, 0, e.getMessage());
             return;
         }
-        generating.set(true);
         Call call = httpClient.newCall(request);
-        activeCalls.put(requestId, call);
+        if (!state.attach(call)) {
+            finish(state);
+            return;
+        }
         call.enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
-                if (call.isCanceled()) {
-                    finish(requestId);
+                if (state.cancelled || call.isCanceled()) {
+                    finish(state);
                     return;
                 }
-                notifyError(requestId, callback, 0, e.getMessage());
+                notifyError(state, callback, 0, e.getMessage());
             }
 
             @Override
             public void onResponse(Call call, Response response) {
                 try (Response closeable = response) {
+                    if (state.cancelled) {
+                        finish(state);
+                        return;
+                    }
                     ResponseBody body = closeable.body();
                     if (!closeable.isSuccessful()) {
                         String detail = body == null ? null : readErrorMessage(body);
-                        notifyError(requestId, callback, closeable.code(), detail);
+                        notifyError(state, callback, closeable.code(), detail);
                         return;
                     }
                     if (body == null) {
-                        notifyError(requestId, callback, closeable.code(), "empty response");
+                        notifyError(state, callback, closeable.code(), "empty response");
                         return;
                     }
                     if (streaming) {
-                        readStream(requestId, body, callback);
+                        readStream(state, body, callback);
                     } else {
-                        readSingle(requestId, body, callback);
+                        readSingle(state, body, callback);
                     }
                 } catch (Exception e) {
-                    if (!call.isCanceled()) {
-                        notifyError(requestId, callback, 0, e.getMessage());
+                    if (!state.cancelled && !call.isCanceled()) {
+                        notifyError(state, callback, 0, e.getMessage());
                     } else {
-                        finish(requestId);
+                        finish(state);
                     }
                 }
             }
@@ -356,38 +449,43 @@ public class Client {
                 .build();
     }
 
-    private void generateWithTools(String requestId, List<Message> messages, boolean streaming, GenerationCallback callback) {
+    private void generateWithTools(RequestState state, List<Message> messages, boolean streaming, GenerationCallback callback) {
         final Service service = service();
         if (service == null || TextUtils.isEmpty(service.getUrl())
                 || TextUtils.isEmpty(service.getModel())) {
-            notifyError(requestId, callback, 0, "service is not configured");
+            notifyError(state, callback, 0, "service is not configured");
             return;
         }
         if (TextUtils.isEmpty(service.getKey())) {
-            notifyError(requestId, callback, 0, "api key is not set");
+            notifyError(state, callback, 0, "api key is not set");
             return;
         }
-        cancelled.remove(requestId);
-        generating.set(true);
+        if (state.cancelled) {
+            finish(state);
+            return;
+        }
         final ArrayList<Message> copy = new ArrayList<>(messages);
-        new Thread(() -> runTools(requestId, service, copy, streaming, callback), "ai-tools").start();
+        new Thread(() -> runTools(state, service, copy, streaming, callback), "ai-tools").start();
     }
 
-    private void runTools(String requestId, Service service, List<Message> messages, boolean streaming,
+    private void runTools(RequestState state, Service service, List<Message> messages, boolean streaming,
                           GenerationCallback callback) {
         boolean thinkingReported = false;
         try {
             JSONArray payload = basePayload(messages);
             for (int round = 0; round < MAX_TOOL_ROUNDS; round++) {
-                if (cancelled.remove(requestId)) {
-                    finish(requestId);
+                if (state.cancelled) {
+                    finish(state);
                     return;
                 }
                 JSONObject body = requestBody(service, payload, false);
                 body.put("tools", toolHandler.definitions());
                 body.put("tool_choice", round == MAX_TOOL_ROUNDS - 1 ? "none" : "auto");
                 Call call = httpClient.newCall(request(service, body));
-                activeCalls.put(requestId, call);
+                if (!state.attach(call)) {
+                    finish(state);
+                    return;
+                }
                 JSONObject message;
                 try (Response response = call.execute()) {
                     ResponseBody responseBody = response.body();
@@ -398,48 +496,53 @@ public class Client {
                             List<Message> fallback = toolHandler.fallback();
                             if (fallback != null && !fallback.isEmpty()) {
                                 FileLog.e("AiClient: tools rejected (" + code + ", " + detail + "), falling back");
-                                activeCalls.remove(requestId);
-                                generatePlain(requestId, fallback, streaming, callback);
+                                generatePlain(state, fallback, streaming, callback);
                                 return;
                             }
                         }
-                        notifyError(requestId, callback, code, detail);
+                        notifyError(state, callback, code, detail);
                         return;
                     }
                     if (responseBody == null) {
-                        notifyError(requestId, callback, response.code(), "empty response");
+                        notifyError(state, callback, response.code(), "empty response");
                         return;
                     }
                     JSONArray choices = new JSONObject(responseBody.string()).optJSONArray("choices");
                     message = choices == null || choices.length() == 0 ? null
                             : choices.getJSONObject(0).optJSONObject("message");
+                } finally {
+                    state.detach(call);
+                }
+                if (state.cancelled) {
+                    finish(state);
+                    return;
                 }
                 if (message == null) {
-                    notifyError(requestId, callback, 0, "empty response");
+                    notifyError(state, callback, 0, "empty response");
                     return;
                 }
                 String reasoning = reasoningOf(message);
                 if (!TextUtils.isEmpty(reasoning)) {
                     if (!thinkingReported) {
                         thinkingReported = true;
-                        notifyThinking(callback);
+                        notifyThinking(state, callback);
                     }
-                    notifyReasoning(callback, reasoning.endsWith("\n") ? reasoning : reasoning + "\n");
+                    notifyReasoning(state, callback, reasoning.endsWith("\n") ? reasoning : reasoning + "\n");
                 }
                 JSONArray calls = message.optJSONArray("tool_calls");
                 if (calls == null || calls.length() == 0) {
                     String content = text(message, "content");
                     if (content == null) {
-                        notifyError(requestId, callback, 0, "empty response");
+                        notifyError(state, callback, 0, "empty response");
                         return;
                     }
                     ReasoningFilter filter = new ReasoningFilter();
                     String visible = filter.filter(content) + filter.flush();
                     String thought = filter.consumeReasoning();
                     if (thought != null) {
-                        notifyReasoning(callback, thought);
+                        notifyReasoning(state, callback, thought);
                     }
-                    notifyResponse(requestId, callback, visible);
+                    notifyResponse(state, callback, visible);
                     return;
                 }
                 JSONObject assistant = new JSONObject().put("role", "assistant")
@@ -447,6 +550,10 @@ public class Client {
                         .put("tool_calls", calls);
                 payload.put(assistant);
                 for (int i = 0; i < calls.length(); i++) {
+                    if (state.cancelled) {
+                        finish(state);
+                        return;
+                    }
                     JSONObject toolCall = calls.optJSONObject(i);
                     if (toolCall == null) {
                         continue;
@@ -462,9 +569,9 @@ public class Client {
                     }
                     if (!thinkingReported) {
                         thinkingReported = true;
-                        notifyThinking(callback);
+                        notifyThinking(state, callback);
                     }
-                    notifyReasoning(callback, "\u2192 " + toolHandler.describe(name, arguments) + "\n");
+                    notifyReasoning(state, callback, "\u2192 " + toolHandler.describe(name, arguments) + "\n");
                     String result;
                     try {
                         result = toolHandler.call(name, arguments);
@@ -476,12 +583,12 @@ public class Client {
                             .put("content", result == null ? "" : result));
                 }
             }
-            notifyError(requestId, callback, 0, "too many tool calls");
+            notifyError(state, callback, 0, "too many tool calls");
         } catch (Exception e) {
-            if (cancelled.remove(requestId)) {
-                finish(requestId);
+            if (state.cancelled) {
+                finish(state);
             } else {
-                notifyError(requestId, callback, 0, e.getMessage());
+                notifyError(state, callback, 0, e.getMessage());
             }
         }
     }
@@ -506,14 +613,22 @@ public class Client {
         return encoded;
     }
 
-    private void readStream(String requestId, ResponseBody body, GenerationCallback callback)
+    private void readStream(RequestState state, ResponseBody body, GenerationCallback callback)
             throws IOException {
         ReasoningFilter filter = new ReasoningFilter();
         StringBuilder full = new StringBuilder();
         boolean reasoningReported = false;
         BufferedSource source = body.source();
         while (!source.exhausted()) {
+            if (state.cancelled) {
+                finish(state);
+                return;
+            }
             String line = source.readUtf8LineStrict();
+            if (state.cancelled) {
+                finish(state);
+                return;
+            }
             if (line == null || !line.startsWith("data:")) {
                 continue;
             }
@@ -531,25 +646,25 @@ public class Client {
             if (delta[1] != null) {
                 if (!reasoningReported) {
                     reasoningReported = true;
-                    notifyThinking(callback);
+                    notifyThinking(state, callback);
                 }
-                notifyReasoning(callback, delta[1]);
+                notifyReasoning(state, callback, delta[1]);
                 continue;
             }
             String visible = filter.filter(delta[0]);
             if (filter.consumeReasoningSignal() && !reasoningReported) {
                 reasoningReported = true;
-                notifyThinking(callback);
+                notifyThinking(state, callback);
             }
             String thought = filter.consumeReasoning();
             if (thought != null) {
-                notifyReasoning(callback, thought);
+                notifyReasoning(state, callback, thought);
             }
             if (visible.isEmpty()) {
                 continue;
             }
             full.append(visible);
-            notifyChunk(callback, visible);
+            notifyChunk(state, callback, visible);
             if (full.length() >= STREAM_SYMBOLS_LIMIT) {
                 break;
             }
@@ -557,12 +672,12 @@ public class Client {
         String tail = filter.flush();
         if (!tail.isEmpty()) {
             full.append(tail);
-            notifyChunk(callback, tail);
+            notifyChunk(state, callback, tail);
         }
-        notifyResponse(requestId, callback, full.toString());
+        notifyResponse(state, callback, full.toString());
     }
 
-    private void readSingle(String requestId, ResponseBody body, GenerationCallback callback)
+    private void readSingle(RequestState state, ResponseBody body, GenerationCallback callback)
             throws Exception {
         JSONObject parsed = new JSONObject(body.string());
         JSONArray choices = parsed.optJSONArray("choices");
@@ -574,12 +689,12 @@ public class Client {
             }
         }
         if (content == null) {
-            notifyError(requestId, callback, 0, "empty response");
+            notifyError(state, callback, 0, "empty response");
             return;
         }
         ReasoningFilter filter = new ReasoningFilter();
         String visible = filter.filter(content) + filter.flush();
-        notifyResponse(requestId, callback, visible);
+        notifyResponse(state, callback, visible);
     }
 
     private static String text(JSONObject json, String key) {
@@ -802,35 +917,63 @@ public class Client {
         }
     }
 
-    private void finish(String requestId) {
-        activeCalls.remove(requestId);
-        cancelled.remove(requestId);
-        if (activeCalls.isEmpty()) {
-            generating.set(false);
+    private void finish(RequestState state) {
+        synchronized (state) {
+            state.completed = true;
+            state.call = null;
+        }
+        if (state.cancelled) {
+            requests.remove(state.id, state);
         }
     }
 
-    private void notifyChunk(GenerationCallback callback, String chunk) {
-        AndroidUtilities.runOnUIThread(() -> callback.onChunk(chunk));
+    private void postUi(RequestState state, Runnable action, boolean terminal) {
+        AndroidUtilities.runOnUIThread(() -> {
+            try {
+                if (!state.cancelled) {
+                    action.run();
+                }
+            } finally {
+                if (terminal) {
+                    requests.remove(state.id, state);
+                }
+            }
+        });
     }
 
-    private void notifyThinking(GenerationCallback callback) {
-        AndroidUtilities.runOnUIThread(callback::onThinking);
+    private void notifyChunk(RequestState state, GenerationCallback callback, String chunk) {
+        if (!state.cancelled && !state.terminalQueued.get()) {
+            postUi(state, () -> callback.onChunk(chunk), false);
+        }
     }
 
-    private void notifyReasoning(GenerationCallback callback, String chunk) {
-        AndroidUtilities.runOnUIThread(() -> callback.onReasoning(chunk));
+    private void notifyThinking(RequestState state, GenerationCallback callback) {
+        if (!state.cancelled && !state.terminalQueued.get()) {
+            postUi(state, callback::onThinking, false);
+        }
     }
 
-    private void notifyResponse(String requestId, GenerationCallback callback, String response) {
-        finish(requestId);
-        AndroidUtilities.runOnUIThread(() -> callback.onResponse(response));
+    private void notifyReasoning(RequestState state, GenerationCallback callback, String chunk) {
+        if (!state.cancelled && !state.terminalQueued.get()) {
+            postUi(state, () -> callback.onReasoning(chunk), false);
+        }
     }
 
-    private void notifyError(String requestId, GenerationCallback callback, int code,
+    private void notifyResponse(RequestState state, GenerationCallback callback, String response) {
+        if (!state.terminalQueued.compareAndSet(false, true)) {
+            return;
+        }
+        finish(state);
+        postUi(state, () -> callback.onResponse(response), true);
+    }
+
+    private void notifyError(RequestState state, GenerationCallback callback, int code,
                              String message) {
-        finish(requestId);
+        if (!state.terminalQueued.compareAndSet(false, true)) {
+            return;
+        }
         FileLog.e("AiClient: request failed, code " + code + ", " + message);
-        AndroidUtilities.runOnUIThread(() -> callback.onError(code, message));
+        finish(state);
+        postUi(state, () -> callback.onError(code, message), true);
     }
 }

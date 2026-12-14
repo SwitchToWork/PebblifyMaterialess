@@ -2,6 +2,50 @@
   "date": "2026-12-14",
   "scope": "fork-owned Java, Kotlin and Python source; Telegram integration ranges tracked separately",
   "reviewed_sources": {
+    "TMessagesProj/src/main/java/app/exteraless/ai/AiController.java": {
+      "lines": 112,
+      "sha256": "3af343f51cc619ad346c93e4bdf5b32348683e1dc81ab08eff09379e5be6cd09",
+      "reviewed_ranges": [
+        [
+          1,
+          112
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/TelegramAiReplacement.java": {
+      "lines": 217,
+      "sha256": "bb6baef54410c14cb57ab40f9614e355a1c0f53cdaa6df97f91053edc54a32b1",
+      "reviewed_ranges": [
+        [
+          1,
+          217
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/network/Client.java": {
+      "lines": 979,
+      "sha256": "a26f8552cf83587237a42353fd2e27bb3e016a78ca285c54f0c5455209b484cf",
+      "reviewed_ranges": [
+        [
+          1,
+          979
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/ui/AiResponseSheet.java": {
+      "lines": 675,
+      "sha256": "97a77a7c2ba27ee67f165efa8b2698ffcc3bcb057d3289ef0cbf596c7a4ef63e",
+      "reviewed_ranges": [
+        [
+          1,
+          675
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
     "TMessagesProj/src/main/java/app/exteraless/appearance/FloatingDockConfig.java": {
       "lines": 683,
       "sha256": "11423559ba1298f705ab86a48ce66b25194904108958d6bf3e8e460f965c4d6e",

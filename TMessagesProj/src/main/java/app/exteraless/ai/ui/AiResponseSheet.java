@@ -373,6 +373,9 @@ public class AiResponseSheet extends BottomSheet {
         client.generate(requestId, messages, new GenerationCallback() {
             @Override
             public void onChunk(String chunk) {
+                if (finished) {
+                    return;
+                }
                 collapseReasoning();
                 answer.append(chunk);
                 cursorVisible = true;
@@ -382,12 +385,18 @@ public class AiResponseSheet extends BottomSheet {
 
             @Override
             public void onReasoning(String chunk) {
+                if (finished) {
+                    return;
+                }
                 appendReasoning(chunk);
                 showReasoningTail();
             }
 
             @Override
             public void onResponse(String response) {
+                if (finished) {
+                    return;
+                }
                 if (answer.length() == 0 && !TextUtils.isEmpty(response)) {
                     answer.append(response);
                 }
@@ -406,6 +415,9 @@ public class AiResponseSheet extends BottomSheet {
 
             @Override
             public void onError(int code, String message) {
+                if (finished) {
+                    return;
+                }
                 failed = true;
                 loadingView.setVisibility(View.GONE);
                 answerView.setTextColor(getThemedColor(Theme.key_text_RedRegular));
@@ -655,6 +667,7 @@ public class AiResponseSheet extends BottomSheet {
 
     @Override
     public void dismiss() {
+        finished = true;
         AndroidUtilities.cancelRunOnUIThread(cursorTick);
         client.cancel(requestId);
         super.dismiss();

@@ -43,6 +43,7 @@
 - Copying a sticker set retains the source account in its input dialogs and completion event. An owner change cancels stale actions and response handling.
 - Local profile colors and emoji status are saved for the source account. Closed color screens and screens belonging to a previous owner cannot apply changes; clearing a status no longer restores its legacy value during settings migration.
 - AyuGram history import adds missing reactions to existing messages without duplicating them on repeated imports. Database copying runs off the UI thread; cancellation and errors remove temporary files, and stale dialogs cannot start an import after the owner changes.
+- Stopped AI requests and responses arriving after the sheet closes no longer update the UI or history. `cancelAll()` also cancels queued requests and callbacks waiting for UI delivery; late streaming chunks are discarded.
 
 ## 1.7.3
 **Changed**
