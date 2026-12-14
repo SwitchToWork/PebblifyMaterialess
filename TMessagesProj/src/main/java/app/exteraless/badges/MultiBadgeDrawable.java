@@ -39,6 +39,12 @@ public class MultiBadgeDrawable extends Drawable {
         this(parent, sizePx, AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD);
     }
 
+    public void setCurrentAccount(int account) {
+        for (AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable item : items) {
+            item.setCurrentAccount(account);
+        }
+    }
+
     /** Задаёт id эмодзи бейджей; лишние (больше трёх) отбрасываются. */
     public void set(long[] documentIds, boolean animated) {
         int n = documentIds == null ? 0 : Math.min(MAX, documentIds.length);
@@ -53,7 +59,12 @@ public class MultiBadgeDrawable extends Drawable {
                 items[i].detach();
             }
         }
-        count = n;
+        if (count != n) {
+            count = n;
+            if (getCallback() instanceof View) {
+                ((View) getCallback()).requestLayout();
+            }
+        }
         invalidateSelf();
     }
 

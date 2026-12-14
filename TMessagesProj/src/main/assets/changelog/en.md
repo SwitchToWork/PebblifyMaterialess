@@ -61,6 +61,7 @@
 - Fixed repeated Markdown links, username taps and out-of-range model download progress in the exteraGram plugin interface.
 - Opening and reordering folders works with All Chats hidden or temporarily visible. A refresh keeps the selected folder, and edits are saved to the original account.
 - AI settings and the model picker now share catalog updates. Closing the picker or changing presets prevents a late selection from overwriting the active model.
+- Badges in Saved Messages now match the open conversation. Multiple badges fit beside the name and mute icon, and tapping a scrolling profile badge shows the caption for the visible emoji.
 
 ## 1.7.3
 **Changed**

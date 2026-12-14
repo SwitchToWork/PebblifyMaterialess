@@ -110,11 +110,15 @@ class LocaleUtils {
 
 
 def run(serial):
-    if not re.fullmatch(r'emulator-\d+', serial):
-        raise SystemExit('Pass the emulator serial shown by adb devices')
     cache = GRADLE / 'caches/modules-2/files-2.1/org.apache.commons'
     jars = [next(cache.glob(f'{name}/{version}/*/{name}-{version}.jar'))
             for name, version in [('commons-text', '1.15.0'), ('commons-lang3', '3.20.0')]]
+    run_instrumentation(serial, PACKAGE, 'FormatTest', 'formatting', generate, jars)
+
+
+def run_instrumentation(serial, package, entry, suite, generate, jars=()):
+    if not re.fullmatch(r'emulator-\d+', serial):
+        raise SystemExit('Pass the emulator serial shown by adb devices')
     with tempfile.TemporaryDirectory() as temp:
         out = Path(temp)
         generate(out)
@@ -124,10 +128,10 @@ def run(serial):
         subprocess.run(['java', '-cp', TOOLS / 'lib/d8.jar', 'com.android.tools.r8.D8', '--min-api', '36',
                         '--lib', PLATFORM, '--output', out, out / 'tests.jar', *jars], check=True)
         manifest = out / 'AndroidManifest.xml'
-        manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{PACKAGE}">
+        manifest.write_text(f'''<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="{package}">
             <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="37"/>
-            <application android:label="Formatting tests" android:debuggable="true"/>
-            <instrumentation android:name=".FormatTest" android:targetPackage="{PACKAGE}"/>
+            <application android:label="{suite} tests" android:debuggable="true"/>
+            <instrumentation android:name=".{entry}" android:targetPackage="{package}"/>
         </manifest>''', encoding='utf-8')
         suffix = '.exe' if os.name == 'nt' else ''
         subprocess.run([TOOLS / ('aapt2' + suffix), 'link', '-I', PLATFORM, '--manifest', manifest,
@@ -142,12 +146,12 @@ def run(serial):
         adb = [ADB, '-s', serial]
         subprocess.run([*adb, 'install', '-t', out / 'signed.apk'], check=True)
         try:
-            report = subprocess.check_output([*adb, 'shell', 'am', 'instrument', '-w', '-r', PACKAGE + '/.FormatTest'], timeout=30).decode('utf-8')
+            report = subprocess.check_output([*adb, 'shell', 'am', 'instrument', '-w', '-r', f'{package}/.{entry}'], timeout=30).decode('utf-8')
             print(report)
-            if 'INSTRUMENTATION_CODE: -1' not in report or 'Android formatting checks passed' not in report:
+            if 'INSTRUMENTATION_CODE: -1' not in report or f'Android {suite} checks passed' not in report:
                 raise SystemExit(1)
         finally:
-            subprocess.run([*adb, 'uninstall', PACKAGE], check=True)
+            subprocess.run([*adb, 'uninstall', package], check=True)
 
 
 if __name__ == '__main__':
