@@ -26,7 +26,12 @@ public class SettingsDeepLinkTest {
     static class OpenExteraOtherActivity extends BaseNekoSettingsActivity {}
     static class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {}
     static class PillStackSettingsActivity extends BaseNekoSettingsActivity {}
-    static class MateriallessSettingsActivity extends BaseNekoSettingsActivity {}
+    static class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
+        String requested;
+        static MateriallessSettingsActivity forRow(String row){
+            var screen=new MateriallessSettingsActivity();screen.requested=row;return screen;
+        }
+    }
     static class MessageMotionSettingsActivity extends BaseNekoSettingsActivity {}
     static class QuickStickersSettingsActivity extends BaseNekoSettingsActivity {}
     static class InAppNotificationsSettingsActivity extends BaseNekoSettingsActivity {}
@@ -56,6 +61,7 @@ public class SettingsDeepLinkTest {
         processDeepLink(new Activity(),new Uri(path,row),screen->opened[0]=screen,()->unknown[0]=true);
         if(unknown[0]||opened[0]==null||opened[0].getClass()!=expected)throw new AssertionError("Broken settings link: "+path);
         if(!row.equals(((BaseNekoSettingsActivity)opened[0]).target))throw new AssertionError("Row was lost: "+row);
+        if(opened[0] instanceof MateriallessSettingsActivity s && !row.equals(s.requested))throw new AssertionError("Did not resolve destination before opening");
     }
     public static void main(String[] args) {
         roundTrip("materialless","inputPlate",MateriallessSettingsActivity.class);

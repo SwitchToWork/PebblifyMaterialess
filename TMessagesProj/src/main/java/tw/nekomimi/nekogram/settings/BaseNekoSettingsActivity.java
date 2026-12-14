@@ -283,20 +283,58 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         return row;
     }
 
+    private String pendingRowKey;
+    private Runnable pendingRowUnknown;
+    private int rowRequest;
+
+    @Override
+    protected void onViewCreated(View view) {
+        super.onViewCreated(view);
+        if (pendingRowKey != null) scrollToRow(pendingRowKey, pendingRowUnknown);
+    }
+
+    @Override
+    public void onFragmentDestroy() {
+        rowRequest++;
+        pendingRowKey = null;
+        pendingRowUnknown = null;
+        super.onFragmentDestroy();
+    }
+
     public void scrollToRow(String key, Runnable unknown) {
-        if (!rowMap.containsKey(key) && expandGroupFor(key) && listAdapter != null) {
-            listAdapter.notifyDataSetChanged();
+        if (isFinished || isFinishing()) return;
+        int request = ++rowRequest;
+        pendingRowKey = null;
+        pendingRowUnknown = null;
+        if (key == null || key.isEmpty()) {
+            if (unknown != null) unknown.run();
+            return;
         }
-        if (rowMap.containsKey(key)) {
-            listView.highlightRow(() -> {
-                // noinspection ConstantConditions
-                int position = rowMap.get(key);
-                layoutManager.scrollToPositionWithOffset(position, dp(60));
+        if (fragmentView == null || listView == null || layoutManager == null || listAdapter == null) {
+            pendingRowKey = key;
+            pendingRowUnknown = unknown;
+            return;
+        }
+        final var list = listView;
+        final var manager = layoutManager;
+        list.post(() -> {
+            if (request != rowRequest || isFinished || isFinishing() || fragmentView == null
+                    || listView != list || layoutManager != manager || listAdapter == null) return;
+            if (!rowMap.containsKey(key) && expandGroupFor(key)) listAdapter.notifyDataSetChanged();
+            if (!rowMap.containsKey(key)) {
+                if (unknown != null) unknown.run();
+                return;
+            }
+            list.highlightRow(() -> {
+                // RecyclerListView may call this again after layout, with a new row map.
+                Integer position = rowMap.get(key);
+                if (request != rowRequest || isFinished || isFinishing() || fragmentView == null
+                        || listView != list || layoutManager != manager || position == null
+                        || position < 0 || position >= rowCount) return RecyclerView.NO_POSITION;
+                manager.scrollToPositionWithOffset(position, dp(60));
                 return position;
             });
-        } else if (unknown != null) {
-            unknown.run();
-        }
+        });
     }
 
     protected void updateRows() {

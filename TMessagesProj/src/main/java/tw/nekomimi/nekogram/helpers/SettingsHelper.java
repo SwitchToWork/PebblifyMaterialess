@@ -292,7 +292,7 @@ public class SettingsHelper {
                     fragment = navigation_fragment = new OpenExteraAppNavigationActivity();
                     break;
                 case "materialless":
-                    fragment = neko_fragment = new MateriallessSettingsActivity();
+                    fragment = neko_fragment = MateriallessSettingsActivity.forRow(row);
                     break;
                 case "privacy":
                     fragment = new PrivacySettingsActivity();
@@ -323,7 +323,7 @@ public class SettingsHelper {
                     fragment = neko_fragment = new OpenExteraSettingsActivity();
                     break;
                 case "materialless":
-                    fragment = neko_fragment = new MateriallessSettingsActivity();
+                    fragment = neko_fragment = MateriallessSettingsActivity.forRow(row);
                     break;
                 case "quick_stickers":
                     fragment = neko_fragment = new QuickStickersSettingsActivity();
