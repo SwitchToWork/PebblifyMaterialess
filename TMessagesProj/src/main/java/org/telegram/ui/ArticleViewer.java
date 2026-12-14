@@ -243,6 +243,7 @@ import org.telegram.ui.iv.Latex;
 
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.parts.ArticleTransKt;
+import tw.nekomimi.nekogram.parts.ArticleTranslation;
 import xyz.nextalone.nagram.NaConfig;
 
 public class ArticleViewer extends IArticleViewer implements NotificationCenter.NotificationCenterDelegate {
@@ -2968,8 +2969,8 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             return spannableStringBuilder;
         } else if (richText instanceof TL_iv.textPlain) {
             String plainText = ((TL_iv.textPlain) richText).text;
-            if (!TextUtils.isEmpty(plainText) && adapter != null && adapter.trans && adapter.translatedTextCache.containsKey(plainText)) {
-                String translatedText = adapter.translatedTextCache.get(plainText);
+            if (!TextUtils.isEmpty(plainText) && adapter != null && adapter.currentPage == page && adapter.trans) {
+                String translatedText = adapter.getTranslatedText(plainText);
                 if (translatedText != null) {
                     plainText = translatedText;
                 }
@@ -3136,12 +3137,6 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             return getPlainText(((TL_iv.textUrl) richText).text);
         } else if (richText instanceof TL_iv.textPlain) {
             String plainText = ((TL_iv.textPlain) richText).text;
-            if (plainText != null && Instance != null && Instance.pages != null && Instance.pages.length > 0 && Instance.pages[0].adapter != null && Instance.pages[0].adapter.trans && Instance.pages[0].adapter.translatedTextCache.containsKey(plainText)) {
-                String translatedText = Instance.pages[0].adapter.translatedTextCache.get(plainText);
-                if (translatedText != null) {
-                    plainText = translatedText;
-                }
-            }
             return plainText == null ? "" : plainText;
         } else if (richText instanceof TL_iv.textAnchor) {
             return getPlainText(((TL_iv.textAnchor) richText).text);
@@ -3508,8 +3503,8 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
 
         CharSequence text;
         if (plainText != null) {
-            if (parentAdapter.trans && parentAdapter.translatedTextCache.containsKey(plainText.toString())) {
-                String translatedText = parentAdapter.translatedTextCache.get(plainText.toString());
+            if (parentAdapter != null && parentAdapter.trans) {
+                String translatedText = parentAdapter.getTranslatedText(plainText.toString());
                 text = translatedText == null ? plainText : translatedText;
             } else {
                 text = plainText;
@@ -4996,9 +4991,9 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
 
             if (id == WebActionBar.trans_item) {
                 if (!pages[0].adapter.trans) {
-                    updateTranslateButton(true);
                     ArticleTransKt.doTransLATE(this);
                 } else {
+                    pages[0].adapter.articleTranslation.cancel();
                     updateTranslateButton(false);
                     updatePaintSize();
                 }
@@ -6272,6 +6267,11 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
     }
 
     public void destroyArticleViewer() {
+        if (pages != null) {
+            for (PageLayout page : pages) {
+                if (page != null) page.adapter.clearTranslation();
+            }
+        }
         if (parentActivity == null || windowView == null) {
             return;
         }
@@ -6320,7 +6320,9 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         try {
             visibleDialog = dialog;
             visibleDialog.setCanceledOnTouchOutside(true);
-            visibleDialog.setOnDismissListener(dialog1 -> visibleDialog = null);
+            visibleDialog.setOnDismissListener(dialog1 -> {
+                if (visibleDialog == dialog1) visibleDialog = null;
+            });
             dialog.show();
         } catch (Exception e) {
             FileLog.e(e);
@@ -6539,8 +6541,16 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         private int diffScrollX;
         private final boolean padding;
 
-        public boolean trans;
+        public volatile boolean trans;
+        public final ArticleTranslation articleTranslation = new ArticleTranslation();
+        // Keep the field descriptor used by plugins. Background layout also reads this cache.
         public final HashMap<String, String> translatedTextCache = new HashMap<>();
+
+        private String getTranslatedText(String text) {
+            synchronized (translatedTextCache) {
+                return translatedTextCache.get(text);
+            }
+        }
 
         public WebpageAdapter(Context ctx, boolean withPadding) {
             context = ctx;
@@ -7674,11 +7684,19 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
             });
         };
 
-        private void cleanup() {
+        private void clearTranslation() {
+            articleTranslation.cancel();
             trans = false;
-            if (actionBar != null) {
+            synchronized (translatedTextCache) {
+                translatedTextCache.clear();
+            }
+            if (actionBar != null && pages[0] != null && pages[0].adapter == this) {
                 actionBar.trans = false;
             }
+        }
+
+        private void cleanup() {
+            clearTranslation();
             currentPage = null;
             blocks.clear();
             photoBlocks.clear();
@@ -16096,6 +16114,7 @@ public class ArticleViewer extends IArticleViewer implements NotificationCenter.
         @Override
         public void release() {
             released = true;
+            if (pages[0] != null) pages[0].adapter.articleTranslation.cancel();
             NotificationCenter.getInstance(currentAccount).removeObserver(ArticleViewer.this, NotificationCenter.messagePlayingProgressDidChanged);
             NotificationCenter.getInstance(currentAccount).removeObserver(ArticleViewer.this, NotificationCenter.messagePlayingDidReset);
             NotificationCenter.getInstance(currentAccount).removeObserver(ArticleViewer.this, NotificationCenter.messagePlayingPlayStateChanged);

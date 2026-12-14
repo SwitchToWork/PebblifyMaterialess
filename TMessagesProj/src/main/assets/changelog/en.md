@@ -53,6 +53,12 @@
 - Sticker backups keep sets with matching titles. Import waits for the archive and skips sets you already have. You can cancel an import or export, and a failed archive request no longer leaves the progress window open.
 - The app reads sticker backups up to 3 MiB in the background. Closing the screen or signing out stops the operation.
 - Fixed a crash when displaying the last row of a settings list.
+- Translations in different chats no longer interfere when messages have the same ID. Canceling a translation clears pending requests, and failed polls can be translated again.
+- Instant View keeps translations on the right page and refreshes them when you change languages or providers. Retry works on short articles, and progress now reaches the final block.
+- Switching translation languages quickly now keeps the last choice. Canceling a translated summary stops its request and ignores late replies.
+- Translations preserve links with styled text, multiline spoilers and code blocks in the middle of a message. Invalid quote lengths and malformed emoji IDs no longer interrupt formatting.
+- Plugin documents open from the account that received the message. Folder previews keep their own account and use distinct IDs for sample tabs.
+- Fixed repeated Markdown links, username taps and out-of-range model download progress in the exteraGram plugin interface.
 
 ## 1.7.3
 **Changed**

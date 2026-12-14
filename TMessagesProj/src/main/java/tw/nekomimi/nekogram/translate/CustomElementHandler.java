@@ -23,27 +23,28 @@ public class CustomElementHandler implements HTMLTagAttributesHandler.TagHandler
     private record PreMarker(String language) {
     }
 
+    private record EmojiMarker(long documentId) {
+    }
+
     @Override
     public boolean handleTag(boolean opening, String tag, Editable output, Attributes attributes) {
         if (tag.equalsIgnoreCase("tg-emoji")) {
             if (opening) {
                 String emojiIdString = HTMLTagAttributesHandler.getValue(attributes, "emoji-id");
-                if (emojiIdString != null) {
-                    long documentId = Long.parseLong(emojiIdString);
-                    output.setSpan(new AnimatedEmojiSpan(documentId, null), output.length(), output.length(), Spanned.SPAN_MARK_MARK);
-                    return true;
+                long documentId = 0;
+                try {
+                    if (emojiIdString != null) documentId = Long.parseLong(emojiIdString);
+                } catch (NumberFormatException ignored) {
+                    // A provider can return a malformed ID. Keep the fallback text.
                 }
+                start(output, new EmojiMarker(documentId));
             } else {
-                AnimatedEmojiSpan obj = getLast(output, AnimatedEmojiSpan.class);
-                if (obj != null) {
-                    int where = output.getSpanStart(obj);
-                    output.removeSpan(obj);
-                    if (where != output.length()) {
-                        output.setSpan(obj, where, output.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    }
-                    return true;
+                EmojiMarker marker = getLast(output, EmojiMarker.class);
+                if (marker != null) {
+                    end(output, EmojiMarker.class, marker.documentId == 0 ? null : new AnimatedEmojiSpan(marker.documentId, null));
                 }
             }
+            return true;
         } else if (tag.equalsIgnoreCase("blockquote")) {
             if (opening) {
                 start(output, new BlockquoteMarker());
@@ -72,7 +73,7 @@ public class CustomElementHandler implements HTMLTagAttributesHandler.TagHandler
         if (obj != null) {
             int where = output.getSpanStart(obj);
             output.removeSpan(obj);
-            if (where != output.length()) {
+            if (replacement != null && where != output.length()) {
                 output.setSpan(replacement, where, output.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
         }

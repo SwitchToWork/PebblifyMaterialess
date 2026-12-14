@@ -38,6 +38,8 @@ python3 -m unittest discover -s tests -p test_materialless_updater.py -v
 независимость строк превью двойного тапа и отмена анимаций при снятии виджета.
 `test_feed_lifecycle.py` проверяет запоздалые ответы и таймауты отменённых раундов
 дозагрузки, а также выбор адресата запроса с сообщениями из одного или нескольких каналов.
+`test_exteragram_lifecycles.py` проверяет подписки и ID вкладок в предпросмотре папок,
+пути документов при переключении аккаунтов, упоминания и индикатор загрузки модели.
 
 Они не заменяют сборку Android и проверку экранов на устройстве: жесты, отступы,
 переходы и системные панели нужно проверять отдельно в обычном и Expressive-режимах.
@@ -93,7 +95,7 @@ Telegram-сервисов. Сценарии нескольких авториз�
 ## AI и переводы
 
 ```bash
-python3 -m pytest tests/test_ai_*.py tests/test_translation_*.py tests/test_translate_sheet.py tests/test_nagram_translation*.py tests/test_llm_translation.py -q
+python3 -m pytest tests/test_ai_*.py tests/test_translation_*.py tests/test_translate_sheet.py tests/test_nagram_translation*.py tests/test_llm_translation.py tests/test_dialog_translations.py tests/test_article_translation.py -q
 ```
 
 `test_ai_cancellation.py` компилирует сетевой `Client` с имитацией транспорта.
@@ -107,6 +109,20 @@ python3 -m pytest tests/test_ai_*.py tests/test_translation_*.py tests/test_tran
 ответами, а для расшифровок проверяет участок отправки запроса в исходнике.
 `test_translation_settings.py` проверяет автоперевод, выбор стиля AI-редактора и разделители строк настроек.
 `test_translate_sheet.py` меняет порядок ответов Telegram, AI и других провайдеров.
+`test_dialog_translations.py` проверяет очереди перевода в двух чатах, отмену,
+повтор запроса, неполные ответы, смену языка, определение языка и AI-сводки.
+`test_article_translation.py` проверяет совместимость поля кэша с ранее собранным кодом и
+запускает перевод статей с раздельными очередями интерфейса и сети. Проверяются
+кэш, смена страницы, язык и сервис, повтор после ошибки и ограничение числа запросов.
+
+Для отдельной проверки разметки на эмуляторе запустите
+`python3 tests/run_android_formatting.py emulator-5580`, указав номер из `adb devices`.
+Сценарий использует JDK 17+, `ANDROID_HOME`, платформу `android-37.0`, Build Tools 36.0.0,
+эмулятор API 37 и библиотеки Commons Text и Lang из кэша Gradle. Он собирает,
+устанавливает и удаляет тестовое приложение `app.materialless.formattingtest`.
+В нём работают парсер Android, настоящие методы расчёта стилей, `HTMLKeeper`
+и методы `LocaleUtils`. Открытие ссылок и отрисовка эмодзи заменены заглушками.
+
 `test_nagram_translation_lifecycle.py` повторяет запросы для текста и опросов,
 меняет сообщение в ячейке и закрывает экран до получения ответа.
 

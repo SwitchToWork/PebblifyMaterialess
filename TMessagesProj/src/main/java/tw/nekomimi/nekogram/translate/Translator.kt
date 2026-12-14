@@ -239,20 +239,21 @@ interface Translator {
         )
 
         @Throws(Exception::class)
-        suspend fun translateArticle(to: Locale, query: String): String {
+        suspend fun translateArticle(to: Locale, query: String): String =
+            translateArticle(to, query, articleProvider())
+
+        fun articleProvider(): Int {
             val provider = if (NaConfig.enableSeparateArticleTranslator.Bool()) {
                 NaConfig.articleTranslationProvider.Int()
             } else {
                 NekoConfig.translationProvider.Int()
             }
-            val result: TLRPC.TL_textWithEntities = translateBase(
-                to,
-                query,
-                ArrayList(),
-                getBulkTranslateProvider(provider)
-            )
-            return result.text.toString()
+            return getBulkTranslateProvider(provider)
         }
+
+        @Throws(Exception::class)
+        suspend fun translateArticle(to: Locale, query: String, provider: Int): String =
+            translateBase(to, query, ArrayList(), provider).text.toString()
 
         private fun getBulkTranslateProvider(provider: Int): Int {
             return when (provider) {

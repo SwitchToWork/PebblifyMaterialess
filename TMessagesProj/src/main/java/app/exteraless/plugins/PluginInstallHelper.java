@@ -11,7 +11,6 @@ import android.widget.Toast;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.MessageObject;
-import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
@@ -105,7 +104,7 @@ public final class PluginInstallHelper {
         if (activity == null || message == null || pluginExtension(message.getDocumentName()) == null) {
             return false;
         }
-        File file = FileLoader.getInstance(UserConfig.selectedAccount)
+        File file = FileLoader.getInstance(message.currentAccount)
                 .getPathToMessage(message.messageOwner);
         return showDownloadedPlugin(file);
     }

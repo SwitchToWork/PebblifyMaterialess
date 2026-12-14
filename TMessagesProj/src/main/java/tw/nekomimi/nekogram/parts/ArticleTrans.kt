@@ -1,28 +1,30 @@
 package tw.nekomimi.nekogram.parts
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.supervisorScope
-import org.telegram.messenger.AndroidUtilities
+import kotlinx.coroutines.withContext
+import org.telegram.messenger.UserConfig
 import org.telegram.tgnet.tl.TL_iv
+import org.telegram.ui.ActionBar.AlertDialog
 import org.telegram.ui.ArticleViewer
+import tw.nekomimi.nekogram.NekoConfig
 import tw.nekomimi.nekogram.translate.Translator
+import tw.nekomimi.nekogram.translate.code2Locale
 import tw.nekomimi.nekogram.utils.AlertUtil
 import tw.nekomimi.nekogram.utils.AppScope
-import tw.nekomimi.nekogram.utils.uUpdate
-import java.util.concurrent.atomic.AtomicInteger
+import java.util.Locale
 
 private fun extractTextPlainLeaves(
-    richText: TL_iv.RichText, leaves: MutableList<TL_iv.textPlain>
+    richText: TL_iv.RichText?, leaves: MutableSet<String>
 ) {
     when (richText) {
         is TL_iv.textPlain -> {
-            if (richText.text.isNotBlank()) {
-                leaves.add(richText)
+            if (!richText.text.isNullOrBlank()) {
+                leaves.add(richText.text)
             }
         }
 
@@ -39,100 +41,124 @@ private fun extractTextPlainLeaves(
         is TL_iv.textSubscript -> extractTextPlainLeaves(richText.text, leaves)
         is TL_iv.textSuperscript -> extractTextPlainLeaves(richText.text, leaves)
         is TL_iv.textAnchor -> extractTextPlainLeaves(richText.text, leaves)
+        is TL_iv.textSpoiler -> extractTextPlainLeaves(richText.text, leaves)
+    }
+}
+
+class ArticleTranslation {
+    internal data class Target(val account: Int, val owner: Long, val locale: Locale, val provider: Int)
+
+    internal var target: Target? = null
+    internal var generation = 0L
+    internal var job: Job? = null
+    internal var progress: AlertDialog? = null
+
+    fun cancel() {
+        generation++
+        job?.cancel()
+        job = null
+        progress?.dismiss()
+        progress = null
     }
 }
 
 fun ArticleViewer.doTransLATE() {
-    val status = AlertUtil.showProgress(parentActivity)
-    status.show()
+    val activity = parentActivity ?: return
+    val adapter = pages?.firstOrNull()?.adapter ?: return
+    val state = adapter.articleTranslation
+    val cache = adapter.translatedTextCache
+    val account = currentAccount
+    val owner = UserConfig.getInstance(account).clientUserId
+    val locale = NekoConfig.translateToLang.String().orEmpty().code2Locale
+    val provider = Translator.articleProvider()
+    val target = ArticleTranslation.Target(account, owner, locale, provider)
+    state.cancel()
+    val generation = state.generation
+    fun current() = state.generation == generation && parentActivity === activity &&
+        pages?.firstOrNull()?.adapter === adapter && currentAccount == account &&
+        UserConfig.getInstance(account).clientUserId == owner
 
-    val adapter = pages[0].adapter
-    val translatedTextCache = adapter.translatedTextCache
-    val job: Job = AppScope.io.launch {
-        val dispatcher = Dispatchers.IO.limitedParallelism(5)
-        val textsToTranslate = HashSet<String>()
-        pages[0].adapter.textBlocks.forEach { item ->
-            when (item) {
-                is TL_iv.RichText -> {
-                    val leaves = mutableListOf<TL_iv.textPlain>()
-                    extractTextPlainLeaves(item, leaves)
-                    leaves.forEach { plainText ->
-                        textsToTranslate.add(plainText.text)
-                    }
-                }
-
-                is String -> {
-                    if (item.isNotBlank()) {
-                        textsToTranslate.add(item)
-                    }
-                }
-            }
+    if (target != state.target) {
+        synchronized(cache) { cache.clear() }
+        state.target = target
+    }
+    updateTranslateButton(true)
+    val texts = linkedSetOf<String>()
+    for (item in adapter.textBlocks) {
+        when (item) {
+            is TL_iv.RichText -> extractTextPlainLeaves(item, texts)
+            is String -> if (item.isNotBlank()) texts.add(item)
         }
-
-        val errorCount = AtomicInteger()
-        val all = textsToTranslate.size
-        val taskCount = AtomicInteger(all)
-
-        status.uUpdate("0 / $all")
-
-        supervisorScope {
-            val jobs = textsToTranslate.map { str ->
-                launch(dispatcher) {
-                    if (!isActive) return@launch
-
-                    if (translatedTextCache.containsKey(str)) {
-                        taskCount.decrementAndGet()
-                        status.uUpdate("${all - taskCount.get()} / $all")
-                        return@launch
-                    }
-
-                    runCatching {
-                        val translatedResult = Translator.translateArticle(str)
-                        translatedTextCache[str] = translatedResult
-
-                        status.uUpdate("${all - taskCount.get()} / $all")
-
-                        if (taskCount.decrementAndGet() % 10 == 0) {
-                            AndroidUtilities.runOnUIThread { updatePaintSize() }
-                        }
-                    }.onFailure {
-                        if (!isActive) return@launch
-
-                        if (errorCount.incrementAndGet() > 3) {
-                            this@supervisorScope.cancel()
-                            AndroidUtilities.runOnUIThread {
-                                status.dismiss()
-                                updatePaintSize()
-                                updateTranslateButton(false)
-                                translatedTextCache.clear()
-                                AlertUtil.showTransFailedDialog(
-                                    parentActivity,
-                                    it is UnsupportedOperationException,
-                                    it.message ?: it.javaClass.simpleName
-                                ) {
-                                    doTransLATE()
-                                }
+    }
+    val total = texts.size
+    synchronized(cache) { texts.removeAll(cache.keys) }
+    if (texts.isEmpty()) {
+        updatePaintSize()
+        return
+    }
+    var done = total - texts.size
+    val status = AlertUtil.showProgress(activity)
+    state.progress = status
+    status.setMessage("$done / $total")
+    status.setOnCancelListener {
+        if (current() && state.progress === status) {
+            state.cancel()
+            synchronized(cache) { cache.clear() }
+            updateTranslateButton(false)
+            updatePaintSize()
+        }
+    }
+    showDialog(status)
+    if (!status.isShowing) {
+        state.cancel()
+        updateTranslateButton(false)
+        return
+    }
+    state.job = AppScope.io.launch(Dispatchers.Main) {
+        val pending = texts.iterator()
+        var failures = 0
+        try {
+            // Only the provider runs on IO. Each worker waits for its response before taking another block.
+            coroutineScope {
+                repeat(minOf(5, texts.size)) {
+                    launch {
+                        while (isActive && current() && status.isShowing && pending.hasNext()) {
+                            val text = pending.next()
+                            val translated = try {
+                                withContext(Dispatchers.IO) { Translator.translateArticle(locale, text, provider) }
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                if (++failures > 3 || failures == total) throw e
+                                null
                             }
+                            if (!current() || !status.isShowing) break
+                            if (translated != null) synchronized(cache) { cache[text] = translated }
+                            done++
+                            status.setMessage("$done / $total")
+                            if (done % 10 == 0 && done < total) updatePaintSize()
                         }
                     }
                 }
             }
-
-            jobs.joinAll()
-        }
-
-        if (isActive) {
-            AndroidUtilities.runOnUIThread {
+            if (current() && status.isShowing) updatePaintSize()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (current() && status.isShowing) {
+                synchronized(cache) { cache.clear() }
+                updateTranslateButton(false)
                 updatePaintSize()
+                AlertUtil.showTransFailedDialog(activity, e is UnsupportedOperationException, e.message ?: e.javaClass.simpleName) {
+                    if (current()) doTransLATE()
+                }
+            }
+        } finally {
+            if (state.progress === status) {
+                state.job = null
+                state.progress = null
                 status.dismiss()
             }
         }
-    }
-
-    status.setOnCancelListener {
-        updateTranslateButton(false)
-        job.cancel()
-        translatedTextCache.clear()
-        AndroidUtilities.runOnUIThread { updatePaintSize() }
     }
 }
