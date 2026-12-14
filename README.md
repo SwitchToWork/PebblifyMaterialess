@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="TMessagesProj/src/main/res/drawable-nodpi/logo_flower_full.png" width="120" alt="Логотип materialless">
+<img src="TMessagesProj/src/main/res/mipmap-xxxhdpi/ic_launcher_materialless_light_round.png" width="120" alt="materialless light">
 
 # materialless
 
