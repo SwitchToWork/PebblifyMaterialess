@@ -21,7 +21,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import app.exteraless.appearance.FloatingDockConfig;
-import app.exteraless.features.BuiltInFeatures;
 
 /**
  * Показывает список изменений один раз после обновления приложения.
@@ -124,7 +123,7 @@ public final class ChangelogHelper {
                     || SharedConfig.appLocked) {
                 return;
             }
-            // первый запуск после обновления: окно ещё не отрисовано, снимок для размытия не снять
+            // Дождаться первого кадра и готового стека навигации.
             if (!uiReady(activity)) {
                 retry(activity);
                 return;
@@ -135,11 +134,7 @@ public final class ChangelogHelper {
                 handled = true;
                 return;
             }
-            final ChangelogSheet sheet = BuiltInFeatures.expressiveSettings() ? history(activity) : new ChangelogSheet(activity, null,
-                    FloatingDockConfig.tr("Что нового", "What’s new"),
-                    FloatingDockConfig.tr("Версия ", "Version ") + current, notes);
-            sheet.show();
-            if (!sheet.isShowing()) {
+            if (!showHistory(activity)) {
                 retry(activity);
                 return;
             }
@@ -154,17 +149,18 @@ public final class ChangelogHelper {
 
     /**
      * Лог изменений по кнопке «Лог изменений» в настройках: одна версия на страницу,
-     * открывается на текущей версии, к старым листается стрелками или свайпом.
+     * открывается на текущей версии, к старым можно перейти через вкладки или свайпом.
      */
     public static void showAll(android.app.Activity activity) {
         try {
-            history(activity).show();
+            showHistory(activity);
         } catch (Throwable t) {
             FileLog.e(t);
         }
     }
 
-    private static ChangelogSheet history(android.app.Activity activity) {
+    private static boolean showHistory(android.app.Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
         List<String> versions = new ArrayList<>(), bodies = new ArrayList<>();
         String current = normalize(BuildVars.BUILD_VERSION_STRING);
         int start = -1;
@@ -177,10 +173,18 @@ public final class ChangelogHelper {
         }
         String title = FloatingDockConfig.tr("Лог изменений", "Changelog");
         if (versions.isEmpty()) {
-            return new ChangelogSheet(activity, null, title, FloatingDockConfig.tr("Версия ", "Version ") + current,
-                    FloatingDockConfig.tr("Список изменений пуст.", "The changelog is empty."));
+            versions.add(current);
+            bodies.add(FloatingDockConfig.tr("Список изменений пуст.", "The changelog is empty."));
         }
-        return new ChangelogSheet(activity, null, title, versions, bodies, Math.max(0, start));
+        if (activity instanceof LaunchActivity launch) {
+            final INavigationLayout layout = launch.getActionBarLayout();
+            if (layout == null) return false;
+            if (layout.getLastFragment() instanceof ChangelogActivity) return true;
+            return launch.presentFragment(new ChangelogActivity(versions, bodies, Math.max(0, start)), false, false);
+        }
+        ChangelogSheet sheet = new ChangelogSheet(activity, null, title, versions, bodies, Math.max(0, start));
+        sheet.show();
+        return sheet.isShowing();
     }
 
     /** Приложение обновили поверх старой версии, а не поставили с нуля. */

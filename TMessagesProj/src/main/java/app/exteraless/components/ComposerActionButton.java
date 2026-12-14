@@ -22,6 +22,7 @@ import org.telegram.messenger.R;
 
 import app.exteraless.appearance.FloatingDockConfig;
 import app.exteraless.appearance.InputPlate;
+import app.exteraless.appearance.MaterialMotion;
 import tw.nekomimi.nekogram.NekoConfig;
 
 /** Left composer control with a hold-and-slide alternate action. */
@@ -41,6 +42,7 @@ public final class ComposerActionButton extends View {
     private final Drawable bellIcon;
     private final int slop;
     private String botTitle = "Open";
+    private boolean commands, compact;
     private boolean silent;
     private int diameter;
     private float downX, downY;
@@ -81,12 +83,20 @@ public final class ComposerActionButton extends View {
     }
 
     public void configure(boolean bot, boolean channel, String title, boolean silent, int diameter) {
+        configure(bot, channel, title, silent, diameter, false, false);
+    }
+
+    public void configure(boolean bot, boolean channel, String title, boolean silent, int diameter,
+                          boolean commands, boolean compact) {
         ComposerActionState.Action before = state.primary();
         ComposerActionState.Action oldAlternate = state.alternate();
         state.configure(bot, channel);
-        String caption = title == null || title.isEmpty() ? "Open" : title;
+        String caption = title == null || title.isEmpty() ? FloatingDockConfig.tr("Открыть", "Open") : title;
         boolean changed = before != state.primary() || oldAlternate != state.alternate()
+                || this.commands != commands || this.compact != compact
                 || !botTitle.equals(caption) || this.silent != silent || this.diameter != diameter;
+        this.commands = commands;
+        this.compact = compact;
         botTitle = caption;
         this.silent = silent;
         this.diameter = diameter;
@@ -103,10 +113,11 @@ public final class ComposerActionButton extends View {
     }
 
     private int actionWidth(ComposerActionState.Action action) {
-        return action == ComposerActionState.Action.BOT
-                ? Math.min(Math.round(diameter * 1.95f), Math.max(diameter,
-                Math.round(textPaint.measureText(botTitle) + Math.min(diameter / 2f, AndroidUtilities.dp(24))
-                        + AndroidUtilities.dp(23) * .65f) + AndroidUtilities.dp(10))) : diameter;
+        if (action != ComposerActionState.Action.BOT || compact && state.primary() == action) return diameter;
+        int labelWidth = (int) Math.ceil(textPaint.measureText(botTitle));
+        int fullWidth = labelWidth + AndroidUtilities.dp(47);
+        int maxWidth = Math.max(diameter, Math.min(AndroidUtilities.dp(120), Math.round(diameter * 2.3f)));
+        return Math.max(diameter, Math.min(fullWidth, maxWidth));
     }
 
     public void reset() {
@@ -131,19 +142,31 @@ public final class ComposerActionButton extends View {
         paint.setColor(selected ? InputPlate.circleLightIconColor() : InputPlate.circleColor());
         canvas.drawRoundRect(0, 0, width, height, height / 2f, height / 2f, paint);
         int color = selected ? InputPlate.circleOnLightColor() : InputPlate.circleIconColor();
-        float cx = action == ComposerActionState.Action.BOT ? Math.min(height / 2f, AndroidUtilities.dp(24)) : width / 2f;
+        boolean showLabel = action == ComposerActionState.Action.BOT && width > height;
+        float cx = showLabel ? AndroidUtilities.dp(20) : width / 2f;
         float cy = height / 2f;
         int icon = AndroidUtilities.dp(23);
         paint.setColor(color);
         if (action == ComposerActionState.Action.BOT) {
             paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(AndroidUtilities.dp(2));
-            float half = icon * .34f;
-            canvas.drawRoundRect(cx - half, cy - half, cx + half, cy + half, AndroidUtilities.dp(3), AndroidUtilities.dp(3), paint);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(AndroidUtilities.dpf2(2));
+            float half = icon * .32f;
+            if (commands) {
+                for (int line = -1; line <= 1; line++) {
+                    float y = cy + line * icon * .22f;
+                    canvas.drawLine(cx - half, y, cx + half, y, paint);
+                }
+            } else {
+                float radius = AndroidUtilities.dpf2(4);
+                canvas.drawRoundRect(cx - half, cy - half, cx + half, cy + half, radius, radius, paint);
+                canvas.drawLine(cx - half * .45f, cy - half * .38f, cx - half * .45f, cy + half * .38f, paint);
+            }
             paint.setStyle(Paint.Style.FILL);
+            if (!showLabel) return;
             textPaint.setColor(color);
-            float left = cx + icon * .65f;
-            float available = Math.max(0, width - left - AndroidUtilities.dp(10));
+            float left = AndroidUtilities.dp(34);
+            float available = Math.max(0, width - left - AndroidUtilities.dp(12));
             labelPaint.set(textPaint);
             String label = android.text.TextUtils.ellipsize(botTitle, labelPaint, available,
                     android.text.TextUtils.TruncateAt.END).toString();
@@ -188,9 +211,11 @@ public final class ComposerActionButton extends View {
         popup.setElevation(AndroidUtilities.dp(6));
         popup.showAtLocation(this, Gravity.TOP | Gravity.LEFT,
                 x - screen[0] + window[0], y - screen[1] + window[1]);
-        alternateView.setAlpha(0f);
-        alternateView.setTranslationY(AndroidUtilities.dp(10));
-        alternateView.animate().alpha(1f).translationY(0).setDuration(140).start();
+        if (MaterialMotion.enabled()) {
+            alternateView.setAlpha(0f);
+            alternateView.setTranslationY(AndroidUtilities.dp(10));
+            alternateView.animate().alpha(1f).translationY(0).setDuration(140).start();
+        }
         if (!NekoConfig.disableVibration.Bool()) performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
     }
 

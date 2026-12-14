@@ -121,6 +121,49 @@ class MateriallessUpdaterTests(unittest.TestCase):
         harness = (ROOT / 'tests/updater/MonetRefreshTest.java').read_text(encoding='utf-8')
         self.run_java('MonetRefreshTest', harness.replace('// PRODUCTION_MONET', cache + refresh))
 
+    def test_material_player_rebind_and_queue_order(self):
+        from java_source import java_block
+        player = JAVA / 'app/exteraless/player'
+        art = (player / 'PlayerArt.java').read_text(encoding='utf-8')
+        queue = (player / 'PlayerQueueSheet.java').read_text(encoding='utf-8')
+        media = (JAVA / 'org/telegram/messenger/MediaController.java').read_text(encoding='utf-8')
+        cover = (player / 'CoverImage.java').read_text(encoding='utf-8')
+        harness = (ROOT / 'tests/updater/MaterialPlayerTest.java').read_text(encoding='utf-8')
+        art_methods = '\n'.join(java_block(art, signature) for signature in ('public static String key(', 'public static boolean isPlaying('))
+        queue_methods = '\n'.join(java_block(queue, signature) for signature in (
+            'private static boolean direct(', 'private MessageObject itemAt(', 'private boolean syncItems(',
+            'private static MessageObject currentItem(', 'private int indexOfPlaying(',
+            'private int playlistIndex(', 'private boolean moveItem(', 'private void onItemClick('))
+        media_methods = '\n'.join(java_block(media, signature) for signature in (
+            'private boolean isSamePlayingMessage(', 'public boolean isPlayingMessage('))
+        cover_methods = '\n'.join(java_block(cover, signature) for signature in (
+            'public void setMessage(', 'private void onBitmap('))
+        self.run_java('MaterialPlayerTest', harness.replace('// ART', art_methods).replace('// QUEUE', queue_methods)
+                      .replace('// MEDIA', media_methods).replace('// COVER', cover_methods))
+
+    def test_material_player_late_results(self):
+        from java_source import java_block
+        player = JAVA / 'app/exteraless/player'
+        source = (player / 'PlayerSheet.java').read_text(encoding='utf-8')
+        lyrics = (player / 'Lyrics.java').read_text(encoding='utf-8')
+        methods = '\n'.join(java_block(source, signature) for signature in (
+            'private void loadLyrics(', 'private boolean replacesFileLyrics(', 'private void fetchLyrics(',
+            'private void onSeed(', 'public void openEditor(', 'public void closeEditor('))
+        mode = java_block(source, 'private void setLyricsMode(')
+        mode = mode[mode.index('        if (lyricsMode'):mode.index('        if (lyricsAnimator')]
+        harness = (ROOT / 'tests/updater/PlayerResultsTest.java').read_text(encoding='utf-8')
+        self.run_java('PlayerResultsTest', harness.replace('// METHODS', methods).replace('// MODE', mode)
+                      .replace('// LYRICS', java_block(lyrics, 'public final class Lyrics').replace('public final class Lyrics', 'static final class Lyrics')))
+
+    def test_material_player_profile_saves(self):
+        from java_source import java_block
+        actions = (JAVA / 'app/exteraless/player/PlayerActions.java').read_text(encoding='utf-8')
+        fields = actions[actions.index('    private static final HashSet'):actions.index('    private PlayerActions()')]
+        methods = (fields + java_block(actions, 'public static boolean isProfileSavePending(')
+                   + actions[actions.index('    public interface ResultCallback'):actions.index('    private static void refetch(')])
+        harness = (ROOT / 'tests/updater/PlayerProfileTest.java').read_text(encoding='utf-8')
+        self.run_java('PlayerProfileTest', harness.replace('// METHODS', methods))
+
     def test_input_plate_respects_disabled_blur(self):
         source = (JAVA / "app/exteraless/appearance/InputPlate.java").read_text(encoding="utf-8")
         start = source.index("    public static void drawPlate(")

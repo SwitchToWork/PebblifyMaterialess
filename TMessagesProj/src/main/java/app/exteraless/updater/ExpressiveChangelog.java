@@ -12,38 +12,35 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.os.Build;
-import android.text.method.LinkMovementMethod;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import org.telegram.messenger.Emoji;
-import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 import app.exteraless.settingslist.ExpressiveSettings;
 import app.exteraless.settingslist.ExpressiveStyle;
+import app.exteraless.appearance.MaterialMotion;
 
 /** A single scrolling document with a persistent acknowledgement button. */
 final class ExpressiveChangelog extends LinearLayout {
     private final ExpressiveStyle colors;
     private final List<String> versions, bodies;
     private final int[] offsets;
-    private final Set<String> expanded = new HashSet<>();
-    private final LinearLayout content, sections, tabs;
+    private final LinearLayout content, tabs;
+    private final ChangelogSections sections;
     private final ScrollView scroll;
     private final HorizontalScrollView strip;
     private final TextView subtitle, number;
@@ -61,13 +58,8 @@ final class ExpressiveChangelog extends LinearLayout {
         page = start;
         setOrientation(VERTICAL);
         setClickable(true);
-        setPadding(dp(16), dp(10), dp(16), dp(16));
-        setBackground(ExpressiveStyle.shape(colors.canvas, 32, 32));
-        View handle = new View(context);
-        handle.setBackground(ExpressiveStyle.shape(colors.outline, 4, 4));
-        LayoutParams grip = row(dp(36), dp(4), 0, 0);
-        grip.gravity = Gravity.CENTER_HORIZONTAL;
-        addView(handle, grip);
+        setPadding(dp(16), 0, dp(16), dp(12));
+        setBackgroundColor(colors.canvas);
 
         scroll = new ScrollView(context) {
             float downX, downY;
@@ -91,11 +83,11 @@ final class ExpressiveChangelog extends LinearLayout {
         scroll.setVerticalScrollBarEnabled(false);
         content = column(context);
         scroll.addView(content, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
-        addView(scroll, row(MATCH_PARENT, WRAP_CONTENT, 1, 6));
+        addView(scroll, row(MATCH_PARENT, 0, 1, 0));
 
         LinearLayout header = new LinearLayout(context);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(0, dp(6), 0, dp(8));
+        header.setPadding(0, dp(16), 0, dp(6));
         stamp = new Stamp(context);
         number = label(context, "", 17, colors.text, true);
         number.setGravity(Gravity.CENTER);
@@ -124,31 +116,30 @@ final class ExpressiveChangelog extends LinearLayout {
             content.addView(strip, row(MATCH_PARENT, WRAP_CONTENT, 0, 5));
             for (int i = 0; i < versions.size(); i++) {
                 int index = i;
-                TextView chip = label(context, versions.get(i), 14, colors.text, true);
+                TextView chip = label(context, versions.get(i), 13, colors.text, true);
                 chip.setGravity(Gravity.CENTER);
+                chip.setTextDirection(TEXT_DIRECTION_LTR);
+                chip.setMaxLines(1);
                 chip.setMinHeight(dp(48));
-                chip.setMinWidth(dp(68));
-                chip.setPadding(dp(12), dp(8), dp(12), dp(8));
+                chip.setMinWidth(dp(56));
                 chip.setOnClickListener(v -> select(index));
                 chip.setContentDescription(tr("Версия ", "Version ") + versions.get(i));
                 LayoutParams lp = row(WRAP_CONTENT, WRAP_CONTENT, 0, 0);
-                lp.setMarginEnd(dp(7));
+                if (i + 1 < versions.size()) lp.setMarginEnd(dp(3));
                 tabs.addView(chip, lp);
             }
         }
-        sections = column(context);
+        sections = new ChangelogSections(context, scroll);
         content.addView(sections);
-        TextView done = label(context, tr("Понятно", "Got it"), 16, colors.text, true);
+        TextView done = label(context, tr("Понятно", "Got it"), 16, ExpressiveStyle.ink(colors.primary), true);
         done.setGravity(Gravity.CENTER);
         done.setMinHeight(dp(52));
         done.setPadding(dp(10), dp(10), dp(10), dp(10));
-        done.setBackground(ExpressiveStyle.button(colors.canvas, 18, colors.outline));
+        done.setBackground(ExpressiveStyle.button(colors.primary, 48, 0));
         done.setOnClickListener(v -> {
+            if (!done.isEnabled()) return;
             done.setEnabled(false);
-            done.setText(tr("✓  Готово", "✓  Done"));
-            done.setBackground(ExpressiveStyle.shape(colors.primary, 18, 18));
-            done.setTextColor(ExpressiveStyle.ink(colors.primary));
-            if (motion()) done.postDelayed(close, 160); else close.run();
+            close.run();
         });
         addView(done, row(MATCH_PARENT, WRAP_CONTENT, 0, 12));
         bind(false);
@@ -160,18 +151,20 @@ final class ExpressiveChangelog extends LinearLayout {
         return group;
     }
 
-    private static boolean motion() { return Build.VERSION.SDK_INT < 26 || ValueAnimator.areAnimatorsEnabled(); }
+    private boolean motion() { return isAttachedToWindow() && MaterialMotion.enabled(); }
 
     @Override protected void onMeasure(int w, int h) {
-        int width = Math.min(dp(432), MeasureSpec.getSize(w));
-        int height = MeasureSpec.getSize(h);
-        super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
+        int side = Math.max(dp(16), (MeasureSpec.getSize(w) - dp(640)) / 2);
+        if (getPaddingLeft() != side) setPadding(side, 0, side, dp(12));
+        super.onMeasure(w, h);
     }
 
     private void select(int target) {
         if (target < 0 || target >= versions.size()) return;
-        if (page == target) { scroll.smoothScrollTo(0, 0); return; }
+        if (page == target) {
+            if (motion()) scroll.smoothScrollTo(0, 0); else scroll.scrollTo(0, 0);
+            return;
+        }
         offsets[page] = scroll.getScrollY();
         page = target;
         bind(motion());
@@ -188,41 +181,17 @@ final class ExpressiveChangelog extends LinearLayout {
             boolean selected = i == page;
             chip.setSelected(selected);
             chip.setTextColor(selected ? ExpressiveStyle.ink(colors.primary) : colors.text);
-            chip.setBackground(ExpressiveStyle.button(selected ? colors.primary : colors.canvas, 15, selected ? 0 : colors.outline));
+            boolean rtl = getResources().getConfiguration().getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+            boolean first = i == 0, last = i == tabs.getChildCount() - 1;
+            float left = dp(selected || (rtl ? last : first) ? 24 : 5);
+            float right = dp(selected || (rtl ? first : last) ? 24 : 5);
+            GradientDrawable shape = new GradientDrawable();
+            shape.setColor(selected ? colors.primary : colors.surface);
+            shape.setCornerRadii(new float[]{left, left, right, right, right, right, left, left});
+            chip.setBackground(new InsetDrawable(ExpressiveStyle.ripple(shape, chip.getCurrentTextColor()), 0, dp(6), 0, dp(6)));
+            chip.setPadding(dp(10), dp(8), dp(10), dp(8));
         }
-        sections.removeAllViews();
-        List<ChangelogEntries.Section> list = ChangelogEntries.parse(bodies.get(page));
-        for (int i = 0; i < list.size(); i++) {
-            ChangelogEntries.Section section = list.get(i);
-            int kind = section.kind();
-            int accent = colors.accent(kind == 0 ? 0 : kind == 1 ? -52 : 66);
-            if (!section.title.isEmpty()) {
-                LinearLayout heading = new LinearLayout(getContext());
-                heading.setGravity(Gravity.CENTER_VERTICAL);
-                ImageView icon = new ImageView(getContext());
-                icon.setImageResource(kind == 0 ? R.drawable.msg_premium_liststar : kind == 1 ? R.drawable.msg_customize : R.drawable.msg_check);
-                icon.setColorFilter(accent);
-                icon.setPadding(dp(5), dp(5), dp(5), dp(5));
-                icon.setBackground(ExpressiveStyle.shape(ExpressiveStyle.mix(colors.canvas, accent, .14f), 10, 10));
-                icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
-                heading.addView(icon, row(dp(28), dp(28), 0, 0));
-                TextView caption = label(getContext(), section.title, 15, accent, true);
-                if (Build.VERSION.SDK_INT >= 28) caption.setAccessibilityHeading(true);
-                caption.setPaddingRelative(dp(9), 0, 0, 0);
-                heading.addView(caption);
-                sections.addView(heading, row(MATCH_PARENT, WRAP_CONTENT, 0, 14));
-            }
-            LinearLayout rows = column(getContext());
-            sections.addView(rows, row(MATCH_PARENT, WRAP_CONTENT, 0, 7));
-            bindGroup(rows, section, page + "/" + i, accent, russian);
-            if (animate && i < 5) {
-                rows.setAlpha(0f);
-                rows.setTranslationY(dp(10));
-                rows.animate().translationY(0).alpha(1).setStartDelay(i * 36L).setDuration(230)
-                        .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).start();
-            }
-        }
-        if (list.isEmpty()) sections.addView(label(getContext(), tr("Список изменений пуст.", "The changelog is empty."), 15, colors.secondary, false));
+        sections.bind(bodies.get(page), versions.get(page), colors, animate);
         restorePage = true;
         animateTab = animate;
         requestLayout();
@@ -237,59 +206,6 @@ final class ExpressiveChangelog extends LinearLayout {
         if (chip == null) return;
         int x = chip.getLeft() - (strip.getWidth() - chip.getWidth()) / 2;
         if (animateTab) strip.smoothScrollTo(x, 0); else strip.scrollTo(x, 0);
-    }
-
-    private void bindGroup(LinearLayout rows, ChangelogEntries.Section group, String key, int accent, boolean ru) {
-        rows.removeAllViews();
-        boolean open = expanded.contains(key);
-        int count = group.entries.size();
-        for (int i = 0; i < (open ? count : Math.min(count, 2)); i++) {
-            ChangelogEntries.Entry item = group.entries.get(i);
-            LinearLayout card = column(getContext());
-            card.setPadding(dp(15), dp(13), dp(15), dp(13));
-            card.setBackground(ExpressiveStyle.shape(colors.surface, i == 0 ? 22 : 5, i == count - 1 && count <= 2 ? 22 : 5));
-            if (!item.title.isEmpty()) card.addView(note(item.title, true));
-            if (!item.body.isEmpty()) card.addView(note(item.body, false), row(MATCH_PARENT, WRAP_CONTENT, 0, item.title.isEmpty() ? 0 : 4));
-            rows.addView(card, row(MATCH_PARENT, WRAP_CONTENT, 0, i == 0 ? 0 : 3));
-        }
-        if (count <= 2) return;
-        LinearLayout more = new LinearLayout(getContext());
-        more.setGravity(Gravity.CENTER_VERTICAL);
-        more.setMinimumHeight(dp(48));
-        more.setPadding(dp(15), dp(8), dp(14), dp(8));
-        more.setBackground(ExpressiveStyle.ripple(ExpressiveStyle.shape(colors.surface, 5, 22), accent));
-        String action = open ? tr("Свернуть", "Collapse") : ChangelogEntries.more(count - 2, ru);
-        TextView toggle = label(getContext(), action, 14, colors.secondary, false);
-        toggle.setTextAlignment(TEXT_ALIGNMENT_VIEW_START);
-        toggle.setPaddingRelative(0, 0, dp(8), 0);
-        more.addView(toggle, row(0, WRAP_CONTENT, 1, 0));
-        ImageView arrow = new ImageView(getContext());
-        arrow.setImageResource(R.drawable.msg_arrowright);
-        arrow.setRotation(open ? -90 : 90);
-        arrow.setColorFilter(accent);
-        more.addView(arrow, row(dp(20), dp(20), 0, 0));
-        more.setContentDescription(group.title + ", " + action);
-        more.setOnClickListener(v -> {
-            int top = sections.getTop() + rows.getTop();
-            if (open) expanded.remove(key); else expanded.add(key);
-            bindGroup(rows, group, key, accent, ru);
-            if (open && scroll.getScrollY() > top) scroll.scrollTo(0, Math.max(0, top - dp(44)));
-            if (!open && motion()) {
-                View first = rows.getChildAt(2);
-                first.setAlpha(0f);
-                first.animate().alpha(1f).setDuration(180).start();
-            }
-        });
-        rows.addView(more, row(MATCH_PARENT, WRAP_CONTENT, 0, 3));
-    }
-
-    private TextView note(String source, boolean title) {
-        TextView text = label(getContext(), "", title ? 16 : 14, title ? colors.text : colors.secondary, title);
-        text.setLineSpacing(dp(2), 1f);
-        text.setLinkTextColor(colors.accent(0));
-        text.setText(Emoji.replaceEmoji(UpdateSheet.format(source), text.getPaint().getFontMetricsInt(), false));
-        if (source.contains("](")) text.setMovementMethod(LinkMovementMethod.getInstance());
-        return text;
     }
 
     private final class Stamp extends FrameLayout {

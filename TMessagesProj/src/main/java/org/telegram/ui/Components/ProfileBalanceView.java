@@ -24,7 +24,7 @@ import java.util.Locale;
 public class ProfileBalanceView extends ProfileMusicView {
     private final Drawable gramIcon;
     private final Drawable gramColorIcon;
-    private final Text label;
+    private Text label;
     private Text amount;
     private final Paint chevronPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path chevron = new Path();
@@ -35,7 +35,6 @@ public class ProfileBalanceView extends ProfileMusicView {
         super(context, resourcesProvider);
         gramIcon = context.getResources().getDrawable(R.drawable.profile_balance_gram).mutate();
         gramColorIcon = context.getResources().getDrawable(R.drawable.profile_balance_gram_color).mutate();
-        label = new Text(getString(R.string.StarsBalance) + ":", 11);
         chevronPaint.setStyle(Paint.Style.STROKE);
         chevronPaint.setStrokeCap(Paint.Cap.ROUND);
         chevronPaint.setStrokeJoin(Paint.Join.ROUND);
@@ -48,8 +47,9 @@ public class ProfileBalanceView extends ProfileMusicView {
 
     public void setBalance(long nanograms) {
         final String formatted = balanceFormat.format(new BigDecimal(GramWallet.formatGramsBalance(nanograms, false)));
-        amount = new Text(formatted, 11, AndroidUtilities.bold());
-        setContentDescription(getString(R.string.StarsBalance) + ": " + formatted);
+        label = new Text(isMaterial() ? "Gram" : getString(R.string.StarsBalance) + ":", isMaterial() ? 13 : 11);
+        amount = new Text(formatted, isMaterial() ? 14 : 11, AndroidUtilities.bold());
+        setContentDescription(getString(R.string.StarsBalance) + ": " + formatted + (isMaterial() ? " Gram" : ""));
         invalidate();
     }
 
@@ -77,7 +77,8 @@ public class ProfileBalanceView extends ProfileMusicView {
         canvas.translate(0, -dp(20) * ejectProgress);
         label.draw(canvas, 0, cy, textColor, 0.85f * alpha);
         canvas.translate(label.getWidth() + dp(4), 0);
-        final Drawable icon = hasProfileColor || isOnProfilePhoto() ? gramColorIcon : gramIcon;
+        final Drawable icon = isMaterial() ? gramIcon : hasProfileColor || isOnProfilePhoto() ? gramColorIcon : gramIcon;
+        if (isMaterial()) icon.setColorFilter(textColor, android.graphics.PorterDuff.Mode.SRC_IN);
         final int size = dp(13);
         icon.setBounds(0, (int) cy - size / 2, size, (int) cy - size / 2 + size);
         icon.setAlpha((int) (255 * alpha));

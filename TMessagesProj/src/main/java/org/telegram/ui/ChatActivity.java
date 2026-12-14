@@ -20539,6 +20539,11 @@ public class ChatActivity extends BaseFragment implements
             }
             updateTextureViewPosition(false, false);
             updatePagedownButtonsPosition();
+            if (chatActivityEnterView.botCommandsMenuContainer != null
+                    && chatActivityEnterView.botCommandsMenuContainer.getVisibility() == VISIBLE
+                    && app.exteraless.appearance.InputPlate.styled(chatActivityEnterView)) {
+                checkUi_botMenuPosition();
+            }
             if (scheduledOrNoSoundHint != null && scheduledOrNoSoundHint.isShowing()) {
                 scheduledOrNoSoundHint.updatePosition();
             }
@@ -52742,13 +52747,26 @@ public class ChatActivity extends BaseFragment implements
         topicsTabs.setSideMenuBackgroundMarginBottom(margin);
     }
 
+    private final int[] botMenuLocation = new int[2];
+
     private void checkUi_botMenuPosition() {
         final float margin = windowInsetsStateHolder.getAnimatedMaxBottomInset()
             + getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM)
             + (chatInputViewsContainer.getInputBubbleHeight() + dp(9 + 6));
 
         if (chatActivityEnterView != null && chatActivityEnterView.botCommandsMenuContainer != null) {
-            chatActivityEnterView.botCommandsMenuContainer.setTranslationY(-margin);
+            final View menu = chatActivityEnterView.botCommandsMenuContainer;
+            float offset = -margin;
+            if (menu.getHeight() > 0 && menu.getVisibility() == View.VISIBLE
+                    && chatActivityEnterView.getVisibility() == View.VISIBLE) {
+                int top = app.exteraless.appearance.InputPlate.plateTopOnScreen(chatActivityEnterView);
+                if (top > 0) {
+                    menu.getLocationOnScreen(botMenuLocation);
+                    int base = botMenuLocation[1] + menu.getHeight() - Math.round(menu.getTranslationY());
+                    offset = Math.min(offset, top - dp(6) - base);
+                }
+            }
+            menu.setTranslationY(offset);
         }
         if (mentionContainer != null) {
             mentionContainer.setTranslationY(mentionContainer.isReversed() ? dp(5) : -margin);

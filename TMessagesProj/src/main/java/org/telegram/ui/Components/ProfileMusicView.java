@@ -52,6 +52,16 @@ public class ProfileMusicView extends View {
     private Text author, title;
     private ProfileMusicView trailingView;
     private ProfileMusicView leadingView;
+    private app.exteraless.settingslist.ExpressiveStyle material;
+
+    public void setMaterialStyle(app.exteraless.settingslist.ExpressiveStyle colors) {
+        material = colors;
+        if (trailingView != null) trailingView.setMaterialStyle(colors);
+        checkTextColor();
+        requestLayout();
+    }
+
+    protected boolean isMaterial() { return material != null; }
 
     // The two pills share a centered row and the same profile/blur animation state.
     public void setTrailingView(ProfileMusicView view) {
@@ -105,7 +115,7 @@ public class ProfileMusicView extends View {
                 MeasureSpec.EXACTLY
             ),
             MeasureSpec.makeMeasureSpec(
-                dp(37),
+                dp(isMaterial() ? 48 : 37),
                 MeasureSpec.EXACTLY
             )
         );
@@ -143,6 +153,13 @@ public class ProfileMusicView extends View {
     }
 
     private void checkTextColor() {
+        if (isMaterial()) {
+            textColor = material.text;
+            icon.setColorFilter(textColor, PorterDuff.Mode.SRC_IN);
+            arrowPaint.setColor(material.secondary);
+            invalidate();
+            return;
+        }
         final boolean useBlackText = parentExpanded < 0.8f && isButtonColorLight();
         textColor = useBlackText ? Color.BLACK : Color.WHITE;
         icon.setColorFilter(useBlackText ? filterColorBlack : filterColorWhite);
@@ -218,8 +235,8 @@ public class ProfileMusicView extends View {
     }
 
     public void setText(CharSequence author, CharSequence title) {
-        this.author = new Text(author, 11, AndroidUtilities.bold());
-        this.title = new Text(title, 11);
+        this.author = new Text(author, isMaterial() ? 13 : 11, AndroidUtilities.bold());
+        this.title = new Text(title, isMaterial() ? 13 : 11);
 
         setContentDescription(getString(R.string.AccDescrProfileMusic) + " " + author + " — " + title);
     }
@@ -252,7 +269,7 @@ public class ProfileMusicView extends View {
     public void updatePosition(float y, float newHeight) {
         if (trailingView != null) trailingView.updatePosition(y, newHeight);
         currentHeight = newHeight;
-        setTranslationY(y - dp(12));
+        setTranslationY(y - dp(isMaterial() ? 4 : 12));
         invalidate();
     }
 
@@ -267,16 +284,22 @@ public class ProfileMusicView extends View {
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
-        final float alpha = Utilities.clamp01((currentHeight) / dp(21));
-        if (alpha <= 0) return false;
+        final float alpha = Utilities.clamp01(currentHeight / dp(21));
+        if (alpha <= 0 || getAlpha() <= 0) {
+            bounce.setPressed(false);
+            removeCallbacks(longPressRunnable);
+            return false;
+        }
+        boolean inside = isMaterial() ? event.getX() >= rect.left && event.getX() <= rect.right
+                && event.getY() >= 0 && event.getY() <= getHeight() : rect.contains(event.getX(), event.getY());
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
             longPressed = false;
-            bounce.setPressed(rect.contains(event.getX(), event.getY()));
+            bounce.setPressed(inside);
             if (bounce.isPressed() && isLongClickable()) {
                 postDelayed(longPressRunnable, ViewConfiguration.getLongPressTimeout());
             }
         } else if (event.getAction() == MotionEvent.ACTION_MOVE && bounce.isPressed()) {
-            if (!rect.contains(event.getX(), event.getY())) {
+            if (!inside) {
                 bounce.setPressed(false);
                 removeCallbacks(longPressRunnable);
             }
@@ -285,7 +308,7 @@ public class ProfileMusicView extends View {
             removeCallbacks(longPressRunnable);
         } else if (event.getAction() == MotionEvent.ACTION_UP) {
             removeCallbacks(longPressRunnable);
-            if (bounce.isPressed() && !longPressed) {
+            if (inside && bounce.isPressed() && !longPressed) {
                 performClick();
             }
             bounce.setPressed(false);
@@ -340,7 +363,7 @@ public class ProfileMusicView extends View {
             return;
         }
 
-        final int padding = dp(12);
+        final int padding = dp(isMaterial() ? 32 : 12);
         final int maxWidth = getWidth() - padding * 2;
 
         float containerWidth;
@@ -359,11 +382,21 @@ public class ProfileMusicView extends View {
             left = (getWidth() - containerWidth) / 2f;
         }
 
-        rect.set(left, dp(10), left + containerWidth, dp(10) + dp(17) * alpha);
+        if (isMaterial()) {
+            float extra = Math.max(0f, Math.min(dp(16), maxWidth - containerWidth));
+            if (hasVisibleCompanion()) extra = 0;
+            rect.set(left - extra / 2f, dp(6), left + containerWidth + extra / 2f, getHeight() - dp(6));
+        } else {
+            rect.set(left, dp(10), left + containerWidth, dp(10) + dp(17) * alpha);
+        }
         canvas.save();
         canvas.scale(scale, scale, rect.centerX(), getHeight() / 2f);
 
-        if (glass != null) {
+        if (isMaterial()) {
+            backgroundPaint.setColor(material.surface);
+            backgroundPaint.setAlpha(Math.round(255 * alpha));
+            canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, backgroundPaint);
+        } else if (glass != null) {
             final float radius = rect.height() / 2f;
             if (glassRadius != radius) {
                 glassRadius = radius;
@@ -401,11 +434,17 @@ public class ProfileMusicView extends View {
 
         canvas.save();
         canvas.clipPath(clipPath);
-        canvas.translate(rect.left + dp(8), 0);
+        canvas.translate(left + dp(8), 0);
         drawContent(canvas, alpha);
 
         canvas.restore();
 
         canvas.restore();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        removeCallbacks(longPressRunnable);
+        bounce.setPressed(false);
+        super.onDetachedFromWindow();
     }
 }

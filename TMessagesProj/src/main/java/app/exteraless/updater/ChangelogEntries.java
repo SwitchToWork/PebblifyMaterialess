@@ -8,6 +8,7 @@ import java.util.Locale;
 final class ChangelogEntries {
     static final class Section {
         final String title;
+        String version = "";
         final List<Entry> entries = new ArrayList<>();
 
         Section(String title) { this.title = title; }
@@ -43,15 +44,25 @@ final class ChangelogEntries {
     static List<Section> parse(String notes) {
         List<Section> sections = new ArrayList<>();
         Section group = new Section("");
+        String version = "";
         for (String raw : (notes == null ? "" : notes).split("\n")) {
             String line = raw.trim();
             if (line.isEmpty()) continue;
+            if (line.startsWith("## ") || line.startsWith("# ")) {
+                version = line.substring(line.indexOf(' ') + 1).trim();
+                group = new Section("");
+                continue;
+            }
             if (line.matches("\\*\\*[^*]+\\*\\*") || line.startsWith("### ")) {
                 group = new Section(line.startsWith("#") ? line.substring(4).trim() : line.substring(2, line.length() - 2));
                 continue;
             }
             boolean bullet = line.startsWith("- ") || line.startsWith("* ") || line.startsWith("• ");
-            if (group.entries.isEmpty()) sections.add(group);
+            if (group.entries.isEmpty()) {
+                group.version = version;
+                version = "";
+                sections.add(group);
+            }
             if (bullet || group.entries.isEmpty()) group.entries.add(new Entry(bullet ? line.substring(2).trim() : line));
             else group.entries.get(group.entries.size() - 1).body += "\n" + line;
         }

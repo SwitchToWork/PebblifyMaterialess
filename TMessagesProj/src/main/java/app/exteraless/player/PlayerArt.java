@@ -9,6 +9,8 @@ import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.ImageLocation;
 import org.telegram.messenger.MediaController;
 import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.messenger.audioinfo.AudioInfo;
 import org.telegram.tgnet.TLRPC;
@@ -41,15 +43,30 @@ public final class PlayerArt {
     private PlayerArt() {
     }
 
+    // Playback is global. Switching accounts can start a new track without resetting the old one.
+    static void observePlayback(NotificationCenter.NotificationCenterDelegate delegate, boolean attach) {
+        for (int i = 0; i < UserConfig.MAX_ACCOUNT_COUNT; i++) {
+            NotificationCenter nc = NotificationCenter.getInstance(i);
+            if (attach) {
+                nc.addObserver(delegate, NotificationCenter.messagePlayingDidStart);
+                nc.addObserver(delegate, NotificationCenter.messagePlayingPlayStateChanged);
+            } else {
+                nc.removeObserver(delegate, NotificationCenter.messagePlayingDidStart);
+                nc.removeObserver(delegate, NotificationCenter.messagePlayingPlayStateChanged);
+            }
+        }
+    }
+
     public static String key(MessageObject messageObject) {
         if (messageObject == null) {
             return null;
         }
         TLRPC.Document document = messageObject.getDocument();
+        String scope = messageObject.currentAccount + ":";
         if (document != null && document.id != 0) {
-            return "d" + document.id;
+            return scope + "d" + document.id;
         }
-        return "m" + messageObject.getDialogId() + "_" + messageObject.getId();
+        return scope + "m" + messageObject.getDialogId() + "_" + messageObject.getId() + "_" + messageObject.eventId;
     }
 
     public static Integer cachedSeed(MessageObject messageObject) {

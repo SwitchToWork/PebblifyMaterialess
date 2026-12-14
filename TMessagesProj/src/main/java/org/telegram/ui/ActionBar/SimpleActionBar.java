@@ -172,7 +172,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (alpha <= 0f || halfW <= 0f || halfH <= 0f) {
             return;
         }
-        final int color = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
+        final int color = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider) | 0xff000000;
         solidPaint.setColor(color);
         solidPaint.setAlpha(Math.round(android.graphics.Color.alpha(color) * Math.min(1f, alpha)));
         solidRect.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH);

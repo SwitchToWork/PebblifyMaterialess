@@ -20,22 +20,36 @@ def generate(out):
     icons = set()
     for path in ('settingslist/ExpressiveStyle', 'settingslist/ExpressiveProfile', 'settingslist/ExpressiveAbout',
                  'settingslist/ExpressiveSettings', 'appearance/InterfaceFonts', 'appearance/SelectionGarland',
-                 'appearance/MaterialMotion', 'appearance/ScrollMotion', 'appearance/M3CircularProgress',
+                 'appearance/MaterialMotion', 'appearance/ScrollMotion', 'appearance/M3CircularProgress', 'appearance/PlateStyle',
                  'appearance/Material3SwitchHelper', 'player/WavySeekBar', 'settings/MaterialFontsActivity',
-                 'Components/SlideChooseView', 'Components/AnimatedFloat',
-                 'updater/ChangelogEntries', 'updater/ExpressiveChangelog'):
-        base = 'org/telegram/ui/' if path.startswith('Components/') else 'app/exteraless/'
+                 'Components/SlideChooseView', 'Components/AnimatedFloat', 'Components/ScrollSlidingTextTabStrip',
+                 'Components/ProfileMusicView', 'Components/ProfileBalanceView', 'Business/ProfileLocationCell',
+                 'updater/ChangelogEntries', 'updater/ChangelogSections', 'updater/ExpressiveChangelog', 'updater/ChangelogActivity'):
+        base = 'org/telegram/ui/' if path.startswith(('Components/', 'Business/')) else 'app/exteraless/'
         code = source(base + path + '.java')
+        if path == 'Business/ProfileLocationCell':
+            code = code[:code.index('    public static void openLocation(')] + '}\n'
+        if path == 'Components/ProfileMusicView':
+            code = code[:code.index('    public void setMusicDocument(')] + code[code.index('    public void setText('):]
+            code = code.replace('import static org.telegram.messenger.LocaleController.formatString;', '')
+            code = code.replace('import static org.telegram.ui.ActionBar.Theme.multAlpha;', '')
         code = re.sub(r'^(?:package |import (?:org.telegram|app.exteraless|androidx.annotation|tw.nekomimi|xyz.nextalone)\.).*$', '', code, flags=re.M)
         code = re.sub(r'import static (?:org.telegram.messenger|org.telegram.ui.Components|app.exteraless.\w+)\.',
                       f'import static {PACKAGE}.', code)
         icons.update(re.findall(r'R.drawable.(\w+)', code))
         code = code.replace('org.telegram.messenger.LocaleController.', 'LocaleController.')
         code = code.replace('app.exteraless.appearance.MaterialMotion.', 'MaterialMotion.')
-        write(path.split('/')[1], re.sub(r'R\.string\.\w+', '1', code.replace('@NonNull ', '')))
+        code = code.replace('app.exteraless.settingslist.ExpressiveStyle', 'ExpressiveStyle')
+        code = code.replace('org.telegram.messenger.AndroidUtilities.', 'AndroidUtilities.')
+        code = code.replace('@NonNull ', '').replace('@Nullable', '').replace('@Keep', '')
+        code = code.replace('R.string.BusinessProfileLocation','-2').replace('R.string.AddToContacts','-1')
+        write(path.split('/')[1], re.sub(r'R\.string\.\w+', '1', code))
 
     fonts = out / 'assets/fonts'
     fonts.mkdir(parents=True)
+    for lang in ('ru', 'en'):
+        notes = (JAVA.parent / 'assets/changelog' / (lang + '.md')).read_text(encoding='utf-8')
+        (out / 'assets' / (lang + '.md')).write_text(notes.split('\n## ', 1)[0],encoding='utf-8')
     for name in ('rregular.ttf', 'rmedium.ttf', 'rmediumitalic.ttf', 'ritalic.ttf', 'rextrabold.ttf', 'mw_bold.ttf'):
         shutil.copyfile(JAVA.parent / 'assets/fonts' / name, fonts / name)
 
@@ -52,6 +66,21 @@ def generate(out):
     actions = source('org/telegram/ui/Components/ProfileActionsView.java')
     update = source('app/exteraless/updater/UpdateSheet.java')
     about = source('app/exteraless/settings/MateriallessAboutActivity.java')
+    gifts = source('org/telegram/ui/Stars/ProfileGiftsView.java')
+    gift_methods = '\n'.join(java_block(gifts, sig) for sig in ('public void setMaterialRow(', 'private boolean rowVisible()',
+                       'private void drawMaterialRow(', 'public Gift getGiftUnder(', 'public boolean onTouchEvent('))
+    gift_methods = re.sub(r'(?:org.telegram.messenger|app.exteraless.\w+)\.', '', gift_methods)
+    profile_bar = source('org/telegram/ui/ActionBar/SimpleActionBar.java')
+    header = source('app/exteraless/appearance/ChatHeaderUiHelper.java')
+    buttons = '\n'.join(java_block(profile_bar, sig) for sig in ('private int solidEdge()', 'private void drawSolidCircle(',
+                       'private void drawSolidButtons(', 'private static void setMargins('))
+    buttons = buttons.replace('app.exteraless.appearance.ChatHeaderUiHelper.', 'ChatHeaderUiHelper.')
+    geometry = '\n'.join(java_block(header, sig) for sig in ('public static int getEdgeMargin()',
+                         'public static int getPlateBottomRadius()', 'public static int getButtonFillColor('))
+    geometry = re.sub(r'org.telegram.(?:messenger|ui.ActionBar)\.', '', geometry)
+    controls = (ROOT / 'tests/android/ProfileControls.java').read_text(encoding='utf-8')
+    write('ProfileControls', controls.replace('// GIFT_METHODS', gift_methods).replace('// BUTTON_METHODS', buttons)
+          .replace('// GEOMETRY', geometry).replace('// BUTTON_TOP', between(profile_bar, 'final int buttonTop = rowTop', '        final float menuWidth =')))
     keys = '\n'.join(re.findall(r'public static final int KEY_\w+ = \d+;', actions))
     write('Adapters', '''import android.graphics.*;
 import android.text.*;
@@ -64,6 +93,12 @@ class AndroidUtilities {
     static float touchSlop=8;
     static void vibrateCursor(View v){}
     static void runOnUIThread(Runnable runnable){runnable.run();}
+    static void runOnUIThread(Runnable runnable,long delay){new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(runnable,delay);}
+    static void cancelRunOnUIThread(Runnable runnable){}
+    static void forEachViews(android.view.ViewGroup group,java.util.function.Consumer<View> action){for(int i=0;i<group.getChildCount();i++)action.accept(group.getChildAt(i));}
+    static int dpr(float value){return Math.round(density*value);}
+    static float computePerceivedBrightness(int color){return Color.red(color)/255f;}
+    static void lerp(RectF a,RectF b,float t,RectF dest){dest.set(lerp(a.left,b.left,t),lerp(a.top,b.top,t),lerp(a.right,b.right,t),lerp(a.bottom,b.bottom,t));}
     static int dp(float x) { return (int)Math.ceil(density * x); }
     static float dpf2(float x) {return x * density;}
     static float lerp(float a, float b, float t) {return a+(b-a)*t;}
@@ -78,10 +113,17 @@ class FloatingDockConfig {
 }
 class LocaleController {
     static boolean isRTL;
-    static String getString(int id) {return FloatingDockConfig.tr("Добавить участника", "Add member");}
+    static String getString(int id) {return id==-2?FloatingDockConfig.tr("Адрес","Address"):id==-1?FloatingDockConfig.tr("Добавить в контакты","Add to contacts"):FloatingDockConfig.tr("Добавить участника", "Add member");}
 }
 class Emoji {static CharSequence replaceEmoji(CharSequence text, Object metrics, boolean value) {return text;}}
 class Theme {
+    static int key_windowBackgroundWhiteGrayText2=6,key_chat_messagePanelBackground=4;
+    static String key_paint_divider="divider";
+    static Paint dividerPaint=new Paint();
+    static Paint getThemePaint(String key,ResourcesProvider params){return dividerPaint;}
+    interface Colorable {void updateColors();default void addColorKeys(java.util.HashSet<Integer> colors){}}
+    static final int key_actionBarTabLine=2,key_actionBarTabActiveText=2,key_actionBarTabUnactiveText=5,key_actionBarTabSelector=6,RIPPLE_MASK_ROUNDRECT_6DP=0;
+    static android.graphics.drawable.Drawable createSelectorDrawable(int color,int mask,int radius){return new android.graphics.drawable.ColorDrawable(0);}
     interface ResourcesProvider {}
     static boolean dark;
     static final int key_windowBackgroundGray=1, key_featuredStickers_addButton=2, key_featuredStickers_unread=3,
@@ -103,10 +145,12 @@ class Theme {
             default:return dark ? 0xffe89967 : 0xff5654af;
         }
     }
+    static int getColor(int key){return getColor(key,null);}
 }
-class CubicBezierInterpolator {
-    static final android.view.animation.Interpolator EASE_OUT_QUINT = new android.view.animation.DecelerateInterpolator(2.5f);
-    static final android.view.animation.Interpolator DEFAULT = EASE_OUT_QUINT;
+class CubicBezierInterpolator extends android.view.animation.DecelerateInterpolator {
+    CubicBezierInterpolator(){super(2.5f);}
+    static final CubicBezierInterpolator EASE_OUT_QUINT = new CubicBezierInterpolator();
+    static final CubicBezierInterpolator DEFAULT = EASE_OUT_QUINT;
 }
 class NaConfig { static final NaConfig INSTANCE=new NaConfig(); NaConfig getSliderStyle(){return this;} int Int(){return 2;} }
 class SeekBarView {static final int SLIDER_STYLE_MD3=2;}
@@ -119,12 +163,28 @@ abstract class IntSeekBarAccessibilityDelegate extends SeekBarAccessibilityDeleg
     abstract CharSequence getContentDescription(View host);
 }
 class ScaleStateListAnimator {static void apply(View v) {}}
-class LayoutHelper {static final int WRAP_CONTENT=-2;}
+class LayoutHelper {
+    static android.widget.LinearLayout.LayoutParams createLinear(int w,int h,int gravity,float l,float t,float r,float b){
+        var p=createLinear(w,h);p.gravity=gravity;p.setMargins(AndroidUtilities.dp(l),AndroidUtilities.dp(t),AndroidUtilities.dp(r),AndroidUtilities.dp(b));return p;
+    }
+    static final int WRAP_CONTENT=-2,MATCH_PARENT=-1;
+    static android.widget.LinearLayout.LayoutParams createLinear(int w,int h){return new android.widget.LinearLayout.LayoutParams(w,h);}
+}
+class AnimatedEmojiSpan {static class TextViewEmojis extends android.widget.TextView {TextViewEmojis(android.content.Context c){super(c);}}}
+class NotificationCenter {static void listenEmojiLoading(View view){}}
+class HintView2 {static float measureCorrectly(CharSequence s,TextPaint p){return p.measureText(s.toString());}}
+class Shaker {Shaker(View view){}void concat(Canvas c,float p,float x,float y){}}
+class BlurredBackgroundDrawable extends android.graphics.drawable.ColorDrawable {
+    boolean isLiquidGlassEffectAllowed(){return false;}void setLiquidGlassEffectAllowed(boolean v){}
+    void setRadius(float a,float b,float c,float d,boolean v){}boolean shouldHaveDisplayList(){return false;}
+    void setRadius(float r){} void setShadowAlpha(float a){} void updateColors(){}
+}
 class UItem {
     View view;
     static UItem asCustomShadow(View view,int height) {UItem i = new UItem(); i.view=view; return i;}
 }
 class BuiltInFeatures {
+    static int plateStyle(){return 0;}
     static boolean large,enabled=true,animated=true,lights=true;
     static boolean largeCards(){return large;}
     static boolean expressiveSettings(){return enabled;}
@@ -137,6 +197,7 @@ class TypefaceHelper {static Typeface createTypeface(String ignored){return Type
 class LiteMode {static boolean saver;static boolean isPowerSaverApplied(){return saver;}}
 class FileLog {static void e(Throwable error){throw new AssertionError(error);}}
 class MessagesController {
+    static class PeerColor {}
     static boolean animated=true;
     static MessagesController getGlobalMainSettings(){return new MessagesController();}
     boolean getBoolean(String key,boolean def){return animated;}
@@ -147,16 +208,28 @@ class Utilities {
     static float clamp01(float v){return Math.max(0f,Math.min(1f,v));}
 }
 class ActionBar {
+    boolean doNotDrawCenterGlass;
+    boolean material;
+    void setCenterTitleAndGlass(boolean value){material=value;}
+    void setupGlass(Object factory,Object colors){}
     static int getCurrentActionBarHeight(){return AndroidUtilities.dp(56);}
     void setBackButtonImage(int image){} void setTitle(String value){}
     static abstract class ActionBarMenuOnItemClick {public abstract void onItemClick(int id);}
-    void setActionBarMenuOnItemClick(ActionBarMenuOnItemClick listener){}
+    ActionBarMenuOnItemClick click;
+    void setActionBarMenuOnItemClick(ActionBarMenuOnItemClick listener){click=listener;}
 }
 class SectionsScrollView extends android.widget.ScrollView {
     SectionsScrollView(android.content.Context c,android.widget.LinearLayout child,Theme.ResourcesProvider colors){super(c);int p=AndroidUtilities.dp(12);child.setPadding(p,p,p,p);}
     void setDrawBackground(boolean value){}
 }
 class BaseFragment {
+    Rect mSystemInsets=new Rect();
+    public void onInsets(int l,int t,int r,int b){}
+    public boolean isSwipeBackEnabled(android.view.MotionEvent e){return true;}
+    int getThemedColor(int key){return Theme.getColor(key,null);}
+    Object factoryColor;
+    BaseFragment getBaseSimpleGlass(){return this;}
+    void applyMaterialHeader(ActionBar bar,Theme.ResourcesProvider colors){}
     ActionBar actionBar=new ActionBar();View fragmentView;boolean isFinished;
     public View createView(android.content.Context c){return null;}
     Theme.ResourcesProvider getResourceProvider(){return null;}

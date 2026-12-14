@@ -13,7 +13,6 @@ import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
-import android.text.method.LinkMovementMethod;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -56,7 +55,7 @@ import app.exteraless.settingslist.ExpressiveSettings;
 import app.exteraless.appearance.HeaderPlate;
 import app.exteraless.appearance.ChatHeaderUiHelper;
 import app.exteraless.updater.GitHubUpdater;
-import app.exteraless.updater.UpdateSheet;
+import app.exteraless.updater.ChangelogSections;
 
 /**
  * Экран «Обновление» в стиле Material 3 Expressive: карточка статуса, сведения о клиенте,
@@ -78,9 +77,8 @@ public class MateriallessUpdateActivity extends BaseFragment {
     private TextView statusSub;
     private TextView statusChecked;
 
-    private LinearLayout notesCard;
+    private ChangelogSections notesCard;
     private TextView notesHeader;
-    private TextView notesText;
 
     private final Row[] infoRows = new Row[3];
     private TextView infoHeader;
@@ -220,14 +218,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         // ------------------------------------------------------------ что нового (только при новом релизе)
         notesHeader = header(context, tr("Что нового", "What’s new"));
         content.addView(notesHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(22), 0, dp(8)));
-        notesCard = new LinearLayout(context);
-        notesCard.setOrientation(LinearLayout.VERTICAL);
-        notesCard.setPadding(dp(20), dp(16), dp(20), dp(16));
-        notesText = text(context, 15, false, 14);
-        notesText.setMaxLines(Integer.MAX_VALUE);
-        notesText.setEllipsize(null);
-        notesText.setMovementMethod(LinkMovementMethod.getInstance());
-        notesCard.addView(notesText, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+        notesCard = new ChangelogSections(context);
         content.addView(notesCard, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
         // ------------------------------------------------------------ о клиенте
@@ -551,15 +542,13 @@ public class MateriallessUpdateActivity extends BaseFragment {
         notesHeader.setVisibility(showNotes ? View.VISIBLE : View.GONE);
         notesCard.setVisibility(showNotes ? View.VISIBLE : View.GONE);
         if (showNotes) {
-            notesText.setText(UpdateSheet.format(release.notes()));
+            notesCard.update(release.tag, release.notes(), getResourceProvider());
         }
 
         final int headerColor = blend(textVar, primary, dark ? 0.55f : 0.35f);
         notesHeader.setTextColor(headerColor);
         infoHeader.setTextColor(headerColor);
         autoHeader.setTextColor(headerColor);
-        notesCard.setBackground(round(surface, 24));
-        notesText.setTextColor(text);
 
         // строки «О клиенте»
         final int valueColor = dark ? blend(primary, 0xFFFFFFFF, 0.45f) : primary;
@@ -731,17 +720,20 @@ public class MateriallessUpdateActivity extends BaseFragment {
             shape = new CookieDrawable(lobes, amp);
             view.setBackground(shape);
             icon = new ImageView(context);
-            icon.setScaleType(ImageView.ScaleType.CENTER);
+            icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             view.addView(icon, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
         }
 
         void setIcon(int res) {
             check = false;
+            int pad = dp(this == statusBadge ? 16 : 10);
+            icon.setPadding(pad, pad, pad, pad);
             icon.setImageResource(res);
         }
 
         void setCheck() {
             check = true;
+            icon.setPadding(0, 0, 0, 0);
             icon.setImageDrawable(new CheckDrawable());
         }
 
@@ -884,6 +876,8 @@ public class MateriallessUpdateActivity extends BaseFragment {
     private static LinearLayout.LayoutParams ll(int w, int h, float weight, int l, int t, int r, int b) {
         final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h, weight);
         lp.setMargins(l, t, r, b);
+        lp.setMarginStart(l);
+        lp.setMarginEnd(r);
         return lp;
     }
 
@@ -893,7 +887,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         view.setTypeface(bold ? AndroidUtilities.bold() : AndroidUtilities.regular());
         view.setMaxLines(lines);
         view.setEllipsize(TextUtils.TruncateAt.END);
-        view.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        view.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         return view;
     }
 }

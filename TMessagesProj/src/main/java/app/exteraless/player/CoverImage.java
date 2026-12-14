@@ -79,23 +79,23 @@ public class CoverImage extends BackupImageView {
             setImageDrawable(null);
             return;
         }
+        message = messageObject;
         Bitmap file = PlayerArt.fileCover(messageObject);
         boolean needsArtwork = PlayerArt.needsArtwork(messageObject);
         String artwork = needsArtwork ? PlayerArtwork.cached(messageObject) : null;
         if (needsArtwork && artwork == null && PlayerArt.isPlaying(messageObject)) {
             PlayerArtwork.fetch(messageObject, url -> {
                 if (message == messageObject) {
-                    currentKey = null;
                     setMessage(messageObject);
                 }
             });
         }
-        String key = PlayerArt.key(messageObject) + (file != null ? ":f" : "") + (artwork != null ? ":a" : "");
+        String key = PlayerArt.key(messageObject) + (file != null ? ":f" + System.identityHashCode(file) : "")
+                + (artwork != null ? ":a" + artwork : "");
         if (key.equals(currentKey)) {
             return;
         }
         currentKey = key;
-        message = messageObject;
         if (artwork != null) {
             ImageLocation location = ImageLocation.getForPath(artwork);
             if (file != null) {
@@ -126,9 +126,10 @@ public class CoverImage extends BackupImageView {
         if (bitmap == null || target == null || listener == null) {
             return;
         }
+        String key = currentKey;
         PlayerArt.requestSeed(target, bitmap, fallbackSeed, seed -> {
-            if (target == message && listener != null) {
-                listener.onSeed(target, seed);
+            if (key != null && key.equals(currentKey) && message != null && listener != null) {
+                listener.onSeed(message, seed);
             }
         });
     }

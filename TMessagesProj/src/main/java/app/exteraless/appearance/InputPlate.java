@@ -53,7 +53,6 @@ public final class InputPlate {
     private static final boolean BLUR = true;
     private static final boolean CUSTOM_LAYOUT = true;
     private static final boolean SENDER_AVATAR = true;
-    private static final boolean HIDE_BOT_BUTTON = true;
     private static final float BUTTON_DARKEN = 55f;
     private static final float LIGHTEN = 10f;
 
@@ -100,9 +99,8 @@ public final class InputPlate {
     private static final class State {
         // найденные виды панели
         boolean bound;
-        ImageView att, bell, bot, ai, rich, sug;
+        ImageView att, bell, ai, rich;
         View emo;
-        EditText edit;
         FrameLayout cont, tfc, sc, avc;
         LinearLayout al;
         View sel;
@@ -639,17 +637,15 @@ public final class InputPlate {
         if (!st.bound) {
             st.att = (ImageView) asType(field(view, "attachButton"), ImageView.class);
             st.emo = (View) asType(field(view, "emojiButton"), View.class);
-            st.edit = view.messageEditText;
             st.cont = view.messageEditTextContainer;
             st.tfc = view.textFieldContainer;
             st.sc = view.sendButtonContainer;
             st.avc = (FrameLayout) asType(field(view, "audioVideoButtonContainer"), FrameLayout.class);
             st.al = (LinearLayout) asType(field(view, "attachLayout"), LinearLayout.class);
             st.bell = (ImageView) asType(field(view, "notifyButton"), ImageView.class);
-            st.bot = (ImageView) asType(field(view, "botButton"), ImageView.class);
             st.ai = (ImageView) asType(field(view, "aiButton"), ImageView.class);
             st.rich = (ImageView) asType(field(view, "richButton"), ImageView.class);
-            if (st.att != null || st.emo != null) {
+            if (st.att != null && st.emo != null && st.cont != null) {
                 st.bound = true;
             }
         }
@@ -834,7 +830,7 @@ public final class InputPlate {
         cont.setClipChildren(false);
         cont.setClipToPadding(false);
         unclip(cont, view);
-        unclip(st.edit, view);
+        unclip(view.messageEditText, view);
 
         // круг под скрепкой
         GradientDrawable circle = new GradientDrawable();
@@ -884,7 +880,7 @@ public final class InputPlate {
         }
 
         // убираем возможные наложения поверх кнопок
-        View[] clear = new View[]{att, emo, st.edit, st.sc, st.avc,
+        View[] clear = new View[]{att, emo, view.messageEditText, st.sc, st.avc,
                 (View) asType(field(view, "audioVideoSendButton"), View.class),
                 (View) asType(field(view, "sendButton"), View.class)};
         for (View c : clear) {
@@ -1031,12 +1027,10 @@ public final class InputPlate {
     /** Вертикальный центр child в координатах view: только layout-позиции, без матриц и translation. */
     private static float nativeCenterY(ViewGroup view, View child) {
         int y = child.getTop() + child.getHeight() / 2 - child.getScrollY();
-        View cur = child;
         ViewParent p = child.getParent();
-        while (p instanceof ViewGroup && cur != view) {
+        while (p instanceof ViewGroup && p != view) {
             ViewGroup g = (ViewGroup) p;
             y += g.getTop() - g.getScrollY();
-            cur = g;
             p = g.getParent();
         }
         return y;
@@ -1229,7 +1223,8 @@ public final class InputPlate {
         }
         ImageView att = st.att;
         View emo = st.emo;
-        EditText edit = st.edit;
+        // checkSendButton() runs before the constructor creates the edit field.
+        EditText edit = view.messageEditText;
         FrameLayout sc = st.sc, avc = st.avc;
         if (att == null || emo == null || view.getWidth() <= 0) {
             return;
@@ -1252,7 +1247,8 @@ public final class InputPlate {
 
         // Telegram при наборе текста прячет, сдвигает и гасит контейнер скрепки: возвращаем
         boolean preview = voicePreviewActive(view);
-        if (!busy && !preview) {
+        final boolean showAction = !busy && !preview && view.canShowPlateAction();
+        if (showAction) {
             LinearLayout al = st.al;
             if (al != null && (View) al != view) {
                 al.setClipChildren(false);
@@ -1260,8 +1256,6 @@ public final class InputPlate {
                 if (al.getAlpha() != 1f) al.setAlpha(1f);
                 if (al.getScaleX() != 1f) al.setScaleX(1f);
                 if (al.getScaleY() != 1f) al.setScaleY(1f);
-                if (al.getTranslationX() != 0f) al.setTranslationX(0f);
-                if (al.getTranslationY() != 0f) al.setTranslationY(0f);
                 if (al.getVisibility() != View.VISIBLE) al.setVisibility(View.VISIBLE);
             }
             if (!st.actionVisible && att.getVisibility() != View.VISIBLE) att.setVisibility(View.VISIBLE);
@@ -1293,10 +1287,6 @@ public final class InputPlate {
             att.setTranslationX(101.5f * s - att.getWidth() / 2f - att.getLeft());
             att.setTranslationY(CENTER_DY * s);
         }
-        final View webViewButton = (View) asType(field(view, "botWebViewButton"), View.class);
-        final boolean showAction = !busy && !preview && !boolField(view, "richDraftActive")
-                && field(view, "audioToSend") == null && field(view, "videoToSendMessageObject") == null
-                && (webViewButton == null || webViewButton.getVisibility() != View.VISIBLE);
         final app.exteraless.components.ComposerActionButton action = view.updatePlateComposerAction(Math.round(D), showAction);
         st.actionVisible = showAction && action != null && action.getVisibility() == View.VISIBLE;
         st.actionExtra = 0;
@@ -1377,46 +1367,8 @@ public final class InputPlate {
             }
         }
 
-        // кнопка команд «</>»
-        ImageView bot = st.bot;
-        if (HIDE_BOT_BUTTON) {
-            try {
-                if (bot != null && bot.getVisibility() != View.GONE) {
-                    bot.setVisibility(View.GONE);
-                }
-                hideBotIcons(st, att);
-            } catch (Throwable e) {
-                FileLog.e(e);
-            }
-        } else if (bot != null && !busy) {
-            try {
-                if (bot.getVisibility() == View.VISIBLE && bot.getWidth() > 0 && bot.getAlpha() > 0.01f) {
-                    float slot = 789f;
-                    bot.setTranslationX(0f);
-                    bot.setTranslationY(0f);
-                    float cyT = cy;
-                    snapCenter(view, bot, slot * s, cyT, 0.5f, false);
-                    rightEdge = Math.min(rightEdge, slot - 44f);
-                    ViewParent par = bot.getParent();
-                    if (par instanceof ViewGroup && par != view) {
-                        ((ViewGroup) par).setClipChildren(false);
-                        ((ViewGroup) par).setClipToPadding(false);
-                    }
-                }
-            } catch (Throwable e) {
-                FileLog.e(e);
-            }
-        }
-
-        // значок «$»: текст не заходит под него
-        try {
-            ImageView sugV = suggestOf(view, st);
-            if (sugV != null && !busy && emo.getWidth() > 0 && sugV.getVisibility() == View.VISIBLE && sugV.getWidth() > 0) {
-                float sugLeft = (suggestCenterX(s, emo, sugV) - sugV.getWidth() / 2f) / s;
-                rightEdge = Math.min(rightEdge, sugLeft - 8f);
-            }
-        } catch (Throwable e) {
-            FileLog.e(e);
+        if (st.actionVisible) {
+            rightEdge = placeTrailingActions(view, st, s, cy);
         }
 
         if (edit != null) {
@@ -1431,7 +1383,6 @@ public final class InputPlate {
 
         placeTopButton(view, st, st.ai, false, s, cy, busy);
         placeTopButton(view, st, st.rich, true, s, cy, busy);
-        placeSuggest(view, st, emo, busy, s);
 
         // предпросмотр голосового: мусорка на подложке слева, ползунок размером с «таблетку», отправка в баре на том же уровне
         placePreview(view, st, s, cy, preview);
@@ -1542,13 +1493,6 @@ public final class InputPlate {
                 || (st.rich != null && st.rich.getVisibility() == View.VISIBLE);
     }
 
-    private static ImageView suggestOf(ChatActivityEnterView view, State st) {
-        if (st.sug == null) {
-            st.sug = (ImageView) asType(field(view, "suggestButton"), ImageView.class);
-        }
-        return st.sug;
-    }
-
     /**
      * «Ai» и «развернуть»: круглые подложки как у скрепки (диаметр DIAM), «Ai» в колонке скрепки, «развернуть» в колонке
      * кнопки справа; верх круга на одной линии с верхом «таблетки», отступ до краёв подложки тот же, что у нижних кнопок.
@@ -1603,22 +1547,25 @@ public final class InputPlate {
         }
     }
 
-    /** Значок «$» (платные сообщения): по вертикали на одном уровне с эмодзи, по горизонтали на родном месте. */
-    private static void placeSuggest(ChatActivityEnterView view, State st, View emo, boolean busy, float s) {
-        ImageView sug = suggestOf(view, st);
-        if (sug == null || emo == null || busy || sug.getVisibility() != View.VISIBLE
-                || sug.getWidth() <= 0 || emo.getWidth() <= 0) {
-            return;
+    /** Keep Telegram's keyboard, gift and paid-message controls inside their parent's touch bounds. */
+    private static float placeTrailingActions(ChatActivityEnterView view, State st, float s, float cy) {
+        final LinearLayout group = st.al;
+        float edge = 848f;
+        if (group == null || group.getVisibility() != View.VISIBLE) return edge;
+        if (group.getWidth() > 0) {
+            final float gap = Math.max(0, (DIAM / 2f - 1.5f) * s - st.emo.getWidth() / 2f);
+            final float right = 870f * s - gap;
+            final Rect bounds = posInView(view, group);
+            group.setTranslationX(right - bounds.right);
+            group.setTranslationY(cy - bounds.exactCenterY());
+            for (int i = 0; i < group.getChildCount(); i++) {
+                final View child = group.getChildAt(i);
+                if (child == st.bell || child.getVisibility() != View.VISIBLE || child.getWidth() <= 0) continue;
+                if (child instanceof ImageView icon && icon.getColorFilter() != st.emoFilter) icon.setColorFilter(st.emoFilter);
+                edge = Math.min(edge, (right - group.getWidth() + child.getX()) / s - 8f);
+            }
         }
-        try {
-            float emoY = centerInView(view, emo)[1] + emo.getTranslationY();
-            float[] c = centerInView(view, sug);
-            sug.setTranslationY(emoY - c[1]);
-            // справа от края «таблетки» (870) до значка тот же отступ, что слева до эмодзи
-            sug.setTranslationX(suggestCenterX(s, emo, sug) - c[0]);
-        } catch (Throwable e) {
-            FileLog.e(e);
-        }
+        return edge;
     }
 
     /**
@@ -1667,11 +1614,6 @@ public final class InputPlate {
     }
 
     /** Центр значка «$» по X (px): зеркально эмодзи, отступ до правого края «таблетки» (870) как у эмодзи до левого (210). */
-    private static float suggestCenterX(float s, View emo, View sug) {
-        final float marginEmo = (DIAM / 2f - 1.5f) * s - emo.getWidth() / 2f;
-        return 870f * s - marginEmo - sug.getWidth() / 2f;
-    }
-
     /** Итеративно подгоняет центр кнопки в точку (x, y) через translation. */
     private static void snapCenter(ViewGroup view, View target, float x, float y, float eps, boolean screen) {
         float tx = 0f, ty = 0f;
@@ -1691,7 +1633,7 @@ public final class InputPlate {
 
     private static void placeNoAttach(ChatActivityEnterView view, State st, float s) {
         View emo = st.emo;
-        EditText edit = st.edit;
+        EditText edit = view.messageEditText;
         FrameLayout cont = st.cont;
         if (emo == null || cont == null || !st.hasDark || emo.getWidth() <= 0) {
             return;
@@ -1925,56 +1867,4 @@ public final class InputPlate {
         return ok;
     }
 
-    // ------------------------------------------------------------------ прочее
-
-    private static boolean isBotIcon(View ch) {
-        try {
-            if (ch instanceof ImageView) {
-                Drawable d = ((ImageView) ch).getDrawable();
-                if (d != null && d.getClass().getName().contains("ReplaceableIcon")) {
-                    return true;
-                }
-            }
-        } catch (Throwable ignore) {
-        }
-        try {
-            CharSequence cd = ch.getContentDescription();
-            if (cd != null) {
-                String t = cd.toString().toLowerCase();
-                for (String w : new String[]{"команд", "command", "бот", "bot "}) {
-                    if (t.contains(w)) {
-                        return true;
-                    }
-                }
-            }
-        } catch (Throwable ignore) {
-        }
-        return false;
-    }
-
-    /** Иконка «</>» лежит только в attachLayout; остальные контейнеры не трогаем. */
-    private static void hideBotIcons(State st, View att) {
-        LinearLayout al = st.al;
-        if (al == null) {
-            return;
-        }
-        int n = al.getChildCount();
-        for (int i = 0; i < n; i++) {
-            View ch = al.getChildAt(i);
-            if (ch == att || ch == st.bell || ch == st.emo || ch.getVisibility() == View.GONE) {
-                continue;
-            }
-            boolean hide = isBotIcon(ch);
-            if (!hide) {
-                String name = ch.getClass().getName();
-                String simple = ch.getClass().getSimpleName();
-                if (name.contains("ChatActivityEnterView$") && !simple.equals("ImageView")) {
-                    hide = true;
-                }
-            }
-            if (hide) {
-                ch.setVisibility(View.GONE);
-            }
-        }
-    }
 }

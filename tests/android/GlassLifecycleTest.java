@@ -17,8 +17,10 @@ class Theme {
 }
 class ActionBar extends View {
     ActionBar(android.content.Context context){super(context);}
+    void setExtraHeight(int v){} void alwaysApplyColorFilterToBackButton(){}
     void setCastShadows(boolean value){} void setSeparateGlassButtons(boolean value){} void setTitleColor(int color){}
 }
+class ChatHeaderUiHelper { static float getPlateBottomExtra(ActionBar bar){return 6f;} }
 class SimpleActionBar extends View {
     SimpleActionBar(android.content.Context context){super(context);}
     void setSolidButtons(boolean value){} void setTitleColor(int color){}
@@ -73,6 +75,25 @@ public class GlassLifecycleTest extends Instrumentation {
     String error;
     void check(boolean ok,String message){if(!ok)throw new AssertionError(message); passed++;}
     void exercise(){
+        GlassCaptureSourceCanvas direct=new GlassCaptureSourceCanvas();
+        direct.invalidate();
+        GlassPositionsArray regions=new GlassPositionsArray();
+        regions.add(0,0,100,100); regions.add(100,200,200,300);
+        direct.setPositions(regions);
+        direct.invalidate();
+        View root=new View(getTargetContext()); root.layout(0,0,360,640);
+        direct.setRootView(root);
+        direct.invalidate();
+        int[] drawn={0};
+        direct.setCapture((canvas,rect)->{drawn[0]++; direct.setRootView(null);});
+        direct.invalidate();
+        check(drawn[0]==1,"capture continued after root removal");
+        direct.setRootView(root); direct.setCapture((canvas,rect)->drawn[0]++);
+        direct.invalidate();
+        check(drawn[0]==3,"valid frame did not recover");
+        direct.setCapture(null);
+        direct.invalidate();
+        check(drawn[0]==3,"old delegate after release");
         GlassEngine engine=GlassEngine.current=new GlassEngine();
         BaseFragmentSimpleGlass screen=new BaseFragmentSimpleGlass(engine);
         screen.onCaptured=()->notifications++;

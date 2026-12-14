@@ -177,12 +177,18 @@ public class GlassCaptureSourceCanvas {
     }
 
     public void invalidate() {
+        final View root = rootView;
+        final IBlur3Capture source = capture;
+        if (root == null || source == null) return;
+        final int width = root.getWidth(), height = root.getHeight();
+        if (width <= 0 || height <= 0) return;
         for (int a = 0; a < positionsCount; a++) {
             final Position position = positions.get(a);
-            position.capture(capture, frostedFilteredRequested, rootView.getWidth(), rootView.getHeight());
+            position.capture(source, frostedFilteredRequested, width, height);
+            if (rootView != root || capture != source) return;
         }
 
-        debugRenderNode.setPosition(0, 0, rootView.getWidth(), rootView.getHeight());
+        debugRenderNode.setPosition(0, 0, width, height);
         final RecordingCanvas recordingCanvas = debugRenderNode.beginRecording();
         for (int a = 0; a < positionsCount; a++) {
             final Position position = positions.get(a);

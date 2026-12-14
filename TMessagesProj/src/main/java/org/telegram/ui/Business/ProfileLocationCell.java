@@ -62,6 +62,19 @@ public class ProfileLocationCell extends LinearLayout implements Theme.Colorable
     private final ImageReceiver imageReceiver = new ImageReceiver(this);
 
     private final TextView textView1, textView2;
+    private boolean material;
+    private boolean hasMap;
+
+    public void setMaterialStyle() {
+        material = true;
+        textView1.setTypeface(AndroidUtilities.bold());
+        textView1.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        textView2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        imageReceiver.setRoundRadius(dp(14));
+        thumbDrawable.setRadiiDp(14);
+        setMinimumHeight(dp(66));
+        setGravity(Gravity.CENTER_VERTICAL);
+    }
 
     public ProfileLocationCell(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
@@ -105,14 +118,26 @@ public class ProfileLocationCell extends LinearLayout implements Theme.Colorable
 
     private boolean needDivider;
     public void set(TLRPC.TL_businessLocation value, boolean divider) {
+        hasMap = value != null && value.geo_point != null && !(value.geo_point instanceof TLRPC.TL_geoPointEmpty);
+        if (material) {
+            for (TextView text : new TextView[]{textView1, textView2}) {
+                LinearLayout.LayoutParams p = (LinearLayout.LayoutParams) text.getLayoutParams();
+                p.leftMargin = dp(LocaleController.isRTL ? (hasMap ? 70 : 16) : 70);
+                p.rightMargin = dp(LocaleController.isRTL ? 70 : (hasMap ? 70 : 16));
+                text.setLayoutParams(p);
+            }
+        }
         if (value != null) {
             textView1.setText(value.address);
-            if (value.geo_point != null) {
+            if (hasMap) {
                 final int scale = Math.min(2, (int) Math.ceil(AndroidUtilities.density));
                 imageReceiver.setImage(ImageLocation.getForWebFile(WebFile.createWithGeoPoint(value.geo_point, dp(44), dp(44), 15, scale)), "44_44", thumbDrawable, 0, null, null, 0);
             } else {
                 imageReceiver.setImageBitmap((Drawable) null);
             }
+        } else {
+            textView1.setText(null);
+            imageReceiver.setImageBitmap((Drawable) null);
         }
 
         needDivider = divider;
@@ -124,10 +149,10 @@ public class ProfileLocationCell extends LinearLayout implements Theme.Colorable
     protected void onDraw(Canvas canvas) {
         imageReceiver.setImageCoords(
             LocaleController.isRTL ? dp(16) : getWidth() - dp(44 + 16),
-            dp(8),
+            material ? (getHeight() - dp(44)) / 2f : dp(8),
             dp(44), dp(44)
         );
-        imageReceiver.draw(canvas);
+        if (hasMap) imageReceiver.draw(canvas);
 
         super.onDraw(canvas);
 

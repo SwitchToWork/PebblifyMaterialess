@@ -53,6 +53,7 @@ public class ChangelogSheet extends Dialog {
     private ScrollView notesScroll;
     private final Bitmap blurred;
     private final boolean systemBlur;
+    private final boolean fullScreen;
     private FrameLayout root;
     private View card;
     private boolean closing;
@@ -64,8 +65,9 @@ public class ChangelogSheet extends Dialog {
         this.title = title;
         this.subtitle = subtitle;
         this.notes = notes;
-        this.systemBlur = systemBlurAvailable(activity);
-        this.blurred = systemBlur ? null : snapshotBlurred(activity);
+        fullScreen = BuiltInFeatures.expressiveSettings();
+        this.systemBlur = !fullScreen && systemBlurAvailable(activity);
+        this.blurred = fullScreen || systemBlur ? null : snapshotBlurred(activity);
     }
 
     /**
@@ -213,11 +215,10 @@ public class ChangelogSheet extends Dialog {
             }
             window.setAttributes(lp);
         }
-        setCancelable(false);
+        setCancelable(fullScreen);
         setCanceledOnTouchOutside(false);
 
         root = new FrameLayout(getContext());
-        // закрыть можно только кнопкой «Понятно»: ни тап снаружи, ни «назад» не работают
         root.setClickable(true);
 
         if (blurred != null) {
@@ -226,25 +227,22 @@ public class ChangelogSheet extends Dialog {
             blur.setImageBitmap(blurred);
             root.addView(blur, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         }
-        final View dim = new View(getContext());
-        dim.setBackgroundColor(blurred != null || systemBlur ? 0x59000000 : 0x99000000);
-        root.addView(dim, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-
-        if (BuiltInFeatures.expressiveSettings()) {
+        if (fullScreen) {
             String version = subtitle == null ? "" : subtitle.replaceFirst("^\\S+\\s+", "");
             java.util.List<String> versions = paged() ? pageVersions : java.util.Collections.singletonList(version);
             java.util.List<String> bodies = paged() ? pageNotes : java.util.Collections.singletonList(notes);
             card = new ExpressiveChangelog(getContext(), resourcesProvider, versions, bodies, page, this::dismiss);
-            FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER);
-            params.setMargins(dp(12), dp(12), dp(12), dp(12));
-            root.addView(card, params);
-            card.setOnApplyWindowInsetsListener((v, insets) -> {
-                params.setMargins(dp(12) + insets.getSystemWindowInsetLeft(), dp(12) + insets.getSystemWindowInsetTop(),
-                        dp(12) + insets.getSystemWindowInsetRight(), dp(12) + insets.getSystemWindowInsetBottom());
-                v.requestLayout();
+            root.setBackgroundColor(color(Theme.key_windowBackgroundGray));
+            root.addView(card, LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT);
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                        insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
                 return insets;
             });
         } else {
+            final View dim = new View(getContext());
+            dim.setBackgroundColor(blurred != null || systemBlur ? 0x59000000 : 0x99000000);
+            root.addView(dim, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             card = buildCard();
             final int width = Math.min(380, Math.round(AndroidUtilities.displaySize.x / AndroidUtilities.density) - 40);
             root.addView(card, LayoutHelper.createFrame(width, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
@@ -370,7 +368,7 @@ public class ChangelogSheet extends Dialog {
     @Override
     public void show() {
         super.show();
-        if (root == null) {
+        if (root == null || fullScreen) {
             return;
         }
         root.setAlpha(0f);
@@ -383,7 +381,7 @@ public class ChangelogSheet extends Dialog {
 
     @Override
     public void dismiss() {
-        if (closing || root == null || !isShowing()) {
+        if (fullScreen || closing || root == null || !isShowing()) {
             super.dismiss();
             return;
         }

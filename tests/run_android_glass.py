@@ -32,7 +32,7 @@ def generate(out):
     test = test.replace('// PENDING', '\n'.join(re.findall(r'private boolean capturePositionsPending.*?;', base)))
     test = test.replace('// INVALIDATE', java_block(base, 'private void invalidate(int flags)'))
     test = test.replace('// HEADER', java_block(base, 'public void applyMaterialHeader(')
-                        .replace('app.exteraless.appearance.PlateStyle', 'PlateStyle'))
+                        .replace('app.exteraless.appearance.', ''))
     write('GlassLifecycleTest', test)
 
 

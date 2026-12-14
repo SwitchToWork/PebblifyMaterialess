@@ -12,6 +12,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.Rect;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -37,6 +38,7 @@ public final class ExpressiveProfile {
     private final boolean channel, topic;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path header = new Path();
+    private final Rect visibleActions = new Rect();
     private int actions = -1;
     private boolean sound, ongoing;
     private final ArrayList<Integer> tiles = new ArrayList<>();
@@ -53,7 +55,7 @@ public final class ExpressiveProfile {
         this.colors = new ExpressiveStyle(provider);
         primary = new LinearLayout(context);
         primary.setGravity(Gravity.CENTER_VERTICAL);
-        primary.setPadding(dp(32), dp(6), dp(32), dp(14));
+        primary.setPadding(dp(32), dp(10), dp(32), dp(10));
     }
 
     public void theme(Theme.ResourcesProvider provider) {
@@ -65,31 +67,55 @@ public final class ExpressiveProfile {
     public static int titleStart(int width) { return dp(48) + avatarSize(width); }
     public static int titleWidth(int width) { return Math.max(dp(48), width - titleStart(width) - dp(32)); }
 
+    public int headerColor() {
+        return ExpressiveStyle.mix(colors.canvas, colors.primary, .095f) | 0xff000000;
+    }
+
+    public void drawBar(Canvas canvas, int width, int height, float radius) {
+        paint.setColor(headerColor());
+        canvas.drawRoundRect(0, -radius, width, height, radius, radius, paint);
+    }
+
+    public void clipCard(Canvas canvas, int width, int barHeight, int bottom) {
+        header.rewind();
+        int top = barHeight + dp(6);
+        if (bottom > top) {
+            float radius = Math.min(dp(32), (bottom - top) / 2f);
+            header.addRoundRect(dp(14), top, width - dp(14), bottom, radius, radius, Path.Direction.CW);
+        }
+        canvas.clipPath(header);
+    }
+
     public void clipHeader(Canvas canvas, int width, int barHeight, int bottom) {
         header.rewind();
         header.addRoundRect(0, -dp(28), width, barHeight, dp(28), dp(28), Path.Direction.CW);
-        if (bottom > barHeight + dp(12)) {
-            header.addRoundRect(dp(14), barHeight + dp(10), width - dp(14), bottom, dp(32), dp(32), Path.Direction.CW);
+        if (bottom > barHeight + dp(6)) {
+            header.addRoundRect(dp(14), barHeight + dp(6), width - dp(14), bottom, dp(32), dp(32), Path.Direction.CW);
         }
         canvas.clipPath(header);
     }
 
     public void drawHeader(Canvas canvas, int width, int barHeight, int bottom) {
-        paint.setColor(ExpressiveStyle.mix(colors.canvas, colors.primary, .095f));
-        canvas.drawRect(0, 0, width, barHeight, paint);
-        if (bottom > barHeight + dp(12)) {
-            paint.setColor(colors.hero);
-            canvas.drawRect(0, barHeight, width, bottom, paint);
-        }
+        drawBar(canvas, width, barHeight, dp(28));
+        canvas.save();
+        clipCard(canvas, width, barHeight, bottom);
+        canvas.drawColor(colors.hero);
+        canvas.restore();
     }
 
     public void position(int top, float bottom, boolean photo, float alpha) {
         int height = dp(74);
         float y = bottom - height;
         primary.setTranslationY(y);
-        float opacity = alpha * Math.max(0, Math.min(1, (y - top) / dp(16f)));
-        primary.setVisibility(!photo && opacity > .1f ? View.VISIBLE : View.INVISIBLE);
-        primary.setAlpha(opacity);
+        int clipped = photo ? 0 : Math.max(0, Math.round(top - y));
+        if (clipped > 0) {
+            visibleActions.set(0, Math.min(height, clipped), primary.getWidth(), height);
+            primary.setClipBounds(visibleActions);
+        } else {
+            primary.setClipBounds(null);
+        }
+        primary.setVisibility(clipped < height - primary.getPaddingBottom() && alpha > 0 ? View.VISIBLE : View.INVISIBLE);
+        primary.setAlpha(alpha);
     }
 
     private boolean has(int key) { return (actions & (1 << key)) != 0; }
@@ -256,15 +282,23 @@ public final class ExpressiveProfile {
     }
 
     public View addMember(Context c) {
+        return addAction(c, LocaleController.getString(R.string.AddMember), 0);
+    }
+
+    public View addContact(Context c) {
+        return addAction(c, LocaleController.getString(R.string.AddToContacts), 155);
+    }
+
+    private View addAction(Context c, String text, int shift) {
         FrameLayout outer = new FrameLayout(c);
         outer.setPadding(dp(14), dp(2), dp(14), dp(6));
         LinearLayout bar = new LinearLayout(c);
         bar.setGravity(Gravity.CENTER_VERTICAL);
         bar.setPadding(dp(14), dp(10), dp(14), dp(10));
-        int bg = colors.pastel(0), ink = ExpressiveStyle.ink(bg);
+        int bg = colors.pastel(shift), ink = ExpressiveStyle.ink(bg);
         bar.setBackground(ExpressiveStyle.shape(bg, 24, 24));
         bar.addView(ExpressiveStyle.badge(c, R.drawable.msg_contact_add, colors.hero, 9, 10), row(dp(44), dp(44), 0, 0));
-        TextView title = label(c, LocaleController.getString(R.string.AddMember), 16, ink, true);
+        TextView title = label(c, text, 16, ink, true);
         title.setPaddingRelative(dp(12), 0, dp(8), 0);
         bar.addView(title, row(0, WRAP_CONTENT, 1, 0));
         ImageView arrow = new ImageView(c);

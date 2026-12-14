@@ -200,6 +200,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
     private int columnLeft;
     private ValueAnimator lyricsAnimator;
     private String lyricsKey;
+    private int lyricsRequest;
     private Lyrics fileLyrics;
     private boolean seeking;
     private float seekProgress;
@@ -306,6 +307,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
                 super.onSizeChanged(w, h, oldw, oldh);
                 if (editorPanel != null) {
                     post(() -> {
+                        if (detached || !editing) return;
                         measureEditor();
                         setEditorFraction(editorFraction);
                     });
@@ -485,8 +487,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
                 seeking = false;
                 if (detached) return;
                 MessageObject mo = current;
-                if (commit && mo != null) {
-                    MediaController.getInstance().seekToProgress(mo, progress);
+                if (commit && mo != null && MediaController.getInstance().seekToProgress(mo, progress)) {
                     mo.audioProgress = progress;
                     mo.audioProgressSec = (int) (mo.getDuration() * progress);
                 }
@@ -607,8 +608,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         instance = this;
         NotificationCenter nc = NotificationCenter.getInstance(account);
         nc.addObserver(this, NotificationCenter.messagePlayingDidReset);
-        nc.addObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
-        nc.addObserver(this, NotificationCenter.messagePlayingDidStart);
+        PlayerArt.observePlayback(this, true);
         nc.addObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
         nc.addObserver(this, NotificationCenter.fileLoaded);
         nc.addObserver(this, NotificationCenter.audioInfoLoaded);
@@ -745,6 +745,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
 
     @Override
     public void dismissInternal() {
+        detach();
         if (miniSource != null) {
             miniSource.setTransitionHidden(false);
         }
@@ -837,7 +838,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
                 applySystemBars(true);
             }
         });
-        backAnimator.setDuration((long) (250 * clamp01(backProgress)));
+        backAnimator.setDuration(app.exteraless.appearance.MaterialMotion.enabled() ? (long) (250 * clamp01(backProgress)) : 0);
         backAnimator.setInterpolator(CubicBezierInterpolator.DEFAULT);
         backAnimator.start();
     }
@@ -1131,6 +1132,8 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             return;
         }
         detached = true;
+        cover.setListener(fallbackSeed, null);
+        seekBar.cancelDrag();
         cover.animate().cancel();
         titleView.animate().cancel();
         artistView.animate().cancel();
@@ -1142,8 +1145,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         }
         NotificationCenter nc = NotificationCenter.getInstance(account);
         nc.removeObserver(this, NotificationCenter.messagePlayingDidReset);
-        nc.removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
-        nc.removeObserver(this, NotificationCenter.messagePlayingDidStart);
+        PlayerArt.observePlayback(this, false);
         nc.removeObserver(this, NotificationCenter.messagePlayingProgressDidChanged);
         nc.removeObserver(this, NotificationCenter.fileLoaded);
         nc.removeObserver(this, NotificationCenter.audioInfoLoaded);
@@ -1166,23 +1168,21 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.messagePlayingDidStart) {
+        if (detached) return;
+        if (id == NotificationCenter.messagePlayingDidStart || id == NotificationCenter.messagePlayingDidReset
+                || id == NotificationCenter.messagePlayingPlayStateChanged) {
             MessageObject mo = MediaController.getInstance().getPlayingMessageObject();
-            if (mo == null || !mo.isMusic()) {
+            if (mo == null || !mo.isMusic() || mo.currentAccount != this.account) {
                 dismissImmediately();
                 return;
             }
-            bind(mo, true);
-        } else if (id == NotificationCenter.messagePlayingDidReset) {
-            MessageObject mo = MediaController.getInstance().getPlayingMessageObject();
-            if (mo == null || !mo.isMusic()) {
-                dismissImmediately();
-            } else {
+            if (account != this.account) return;
+            if (mo != current || id != NotificationCenter.messagePlayingPlayStateChanged) {
                 bind(mo, true);
+            } else {
+                updatePlayState(true);
+                updateProgress();
             }
-        } else if (id == NotificationCenter.messagePlayingPlayStateChanged) {
-            updatePlayState(true);
-            updateProgress();
         } else if (id == NotificationCenter.messagePlayingProgressDidChanged) {
             updateProgress();
         } else if (id == NotificationCenter.audioInfoLoaded) {
@@ -1190,7 +1190,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             if (mo != null && PlayerArt.isPlaying(mo)) {
                 cover.setMessage(mo);
                 smallCover.setMessage(mo);
-                if (lyricsMode && lyricsView.getState() != LyricsView.STATE_LYRICS) {
+                if (lyricsMode) {
                     lyricsKey = null;
                     loadLyrics();
                 }
@@ -1222,6 +1222,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         }
         String key = PlayerArt.key(mo);
         boolean changed = !TextUtils.equals(key, currentKey);
+        if (mo != current || changed) seekBar.cancelDrag();
         current = mo;
         currentKey = key;
         titleView.setText(mo.getMusicTitle());
@@ -1256,7 +1257,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
     }
 
     private void onSeed(MessageObject mo, int seed) {
-        if (mo != current) {
+        if (detached || mo != current) {
             return;
         }
         if (!PlayerStyle.themeColors()) {
@@ -1307,31 +1308,33 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
 
     private void toggleProfile() {
         MessageObject mo = current;
-        if (mo == null || PlayerActions.isProfileSavePending(mo)) {
+        if (detached || mo == null || mo.getDocument() == null || PlayerActions.isProfileSavePending(mo)) {
             return;
         }
         boolean save = !PlayerActions.isSavedToProfile(mo);
         likeButton.setActive(save, true);
         likeButton.setRadius(dp(save ? 14 : 24), true);
         heartIcon.setFillStroke(save);
+        MessagesController.SavedMusicList list = MediaController.getInstance().currentSavedMusicList;
         PlayerActions.saveToProfile(mo, save, error -> {
-            Theme.ResourcesProvider rp = colors.provider(resourcesProvider);
-            if (error != null) {
-                updateLike(true);
-                BulletinFactory.of(root, rp).showForError(error);
-                return;
-            }
-            MessagesController.SavedMusicList list = MediaController.getInstance().currentSavedMusicList;
-            if (!save && list != null && list.dialogId == UserConfig.getInstance(mo.currentAccount).getClientUserId()) {
+            if (error == null && !save && list != null && list.currentAccount == mo.currentAccount
+                    && list == MediaController.getInstance().currentSavedMusicList && list.list.contains(mo)
+                    && list.dialogId == UserConfig.getInstance(mo.currentAccount).getClientUserId()) {
                 list.remove(mo);
                 if (list.list.isEmpty()) {
-                    MediaController.getInstance().cleanup();
-                    dismissImmediately();
+                    MediaController.getInstance().cleanupPlayer(true, true);
+                    if (!detached) dismissImmediately();
                     return;
                 }
                 NotificationCenter.getInstance(mo.currentAccount).postNotificationName(NotificationCenter.musicListLoaded, list);
             }
+            if (detached || current != mo) return;
             updateLike(true);
+            Theme.ResourcesProvider rp = colors.provider(resourcesProvider);
+            if (error != null) {
+                BulletinFactory.of(root, rp).showForError(error);
+                return;
+            }
             BulletinFactory.of(root, rp).createSimpleBulletin(save ? R.raw.saved_messages : R.raw.ic_delete,
                     getString(save ? R.string.AudioSaveToMyProfileSaved : R.string.AudioSaveToMyProfileUnsaved)).show();
         });
@@ -1504,7 +1507,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
 
     private void setLyricsMode(boolean value, boolean animated) {
         animated &= app.exteraless.appearance.MaterialMotion.enabled();
-        if (lyricsMode == value) {
+        if (lyricsMode == value || detached) {
             return;
         }
         lyricsMode = value;
@@ -1516,6 +1519,9 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             if (mo != null) {
                 lyricsView.setPosition((long) (mo.audioProgress * mo.getDuration() * 1000));
             }
+        } else {
+            lyricsKey = null;
+            lyricsRequest++;
         }
         if (lyricsAnimator != null) {
             lyricsAnimator.removeAllListeners();
@@ -1577,7 +1583,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
 
     private void loadLyrics() {
         MessageObject mo = current;
-        if (mo == null) {
+        if (mo == null || detached || !lyricsMode) {
             return;
         }
         String key = currentKey;
@@ -1585,6 +1591,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             return;
         }
         lyricsKey = key;
+        int request = ++lyricsRequest;
         fileLyrics = null;
         if (PlayerArt.isPlaying(mo)) {
             AudioInfo info = MediaController.getInstance().getAudioInfo();
@@ -1615,7 +1622,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             sourceView.setText(null);
         }
         OnlineLyrics.loadCached(q, (lyrics, status) -> {
-            if (!TextUtils.equals(key, currentKey)) {
+            if (detached || request != lyricsRequest || !TextUtils.equals(key, currentKey)) {
                 return;
             }
             if (lyrics != null && replacesFileLyrics(lyrics)) {
@@ -1634,9 +1641,10 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
 
     private void fetchLyrics() {
         MessageObject mo = current;
-        if (mo == null) {
+        if (mo == null || detached || !lyricsMode) {
             return;
         }
+        int request = ++lyricsRequest;
         String key = currentKey;
         OnlineLyrics.Query q = query(mo);
         if (!q.valid() || OnlineLyrics.knownMissing(q)) {
@@ -1650,7 +1658,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             sourceView.setText(null);
         }
         OnlineLyrics.fetch(q, (lyrics, status) -> {
-            if (!TextUtils.equals(key, currentKey)) {
+            if (detached || request != lyricsRequest || !TextUtils.equals(key, currentKey)) {
                 return;
             }
             if (lyrics != null && replacesFileLyrics(lyrics)) {
@@ -1700,7 +1708,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
             sub.addGap();
             sub.addIf(!PlayerActions.isSavedToProfile(mo), R.drawable.left_status_profile, getString(R.string.AudioSaveToMyProfile), () -> {
                 o.dismiss();
-                toggleProfile();
+                if (current == mo && !PlayerActions.isSavedToProfile(mo)) toggleProfile();
             });
             sub.add(R.drawable.msg_saved, getString(R.string.AudioSaveToSavedMessages), () -> {
                 o.dismiss();
@@ -1972,7 +1980,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
     }
 
     public void openEditor() {
-        if (editing || closing) {
+        if (editing || closing || detached) {
             return;
         }
         if (lyricsMode) {
@@ -1986,6 +1994,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
         editing = true;
         editorPanel.setVisibility(View.VISIBLE);
         root.post(() -> {
+            if (!editing || detached) return;
             measureEditor();
             animateEditor(1f);
         });
@@ -2143,6 +2152,7 @@ public class PlayerSheet extends BottomSheet implements NotificationCenter.Notif
     }
 
     private void applyStyle(boolean animated) {
+        animated &= app.exteraless.appearance.MaterialMotion.enabled();
         int style = PlayerStyle.coverStyle();
         boolean styleChanged = style != coverStyle;
         if (animated && layout.isLaidOut() && morphProgress < 0f && !styleChanged) {

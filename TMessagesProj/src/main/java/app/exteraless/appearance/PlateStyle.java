@@ -61,8 +61,12 @@ public final class PlateStyle {
                 int save = alpha < 255 ? canvas.saveLayerAlpha(getBounds().left, getBounds().top,
                         getBounds().right, getBounds().bottom, alpha) : -1;
                 try {
+                    if (factory == null) {
+                        // Standalone bars are above the fragment. Fill both corners with the page background.
+                        paintCorners(canvas, getBounds(), Theme.getColor(Theme.key_windowBackgroundGray, colors));
+                    }
                     plate.draw(canvas, getBounds().left, getBounds().top, getBounds().right, getBounds().bottom,
-                            0, AndroidUtilities.dp(26), Theme.getColor(Theme.key_windowBackgroundWhite, colors), 211, true);
+                            0, ChatHeaderUiHelper.getPlateBottomRadius(), Theme.getColor(Theme.key_windowBackgroundWhite, colors), 211, true);
                 } finally {
                     if (save != -1) canvas.restoreToCount(save);
                 }
@@ -72,6 +76,13 @@ public final class PlateStyle {
             @Override public void setColorFilter(ColorFilter filter) {}
             @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
         };
+    }
+
+    private static void paintCorners(Canvas canvas, android.graphics.Rect bounds, int color) {
+        int save = canvas.save();
+        canvas.clipRect(bounds);
+        canvas.drawColor(color | 0xff000000);
+        canvas.restoreToCount(save);
     }
 
     public PlateStyle(View host, BlurredBackgroundDrawableViewFactory factory) {

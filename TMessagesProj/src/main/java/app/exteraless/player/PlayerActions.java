@@ -47,7 +47,11 @@ import xyz.nextalone.nagram.NaConfig;
 
 public final class PlayerActions {
 
-    private static final HashSet<Long> pendingProfileSaves = new HashSet<>();
+    private static final HashSet<String> pendingProfileSaves = new HashSet<>();
+
+    private static String saveKey(int account, long owner, long documentId) {
+        return account + ":" + owner + ":" + documentId;
+    }
 
     private PlayerActions() {
     }
@@ -60,7 +64,8 @@ public final class PlayerActions {
 
     public static boolean isProfileSavePending(MessageObject messageObject) {
         TLRPC.Document document = messageObject.getDocument();
-        return document != null && pendingProfileSaves.contains(document.id);
+        int account = messageObject.currentAccount;
+        return document != null && pendingProfileSaves.contains(saveKey(account, UserConfig.getInstance(account).getClientUserId(), document.id));
     }
 
     public static boolean isSavedToProfile(MessageObject messageObject) {
@@ -266,22 +271,22 @@ public final class PlayerActions {
 
     public static void saveToProfile(MessageObject messageObject, boolean save, ResultCallback callback) {
         final TLRPC.Document document = messageObject.getDocument();
-        if (document == null || !pendingProfileSaves.add(document.id)) {
+        final int account = messageObject.currentAccount;
+        final long owner = UserConfig.getInstance(account).getClientUserId();
+        if (document == null || owner == 0) return;
+        final String key = saveKey(account, owner, document.id);
+        if (!pendingProfileSaves.add(key)) {
             return;
         }
-        final long documentId = document.id;
         saveToProfile(messageObject, save, error -> {
-            pendingProfileSaves.remove(documentId);
-            callback.onResult(error);
-        }, false);
+            pendingProfileSaves.remove(key);
+            if (UserConfig.getInstance(account).getClientUserId() == owner) callback.onResult(error);
+        }, owner, false);
     }
 
-    private static void saveToProfile(MessageObject messageObject, boolean save, ResultCallback callback, boolean triedFileRef) {
+    private static void saveToProfile(MessageObject messageObject, boolean save, ResultCallback callback, long owner, boolean triedFileRef) {
         final int account = messageObject.currentAccount;
         final TLRPC.Document document = messageObject.getDocument();
-        if (document == null) {
-            return;
-        }
         final long documentId = document.id;
         final TLRPC.TL_account_saveMusic req = new TLRPC.TL_account_saveMusic();
         req.unsave = !save;
@@ -290,14 +295,16 @@ public final class PlayerActions {
         req.id.access_hash = document.access_hash;
         req.id.file_reference = document.file_reference != null ? document.file_reference : new byte[0];
         ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> {
-            if (err != null && FileRefController.isFileRefError(err.text) && !triedFileRef && messageObject.getId() > 0) {
-                refetch(messageObject, fresh -> {
-                    if (fresh != null) {
-                        saveToProfile(fresh, save, callback, true);
+            if (err != null && FileRefController.isFileRefError(err.text) && !triedFileRef && messageObject.getId() > 0
+                    && UserConfig.getInstance(account).getClientUserId() == owner) {
+                refetch(messageObject, fresh -> AndroidUtilities.runOnUIThread(() -> {
+                    if (fresh != null && fresh.currentAccount == account && fresh.getDocument() != null
+                            && fresh.getDocument().id == documentId && UserConfig.getInstance(account).getClientUserId() == owner) {
+                        saveToProfile(fresh, save, callback, owner, true);
                     } else {
-                        AndroidUtilities.runOnUIThread(() -> callback.onResult(err));
+                        callback.onResult(err);
                     }
-                });
+                }));
                 return;
             }
             if (err != null) {
@@ -305,9 +312,12 @@ public final class PlayerActions {
                 return;
             }
             AndroidUtilities.runOnUIThread(() -> {
+                if (UserConfig.getInstance(account).getClientUserId() != owner) {
+                    callback.onResult(null);
+                    return;
+                }
                 MessagesController.getInstance(account).getSavedMusicIds().update(documentId, save);
-                long selfId = UserConfig.getInstance(account).getClientUserId();
-                TLRPC.UserFull userInfo = MessagesController.getInstance(account).getUserFull(selfId);
+                TLRPC.UserFull userInfo = MessagesController.getInstance(account).getUserFull(owner);
                 if (userInfo != null) {
                     if (save) {
                         userInfo.flags2 |= TLObject.FLAG_21;
@@ -317,7 +327,7 @@ public final class PlayerActions {
                         userInfo.saved_music = null;
                     }
                     MessagesStorage.getInstance(account).updateUserInfo(userInfo, true);
-                    NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.profileMusicUpdated, selfId);
+                    NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.profileMusicUpdated, owner);
                 }
                 callback.onResult(null);
             });

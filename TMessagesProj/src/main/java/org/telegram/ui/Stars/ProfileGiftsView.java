@@ -48,6 +48,24 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final Theme.ResourcesProvider resourcesProvider;
 
     private boolean active = true;
+    private app.exteraless.settingslist.ExpressiveProfile material;
+    private final Paint shelfPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float rowBottom;
+    private int headerBottom;
+    private boolean photo;
+
+    public void setMaterialProfile(app.exteraless.settingslist.ExpressiveProfile profile) {
+        material = profile;
+        invalidate();
+    }
+
+    public void setMaterialRow(int bar, float bottom, boolean onPhoto) {
+        if (headerBottom == bar && rowBottom == bottom && photo == onPhoto) return;
+        headerBottom = bar;
+        rowBottom = bottom;
+        photo = onPhoto;
+        invalidate();
+    }
     public void setActive(boolean f) {
         this.active = f;
     }
@@ -176,7 +194,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             document = gift.getDocument();
             documentId = document == null ? 0 : document.id;
             final TL_stars.starGiftAttributeBackdrop backdrop = findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class);
-            color = backdrop.center_color | 0xFF000000;
+            color = backdrop != null ? backdrop.center_color | 0xFF000000 : 0xff9d8ac7;
             slug = gift.slug;
             initParticles();
         }
@@ -272,7 +290,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
             emojiStatus = user == null ? null : user.emoji_status;
         } else {
-            final TLRPC.User chat = MessagesController.getInstance(currentAccount).getUser(-dialogId);
+            final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
             emojiStatus = chat == null ? null : chat.emoji_status;
         }
         if (emojiStatus instanceof TLRPC.TL_emojiStatusCollectible) {
@@ -364,8 +382,40 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
         }
 
+        if (changed && material != null) requestLayout();
         if (changed)
             invalidate();
+    }
+
+    private boolean rowVisible() {
+        return !photo && expandProgress < 1 && actionBarProgress < 1 && collapseProgress > 0
+                && rowBottom - headerBottom >= dp(112);
+    }
+
+    private void drawMaterialRow(Canvas canvas) {
+        if (!rowVisible()) return;
+        final int width = getWidth();
+        final int count = gifts.size();
+        final float available = app.exteraless.settingslist.ExpressiveProfile.titleWidth(width);
+        final float step = Math.min(dp(40), available / count);
+        final float start = app.exteraless.settingslist.ExpressiveProfile.titleStart(width);
+        final float cy = rowBottom - dp(22);
+        final boolean rtl = org.telegram.messenger.LocaleController.isRTL;
+        final float visibility = Utilities.clamp01((rowBottom - headerBottom - dp(112)) / dp(22))
+                * (1f - expandProgress) * (1f - actionBarProgress);
+        final boolean animate = app.exteraless.appearance.MaterialMotion.enabled();
+        final float radius = Math.min(dp(18), (step - dp(2)) / 2f);
+        if (radius <= 0) return;
+        for (int i = 0; i < count; i++) {
+            Gift gift = gifts.get(i);
+            float cx = start + (i + .5f) * step;
+            if (rtl) cx = width - cx;
+            float alpha = visibility * gift.animatedFloat.set(1f, !animate);
+            shelfPaint.setColor(Theme.multAlpha(material.colors.surface, .92f * alpha));
+            canvas.drawCircle(cx, cy, radius, shelfPaint);
+            gift.draw(canvas, cx, cy, Math.min(1f, radius / dp(15)), 0, alpha, .35f);
+            gift.bounds.set(cx - step / 2f, cy - dp(20), cx + step / 2f, cy + dp(20));
+        }
     }
 
     private final TimeInterpolator giftCollapseXInterpolator = new DecelerateInterpolator();
@@ -374,6 +424,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) return;
+        if (material != null) {
+            drawMaterialRow(canvas);
+            return;
+        }
 
         final float realX = avatarContainer.getX();
         final float realY = avatarContainer.getY();
@@ -468,6 +522,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     }
 
     public Gift getGiftUnder(float x, float y) {
+        if (material != null && (!rowVisible() || getAlpha() <= 0 || rowBottom - headerBottom <= dp(112))) return null;
         for (int i = 0; i < gifts.size(); ++i) {
             if (gifts.get(i).bounds.contains(x, y))
                 return gifts.get(i);
@@ -493,7 +548,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
         } else if (event.getAction() == MotionEvent.ACTION_UP) {
             if (pressedGift != null) {
-                onGiftClick(pressedGift);
+                if (pressedGift == hit) onGiftClick(pressedGift);
                 pressedGift.bounce.setPressed(false);
                 pressedGift = null;
             }

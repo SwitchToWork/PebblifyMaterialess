@@ -6970,12 +6970,12 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
             }
         }
+        scrollSlidingTextTabStrip.finishAddingTabs();
         int id = getSelectedTab();
         if (id >= 0) {
             mediaPages[0].selectedType = id;
         }
         wasReordering = scrollSlidingTextTabStrip.isReordering();
-        scrollSlidingTextTabStrip.finishAddingTabs();
         onSelectedTabChanged();
         checkStoriesTabsPosition();
     }

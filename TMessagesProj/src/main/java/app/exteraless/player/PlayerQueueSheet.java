@@ -234,7 +234,17 @@ public class PlayerQueueSheet extends BottomSheet implements NotificationCenter.
         if (from < 0 || to < 0 || from >= items.size() || to >= items.size() || from == to) {
             return false;
         }
-        if (!MediaController.getInstance().movePlaylistItem(playlistIndex(from), playlistIndex(to))) {
+        MediaController controller = MediaController.getInstance();
+        ArrayList<MessageObject> playlist = controller.getPlaylist();
+        int source = playlistIndex(from), destination = playlistIndex(to);
+        MessageObject playing = controller.getPlayingMessageObject();
+        if (playing == null || playing.currentAccount != account || !playing.isMusic()
+                || SharedConfig.shuffleMusic || playlist.size() != items.size()
+                || playlist.get(source) != items.get(from) || playlist.get(destination) != items.get(to)
+                || items.get(from).currentAccount != account || items.get(to).currentAccount != account) {
+            return false;
+        }
+        if (!controller.movePlaylistItem(source, destination)) {
             return false;
         }
         items.add(to, items.remove(from));
@@ -246,8 +256,7 @@ public class PlayerQueueSheet extends BottomSheet implements NotificationCenter.
     public void show() {
         super.show();
         NotificationCenter nc = NotificationCenter.getInstance(account);
-        nc.addObserver(this, NotificationCenter.messagePlayingDidStart);
-        nc.addObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
+        PlayerArt.observePlayback(this, true);
         nc.addObserver(this, NotificationCenter.messagePlayingDidReset);
         nc.addObserver(this, NotificationCenter.moreMusicDidLoad);
         nc.addObserver(this, NotificationCenter.musicDidLoad);
@@ -258,8 +267,7 @@ public class PlayerQueueSheet extends BottomSheet implements NotificationCenter.
     public void dismiss() {
         super.dismiss();
         NotificationCenter nc = NotificationCenter.getInstance(account);
-        nc.removeObserver(this, NotificationCenter.messagePlayingDidStart);
-        nc.removeObserver(this, NotificationCenter.messagePlayingPlayStateChanged);
+        PlayerArt.observePlayback(this, false);
         nc.removeObserver(this, NotificationCenter.messagePlayingDidReset);
         nc.removeObserver(this, NotificationCenter.moreMusicDidLoad);
         nc.removeObserver(this, NotificationCenter.musicDidLoad);
@@ -267,13 +275,12 @@ public class PlayerQueueSheet extends BottomSheet implements NotificationCenter.
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.messagePlayingDidReset) {
-            MessageObject mo = MediaController.getInstance().getPlayingMessageObject();
-            if (mo == null || !mo.isMusic()) {
-                dismiss();
-                return;
-            }
+        MessageObject mo = MediaController.getInstance().getPlayingMessageObject();
+        if (mo == null || mo.currentAccount != this.account || !mo.isMusic()) {
+            dismiss();
+            return;
         }
+        if (account != this.account) return;
         if (id == NotificationCenter.moreMusicDidLoad || id == NotificationCenter.musicDidLoad) {
             syncItems(true);
             updateSubtitle();
@@ -352,7 +359,8 @@ public class PlayerQueueSheet extends BottomSheet implements NotificationCenter.
         }
         for (int i = 0; i < playlist.size(); i++) {
             MessageObject mo = playlist.get(i);
-            if (mo.getDialogId() == playing.getDialogId() && mo.getId() == playing.getId()) {
+            if (mo.currentAccount == playing.currentAccount && mo.eventId == playing.eventId
+                    && mo.getDialogId() == playing.getDialogId() && mo.getId() == playing.getId()) {
                 return mo;
             }
         }
@@ -367,7 +375,8 @@ public class PlayerQueueSheet extends BottomSheet implements NotificationCenter.
     }
 
     private int indexOfPlaying() {
-        MessageObject playing = MediaController.getInstance().getPlayingMessageObject();
+        MessageObject playing = currentItem();
+        if (playing == null) return -1;
         int count = adapter.getItemCount();
         for (int i = 0; i < count; i++) {
             if (itemAt(i) == playing) {
@@ -379,15 +388,24 @@ public class PlayerQueueSheet extends BottomSheet implements NotificationCenter.
 
     private void onItemClick(int position) {
         MessageObject mo = itemAt(position);
-        if (mo == null) {
+        if (mo == null || mo.currentAccount != account) {
             return;
         }
         MediaController mc = MediaController.getInstance();
-        if (mc.isPlayingMessage(mo)) {
+        if (mc.getPlayingMessageObject() == null || mc.getPlayingMessageObject().currentAccount != account) {
+            dismiss();
+            return;
+        }
+        if (syncItems(false)) {
+            updateSubtitle();
+            return;
+        }
+        MessageObject playing = mc.getPlayingMessageObject();
+        if (mo == currentItem() && mc.isPlayingMessage(playing)) {
             if (mc.isMessagePaused()) {
-                mc.playMessage(mo);
+                mc.playMessage(playing);
             } else {
-                mc.pauseMessage(mo);
+                mc.pauseMessage(playing);
             }
         } else {
             mc.findMessageInPlaylistAndPlay(mo);

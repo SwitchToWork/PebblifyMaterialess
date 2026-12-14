@@ -149,7 +149,10 @@ public final class ChatHeaderUiHelper {
      * поэтому подстраивается под Monet и любую тему.
      */
     public static int getButtonIconColor(org.telegram.ui.ActionBar.Theme.ResourcesProvider provider) {
-        return org.telegram.ui.ActionBar.Theme.getColor(org.telegram.ui.ActionBar.Theme.key_chat_messagePanelIcons, provider);
+        final int icon = Theme.getColor(Theme.key_chat_messagePanelIcons, provider);
+        final int surface = getButtonFillColor(provider) | 0xff000000;
+        if (androidx.core.graphics.ColorUtils.calculateContrast(icon, surface) >= 3.0) return icon;
+        return app.exteraless.settingslist.ExpressiveStyle.ink(surface);
     }
 
     /**

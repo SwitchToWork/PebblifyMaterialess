@@ -8,13 +8,17 @@
 **Changed**
 - **Material 3 Expressive** Updated settings headers and profiles for channels, bots, forum topics and your own account. Added scrolling and screen transitions with a Material animations switch.
 - **Player and controls** Updated track transitions, progress indicators, sliders, switches and bottom tabs. QR scanner controls are easier to see against a light background.
-- **What’s new** In Material 3 Expressive you can swipe between releases and expand each section separately.
+- **What’s new** Release notes open full screen. Collapse sections individually on the update screen, even while a download is in progress.
+- **Profiles** The header stays in place as you scroll. Expanding a photo leaves a single set of buttons. Gifts, the Gram balance, addresses and the Add to contacts button now match the profile.
 - **Profiles and groups** Expressive places chat and call buttons below the name, groups available actions into tiles and highlights member roles.
 - Chat list: the header now matches the settings and chat headers. A frosted blur plate with rounded bottom corners sits under the title, the search bar and the folder tabs. Search and ⋮ buttons have solid round backgrounds; the title has none.
 - Chat list: the search bar and folder tabs are solid pills instead of transparent glass. The cache-size chip stays inside the search bar.
 - Chat list: on scroll the plate shrinks to the title row with the buttons. Pinned folder tabs stay under it, and chats pass beneath the plate only while scrolling.
 
 **Fixed**
+- **Composer** Text stays clear of the attachment and emoji buttons. Bot menus and reply keyboards work together. Hold the menu button and slide up to select the paperclip.
+- **Appearance** Fixed a crash on screens without a blur source, switching between media and voice tabs, and the About header spacing.
+- **Music** Artwork, lyrics and the queue stay with the right track when switching accounts.
 - **Monet** Colors refresh when you return to the app after changing wallpaper, even if Android skipped the palette change notification.
 - **Android contacts** Contact cards stay with the right account after a name change or when switching between accounts with identical names. Contacts open correctly on Android 17.
 - **About** Removed the duplicate heading and extra space above the first card.

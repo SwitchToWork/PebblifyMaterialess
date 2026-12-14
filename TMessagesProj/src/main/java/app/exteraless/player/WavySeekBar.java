@@ -170,7 +170,7 @@ public class WavySeekBar extends View {
         return super.onTouchEvent(event);
     }
 
-    private void cancelDrag() {
+    void cancelDrag() {
         if (!dragging) return;
         dragging = false;
         if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);

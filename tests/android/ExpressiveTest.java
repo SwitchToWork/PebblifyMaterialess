@@ -57,12 +57,20 @@ public class ExpressiveTest extends Instrumentation {
     private void sheet(int width, int height, String id) throws Exception {
         String notes = FloatingDockConfig.tr("**Добавлено**\n- **Бейджи в групповых чатах** Справа от имени отправителя, до трёх. В личных чатах остаются в шапке.\n- **Выдача бейджей** Пункт «Выдать бейдж» в меню сообщения и в меню профиля. Только у владельца.\n- [Список изменений](https://example.org)\n**Исправлено**\n- Порядок бейджей: Бейджи больше не меняются местами после обновления.\n- Меню профиля: Пункты меню больше не обрезаются.",
                 "**Added**\n- **Group badges** Up to three badges next to the sender’s name.\n- **Give a badge** Available to the owner in the message and profile menus.\n- [Release notes](https://example.org)\n**Fixed**\n- Badge order: Badges keep their order.\n- Profile menu: All items fit.");
-        ExpressiveChangelog sheet = new ExpressiveChangelog(context, null, List.of("1.7.5", "1.7.4", "1.7.3", "1.7.2", "1.7.1"),
-                List.of(notes, "- Short", notes, notes, notes), 0, () -> {});
-        layout(sheet, width, height);
+        ChangelogActivity fragment = new ChangelogActivity(List.of("1.7.6", "1.7.5", "1.7.4", "1.7.3", "1.7.2"),
+                List.of(notes, "- Short", notes, notes, notes), 0);
+        FrameLayout frame = (FrameLayout)fragment.createView(context);
+        fragment.onInsets(dp(6),dp(30),dp(6),dp(24));
+        layout(frame,width+dp(6)*2,height+dp(24));
+        ExpressiveChangelog sheet = (ExpressiveChangelog)frame.getChildAt(0);
+        check(sheet.getLeft()==dp(6) && sheet.getTop()==0 && sheet.getBottom()==frame.getHeight()-dp(24),"double top inset or hidden footer");
+        check(fragment.actionBar.material,"missing changelog header");
+        MotionEvent center=MotionEvent.obtain(0,20,0,width/2f,dp(128),0);
+        check(!fragment.isSwipeBackEnabled(center),"version swipe would close page");center.recycle();
+        check(sheet.getHeight()==height && sheet.getWidth()==width, "release notes not full screen");
         checkText(sheet);
-        View done = sheet.getChildAt(2);
-        ScrollView scroll = (ScrollView)sheet.getChildAt(1);
+        View done = sheet.getChildAt(1);
+        ScrollView scroll = (ScrollView)sheet.getChildAt(0);
         check(done.getBottom() <= height && done.getHeight() >= dp(48) && done.getTop() > scroll.getBottom(), "acknowledgement outside screen");
         save(sheet, "changelog-" + id, height);
         LinearLayout content = (LinearLayout)scroll.getChildAt(0);
@@ -76,6 +84,10 @@ public class ExpressiveTest extends Instrumentation {
         rendered.recycle();
         check(ink > dp(20), "missing version digits: " + ink);
         LinearLayout tabs = (LinearLayout)((HorizontalScrollView)content.getChildAt(1)).getChildAt(0);
+        for(int i=0;i<tabs.getChildCount();i++){
+            TextView chip=(TextView)tabs.getChildAt(i);
+            check(chip.getPaddingLeft()>=dp(10)&&chip.getPaddingRight()>=dp(10)&&chip.getHeight()>=dp(48),"version padding");
+        }
         LinearLayout sections = (LinearLayout)content.getChildAt(2);
         LinearLayout rows = (LinearLayout)sections.getChildAt(1);
         check(rows.getChildCount() == 3 && rows.getChildAt(2).performClick(), "missing expandable row");
@@ -92,6 +104,10 @@ public class ExpressiveTest extends Instrumentation {
         }
         layout(sheet, width, height);
         check(tabs.getChildAt(1).isSelected() && scroll.getScrollY() == 0, "page swipe");
+        tabs.getChildAt(2).performClick();layout(sheet,width,height);
+        check(sections.getChildAt(1).getAlpha()==1f,"content hidden after version change");
+        save(sheet,"changelog-middle-"+id,height);
+        check(tabs.getChildAt(2).isSelected()&&!tabs.getChildAt(1).isSelected()&&!tabs.getChildAt(3).isSelected(),"version selection");
         tabs.getChildAt(0).performClick();
         layout(sheet, width, height);
         rows = (LinearLayout)sections.getChildAt(1);
@@ -99,7 +115,13 @@ public class ExpressiveTest extends Instrumentation {
         rows.getChildAt(3).performClick();
         check(rows.getChildCount() == 3, "collapse");
         done.performClick();
-        check(!done.isEnabled(), "double acknowledgement");
+        check(!done.isEnabled() && fragment.isFinished, "double acknowledgement");
+        BuiltInFeatures.enabled=false;
+        ChangelogActivity plain=new ChangelogActivity(List.of("1.7.6"),List.of(notes),0);
+        layout(plain.createView(context),width,height);
+        check(!plain.actionBar.material && plain.fragmentView.getHeight()==height,"regular theme full screen");
+        plain.actionBar.click.onItemClick(-1);check(plain.isFinished,"header back action");
+        BuiltInFeatures.enabled=true;
     }
 
     private void profile(int width, int height, String id, boolean group) throws Exception {
@@ -141,7 +163,7 @@ public class ExpressiveTest extends Instrumentation {
         LinearLayout grid = new LinearLayout(context);
         profile.bindTiles(grid);
         page.addView(grid, -1, -2);
-        if (group) page.addView(profile.addMember(context), -1, -2);
+        page.addView(group ? profile.addMember(context) : profile.addContact(context), -1, -2);
         layout(page, width, 0);
         checkText(page);
         check(profile.primary.getVisibility() == View.VISIBLE && profile.primary.getChildCount() == 2, "primary controls");
@@ -157,9 +179,13 @@ public class ExpressiveTest extends Instrumentation {
         for (int key : clicks) observed |= 1 << key;
         check(observed == mask && clicks.size() == Integer.bitCount(mask), "missing or duplicate action " + clicks);
         profile.position(bar, bottom, true, 1);
-        check(!profile.primary.isShown() && profile.primary.getVisibility() != View.VISIBLE, "gallery");
-        profile.position(bar, bar + dp(12), false, 1);
-        check(profile.primary.getVisibility() != View.VISIBLE, "collapsed");
+        check(profile.primary.getVisibility()==View.VISIBLE && profile.primary.getAlpha()==1f,"gallery replaced primary controls");
+        for(int dy:new int[]{90,74,64,36,22}){
+            profile.position(bar, bar + dp(dy), false, 1);
+            check(profile.primary.getVisibility()==View.VISIBLE && profile.primary.getAlpha()==1f,"lost actions at "+dy);
+        }
+        profile.position(bar, bar, false, 1);
+        check(profile.primary.getVisibility() != View.VISIBLE, "fully collapsed actions remain clickable");
         profile.position(bar, bottom, false, 1);
         profile.bind(1 << KEY_JOIN | 1 << KEY_REPORT, false, false);
         profile.bindTiles(grid);
@@ -172,6 +198,123 @@ public class ExpressiveTest extends Instrumentation {
         check(detail.getChildCount() == 1 && icon.getLeft() >= 0 && icon.getRight() <= width, "recycled detail");
     }
 
+    private void mediaTabs(int width, String id) throws Exception {
+        ScrollSlidingTextTabStrip tabs=new ScrollSlidingTextTabStrip(context);
+        tabs.setPadding(0,dp(7),0,dp(7));
+        tabs.setClipToPadding(false);
+        tabs.setUseMinimalWidth(true);
+        tabs.setBlurredBackground(new BlurredBackgroundDrawable());
+        tabs.setOpen(false);
+        tabs.setMaterialProfile();
+        int[] selected={-1};
+        tabs.setDelegate(new ScrollSlidingTextTabStrip.ScrollSlidingTabStripDelegate(){
+            public void onPageSelected(int page,boolean forward){selected[0]=page;}
+            public void onPageScrolled(float p){}
+        });
+        int count=0;
+        for(String text:List.of("Медиа","Файлы","Голосовые","Ссылки","Опросы","Музыка"))tabs.addTextTab(10+count++,text);
+        tabs.finishAddingTabs();
+        layout(tabs,width,dp(50));
+        RectF clip=new RectF();
+        tabs.clipPath.computeBounds(clip,true);
+        check(clip.width()>=width-dp(30) && clip.height()>=dp(34),"media clipped before first draw: "+clip);
+        checkText(tabs);
+        View first=tabs.getTabsContainer().getChildAt(0);
+        check(first.getHeight()>=dp(34),"tab height "+first.getHeight());
+        Bitmap bitmap=Bitmap.createBitmap(width,dp(50),Bitmap.Config.ARGB_8888);
+        Canvas render = new Canvas(bitmap);
+        render.translate(-tabs.getScrollX(), 0);
+        tabs.draw(render);
+        int ink=0;
+        for(int y=dp(9);y<dp(41);y++) for(int x=dp(16);x<width-dp(16);x++){
+            int pixel=bitmap.getPixel(x,y);
+            if(Color.alpha(pixel)>240 && (Theme.dark ? ColorUtils.calculateLuminance(pixel)>.5 : ColorUtils.calculateLuminance(pixel)<.25)) ink++;
+        }
+        check(bitmap.getPixel(dp(25),dp(25))!=0 && bitmap.getPixel(width-dp(25),dp(25))!=0,"media background moved");
+        try (OutputStream out = context.openFileOutput("media-"+id+".png",0)) {
+            bitmap.compress(Bitmap.CompressFormat.PNG,100,out);
+        }
+        bitmap.recycle();
+        check(ink>dp(35),"no visible tab labels, pixels="+ink+" bounds="+first+" parent="+tabs.getTabsContainer()+" text="+((TextView)first).getText()+" scroll="+tabs.getScrollX()+" left="+((TextView)first).getLayout().getLineLeft(0));
+        tabs.setOpen(true);
+        layout(tabs,width,dp(50));
+        tabs.selectTabWithId(12,1,true);
+        check(tabs.getCurrentTabId()==12 && tabs.getTabsContainer().getChildAt(2).getWidth()>dp(70),"voice tab not selected");
+        tabs.getTabsContainer().getChildAt(3).performClick();
+        check(selected[0]==13,"tap selected wrong page");
+        tabs.scrollTo(15);
+        check(tabs.getCurrentTabId()==15 && selected[0]==15,"programmatic page change");
+        var cached=tabs.removeTabs();
+        tabs.addTextTab(15,"Музыка",cached); tabs.addTextTab(12,"Голосовые",cached);
+        tabs.finishAddingTabs();
+        layout(tabs,width,dp(50));
+        check(tabs.getCurrentTabId()==15 && tabs.getCurrentPosition()==0,"reordered tabs");
+        tabs.getTabsContainer().getChildAt(1).performClick();
+        check(selected[0]==12 && tabs.isEnabled(),"voice action after refresh");
+        cached=tabs.removeTabs();tabs.addTextTab(15,"Музыка",cached);tabs.finishAddingTabs();layout(tabs,width,dp(50));
+        check(tabs.getCurrentPosition()==0 && tabs.getCurrentTabId()==15,"removed active tab");
+        tabs.scrollTo(404);check(tabs.getCurrentTabId()==15,"missing page changed selection");
+        ScrollSlidingTextTabStrip regular=new ScrollSlidingTextTabStrip(context);
+        regular.setUseMinimalWidth(true);regular.setBlurredBackground(new BlurredBackgroundDrawable());regular.setOpen(false);
+        regular.addTextTab(1,"Медиа");regular.addTextTab(2,"Голосовые");regular.finishAddingTabs();layout(regular,width,dp(50));
+        regular.scrollTo(2);check(regular.isEnabled() && regular.getCurrentTabId()==2,"regular tab switch");
+    }
+
+    private void profileDetails(int width,String id)throws Exception{
+        ExpressiveProfile p=new ExpressiveProfile(context,null,false,(key,v)->{});
+        int bar=dp(56),edge=ChatHeaderUiHelper.getEdgeMargin(),radius=ChatHeaderUiHelper.getPlateBottomRadius();
+        ProfileHeader controls=new ProfileHeader(context);layout(controls,width,bar);
+        Bitmap b=Bitmap.createBitmap(width,bar+dp(230),Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(b);
+        int[] baseline=new int[width*bar],next=new int[width*bar];
+        for(int d:new int[]{208,155,130,84,73,32,14,7,5,1,0,1,36,120}){
+            b.eraseColor(0);p.drawBar(canvas,width,bar,radius);
+            canvas.save();p.clipCard(canvas,width,bar,bar+dp(d));canvas.drawColor(Color.MAGENTA);canvas.restore();
+            controls.draw(canvas);
+            b.getPixels(next,0,width,0,0,width,bar);
+            if(d==208)System.arraycopy(next,0,baseline,0,next.length);
+            check(Arrays.equals(baseline,next),"profile header changed during collapse "+d);
+            check(b.getPixel(0,bar-1)==0 && b.getPixel(width-1,bar-1)==0 && b.getPixel(width/2,bar-1)==p.headerColor(),"header corner");
+            check(b.getPixel(edge+dp(23),bar/2)==Theme.getColor(4,null) && b.getPixel(width-edge-dp(23),bar/2)==Theme.getColor(4,null),"opaque buttons");
+        }
+        b.eraseColor(0);controls.draw(canvas);
+        check(b.getPixel(width/2,bar/2)==0 && Color.alpha(b.getPixel(edge+dp(23),bar/2))==255,"gallery header");
+        b.recycle();
+        LinearLayout page=new LinearLayout(context);page.setOrientation(LinearLayout.VERTICAL);
+        GiftRow gifts=new GiftRow(context,p);gifts.setMaterialRow(0,dp(134),false);page.addView(gifts,-1,dp(134));
+        FrameLayout pills=new FrameLayout(context);ProfileMusicView music=new ProfileMusicView(context,null);
+        ProfileBalanceView balance=new ProfileBalanceView(context,null);music.setTrailingView(balance);music.setMaterialStyle(p.colors);
+        music.setText("Fjord"," — Лунный свет");balance.setBalance(1234500000000L);music.updatePosition(dp(4),dp(48));
+        pills.addView(music,-1,-2);pills.addView(balance,-1,-2);page.addView(pills,-1,dp(48));
+        FrameLayout address=new FrameLayout(context);address.setBackground(ExpressiveStyle.shape(p.colors.surface,22,22));
+        ProfileLocationCell cell=new ProfileLocationCell(context,null);cell.setMaterialStyle();address.addView(cell,-1,-2);
+        p.decorateDetail(address,R.drawable.msg_info,82);
+        TLRPC.TL_businessLocation place=new TLRPC.TL_businessLocation();place.geo_point=new Object();place.address="Набережная, 12";
+        cell.set(place,false);page.addView(address,-1,-2);page.addView(p.addContact(context),-1,-2);
+        layout(page,width,0);checkText(page);save(page,"details-"+id,page.getHeight());
+        RectF song=new RectF(),wallet=new RectF();music.getButtonBoundsOnScreen(song);balance.getButtonBoundsOnScreen(wallet);
+        check(song.left>0&&wallet.right<width&&!RectF.intersects(song,wallet)&&wallet.height()>=dp(35),"Gram bounds "+song+wallet);
+        int[] taps={0};balance.setOnClickListener(v->taps[0]++);
+        touch(balance,wallet.centerX(),wallet.centerY(),wallet.centerX());
+        touch(balance,wallet.centerX(),wallet.centerY(),0);
+        check(taps[0]==1,"Gram press outside");
+        for(var gift:gifts.gifts){
+            float x=gift.bounds.centerX(),y=gift.bounds.centerY();
+            check(gifts.getGiftUnder(x,y)==gift,"gift hit mismatch");touch(gifts,x,y,x);
+        }
+        check(gifts.clicks==3,"gifts not clickable");
+        var first=gifts.gifts.get(0);gifts.setMaterialRow(0,dp(134),true);
+        check(gifts.getGiftUnder(first.bounds.centerX(),first.bounds.centerY())==null,"invisible gift");
+        int mapWidth=cell.getChildAt(0).getWidth();place.geo_point=null;cell.set(place,false);layout(page,width,0);
+        check(cell.getChildAt(0).getWidth()>mapWidth,"stale map space");
+    }
+
+    private void touch(View view,float x,float y,float end){
+        for(int a:new int[]{0,1}){
+            MotionEvent e=MotionEvent.obtain(1,5,a,a==0?x:end,y,0);view.dispatchTouchEvent(e);e.recycle();
+        }
+    }
+
     private void about(int width, int height, String id) throws Exception {
         listView = new LinearLayout(context);
         listView.setOrientation(LinearLayout.VERTICAL);
@@ -179,7 +322,7 @@ public class ExpressiveTest extends Instrumentation {
         onInsets(0, dp(44), 0, dp(25));
         check(listView.getPaddingTop() == 0, "classic top gap");
         about = new ExpressiveAbout(context, url -> {}, key -> Theme.getColor(key, null));
-        about.setVersions("v1.7.4", "234", "1.4.6.5", "1324");
+        about.setVersions("v1.7.6-8b6ad36", "234", "1.4.6.5", "1326");
         ArrayList<UItem> items = new ArrayList<>();
         about.addTo(items);
         for (UItem i:items) listView.addView(i.view, -1, -2);
@@ -191,6 +334,48 @@ public class ExpressiveTest extends Instrumentation {
         check(listView.getPaddingLeft() == dp(2) && listView.getPaddingBottom() == dp(25), "lost edge insets");
         checkText(listView);
         save(listView, "about-" + id, height);
+        FrameLayout bar=new FrameLayout(context);
+        bar.setBackground(PlateStyle.header(bar,null,null));
+        int h=dp(32)+dp(56)/2+ChatHeaderUiHelper.getPlateBottomRadius();
+        layout(bar,width,h);
+        Bitmap result=Bitmap.createBitmap(width,h,Bitmap.Config.ARGB_8888);
+        bar.draw(new Canvas(result));
+        int corner=Theme.getColor(Theme.key_windowBackgroundGray,null);
+        check(result.getPixel(1,h-2)==corner && result.getPixel(width-2,h-2)==corner,"standalone header corners");
+        check(result.getPixel(width/2,h-2)!=corner,"missing plate");
+        int delta=0;
+        for(int i=0;i<dp(32);i++)for(int j=0;j<dp(32);j++){
+            int left=result.getPixel(i,h-1-j),right=result.getPixel(width-1-i,h-1-j);
+            if(Math.abs(Color.red(left)-Color.red(right))>5)delta++;
+        }
+        check(delta<=dp(10),"different corner radii");result.recycle();
+        ViewGroup hero=(ViewGroup)((ViewGroup)((ViewGroup)first.getChildAt(0)).getChildAt(0)).getChildAt(0);
+        check(hero.getChildAt(0).getWidth()>=dp(60),"small About icon");
+    }
+
+    private void updates(int width,String id)throws Exception{
+        String raw;
+        try(InputStream in=context.getAssets().open(FloatingDockConfig.tr("ru.md","en.md"))){
+            raw=new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+        }
+        ChangelogSections notes=new ChangelogSections(context);
+        notes.setPadding(dp(12),dp(8),dp(12),dp(12));
+        notes.update("one",raw,null);layout(notes,width,0);
+        checkText(notes);
+        check(notes.getChildCount()>=7 && notes.getChildAt(0) instanceof TextView,"version and separate sections");
+        LinearLayout added=(LinearLayout)notes.getChildAt(2), changed=(LinearLayout)notes.getChildAt(4);
+        check(added.getChildCount()==3 && added.getChildAt(2).performClick(),"expand changes");
+        int count=added.getChildCount();check(count>3,"missing expanded changes");
+        notes.getChildAt(3).performClick();layout(notes,width,0);
+        check(changed.getVisibility()==View.GONE && added.getVisibility()==View.VISIBLE,"collapse affected sibling");
+        for(int percent=0;percent<=100;percent++)notes.update("one",raw,null);
+        check(added==notes.getChildAt(2) && added.getChildCount()==count && changed.getVisibility()==View.GONE,"progress reset sections");
+        save(notes,"updates-"+id,dp(1024));
+        notes.getChildAt(3).performClick();check(changed.getVisibility()==View.VISIBLE,"reopen changes");
+        notes.update("two","## 1.7.7\n### Fixed\n- One\n\n## 1.7.6\n**Added**\n- [Link](https://example.org)",null);
+        layout(notes,width,0);
+        check(notes.getChildCount()==6 && ((TextView)notes.getChildAt(3)).getText().toString().equals("1.7.6"),"multiple release headers");
+        check(notes.getChildAt(5).getVisibility()==View.VISIBLE,"new release inherited previous collapse");
     }
 
     private void actions(int width) {
@@ -395,10 +580,13 @@ public class ExpressiveTest extends Instrumentation {
         FloatingDockConfig.ru = russian;
         Theme.dark = dark;
         LocaleController.isRTL = rtl;
-        sheet(dp(width - 24), dp(772), id);
+        mediaTabs(dp(width),id);
         profile(dp(width), dp(800), id, true);
+        sheet(dp(width), dp(772), id);
         profile(dp(width), dp(800), id, false);
+        profileDetails(dp(width),id);
         about(dp(width), dp(800), id);
+        updates(dp(width),id);
         actions(dp(width));
         check(settings(dp(width), id, false) < settings(dp(width), id, true),"card height did not change");
         motion(dp(width),id);

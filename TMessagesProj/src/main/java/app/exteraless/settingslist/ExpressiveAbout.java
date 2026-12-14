@@ -130,7 +130,8 @@ public final class ExpressiveAbout {
         heroContent.addView(heroHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
         heroBadge = badge(R.drawable.msg_info, 8, 0.06f, 0);
-        heroHeader.addView(heroBadge.view, ll(dp(48), dp(48), 0, 0, 0, dp(12), 0));
+        heroHeader.setGravity(Gravity.CENTER_VERTICAL);
+        heroHeader.addView(heroBadge.view, ll(dp(60), dp(60), 0, 0, 0, dp(12), 0));
         final LinearLayout heroText = new LinearLayout(context);
         heroText.setOrientation(LinearLayout.VERTICAL);
         heroHeader.addView(heroText, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
@@ -351,7 +352,7 @@ public final class ExpressiveAbout {
                 Gravity.TOP, 0, 0, 0, 0));
 
         row.badge = badge(iconRes, lobes, amp, tone);
-        line.addView(row.badge.view, ll(dp(36), dp(36), 0, 0, 0, dp(12), 0));
+        line.addView(row.badge.view, ll(dp(48), dp(48), 0, 0, 0, dp(12), 0));
 
         final LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
@@ -401,7 +402,7 @@ public final class ExpressiveAbout {
                 Gravity.TOP, 0, 0, 0, 0));
 
         tile.badge = badge(iconRes, lobes, amp, tone);
-        column.addView(tile.badge.view, ll(dp(36), dp(36), 0, 0, 0, 0, 0));
+        column.addView(tile.badge.view, ll(dp(48), dp(48), 0, 0, 0, 0, 0));
         column.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), 0, 0, 0, 0, 0));
 
         tile.title = text(16, true, 3);
@@ -513,7 +514,9 @@ public final class ExpressiveAbout {
     private ImageView icon(int res) {
         final ImageView view = new ImageView(context);
         view.setImageResource(res);
-        view.setScaleType(ImageView.ScaleType.CENTER);
+        view.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        view.setPadding(dp(10), dp(10), dp(10), dp(10));
+        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return view;
     }
 

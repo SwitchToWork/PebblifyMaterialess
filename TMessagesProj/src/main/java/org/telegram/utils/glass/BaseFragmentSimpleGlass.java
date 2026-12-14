@@ -283,6 +283,10 @@ public class BaseFragmentSimpleGlass {
     public void applyMaterialHeader(View header, Theme.ResourcesProvider colors) {
         if (header instanceof ActionBar bar) {
             bar.setCastShadows(false);
+            if (contentView == null) {
+                bar.setExtraHeight(Math.round(app.exteraless.appearance.ChatHeaderUiHelper.getPlateBottomExtra(bar)));
+                bar.alwaysApplyColorFilterToBackButton();
+            }
             bar.setSeparateGlassButtons(true);
             bar.setTitleColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, colors));
         } else if (header instanceof SimpleActionBar bar) {

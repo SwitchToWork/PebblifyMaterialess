@@ -2774,7 +2774,11 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
     }
 
     private boolean isSamePlayingMessage(MessageObject messageObject) {
-        return playingMessageObject != null && playingMessageObject.getDialogId() == messageObject.getDialogId() && playingMessageObject.getId() == messageObject.getId() && ((playingMessageObject.eventId == 0) == (messageObject.eventId == 0));
+        return playingMessageObject != null && messageObject != null
+                && playingMessageObject.currentAccount == messageObject.currentAccount
+                && playingMessageObject.getDialogId() == messageObject.getDialogId()
+                && playingMessageObject.eventId == messageObject.eventId
+                && playingMessageObject.getId() == messageObject.getId();
     }
 
     public boolean seekToProgress(MessageObject messageObject, float progress) {
@@ -4682,14 +4686,11 @@ public class MediaController implements AudioManager.OnAudioFocusChangeListener,
         if (audioPlayer == null && videoPlayer == null || messageObject == null || playingMessageObject == null) {
             return false;
         }
-        if (playingMessageObject.eventId != 0 && playingMessageObject.eventId == messageObject.eventId) {
-            return !downloadingCurrentMessage;
-        }
-        if (isSamePlayingMessage(messageObject)) {
-            return !downloadingCurrentMessage;
-        }
-        //
-        return false;
+        // Admin log rows can be rebuilt with a different local message ID.
+        boolean sameEvent = playingMessageObject.eventId != 0 && playingMessageObject.eventId == messageObject.eventId
+                && playingMessageObject.currentAccount == messageObject.currentAccount
+                && playingMessageObject.getDialogId() == messageObject.getDialogId();
+        return !downloadingCurrentMessage && (sameEvent || isSamePlayingMessage(messageObject));
     }
 
     public boolean isPlayingMessageAndReadyToDraw(MessageObject messageObject) {

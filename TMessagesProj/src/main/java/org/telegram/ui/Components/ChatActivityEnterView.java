@@ -7185,7 +7185,13 @@ public class ChatActivityEnterView extends FrameLayout implements
             if (hasBotWebView()) {
                 if (open) {
                     if (emojiViewVisible || botKeyboardViewVisible) {
-                        AndroidUtilities.runOnUIThread(this::openWebViewMenu, 275);
+                        final int account = currentAccount;
+                        final long dialog = dialog_id;
+                        final String url = botMenuWebViewUrl;
+                        AndroidUtilities.runOnUIThread(() -> {
+                            if (!destroyed && !isPaused && currentAccount == account && dialog_id == dialog && hasBotWebView()
+                                    && TextUtils.equals(url, botMenuWebViewUrl) && botCommandsMenuIsShowing()) openWebViewMenu();
+                        }, 275);
                         hidePopup(false);
                         return;
                     }
@@ -11740,8 +11746,11 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public void setDialogId(long id, int account) {
-        if ((id != dialog_id || account != currentAccount) && plateComposerAction != null) {
-            plateComposerAction.reset();
+        if (id != dialog_id || account != currentAccount) {
+            if (plateComposerAction != null) plateComposerAction.reset();
+            if (dialog_id != 0 && (botMenuButtonType != BotMenuButtonType.NO_BUTTON || botReplyMarkup != null || hasBotCommands || hasQuickReplies)) {
+                resetPlateBotMenu();
+            }
         }
         app.exteraless.appearance.InputPlate.onHook(this); // materialless: подложка под панелью ввода
         dialog_id = id;
@@ -20013,7 +20022,7 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (isInVideoMode() && recordedAudioPanel != null && recordedAudioPanel.getVisibility() == View.VISIBLE) {
             return false;
         }
-        if (hasBotWebView() && botCommandsMenuButton.isOpened() || BaseFragment.hasSheets(parentFragment)) {
+        if (hasBotWebView() && botCommandsMenuIsShowing() || BaseFragment.hasSheets(parentFragment)) {
             return false;
         }
         return true;
@@ -20706,7 +20715,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int wasHeight = textFieldContainer.getMeasuredHeight();
-        if (botCommandsMenuButton != null && botCommandsMenuButton.getTag() != null) {
+        if (botCommandsMenuButton != null && botCommandsMenuButton.getTag() != null && !plateOwnsBotMenu()) {
             botCommandsMenuButton.measure(widthMeasureSpec, heightMeasureSpec);
             ((MarginLayoutParams) emojiButton.getLayoutParams()).leftMargin = dp(10) + (botCommandsMenuButton == null ? 0 : botCommandsMenuButton.getMeasuredWidth());
             if (deleteRichDraftButton != null) {
@@ -20794,6 +20803,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private void beginDelayedTransition() {
+        if (app.exteraless.appearance.InputPlate.styled(this)) return;
         animationParamsX.put(emojiButton, emojiButton.getX());
         if (messageEditText != null) {
             animationParamsX.put(messageEditText, messageEditText.getX());
@@ -20877,9 +20887,37 @@ public class ChatActivityEnterView extends FrameLayout implements
         app.exteraless.appearance.InputPlate.onHook(this); // materialless: подложка под панелью ввода
     }
 
+    private void resetPlateBotMenu() {
+        hideBotCommands();
+        if (isPopupShowing() && currentPopupContentType == POPUP_CONTENT_BOT_KEYBOARD) {
+            showPopup(0, POPUP_CONTENT_BOT_KEYBOARD, false, false);
+        }
+        botMenuButtonType = BotMenuButtonType.NO_BUTTON;
+        botMenuWebViewUrl = botMenuWebViewTitle = null;
+        lastBotInfo = null;
+        hasBotCommands = hasQuickReplies = false;
+        botCount = 0;
+        botMessageObject = botButtonsMessageObject = null;
+        botReplyMarkup = null;
+        if (botKeyboardView != null) botKeyboardView.setButtons(null);
+        if (botCommandsAdapter != null) botCommandsAdapter.setBotInfo(new LongSparseArray<>());
+        updateBotButton(false);
+    }
+
+    public boolean canShowPlateAction() {
+        return !destroyed && !isPaused && dictationButtonsHidden == 0f && !richDraftActive
+                && audioToSend == null && videoToSendMessageObject == null
+                && (botWebViewButton == null || botWebViewButton.getVisibility() != VISIBLE);
+    }
+
+    private boolean plateOwnsBotMenu() {
+        return app.exteraless.appearance.InputPlate.styled(this)
+                && (botWebViewButton == null || botWebViewButton.getVisibility() != VISIBLE);
+    }
+
     public app.exteraless.components.ComposerActionButton updatePlateComposerAction(int diameter, boolean visible) {
-        visible = visible && !destroyed && !isPaused && dictationButtonsHidden == 0f;
-        final boolean bot = hasBotWebView() && dialog_id > 0;
+        visible = visible && canShowPlateAction();
+        final boolean bot = botMenuButtonType != BotMenuButtonType.NO_BUTTON && dialog_id > 0;
         final boolean channel = DialogObject.isChatDialog(dialog_id) && canWriteToChannel
                 && notifyButton != null && !isInScheduleMode();
         if (visible && bot) createBotCommandsMenuButton();
@@ -20909,16 +20947,21 @@ public class ChatActivityEnterView extends FrameLayout implements
                     new FrameLayout.LayoutParams(diameter, diameter, Gravity.BOTTOM | Gravity.LEFT));
         }
         if (plateComposerAction != null) {
-            plateComposerAction.configure(bot, channel, botMenuWebViewTitle, silent, diameter);
+            String title = botMenuButtonType == BotMenuButtonType.COMMANDS ? getString(R.string.BotsMenuTitle) : botMenuWebViewTitle;
+            final boolean compact = bot && (keyboardVisible || waitingForKeyboardOpen || isPopupShowing()
+                    || hasText() || botButton != null && botButton.getVisibility() == VISIBLE);
+            plateComposerAction.configure(bot, channel, title, silent, diameter,
+                    botMenuButtonType == BotMenuButtonType.COMMANDS, compact);
             int visibility = visible ? VISIBLE : GONE;
             if (plateComposerAction.getVisibility() != visibility) {
                 plateComposerAction.setVisibility(visibility);
                 if (!visible) plateComposerAction.cancelGesture();
             }
         }
-        final boolean replaceBot = visible && bot;
+        final boolean replaceBot = plateOwnsBotMenu();
         if (botCommandsMenuButton != null) {
-            botCommandsMenuButton.setAlpha(replaceBot ? 0f : 1f);
+            if (replaceBot) botCommandsMenuButton.setAlpha(0f);
+            else if (!botCommandsMenuButton.isEnabled()) botCommandsMenuButton.setAlpha(1f);
             botCommandsMenuButton.setEnabled(!replaceBot);
             botCommandsMenuButton.setImportantForAccessibility(replaceBot ? IMPORTANT_FOR_ACCESSIBILITY_NO
                     : IMPORTANT_FOR_ACCESSIBILITY_AUTO);
