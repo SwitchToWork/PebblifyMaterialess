@@ -59,6 +59,8 @@
 - Translations preserve links with styled text, multiline spoilers and code blocks in the middle of a message. Invalid quote lengths and malformed emoji IDs no longer interrupt formatting.
 - Plugin documents open from the account that received the message. Folder previews keep their own account and use distinct IDs for sample tabs.
 - Fixed repeated Markdown links, username taps and out-of-range model download progress in the exteraGram plugin interface.
+- Opening and reordering folders works with All Chats hidden or temporarily visible. A refresh keeps the selected folder, and edits are saved to the original account.
+- AI settings and the model picker now share catalog updates. Closing the picker or changing presets prevents a late selection from overwriting the active model.
 
 ## 1.7.3
 **Changed**

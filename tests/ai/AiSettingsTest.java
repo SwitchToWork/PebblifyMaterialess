@@ -6,7 +6,11 @@ import app.exteraless.ai.*;
 import app.exteraless.ai.data.*;
 import app.exteraless.ai.network.GenerationCallback;
 
-class FragmentStub {public void onFragmentDestroy() {}}
+class FragmentStub {
+    boolean isFinished;
+    boolean isFinishing() { return false; }
+    public void onFragmentDestroy() {isFinished = true;}
+}
 
 public class AiSettingsTest extends FragmentStub {
     static class Client {
@@ -102,6 +106,13 @@ public class AiSettingsTest extends FragmentStub {
     void notifyRow(int row) {notifications++;}
     void rebuildRowsAndNotify() {notifications++;}
     // SETTINGS
+    static class AiModelPicker {
+        static Consumer<String> pick;
+        static void show(Context context, Object provider, String model, Consumer<String> callback) {pick = callback;}
+    }
+    void openPicker(int position) {
+        // PICK_MODEL
+    }
     // COMPAT_UPDATE
     void bind(TextSettingsCell item, int position) {
         var holder = new Object() {final Object itemView = item;};
@@ -133,6 +144,17 @@ public class AiSettingsTest extends FragmentStub {
         assert AiController.addRole(writer) && AiController.addRole(reader);
         AiConfig.setSelectedAiRole(writer);
         switch (scenario) {
+            case "pick-model": case "pick-switch": case "pick-edit": case "pick-destroy": case "pick-removed":
+                openPicker(modelRow);
+                if (scenario.equals("pick-switch")) store(b);
+                if (scenario.equals("pick-edit")) { c.setUrl("https://another.example"); store(c); }
+                if (scenario.equals("pick-removed")) AiController.removeService(c);
+                if (scenario.equals("pick-destroy")) onFragmentDestroy();
+                Service beforePick = service();
+                AiModelPicker.pick.accept("new-model");
+                if (scenario.equals("pick-model")) assert service().getModel().equals("new-model");
+                else assert service().equals(beforePick) && service().getId().equals(beforePick.getId());
+                break;
             case "remove-inactive":
                 AiController.removeService(b);
                 assert c.isSelected() && service().equals(c) && AiConfig.getServices().equals(List.of(a, c));

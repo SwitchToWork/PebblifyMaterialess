@@ -28,8 +28,11 @@ def settings_classes(tmp_path_factory):
                "public void onFragmentDestroy()", "private void showPresets()", "private void savePresetAs()"]
     if "private void resetTest()" in settings:
         methods.append("private void resetTest()")
+    start = settings.index('        } else if (position == modelRow) {')
+    picker = settings[start + len('        } else '):settings.index('        } else if (position == keyRow)', start)] + '}'
     files = {
         "AiSettingsTest.java": harness.replace("// SETTINGS", "\n".join(java_block(settings, m) for m in methods))
+            .replace("// PICK_MODEL", picker)
             .replace("// BIND", java_block(settings, "case TYPE_SETTINGS:", "public void onBindViewHolder"))
             .replace("// COMPAT_UPDATE", java_block(compat, "public boolean updateRole("))
             .replace("// CLIENT_ROLE", java_block(client, "private Role role()")),
@@ -102,6 +105,7 @@ public class FileLog {public static void e(String message, Exception e) {throw n
     "null-entries", "model", "message", "reserved-name", "legacy-role", "rename-conflict",
     "rename-selected", "rename-suggested", "edit-same-name", "missing-role", "store", "switch", "duplicate",
     "destroy", "recycle", "finish", "cancel-duplicate",
+    "pick-model", "pick-switch", "pick-edit", "pick-destroy", "pick-removed",
 ])
 def test_ai_settings(settings_classes, scenario):
     subprocess.run(["java", "-ea", "-cp", settings_classes, "AiSettingsTest", scenario], check=True)

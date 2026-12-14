@@ -58,7 +58,6 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.RecyclerView;
 
-import org.telegram.messenger.AccountInstance;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.LocaleController;
@@ -92,6 +91,11 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
     public int getCurrentTabStableId() {
         return positionToStableId.get(currentPosition, -1);
+    }
+
+    public int getCurrentFilterId() {
+        Tab tab = getTab(currentPosition);
+        return tab == null || selectedTabId == -1 ? -1 : tab.filterId;
     }
 
     public int getStableId(int selectedType) {
@@ -348,7 +352,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
         @SuppressLint("DrawAllocation")
         @Override
         protected void onDraw(@NonNull Canvas canvas) {
-            boolean reorderEnabled = !currentTab.isDefault || UserConfig.getInstance(UserConfig.selectedAccount).isPremiumOrLocal();
+            boolean reorderEnabled = !currentTab.isDefault || UserConfig.getInstance(currentAccount).isPremiumOrLocal();
             boolean showRemove = !currentTab.isDefault && reorderEnabled;
             if (reorderEnabled && editingAnimationProgress != 0) {
                 canvas.save();
@@ -931,6 +935,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
     private final ArrayList<Tab> tabs = new ArrayList<>();
 
     private boolean isEditing;
+    private long editingOwner;
     private long lastEditingAnimationTime;
     private boolean editingForwardAnimation;
     private float editingAnimationProgress;
@@ -1268,7 +1273,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
             }
             TabView tabView = (TabView) view;
             if (isEditing) {
-                if (position != 0 || NekoConfig.hideAllTab.Bool()) {
+                if (!tabView.currentTab.isDefault) {
                     int side = dp(6);
                     if (tabView.rect.left - side < x && tabView.rect.right + side > x) {
                         delegate.onDeletePressed(tabView.currentTab.id);
@@ -1492,7 +1497,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
         Tab defaultTab = findDefaultTab();
         if (defaultTab == null) return;
         if (defaultTab.id == getCurrentTabId()) return;
-        scrollToTab(defaultTab, defaultTab.id);
+        scrollToTab(defaultTab, idToPosition.get(defaultTab.id, -1));
     }
 
     public boolean isFirstTab() {
@@ -1538,6 +1543,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
     public void removeTabs() {
         tabs.clear();
         positionToId.clear();
+        positionToStableId.clear();
         idToPosition.clear();
         positionToWidth.clear();
         positionToCount.clear();
@@ -2012,7 +2018,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
             manualScrollingToId = -1;
             currentPosition = position;
             selectedTabId = id;
-            if (NekoConfig.hideAllTab.Bool() && showAllChatsTab) {
+            if (NekoConfig.hideAllTab.Bool() && showAllChatsTab && !currentTabIsDefault()) {
                 toggleAllTabs(false);
             }
         }
@@ -2053,6 +2059,9 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
     }
 
     public void setIsEditing(boolean value) {
+        if (value && !isEditing) {
+            editingOwner = UserConfig.getInstance(currentAccount).getClientUserId();
+        }
         isEditing = value;
         editingForwardAnimation = true;
         listView.invalidateViews();
@@ -2060,9 +2069,12 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
         adapter.notifyDataSetChanged();
         invalidate();
         if (!isEditing && orderChanged) {
-            MessagesStorage.getInstance(UserConfig.selectedAccount).saveDialogFiltersOrder();
+            orderChanged = false;
+            if (editingOwner == 0 || editingOwner != UserConfig.getInstance(currentAccount).getClientUserId()) return;
+            MessagesController controller = MessagesController.getInstance(currentAccount);
+            MessagesStorage.getInstance(currentAccount).saveDialogFiltersOrder();
             TLRPC.TL_messages_updateDialogFiltersOrder req = new TLRPC.TL_messages_updateDialogFiltersOrder();
-            ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(UserConfig.selectedAccount).getDialogFilters();
+            ArrayList<MessagesController.DialogFilter> filters = controller.dialogFilters;
             for (int a = 0, N = filters.size(); a < N; a++) {
                 MessagesController.DialogFilter filter = filters.get(a);
                 if (filter.isDefault()) {
@@ -2071,10 +2083,9 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
                     req.order.add(filter.id);
                 }
             }
-            MessagesController.getInstance(UserConfig.selectedAccount).lockFiltersInternal();
-            ConnectionsManager.getInstance(UserConfig.selectedAccount).sendRequest(req, (response, error) -> {
+            controller.lockFiltersInternal();
+            ConnectionsManager.getInstance(currentAccount).sendRequest(req, (response, error) -> {
             });
-            orderChanged = false;
         }
     }
 
@@ -2183,28 +2194,25 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
         }
 
         public void swapElements(int fromIndex, int toIndex) {
-            int idx1 = fromIndex;
-            int idx2 = toIndex;
-            int count = tabs.size();
-            if (idx1 < 0 || idx2 < 0 || idx1 >= count || idx2 >= count) {
-                return;
-            }
-            ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(UserConfig.selectedAccount).getDialogFilters();
-            if (NekoConfig.hideAllTab.Bool()) {
-                int defaultPosition = 0;
-                for (int i = 0; i < filters.size(); i++) {
-                    if (filters.get(i).isDefault()) {
-                        defaultPosition = i;
-                        break;
-                    }
-                }
-                if (idx1 >= defaultPosition) {
-                    idx1++;
-                }
-                if (idx2 >= defaultPosition) {
-                    idx2++;
-                }
-            }
+            trySwap(fromIndex, toIndex);
+        }
+
+        private boolean matchesFilter(Tab tab, ArrayList<MessagesController.DialogFilter> filters) {
+            return tab != null && tab.id >= 0 && tab.id < filters.size() && filters.get(tab.id).id == tab.filterId;
+        }
+
+        private boolean trySwap(int fromIndex, int toIndex) {
+            if (!isEditing || fromIndex == toIndex || editingOwner == 0 || editingOwner != UserConfig.getInstance(currentAccount).getClientUserId()) return false;
+            MessagesController controller = MessagesController.getInstance(currentAccount);
+            // A pending deletion exposes a temporary list that cannot be saved as the folder order.
+            if (controller.frozenDialogFilters != null) return false;
+            ArrayList<MessagesController.DialogFilter> filters = controller.dialogFilters;
+            Tab tab1 = getTab(fromIndex);
+            Tab tab2 = getTab(toIndex);
+            if (!matchesFilter(tab1, filters) || !matchesFilter(tab2, filters)) return false;
+            // Tab IDs are indices in the complete filter list, even when All Chats is hidden.
+            int idx1 = tab1.id;
+            int idx2 = tab2.id;
             MessagesController.DialogFilter filter1 = filters.get(idx1);
             MessagesController.DialogFilter filter2 = filters.get(idx2);
             int temp = filter1.order;
@@ -2213,8 +2221,6 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
             filters.set(idx1, filter2);
             filters.set(idx2, filter1);
 
-            Tab tab1 = tabs.get(fromIndex);
-            Tab tab2 = tabs.get(toIndex);
             temp = tab1.id;
             tab1.id = tab2.id;
             tab2.id = temp;
@@ -2250,47 +2256,23 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
             orderChanged = true;
             listView.setItemAnimator(itemAnimator);
-            notifyItemMoved(fromIndex, toIndex);
+            if (Math.abs(fromIndex - toIndex) == 1) {
+                notifyItemMoved(fromIndex, toIndex);
+            } else {
+                notifyDataSetChanged();
+            }
+            return true;
         }
 
         public void moveElementToStart(int theIndex) {
-            int count = tabs.size();
-            if (theIndex < 0 || theIndex >= count) {
-                return;
+            if (theIndex <= 0 || theIndex >= tabs.size()) return;
+            ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).dialogFilters;
+            for (int i = 0; i <= theIndex; i++) {
+                if (!matchesFilter(tabs.get(i), filters)) return;
             }
-            ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(UserConfig.selectedAccount).getDialogFilters();
-            int temp = positionToStableId.get(theIndex),
-                temp2 = tabs.get(theIndex).id;
-            for (int i = theIndex - 1; i >= 0; --i) {
-//                notifyItemMoved(i, i + 1);
-                positionToStableId.put(i + 1, positionToStableId.get(i));
+            for (int i = theIndex; i > 0; i--) {
+                if (!trySwap(i, i - 1)) return;
             }
-            MessagesController.DialogFilter filter = filters.remove(theIndex);
-            filter.order = 0;
-            filters.add(0, filter);
-            positionToStableId.put(0, temp);
-            tabs.add(0, tabs.remove(theIndex));
-            tabs.get(0).id = temp2;
-            for (int i = 0; i <= theIndex; ++i) {
-                tabs.get(i).id = i;
-                filters.get(i).order = i;
-            }
-            for (int i = 0; i <= theIndex; ++i) {
-                if (currentPosition == i) {
-                    currentPosition = selectedTabId = i == theIndex ? 0 : i + 1;
-                }
-                if (previousPosition == i) {
-                    previousPosition = previousId = i == theIndex ? 0 : i + 1;
-                }
-            }
-            notifyItemMoved(theIndex, 0);
-
-            delegate.onPageReorder(tabs.get(theIndex).id, temp2);
-
-            updateTabsWidths();
-
-            orderChanged = true;
-            listView.setItemAnimator(itemAnimator);
         }
     }
 
@@ -2303,7 +2285,8 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
         @Override
         public int getMovementFlags(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
-            if (!NekoConfig.hideAllTab.Bool() && (!isEditing || (viewHolder.getAdapterPosition() == 0 && tabs.get(0).isDefault && !UserConfig.getInstance(UserConfig.selectedAccount).isPremiumOrLocal()))) {
+            Tab tab = getTab(viewHolder.getAdapterPosition());
+            if (!isEditing || tab == null || (tab.isDefault && !UserConfig.getInstance(currentAccount).isPremiumOrLocal())) {
                 return makeMovementFlags(0, 0);
             }
             return makeMovementFlags(ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT, 0);
@@ -2311,20 +2294,22 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
         @Override
         public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder source, @NonNull RecyclerView.ViewHolder target) {
-            if (!NekoConfig.hideAllTab.Bool() && ((source.getAdapterPosition() == 0 || target.getAdapterPosition() == 0) && !UserConfig.getInstance(UserConfig.selectedAccount).isPremiumOrLocal())) {
+            int from = source.getAdapterPosition(), to = target.getAdapterPosition();
+            Tab sourceTab = getTab(from), targetTab = getTab(to);
+            if (sourceTab == null || targetTab == null || ((sourceTab.isDefault || targetTab.isDefault) && !UserConfig.getInstance(currentAccount).isPremiumOrLocal())) {
                 return false;
             }
-            adapter.swapElements(source.getAdapterPosition(), target.getAdapterPosition());
-            return true;
+            return adapter.trySwap(from, to);
         }
 
         private final Runnable resetDefaultPosition = () ->  {
-            if (UserConfig.getInstance(UserConfig.selectedAccount).isPremiumOrLocal()) {
+            if (!isEditing || UserConfig.getInstance(currentAccount).isPremiumOrLocal()) {
                 return;
             }
             for (int i = 0; i < tabs.size(); ++i) {
                 if (tabs.get(i).isDefault && i != 0) {
                     adapter.moveElementToStart(i);
+                    if (!tabs.get(0).isDefault) return;
                     listView.scrollToPosition(0);
                     onDefaultTabMoved();
                     break;
@@ -2428,7 +2413,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
         if (show == showAllChatsTab)
             return;
         showAllChatsTab = show;
-        ArrayList<MessagesController.DialogFilter> filters = AccountInstance.getInstance(currentAccount).getMessagesController().dialogFilters;
+        ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).getDialogFilters();
         removeTabs();
         for (int a = 0, N = filters.size(); a < N; a++) {
             MessagesController.DialogFilter dialogFilter = filters.get(a);

@@ -154,7 +154,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
     @Override
     public boolean onFragmentCreate() {
         ModelsCatalog.load(loaded -> {
-            if (loaded && listAdapter != null) {
+            if (loaded && !isFinished && !isFinishing() && listAdapter != null) {
                 listAdapter.notifyDataSetChanged();
             }
         });
@@ -210,12 +210,14 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                         store(service);
                     });
         } else if (position == modelRow) {
-            AiModelPicker.show(getParentActivity(), resourcesProvider, service().getModel(),
-                    value -> {
-                        Service service = service();
-                        service.setModel(value);
-                        store(service);
-                    });
+            Service original = service();
+            AiModelPicker.show(getParentActivity(), resourcesProvider, original.getModel(), value -> {
+                if (isFinished || isFinishing()) return;
+                Service current = service();
+                if (!TextUtils.equals(original.getId(), current.getId()) || !original.equals(current)) return;
+                current.setModel(value);
+                store(current);
+            });
         } else if (position == keyRow) {
             showInput(getString(R.string.OEAiKey), service().getKey(),
                     InputType.TYPE_CLASS_TEXT, value -> {

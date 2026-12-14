@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from java_source import java_block
+
 ROOT = Path(__file__).resolve().parents[1]
 JAVA = ROOT / "TMessagesProj/src/main/java"
 
@@ -117,10 +119,6 @@ public enum Suggestions {
     private final Role role; Suggestions(Role role){this.role=role;}
     public Role getRole(){return role;}
 }
-""",
-        "app/exteraless/ai/network/ModelsCatalog.java": """
-package app.exteraless.ai.network;
-public final class ModelsCatalog {public static boolean supportsReasoning(String model){return false;}}
 """,
         "app/exteraless/ai/AiConfig.java": """
 package app.exteraless.ai;
@@ -247,6 +245,7 @@ public final class FakeNetwork {
     public static Call awaitCall()throws Exception{synchronized(FakeNetwork.class){long end=System.currentTimeMillis()+2000;while(calls.isEmpty()&&System.currentTimeMillis()<end)FakeNetwork.class.wait(20);if(calls.isEmpty())throw new AssertionError("request was not created");return calls.get(calls.size()-1);}}
     public static void awaitIdle()throws Exception{Thread worker=executionThread;if(worker==null)throw new AssertionError("tools worker was not started");worker.join(2000);if(worker.isAlive())throw new AssertionError("tools worker did not stop");}
     public static void deliver(Call call,Response response)throws Exception{Callback callback=callbacks.get(call);if(callback==null)throw new AssertionError("callback was not registered");callback.onResponse(call,response);}
+    public static void fail(Call call){callbacks.get(call).onFailure(call,new IOException("offline"));}
     public static void answerExecute(Call call,Response response){responses.put(call,response);synchronized(FakeNetwork.class){FakeNetwork.class.notifyAll();}}
 }
 """,
@@ -276,11 +275,18 @@ public final class FakeBufferedSource implements BufferedSource {
     callback = JAVA / "app/exteraless/ai/network/GenerationCallback.java"
     tool = JAVA / "app/exteraless/ai/network/ToolHandler.java"
     reasoning = JAVA / "app/exteraless/ai/network/ReasoningFilter.java"
+    catalog = JAVA / "app/exteraless/ai/network/ModelsCatalog.java"
+    model = JAVA / "app/exteraless/ai/data/ModelInfo.java"
     subprocess.run(["javac", "-encoding", "UTF-8", "-cp", str(json_jars[-1]), "-d", str(output),
-                    *(str(path) for path in files), str(callback), str(tool), str(reasoning), str(client)], check=True)
+                    *files, callback, tool, reasoning, client, catalog, model], check=True)
     harness = ROOT / "tests/ai/ClientCancellationTest.java"
+    picker = (JAVA / 'app/exteraless/ai/ui/AiModelPicker.java').read_text(encoding='utf-8')
+    template = (ROOT / 'tests/ai/ModelsCatalogTest.java').read_text(encoding='utf-8')
+    picker_test = output / 'ModelsCatalogTest.java'
+    methods = ['private void load()', 'private void applyFilter()']
+    picker_test.write_text(template.replace('// PICKER', '\n'.join(java_block(picker, m) for m in methods)), encoding='utf-8')
     subprocess.run(["javac", "-encoding", "UTF-8", "-cp", os.pathsep.join((str(output), str(json_jars[-1]))),
-                    "-d", str(output), str(harness)], check=True)
+                    "-d", output, harness, picker_test], check=True)
     return os.pathsep.join((str(output), str(json_jars[-1])))
 
 
@@ -291,3 +297,11 @@ public final class FakeBufferedSource implements BufferedSource {
 ])
 def test_ai_cancellation_drops_queued_and_late_results(ai_classes, scenario):
     subprocess.run(["java", "-cp", ai_classes, "ClientCancellationTest", scenario], check=True)
+
+
+@pytest.mark.parametrize('scenario', [
+    'shared', 'shared-failure', 'retry', 'empty', 'locale', 'qualified', 'reentrant', 'cache-ui',
+    'catalog-first', 'models-first', 'closed', 'duplicates', 'typed', 'manual-after-error',
+])
+def test_ai_model_list(ai_classes, scenario):
+    subprocess.run(['java', '-ea', '-cp', ai_classes, 'ModelsCatalogTest', scenario], check=True, timeout=8)
