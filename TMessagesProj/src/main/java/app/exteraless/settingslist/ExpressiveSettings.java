@@ -37,6 +37,8 @@ import org.telegram.ui.Components.UItem;
 import java.util.ArrayList;
 
 import app.exteraless.appearance.FloatingDockConfig;
+import app.exteraless.features.BuiltInFeatures;
+import app.exteraless.appearance.MaterialMotion;
 import app.exteraless.updater.GitHubUpdater;
 
 /**
@@ -75,6 +77,8 @@ public final class ExpressiveSettings {
     private final Context context;
     private final ColorSource colors;
     private final int titleHeightDp;
+    public final boolean largeCards;
+    private final boolean stacked;
 
     public final FrameLayout titleBlock;
     public final FrameLayout profileBlock;
@@ -126,6 +130,12 @@ public final class ExpressiveSettings {
     public ExpressiveSettings(Context context, Actions actions, ColorSource colors) {
         this.context = context;
         this.colors = colors;
+        largeCards = BuiltInFeatures.largeCards();
+        final android.content.res.Configuration config = context.getResources().getConfiguration();
+        stacked = config.screenWidthDp / Math.max(1f, config.fontScale) < (largeCards ? 310 : 286);
+        final boolean narrow = context.getResources().getConfiguration().screenWidthDp < 360
+                || context.getResources().getConfiguration().fontScale > 1.25f;
+        final int avatarDp = largeCards && !narrow ? 88 : narrow ? 62 : 72;
 
         final int actionBarDp = Math.round(ActionBar.getCurrentActionBarHeight() / AndroidUtilities.density);
         titleHeightDp = actionBarDp + 10;
@@ -141,27 +151,28 @@ public final class ExpressiveSettings {
         cardSurface = new FrameLayout(context);
         profileBlock.addView(cardSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
-        cardSurface.setMinimumHeight(dp(H_CARD - 8));
+        cardSurface.setMinimumHeight(dp(largeCards ? 148 : H_CARD - 8));
 
         avatarView = new CookieAvatarView(context);
-        cardSurface.addView(avatarView, fl(dp(72), dp(72), Gravity.LEFT | Gravity.CENTER_VERTICAL, dp(16), 0, 0, 0));
+        cardSurface.addView(avatarView, fl(dp(avatarDp), dp(avatarDp), Gravity.START | Gravity.CENTER_VERTICAL, dp(16), 0, 0, 0));
+        avatarView.setContentDescription(LocaleController.getString(R.string.SetProfilePhoto));
         avatarView.setOnClickListener(v -> actions.openAvatarMenu());
-        ScaleStateListAnimator.apply(avatarView);
+        press(avatarView);
 
         cameraButton = new FrameLayout(context);
         cameraIcon = icon(R.drawable.filled_premium_camera);
         cameraButton.addView(cameraIcon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
-        cardSurface.addView(cameraButton, fl(dp(40), dp(40), Gravity.LEFT | Gravity.BOTTOM, dp(56), 0, 0, dp(6)));
+        cardSurface.addView(cameraButton, fl(dp(44), dp(44), Gravity.START | Gravity.BOTTOM, dp(avatarDp - 18), 0, 0, dp(6)));
         cameraButton.setContentDescription(LocaleController.getString(R.string.SetProfilePhoto));
         cameraButton.setOnClickListener(v -> actions.openAvatarMenu());
-        ScaleStateListAnimator.apply(cameraButton);
+        press(cameraButton);
 
         final LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         cardSurface.addView(column, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP | Gravity.LEFT, dp(104), dp(12), dp(12), dp(12)));
+                Gravity.CENTER_VERTICAL | Gravity.START, dp(avatarDp + 32), dp(12), dp(12), dp(12)));
 
-        nameView = text(20, true, 1);
+        nameView = text(largeCards ? 22 : 20, true, largeCards ? 2 : 1);
         column.addView(nameView, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
         subView = text(13, false, 1);
         column.addView(subView, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
@@ -170,35 +181,37 @@ public final class ExpressiveSettings {
 
         final LinearLayout buttons = new LinearLayout(context);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
-        column.addView(buttons, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(44), 0, 0, 0, 0, 0));
+        column.addView(buttons, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(largeCards ? 52 : 48), 0, 0, 0, 0, 0));
 
         accountsButton = new LinearLayout(context);
         accountsButton.setOrientation(LinearLayout.HORIZONTAL);
         accountsButton.setGravity(Gravity.CENTER);
         accountsButton.setPadding(dp(8), 0, dp(8), 0);
         accountsIcon = icon(R.drawable.msg_openprofile);
+        if (narrow) accountsIcon.setVisibility(View.GONE);
         accountsButton.addView(accountsIcon, ll(dp(20), dp(20), 0, 0, 0, dp(4), 0));
         accountsText = text(14, true, 1);
         accountsText.setText(tr("Аккаунты", "Accounts"));
+        if (android.os.Build.VERSION.SDK_INT >= 26) accountsText.setAutoSizeTextTypeUniformWithConfiguration(11, 14, 1, TypedValue.COMPLEX_UNIT_SP);
         accountsButton.addView(accountsText, ll(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
         buttons.addView(accountsButton, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, 0, 0, 0, 0));
         accountsButton.setOnClickListener(v -> actions.showAccounts(v));
-        ScaleStateListAnimator.apply(accountsButton);
+        press(accountsButton);
 
         editButton = new FrameLayout(context);
         editIcon = icon(R.drawable.msg_edit);
         editButton.addView(editIcon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
-        buttons.addView(editButton, ll(dp(44), ViewGroup.LayoutParams.MATCH_PARENT, 0, dp(4), 0, 0, 0));
+        buttons.addView(editButton, ll(dp(48), ViewGroup.LayoutParams.MATCH_PARENT, 0, dp(4), 0, 0, 0));
         editButton.setOnClickListener(v -> actions.editProfile());
         editButton.setContentDescription(LocaleController.getString(R.string.Edit));
-        ScaleStateListAnimator.apply(editButton);
+        press(editButton);
 
         // ------------------------------------------------------------ баннер обновления
         bannerBlock = new FrameLayout(context);
         bannerSurface = new LinearLayout(context);
         bannerSurface.setOrientation(LinearLayout.HORIZONTAL);
         bannerSurface.setGravity(Gravity.CENTER_VERTICAL);
-        bannerSurface.setPadding(dp(14), dp(12), dp(14), dp(12));
+        bannerSurface.setPadding(dp(16), dp(largeCards ? 18 : 12), dp(16), dp(largeCards ? 18 : 12));
         bannerBlock.addView(bannerSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
         bannerBadge = new Badge(R.drawable.msg_download, 12, 0.07f);
@@ -217,7 +230,7 @@ public final class ExpressiveSettings {
         bannerAction.setPadding(dp(8), dp(8), dp(4), dp(8));
         bannerSurface.addView(bannerAction, ll(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(8), 0, 0, 0));
         bannerSurface.setOnClickListener(v -> actions.openUpdate());
-        ScaleStateListAnimator.apply(bannerSurface);
+        press(bannerSurface);
 
         // ------------------------------------------------------------ плитки (квадратные 1:1)
         tileMl = new Tile(R.drawable.ml_tile_materialless, 12, 0.07f, "materialless",
@@ -233,7 +246,7 @@ public final class ExpressiveSettings {
         aboutSurface = new LinearLayout(context);
         aboutSurface.setOrientation(LinearLayout.HORIZONTAL);
         aboutSurface.setGravity(Gravity.CENTER_VERTICAL);
-        aboutSurface.setPadding(dp(14), dp(12), dp(14), dp(12));
+        aboutSurface.setPadding(dp(16), dp(largeCards ? 18 : 12), dp(16), dp(largeCards ? 18 : 12));
         aboutBlock.addView(aboutSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(12)));
         aboutBadge = new Badge(R.drawable.msg_info, 8, 0.06f);
@@ -245,16 +258,22 @@ public final class ExpressiveSettings {
         aboutTitle.setText(tr("О приложении", "About"));
         aboutColumn.addView(aboutTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
         aboutSub = text(15, false, 2);
+        aboutSub.setTextDirection(View.TEXT_DIRECTION_LTR);
         aboutColumn.addView(aboutSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
         chevronButton = new FrameLayout(context);
         chevronIcon = icon(R.drawable.msg_arrowright);
+        if (LocaleController.isRTL) chevronIcon.setScaleX(-1);
         chevronButton.addView(chevronIcon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
         aboutSurface.addView(chevronButton, ll(dp(32), dp(32), 0, dp(8), 0, 0, 0));
         aboutSurface.setOnClickListener(v -> actions.openAbout());
         aboutSurface.setOnLongClickListener(v -> actions.aboutLongPress());
-        ScaleStateListAnimator.apply(aboutSurface);
+        press(aboutSurface);
 
         applyColors();
+    }
+
+    private static void press(View v) {
+        if (MaterialMotion.enabled()) ScaleStateListAnimator.apply(v);
     }
 
     // ---------------------------------------------------------------- элементы списка
@@ -303,13 +322,15 @@ public final class ExpressiveSettings {
 
     private void buildRow(FrameLayout block, int firstSlot) {
         final LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         block.addView(row, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(8), dp(4), dp(8), dp(4)));
         for (int i = 0; i < 2; i++) {
             final FrameLayout slot = new FrameLayout(context);
             slots[firstSlot + i] = slot;
-            row.addView(slot, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(4), 0, dp(4), 0));
+            row.addView(slot, stacked
+                    ? ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(4), i == 0 ? 0 : dp(5), dp(4), 0)
+                    : ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(4), 0, dp(4), 0));
         }
     }
 
@@ -341,12 +362,12 @@ public final class ExpressiveSettings {
         nameView.setTextColor(onCard);
         subView.setTextColor(onCard);
         // «разрезная» кнопка как на референсе: внешние углы круглые, внутренние маленькие
-        accountsButton.setBackground(round(buttonBg, 22, 22, 6, 6));
+        accountsButton.setBackground(ExpressiveStyle.ripple(round(buttonBg, 26, 26, 7, 7), onButton));
         accountsText.setTextColor(onButton);
         tint(accountsIcon, onButton);
-        editButton.setBackground(round(buttonBg, 6, 6, 22, 22));
+        editButton.setBackground(ExpressiveStyle.ripple(round(buttonBg, 7, 7, 26, 26), onButton));
         tint(editIcon, onButton);
-        cameraButton.setBackground(round(buttonBg, 20));
+        cameraButton.setBackground(ExpressiveStyle.button(buttonBg, 22, 0));
         tint(cameraIcon, onButton);
 
         // строка обновлений
@@ -357,7 +378,9 @@ public final class ExpressiveSettings {
         final Tile[] all = {tileMl, tilePlugins};
         for (int i = 0; i < all.length; i++) {
             final int badgeColor = blend(surface, bases[i], dark ? 0.50f : 0.28f);
-            all[i].view.setBackground(round(surface, 28));
+            GradientDrawable shape = stacked ? ExpressiveStyle.shape(surface, i == 0 ? 28 : 8, i == 0 ? 8 : 28)
+                    : i == 0 ? round(surface, 28, 28, 10, 10) : round(surface, 10, 10, 28, 28);
+            all[i].view.setBackground(ExpressiveStyle.ripple(shape, text));
             all[i].badge.setColors(badgeColor, on(badgeColor));
             all[i].title.setTextColor(text);
             all[i].sub.setTextColor(textVar);
@@ -365,7 +388,7 @@ public final class ExpressiveSettings {
 
         // «О приложении»
         final int aboutBadgeColor = blend(surface, primary, dark ? 0.35f : 0.20f);
-        aboutSurface.setBackground(round(surface, 28));
+        aboutSurface.setBackground(ExpressiveStyle.button(surface, 28, 0));
         aboutBadge.setColors(aboutBadgeColor, on(aboutBadgeColor));
         aboutTitle.setTextColor(text);
         aboutSub.setTextColor(textVar);
@@ -386,14 +409,14 @@ public final class ExpressiveSettings {
         if (bannerHasRelease) {
             final int bannerBg = blend(bg, tertiary, dark ? 0.42f : 0.20f);
             final int badgeColor = dark ? blend(tertiary, 0xFFFFFFFF, 0.38f) : tertiary;
-            bannerSurface.setBackground(round(bannerBg, 28));
+            bannerSurface.setBackground(ExpressiveStyle.button(bannerBg, 28, 0));
             bannerTitle.setTextColor(on(bannerBg));
             bannerSub.setTextColor(on(bannerBg));
             bannerAction.setTextColor(on(bannerBg));
             bannerBadge.setColors(badgeColor, on(badgeColor));
         } else {
             final int badgeColor = blend(surface, primary, dark ? 0.35f : 0.20f);
-            bannerSurface.setBackground(round(surface, 28));
+            bannerSurface.setBackground(ExpressiveStyle.button(surface, 28, 0));
             bannerTitle.setTextColor(text);
             bannerSub.setTextColor(textVar);
             bannerAction.setTextColor(dark ? blend(primary, 0xFFFFFFFF, 0.45f) : primary);
@@ -411,18 +434,21 @@ public final class ExpressiveSettings {
         Tile(int iconRes, int lobes, float amp, String name, String subtitle, Runnable click) {
             view = new LinearLayout(context);
             view.setOrientation(LinearLayout.VERTICAL);
-            view.setPadding(dp(14), dp(14), dp(14), dp(14));
+            int pad = dp(largeCards ? 18 : 14);
+            view.setPadding(pad, pad, pad, pad);
+            view.setMinimumHeight(dp(largeCards ? 184 : 126));
             badge = new Badge(iconRes, lobes, amp);
-            view.addView(badge.view, ll(dp(36), dp(36), 0, 0, 0, 0, 0));
-            view.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), 0, 0, 0, 0, 0));
-            title = text(16, true, 2);
+            int size = dp(largeCards ? 54 : 36);
+            view.addView(badge.view, ll(size, size, 0, 0, 0, 0, 0));
+            view.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(largeCards ? 18 : 8), 0, 0, 0, 0, 0));
+            title = text(largeCards ? 18 : 16, true, 2);
             title.setText(name);
             view.addView(title, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
-            sub = text(13, false, 3);
+            sub = text(largeCards ? 14 : 13, false, 4);
             sub.setText(subtitle);
             view.addView(sub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
             view.setOnClickListener(v -> click.run());
-            ScaleStateListAnimator.apply(view);
+            press(view);
         }
     }
 
@@ -460,7 +486,7 @@ public final class ExpressiveSettings {
         final GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         final float tl = dp(leftDp), bl = dp(leftDp2), tr = dp(rightDp), br = dp(rightDp2);
-        d.setCornerRadii(new float[]{tl, tl, tr, tr, br, br, bl, bl});
+        d.setCornerRadii(LocaleController.isRTL ? new float[]{tr,tr,tl,tl,bl,bl,br,br} : new float[]{tl,tl,tr,tr,br,br,bl,bl});
         return d;
     }
 
@@ -475,13 +501,17 @@ public final class ExpressiveSettings {
 
     private static FrameLayout.LayoutParams fl(int w, int h, int gravity, int l, int t, int r, int b) {
         final FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, gravity);
-        lp.setMargins(l, t, r, b);
+        lp.setMargins(0, t, 0, b);
+        lp.setMarginStart(l);
+        lp.setMarginEnd(r);
         return lp;
     }
 
     private static LinearLayout.LayoutParams ll(int w, int h, float weight, int l, int t, int r, int b) {
         final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h, weight);
-        lp.setMargins(l, t, r, b);
+        lp.setMargins(0, t, 0, b);
+        lp.setMarginStart(l);
+        lp.setMarginEnd(r);
         return lp;
     }
 
@@ -491,14 +521,14 @@ public final class ExpressiveSettings {
         v.setTypeface(bold ? AndroidUtilities.bold() : AndroidUtilities.regular());
         v.setMaxLines(lines);
         v.setEllipsize(TextUtils.TruncateAt.END);
-        v.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        v.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
         return v;
     }
 
     private ImageView icon(int res) {
         final ImageView v = new ImageView(context);
         v.setImageResource(res);
-        v.setScaleType(ImageView.ScaleType.CENTER);
+        v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         return v;
     }
 
@@ -513,6 +543,7 @@ public final class ExpressiveSettings {
             shape = new CookieDrawable(lobes, amp);
             view.setBackground(shape);
             icon = ExpressiveSettings.this.icon(iconRes);
+            if (iconRes == R.drawable.ml_tile_materialless) icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             view.addView(icon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
         }
 

@@ -1,33 +1,77 @@
 public class InputPlateBlurTest {
-    static class View {}
-    static class ChatActivityEnterView extends View {int getWidth(){return 900;}int getHeight(){return 120;}}
-    static class Canvas {void save(){}void clipPath(Path path){}void drawPaint(Paint paint){}void restore(){}}
-    static class RectF {RectF(int l,int t,int r,int b){}}
-    static class Path {enum Direction {CW}void addRoundRect(RectF rect,float[] radii,Direction direction){}}
-    static class Paint {void setColor(int color){}}
+    static class View { void invalidate(){} }
+    static class ChatActivityEnterView extends View {int getWidth(){return 900;} int getHeight(){return 120;}}
+    static class Canvas {
+        int depth, color, strokes;
+        boolean hardware = true;
+        int save(){return ++depth;}
+        void restoreToCount(int to){if(to>depth)throw new AssertionError(); depth=to-1;}
+        void clipPath(Path path){} void drawPaint(Paint paint){color=paint.color;}
+        void drawPath(Path path, Paint paint){strokes++;}
+        boolean isHardwareAccelerated(){return hardware;}
+    }
+    static class RectF {float left,top,right,bottom;void set(int l,int t,int r,int b){left=l;top=t;right=r;bottom=b;}}
+    static class Path {enum Direction {CW}void addRoundRect(RectF rect,float[] radii,Direction direction){} void rewind(){}}
+    static class Paint {static int ANTI_ALIAS_FLAG=1;enum Style{STROKE,FILL} Paint(int flags){}int color;void setColor(int c){color=c;}void setStyle(Style s){}void setStrokeWidth(float w){}}
+    static class Color {static final int WHITE=-1,BLACK=0xff000000;}
+    static class ColorUtils {static int blendARGB(int a,int b,float t){return a+1;}static int setAlphaComponent(int c,int a){return a<<24|c&0xffffff;}}
+    static class Build {static class VERSION{static int SDK_INT=37;}}
+    static class GlassEngine {static final GlassEngine settings=new GlassEngine();static GlassEngine getCurrentGlassSettings(){return settings;} boolean isBlurEnabled=true,isLiquidGlassEnabled=true;}
+    static class Theme {static int key_featuredStickers_addButton;static int getColor(int k){return 0xff123456;}static boolean isCurrentThemeDark(){return true;}}
+    static class AndroidUtilities {static float dpf2(float dp){return dp;}}
+    interface BlurredBackgroundColorProvider {int getShadowColor();int getBackgroundColor();int getStrokeColorTop();int getStrokeColorBottom();}
     static class Drawable {int draws;void setBounds(int l,int t,int r,int b){}void draw(Canvas canvas){draws++;}}
-    static class Glass extends Drawable {void setRadius(int radius){}void setShadowAlpha(float alpha){}}
-    static class BlurredBackgroundDrawableViewFactory {final Glass glass=new Glass();Glass create(View view,Object colors){return glass;}}
-    static class State {boolean plateInDraw=true;Drawable plateDrawable=new Drawable();int plateTopInset,plateExtra,plateArgb;float[] plateRadii=new float[8];Glass plateGlass;BlurredBackgroundDrawableViewFactory glassFactory=new BlurredBackgroundDrawableViewFactory();}
-    static class BuiltInFeatures {static boolean blur=true;static boolean inputPlateBlur(){return blur;}}
-    static class FileLog {static void e(Throwable error){throw new AssertionError(error);}}
+    static class BlurredBackgroundDrawable extends Drawable {
+        boolean liquid,fail,display=true;
+        void setRadius(float... radius){} void setRadius(float a,float b,float c,float d,boolean z){}
+        void setShadowAlpha(float alpha){} void updateColors(){}
+        void setLiquidGlassEffectAllowed(boolean state){liquid=state;} boolean isLiquidGlassEffectAllowed(){return liquid;}
+        boolean shouldHaveDisplayList(){return display;}
+        @Override void draw(Canvas canvas){draws++; if(fail){canvas.save();throw new RuntimeException("unavailable");}}
+    }
+    static class BlurredBackgroundDrawableViewFactory {final BlurredBackgroundDrawable glass=new BlurredBackgroundDrawable();BlurredBackgroundDrawable create(View view,Object colors){return glass;}}
+    static class State {boolean plateInDraw=true;Drawable plateDrawable=new Drawable();int plateTopInset,plateExtra,plateArgb=0xc7304050;float[] plateRadii=new float[8];PlateStyle plateGlass;BlurredBackgroundDrawableViewFactory glassFactory;}
+    static class BuiltInFeatures {static boolean blur=true;static int style;static int plateStyle(){return style;}static boolean inputPlateBlur(){return blur;}}
+    static class FileLog {static int failures;static void e(Throwable error){failures++;}}
     static final boolean BLUR=true;
-    static boolean blurFailed;
-    static final Object PLATE_GLASS_COLORS=new Object();
     static final java.util.Map<ChatActivityEnterView,State> STATES=new java.util.HashMap<>();
+    static State state(ChatActivityEnterView v){return STATES.computeIfAbsent(v, k -> new State());}
+    static State existing(ChatActivityEnterView v){return STATES.get(v);}
     static boolean enabled(){return true;}
     static Object field(Object view,String name){return null;}
     // PRODUCTION_DRAW
+    static void expect(boolean value,String message){if(!value)throw new AssertionError(message);}
     public static void main(String[] args){
-        ChatActivityEnterView view=new ChatActivityEnterView();State state=new State();STATES.put(view,state);
-        drawPlate(view,new Canvas());
-        if(state.glassFactory.glass.draws!=1)throw new AssertionError("Enabled input blur did not draw");
+        ChatActivityEnterView view=new ChatActivityEnterView();
+        Canvas c=new Canvas();
+        var normal=new BlurredBackgroundDrawableViewFactory();var liquid=new BlurredBackgroundDrawableViewFactory();
+        setGlassFactory(view,PlateStyle.factory(normal,liquid));
+        drawPlate(view,c);
+        expect(normal.glass.draws==1&&c.color==state(view).plateArgb&&c.depth==0&&c.strokes==0,"classic tint");
         BuiltInFeatures.blur=false;
-        drawPlate(view,new Canvas());
-        if(state.glassFactory.glass.draws!=1||state.plateDrawable.draws!=1)throw new AssertionError("Disabled input blur still draws the glass");
-        BuiltInFeatures.blur=true;
-        drawPlate(view,new Canvas());
-        if(state.glassFactory.glass.draws!=2)throw new AssertionError("Input blur did not resume");
+        drawPlate(view,c);
+        expect(normal.glass.draws==1&&state(view).plateDrawable.draws==1,"disabled blur");
+        BuiltInFeatures.blur=true;BuiltInFeatures.style=1;
+        setGlassFactory(view,PlateStyle.factory(normal,liquid));
+        drawPlate(view,c);
+        expect(liquid.glass.liquid&&liquid.glass.draws==1&&c.color>>>24==132,"liquid factory or tint");
+        GlassEngine.settings.isLiquidGlassEnabled=false;
+        drawPlate(view,c);
+        expect(!liquid.glass.liquid&&c.color>>>24==213,"power saver fallback");
+        BuiltInFeatures.style=2;GlassEngine.settings.isLiquidGlassEnabled=true;
+        drawPlate(view,c);
+        expect(!liquid.glass.liquid&&c.color>>>24==213&&c.strokes==3,"frost");
+        c.hardware=false;drawPlate(view,c);
+        expect(c.color>>>24==255&&liquid.glass.draws==3,"software fallback");
+        c.hardware=true;GlassEngine.settings.isBlurEnabled=false;drawPlate(view,c);
+        expect(c.color>>>24==255&&liquid.glass.draws==3,"no capture");
+        GlassEngine.settings.isBlurEnabled=true;liquid.glass.fail=true;
+        drawPlate(view,c);drawPlate(view,c);
+        expect(c.depth==0&&c.color>>>24==255&&FileLog.failures==1,"canvas or repeated failure");
+        setGlassFactory(view,normal);drawPlate(view,c);
+        expect(normal.glass.draws==2&&c.color>>>24==213,"new factory after failure");
+        normal.glass.display=false;drawPlate(view,c);
+        expect(c.depth==0&&c.color>>>24==255,"static source");
         System.out.println("Input plate blur setting: all checks passed");
     }
 }

@@ -146,6 +146,9 @@ def run_instrumentation(serial, package, entry, suite, generate, jars=(), compon
                         '--lib', PLATFORM, '--output', out, out / 'tests.jar', *jars], check=True)
         with zipfile.ZipFile(out / 'test.apk', 'a') as apk:
             apk.write(out / 'classes.dex', 'classes.dex')
+            for asset in (out / 'assets').rglob('*'):
+                if asset.is_file():
+                    apk.write(asset, asset.relative_to(out).as_posix())
         subprocess.run([TOOLS / ('zipalign' + suffix), '4', 'test.apk', 'aligned.apk'], cwd=out, check=True)
         subprocess.run(['keytool', '-genkeypair', '-keystore', 'test.jks', '-storepass', 'android', '-keypass', 'android',
                         '-alias', 'test', '-keyalg', 'RSA', '-validity', '1', '-dname', 'CN=Formatting Test'], cwd=out, check=True)

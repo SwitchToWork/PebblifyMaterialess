@@ -67,6 +67,7 @@ public class M3CircularProgress {
     private float waveAmplitude;
     private float waveLength;
     private float waveSpeed;
+    private boolean waveEnabled = true;
 
     public M3CircularProgress() {
         trackPaint.setStyle(Paint.Style.STROKE);
@@ -93,21 +94,18 @@ public class M3CircularProgress {
      * amplitude dp(0.75f), speed dp(6) (CircularProgressDrawable.java:355-360).
      */
     public void setWavyValues(float wavelengthPx, float amplitudePx, float speedPx) {
+        waveEnabled = true;
         waveLength = wavelengthPx;
         waveAmplitude = amplitudePx;
         waveSpeed = speedPx;
     }
 
     public void setWavy(boolean wavy) {
-        if (!wavy) {
-            waveAmplitude = 0;
-            waveLength = 0;
-            waveSpeed = 0;
-        }
+        waveEnabled = wavy;
     }
 
     public boolean isWavy() {
-        return waveAmplitude > 0 && waveLength > 0;
+        return waveEnabled && waveAmplitude > 0 && waveLength > 0;
     }
 
     /**
@@ -149,14 +147,15 @@ public class M3CircularProgress {
         path.reset();
         final float cx = oval.centerX();
         final float cy = oval.centerY();
-        final float arcLength = (float) (Math.abs(sweepAngle) / 180.0 * Math.PI * radius);
-        final int steps = Math.max(8, Math.min(180, (int) (Math.abs(sweepAngle) / 2f)));
-        final float phase = waveSpeed <= 0 ? 0 : (SystemClock.elapsedRealtime() % 100000L) / 1000f * waveSpeed;
+        final int cycles = Math.max(3, Math.round((float) (2 * Math.PI * radius / waveLength)));
+        final float turns = cycles * Math.abs(sweepAngle) / 360f;
+        final int steps = Math.max(8, Math.min(180, (int) Math.ceil(turns * 12)));
+        final double phase = waveSpeed <= 0 || !MaterialMotion.enabled()
+                ? 0 : (SystemClock.elapsedRealtime() * .001 * waveSpeed / waveLength) % 1;
         for (int i = 0; i <= steps; i++) {
             final float t = i / (float) steps;
             final float angle = startAngle + sweepAngle * t;
-            final float along = arcLength * t + phase;
-            final float offset = (float) (waveAmplitude * Math.sin(2 * Math.PI * along / waveLength));
+            final float offset = (float) (Math.min(radius * .22f, waveAmplitude) * Math.sin(2 * Math.PI * (turns * t + phase)));
             final double rad = Math.toRadians(angle);
             final float r = radius + offset;
             final float x = cx + (float) (r * Math.cos(rad));
@@ -167,5 +166,6 @@ public class M3CircularProgress {
                 path.lineTo(x, y);
             }
         }
+        if (Math.abs(sweepAngle) == 360f) path.close();
     }
 }

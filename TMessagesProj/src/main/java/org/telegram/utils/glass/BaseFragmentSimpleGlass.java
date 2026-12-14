@@ -279,6 +279,19 @@ public class BaseFragmentSimpleGlass {
         this.clipView = clipView;
     }
 
+    public void applyMaterialHeader(View header, Theme.ResourcesProvider colors) {
+        if (header instanceof ActionBar bar) {
+            bar.setCastShadows(false);
+            bar.setSeparateGlassButtons(true);
+            bar.setTitleColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, colors));
+        } else if (header instanceof SimpleActionBar bar) {
+            bar.setSolidButtons(true);
+            bar.setTitleColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, colors));
+        }
+        header.setBackground(app.exteraless.appearance.PlateStyle.header(header,
+                app.exteraless.appearance.PlateStyle.factory(frostedFactory, factory), colors));
+    }
+
     public void setCapture(IBlur3Capture capture) {
         this.capture = capture;
     }

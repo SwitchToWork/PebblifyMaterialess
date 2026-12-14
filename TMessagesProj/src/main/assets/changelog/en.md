@@ -1,5 +1,13 @@
 ## 1.7.6
+**Added**
+- **Fonts** Preview Cyrillic and Latin text in Appearance and navigation, or open a local TTF or OTF file up to 16 MB.
+- **Settings cards** Choose compact or large cards. Tiles stack in narrow windows when text is large.
+- **Surfaces** Choose Classic, Telegram Liquid Glass or Frosted glass for headers, the composer, channel buttons and message menus.
+- **Holiday lights** Selecting chats in Expressive shows a string of colored lights. Turn it off under Launch and decoration.
+
 **Changed**
+- **Material 3 Expressive** Updated settings headers and profiles for channels, bots, forum topics and your own account. Added scrolling and screen transitions with a Material animations switch.
+- **Player and controls** Updated track transitions, progress indicators, sliders, switches and bottom tabs. QR scanner controls are easier to see against a light background.
 - **What’s new** In Material 3 Expressive you can swipe between releases and expand each section separately.
 - **Profiles and groups** Expressive places chat and call buttons below the name, groups available actions into tiles and highlights member roles.
 - Chat list: the header now matches the settings and chat headers. A frosted blur plate with rounded bottom corners sits under the title, the search bar and the folder tabs. Search and ⋮ buttons have solid round backgrounds; the title has none.
@@ -7,6 +15,7 @@
 - Chat list: on scroll the plate shrinks to the title row with the buttons. Pinned folder tabs stay under it, and chats pass beneath the plate only while scrolling.
 
 **Fixed**
+- **Monet** Colors refresh when you return to the app after changing wallpaper, even if Android skipped the palette change notification.
 - **Android contacts** Contact cards stay with the right account after a name change or when switching between accounts with identical names. Contacts open correctly on Android 17.
 - **About** Removed the duplicate heading and extra space above the first card.
 - Icon changes now wait for Android to confirm them. You can retry a cancelled pin request. Switching back to a built-in icon disables the custom shortcut and keeps the photo until you reset it.

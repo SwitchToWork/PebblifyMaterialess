@@ -46,12 +46,7 @@ public final class Material3SwitchHelper {
     }
 
     public static int unselectedThumbColor(int trackKey, Theme.ResourcesProvider resourcesProvider) {
-        int thumb = trackAtTone(trackKey, resourcesProvider, 50f, 60f);
-        if (Theme.isCurrentThemeMonet()) {
-            return thumb;
-        }
-        return ColorUtils.blendARGB(trackAtTone(trackKey, resourcesProvider, 90f, 22f), thumb,
-                isLightSurface(resourcesProvider) ? 0.55f : 0.8f);
+        return trackAtTone(trackKey, resourcesProvider, 45f, 68f);
     }
 
     public static int selectedThumbColor(int thumbCheckedKey, Theme.ResourcesProvider resourcesProvider) {
@@ -79,7 +74,8 @@ public final class Material3SwitchHelper {
     }
 
     public static float thumbCenterX(int width, float progress) {
-        return width / 2f + (progress * 2f - 1f) * scaled(10f);
+        float direction = org.telegram.messenger.LocaleController.isRTL ? -1f : 1f;
+        return width / 2f + direction * (Utilities.clamp01(progress) * 2f - 1f) * scaled(10f);
     }
 
     public static void setThumbBounds(RectF rect, float cx, float cy, float progress, boolean checked, float iconFactor, float pressed) {
@@ -101,7 +97,7 @@ public final class Material3SwitchHelper {
             radius = AndroidUtilities.lerp(11f, to, t);
             squash = 1f - t;
         }
-        float stretch = squash * 5f;
+        float stretch = squash * 4.25f;
         if (pressed > 0f) {
             radius = AndroidUtilities.lerp(radius, 14f, pressed);
             stretch *= 1f - pressed;
@@ -112,7 +108,7 @@ public final class Material3SwitchHelper {
     }
 
     public static float thumbIconScale(int width, int height) {
-        return scaled(13.333333f) / Math.max(width, height);
+        return scaled(13.333333f) / Math.max(1, Math.max(width, height));
     }
 
     private static float iconGrid(float value) {

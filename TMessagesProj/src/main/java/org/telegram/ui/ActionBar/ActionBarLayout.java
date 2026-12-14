@@ -780,6 +780,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     private Runnable animationRunnable;
 
     private float animationProgress;
+    private boolean materialRoute;
     private long lastFrameTime;
 
     private String titleOverlayText;
@@ -2314,6 +2315,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     private void startLayoutAnimation(final boolean open, final boolean first, final boolean preview) {
         if (first) {
+            materialRoute = !preview && !predictiveBackInProgress && app.exteraless.appearance.MaterialMotion.expressive();
             animationProgress = 0.0f;
             lastFrameTime = System.nanoTime() / 1000000;
         }
@@ -2333,7 +2335,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             FloatValueHolder valueHolder = new FloatValueHolder(0);
             currentSpringAnimation = new SpringAnimation(valueHolder)
                     .setSpring(new SpringForce(SPRING_MULTIPLIER)
-                            .setStiffness(preview ? open ? SPRING_STIFFNESS_PREVIEW : SPRING_STIFFNESS_PREVIEW_OUT : SPRING_STIFFNESS)
+                            .setStiffness(preview ? open ? SPRING_STIFFNESS_PREVIEW : SPRING_STIFFNESS_PREVIEW_OUT : materialRoute ? 1050f : SPRING_STIFFNESS)
                             .setDampingRatio(preview ? 0.6f : 1f));
             currentSpringAnimation.addUpdateListener((animation, value, velocity) -> {
                 animationProgress = value / SPRING_MULTIPLIER;
@@ -2379,10 +2381,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         invalidate();
                     } else {
                         containerView.setTranslationX((1.0f - interpolated) * widthNoPaddings);
-                        containerViewBack.setTranslationX(-interpolated * 0.35f * widthNoPaddings);
+                        containerViewBack.setTranslationX(-interpolated * (materialRoute ? .20f : .35f) * widthNoPaddings);
                         setInnerTranslationX((1.0f - interpolated) * widthNoPaddings);
                         // openExtera: открывающийся экран разжимается карточкой (exteraGram)
-                        final float m3s = AndroidUtilities.lerp(0.85f, 1.0f, interpolated);
+                        final float m3s = AndroidUtilities.lerp(materialRoute ? .96f : .85f, 1f, interpolated);
                         containerView.setScaleX(m3s);
                         containerView.setScaleY(m3s);
                     }
@@ -2404,10 +2406,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         invalidate();
                     } else {
                         containerViewBack.setTranslationX(interpolated * widthNoPaddings);
-                        containerView.setTranslationX(-(1f - interpolated) * 0.35f * widthNoPaddings);
+                        containerView.setTranslationX(-(1f - interpolated) * (materialRoute ? .20f : .35f) * widthNoPaddings);
                         setInnerTranslationX(interpolated * widthNoPaddings);
                         // openExtera: закрывающийся экран сжимается карточкой (exteraGram)
-                        final float m3s = AndroidUtilities.lerp(1.0f, 0.85f, interpolated);
+                        final float m3s = AndroidUtilities.lerp(1f, materialRoute ? .96f : .85f, interpolated);
                         containerViewBack.setScaleX(m3s);
                         containerViewBack.setScaleY(m3s);
                     }
@@ -2446,7 +2448,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                     dt = 18;
                 }
                 lastFrameTime = newTime;
-                float duration = preview && open ? 190.0f : 150.0f;
+                float duration = materialRoute ? (open ? 240f : 185f) : preview && open ? 190f : 150f;
                 animationProgress += dt / duration;
                 if (animationProgress > 1.0f) {
                     animationProgress = 1.0f;
@@ -2489,7 +2491,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         interpolated = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(animationProgress);
                     }
                 } else {
-                    interpolated = decelerateInterpolator.getInterpolation(animationProgress);
+                    interpolated = materialRoute ? CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(animationProgress)
+                            : decelerateInterpolator.getInterpolation(animationProgress);
                 }
                 if (open) {
                     float clampedInterpolated = MathUtils.clamp(interpolated, 0, 1);
@@ -2508,7 +2511,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         containerView.invalidate();
                         invalidate();
                     } else {
-                        containerView.setTranslationX(dp(48) * (1.0f - interpolated));
+                        containerView.setTranslationX(dp(materialRoute ? 32 : 48) * (1.0f - interpolated));
                     }
                 } else {
                     float clampedReverseInterpolated = MathUtils.clamp(1f - interpolated, 0, 1);
@@ -2523,7 +2526,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         containerView.invalidate();
                         invalidate();
                     } else {
-                        containerViewBack.setTranslationX(dp(48) * interpolated);
+                        containerViewBack.setTranslationX(dp(materialRoute ? 32 : 48) * interpolated);
                     }
                 }
                 if (animationProgress < 1) {
@@ -2614,6 +2617,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             AndroidUtilities.hideKeyboard(parentActivity.getCurrentFocus());
         }
         boolean needAnimation = preview || !forceWithoutAnimation && MessagesController.getGlobalMainSettings().getBoolean("view_animations", true);
+        if (!preview && app.exteraless.features.BuiltInFeatures.expressiveSettings() && !app.exteraless.appearance.MaterialMotion.enabled()) needAnimation = false;
 
         final BaseFragment currentFragment = !fragmentsStack.isEmpty() ? fragmentsStack.get(fragmentsStack.size() - 1) : null;
 
@@ -3229,6 +3233,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         }
         setInnerTranslationX(0);
         boolean needAnimation = !forceNoAnimation && (inPreviewMode || transitionAnimationPreviewMode || animated && MessagesController.getGlobalMainSettings().getBoolean("view_animations", true));
+        if (!inPreviewMode && !transitionAnimationPreviewMode && app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                && !app.exteraless.appearance.MaterialMotion.enabled()) needAnimation = false;
         final BaseFragment currentFragment = fragmentsStack.get(fragmentsStack.size() - 1);
         BaseFragment previousFragment = null;
         if (fragmentsStack.size() > 1) {
@@ -3349,7 +3355,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 previousFragment.onBecomeFullyVisible();
             }
         } else {
-            if (useAlphaAnimations && !forceNoAnimation) {
+            if (useAlphaAnimations && !forceNoAnimation && (needAnimation || !app.exteraless.features.BuiltInFeatures.expressiveSettings())) {
                 transitionAnimationStartTime = System.currentTimeMillis();
                 transitionAnimationInProgress = true;
                 layoutToIgnore = containerView;

@@ -9,6 +9,9 @@ import android.view.*;
 import android.widget.*;
 import androidx.core.graphics.ColorUtils;
 import java.io.OutputStream;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.*;
 
 public class ExpressiveTest extends Instrumentation {
@@ -190,12 +193,203 @@ public class ExpressiveTest extends Instrumentation {
         save(listView, "about-" + id, height);
     }
 
+    private void actions(int width) {
+        int[][] cases = {
+                {KEY_JOIN, KEY_DISCUSS, KEY_REPORT, KEY_SHARE},
+                {KEY_NOTIFICATION, KEY_DISCUSS, KEY_STREAM, KEY_LEAVE},
+                {KEY_NOTIFICATION, KEY_GIFT, KEY_SHARE, KEY_REPORT},
+                {KEY_NOTIFICATION, KEY_STORY, KEY_VOICE_CHAT},
+                {KEY_MESSAGE, KEY_NOTIFICATION, KEY_SHARE, KEY_STOP},
+                {KEY_EDIT_INFO, KEY_SET_PHOTO, KEY_SETTINGS, KEY_EDIT_USERNAME},
+                {KEY_MESSAGE, KEY_NOTIFICATION}
+        };
+        for (int i=0;i<cases.length;i++) {
+            List<Integer> clicks = new ArrayList<>();
+            ExpressiveProfile p = new ExpressiveProfile(context, null, false, i < 4, i == 6, (key, view) -> clicks.add(key));
+            int mask = 0;
+            for (int key : cases[i]) mask |= 1 << key;
+            p.bind(mask, false, false);
+            p.bind(mask, true, true);
+            layout(p.primary, width, dp(74));
+            checkText(p.primary);
+            LinearLayout grid = new LinearLayout(context);
+            p.bindTiles(grid);
+            layout(grid, width, 0);
+            checkText(grid);
+            for (int j=0;j<p.primary.getChildCount();j++) p.primary.getChildAt(j).performClick();
+            for (int j=0;j<grid.getChildCount();j++) {
+                ViewGroup pair = (ViewGroup)grid.getChildAt(j);
+                for (int k=0;k<pair.getChildCount();k++) pair.getChildAt(k).performClick();
+            }
+            check(clicks.size() == cases[i].length, "duplicate action " + clicks);
+            for (int key : cases[i]) check(clicks.contains(key), "lost action " + key);
+        }
+    }
+
+    private int settings(int width, String id, boolean large) throws Exception {
+        BuiltInFeatures.large = large;
+        List<String> actions = new ArrayList<>();
+        ExpressiveSettings s = new ExpressiveSettings(context, new ExpressiveSettings.Actions(){
+            public void openAvatarMenu(){actions.add("photo");} public void showAccounts(View v){actions.add("accounts");}
+            public void editProfile(){actions.add("edit");} public void openMaterialless(){actions.add("client");}
+            public void openPlugins(){actions.add("plugins");} public void openUpdate(){actions.add("update");}
+            public void openAbout(){actions.add("about");} public boolean aboutLongPress(){return true;}
+        }, key -> Theme.getColor(key,null));
+        s.setTexts("Мария Соколова", "@maria", "1.7.4 (1324)");
+        ArrayList<UItem> items = new ArrayList<>();
+        s.addTo(items);
+        LinearLayout page = new LinearLayout(context);
+        page.setOrientation(LinearLayout.VERTICAL);
+        for (UItem item : items) if (item.view != s.titleBlock) page.addView(item.view, -1, -2);
+        layout(page, width, 0);
+        checkText(page);
+        check(s.tilesBlock.getHeight() >= dp(large ? 184 : 126), "tile size " + s.tilesBlock.getHeight());
+        ViewGroup pair = (ViewGroup)s.tilesBlock.getChildAt(0);
+        if (width <= dp(320) && context.getResources().getConfiguration().fontScale >= 1.5f) {
+            check(pair.getChildAt(0).getBottom() < pair.getChildAt(1).getTop(), "narrow screen needs full-width tiles");
+        }
+        for (int j=0;j<2;j++) ((ViewGroup)pair.getChildAt(j)).getChildAt(0).performClick();
+        s.bannerBlock.getChildAt(0).performClick();
+        s.aboutBlock.getChildAt(0).performClick();
+        check(actions.equals(List.of("client", "plugins", "update", "about")), "settings actions");
+        save(page, "cards-" + (large ? "large-" : "compact-") + id, dp(1200));
+        return page.getHeight();
+    }
+
+    private void fonts() throws Exception {
+        for (int i=0;i<InterfaceFonts.CUSTOM;i++) {
+            check(InterfaceFonts.sample(i,false)!=null && InterfaceFonts.sample(i,true)!=null, "font " + i);
+        }
+        InterfaceFonts.Preview imported;
+        try (InputStream in = context.getAssets().open("fonts/mw_bold.ttf")) {imported=InterfaceFonts.prepare(in);}
+        check(InterfaceFonts.selected()==InterfaceFonts.DEFAULT,"preview changed active font");
+        check(InterfaceFonts.apply(InterfaceFonts.CUSTOM,imported),"apply import");
+        imported.discard();
+        check(InterfaceFonts.resolve(AndroidUtilities.TYPEFACE_ROBOTO_REGULAR)==imported.face,"custom regular");
+        check(InterfaceFonts.resolve(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM).isBold(),"custom bold");
+        check(InterfaceFonts.resolve(AndroidUtilities.TYPEFACE_RITALIC).isItalic(),"custom italic");
+        check(InterfaceFonts.resolve(AndroidUtilities.TYPEFACE_ROBOTO_MONO)==null,"code face changed");
+        for (byte[] data : new byte[][]{new byte[0],new byte[64],new byte[]{0,1,0,0,0,10,0,0,0,0,0,0},new byte[InterfaceFonts.MAX_BYTES+1]}) {
+            try {InterfaceFonts.prepare(new ByteArrayInputStream(data));throw new AssertionError("bad font accepted");}
+            catch (IOException expected) {check(InterfaceFonts.local()==imported.face,"lost font after invalid file");}
+        }
+        try (InputStream in = context.getAssets().open("fonts/rregular.ttf")) {
+            InterfaceFonts.Preview other = InterfaceFonts.prepare(in);
+            other.discard();
+            check(!InterfaceFonts.apply(InterfaceFonts.CUSTOM, other), "applied discarded file");
+        }
+        check(InterfaceFonts.local()==imported.face,"lost font after cancellation");
+        check(InterfaceFonts.apply(InterfaceFonts.DEFAULT,null)&&InterfaceFonts.resolve(AndroidUtilities.TYPEFACE_ROBOTO_REGULAR)==null,"reset font");
+        check(new java.io.File(context.getNoBackupFilesDir(),"interface-fonts").list().length==1,"orphan font");
+    }
+
+    private void touch(View v, int action, float x) {
+        MotionEvent event=MotionEvent.obtain(10,20,action,x,v.getHeight()/2f,0);
+        try {check(v.onTouchEvent(event), "gesture not handled");} finally {event.recycle();}
+    }
+
+    private void sliders(int width, String id) throws Exception {
+        LinearLayout parent=new LinearLayout(context);
+        parent.setOrientation(LinearLayout.VERTICAL);
+        SlideChooseView choose = new SlideChooseView(context);
+        ArrayList<Integer> values = new ArrayList<>();
+        choose.setOptions(1,"A","B","C","D","E");
+        choose.setCallback(values::add);
+        parent.addView(choose,-1,-2);
+        WavySeekBar wave=new WavySeekBar(context);
+        wave.setColors(Theme.getColor(2,null),Theme.getColor(6,null));
+        wave.setProgress(.5f);
+        wave.setPlaying(true);
+        ArrayList<Boolean> committed=new ArrayList<>();
+        wave.setDelegate(new WavySeekBar.Delegate(){
+            public void onSeekStart(){} public void onSeekMove(float progress){}
+            public void onSeekEnd(float value,boolean commit){committed.add(commit);}
+        });
+        parent.addView(wave,-1,dp(52));
+        layout(parent,width,0);
+        float start=LocaleController.isRTL?width-dp(25):dp(25),end=width-start;
+        touch(choose,MotionEvent.ACTION_DOWN,start);touch(choose,MotionEvent.ACTION_UP,start);
+        touch(choose,MotionEvent.ACTION_DOWN,start);touch(choose,MotionEvent.ACTION_MOVE,end);touch(choose,MotionEvent.ACTION_UP,end);
+        touch(choose,MotionEvent.ACTION_DOWN,start);touch(choose,MotionEvent.ACTION_CANCEL,start);
+        check(values.equals(List.of(0,4)),"selector repeated or missed a stop: "+values);
+        touch(wave,MotionEvent.ACTION_DOWN,dp(3));touch(wave,MotionEvent.ACTION_CANCEL,dp(3));
+        check(!wave.isDragging()&&wave.getProgress()==.5f,"cancel committed seek");
+        touch(wave,MotionEvent.ACTION_DOWN,dp(3));touch(wave,MotionEvent.ACTION_UP,width-dp(3));
+        check(wave.getProgress()==1,"final position lost");
+        touch(wave,MotionEvent.ACTION_DOWN,dp(3));wave.setEnabled(false);
+        check(!wave.isDragging() && committed.equals(List.of(false,true,false)),"disabled during drag");
+        check(!wave.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD,null),"disabled accessibility seek");
+        wave.setEnabled(true);wave.setProgress(.62f);
+        touch(choose,MotionEvent.ACTION_DOWN,width/2f);touch(choose,MotionEvent.ACTION_UP,width/2f);
+        save(parent,"sliders-"+id,dp(148));
+    }
+
+    private void preview(int width,String id) throws Exception {
+        int original = InterfaceFonts.selected();
+        MaterialFontsActivity screen = new MaterialFontsActivity();
+        View frame = screen.createView(context);
+        LinearLayout content=(LinearLayout)screen.getScrollViewForSimpleGlass().getChildAt(0);
+        TextView sample = (TextView)((ViewGroup)content.getChildAt(0)).getChildAt(1);
+        content.getChildAt(1+InterfaceFonts.SERIF).performClick();
+        layout(frame,width,dp(800));
+        check(sample.getTypeface()==Typeface.SERIF && InterfaceFonts.selected()==original,"preview applied early");
+        checkText(content);
+        save(frame,"fonts-"+id,dp(800));
+        content.getChildAt(1+InterfaceFonts.CONDENSED).performClick();
+        content.getChildAt(content.getChildCount()-1).performClick();
+        check(screen.isFinished && InterfaceFonts.selected()==InterfaceFonts.CONDENSED,"apply button");
+        screen.onFragmentDestroy();
+        InterfaceFonts.apply(original,null);
+    }
+
+    private void motion(int width, String id) throws Exception {
+        LiteMode.saver=true;check(!MaterialMotion.expressive(),"power saving");LiteMode.saver=false;
+        BuiltInFeatures.animated=false;check(!MaterialMotion.enabled(),"disable motion");BuiltInFeatures.animated=true;
+        MessagesController.animated=false;check(!MaterialMotion.enabled(),"Telegram animations");MessagesController.animated=true;
+        ScrollMotion scroll = new ScrollMotion();
+        View list = new View(context);list.layout(0,0,width,dp(500));
+        View row = new View(context);row.layout(0,dp(470),width,dp(530));
+        scroll.attached(row);scroll.scroll(dp(10),dp(500));
+        check(scroll.row(list,row)>0 && scroll.chat(list)>0,"forward scroll");
+        scroll.detached(row);check(scroll.row(list,row)==0,"detached row");
+        scroll.scroll(-dp(10),dp(500));scroll.attached(row);row.layout(0,-dp(10),width,dp(50));
+        check(scroll.row(list,row)<0 && scroll.chat(list)<0,"reverse scroll");
+        row.setTranslationX(12);check(scroll.row(list,row)==0 && row.getTranslationX()==12,"swipe");
+        scroll.clear();check(scroll.chat(list)==0,"stop scroll");
+        boolean rtl=LocaleController.isRTL;
+        float start=Material3SwitchHelper.thumbCenterX(dp(48),0), end=Material3SwitchHelper.thumbCenterX(dp(48),1);
+        check(rtl ? start>end : start<end,"switch direction");
+        int track=Material3SwitchHelper.unselectedTrackColor(2,null),thumb=Material3SwitchHelper.unselectedThumbColor(2,null);
+        check(ColorUtils.calculateContrast(thumb,track)>=3,"unselected switch contrast");
+        SelectionGarland lights=new SelectionGarland();
+        Bitmap a=Bitmap.createBitmap(width,dp(18),Bitmap.Config.ARGB_8888), b=a.copy(Bitmap.Config.ARGB_8888,true);
+        lights.render(new Canvas(a),width,0,1,0);lights.render(new Canvas(b),width,0,1,1300);
+        check(!a.sameAs(b),"bulb colors stuck");
+        lights.render(new Canvas(b),width,0,1,6500);
+        a.recycle();b.recycle();
+        View controls=new View(context){
+            @Override protected void onDraw(Canvas canvas){
+                lights.render(canvas,getWidth(),0,1,1200);
+                Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
+                p.setStrokeWidth(dp(3));p.setColor(Theme.getColor(2,null));
+                M3CircularProgress progress=new M3CircularProgress();progress.setTrackColor(0x557888aa);
+                for(int i=0;i<3;i++){
+                    int x=width/2+dp(68)*(i-1);
+                    if(i>0)progress.setWavyValues(dp(14),dp(2),0);
+                    progress.draw(canvas,new RectF(x-dp(21),dp(32),x+dp(21),dp(74)),-90,i==2?360:240,p);
+                }
+            }
+        };
+        layout(controls,width,dp(86));save(controls,"motion-"+id,dp(86));
+    }
+
     private void render(boolean dark, boolean russian, boolean rtl, int width, float scale) throws Exception {
         String id = (dark ? "dark" : "light") + "-" + width;
         Configuration config = new Configuration(getTargetContext().getResources().getConfiguration());
         config.fontScale = scale;
         config.setLocale(rtl ? new Locale("ar") : russian ? new Locale("ru") : Locale.ENGLISH);
         config.densityDpi = 320;
+        config.screenWidthDp = width;
         context = new ContextThemeWrapper(getTargetContext().createConfigurationContext(config), android.R.style.Theme_Material_Light_NoActionBar);
         AndroidUtilities.density = context.getResources().getDisplayMetrics().density;
         FloatingDockConfig.ru = russian;
@@ -205,16 +399,25 @@ public class ExpressiveTest extends Instrumentation {
         profile(dp(width), dp(800), id, true);
         profile(dp(width), dp(800), id, false);
         about(dp(width), dp(800), id);
+        actions(dp(width));
+        check(settings(dp(width), id, false) < settings(dp(width), id, true),"card height did not change");
+        motion(dp(width),id);
+        sliders(dp(width),id);
+        preview(dp(width),id);
     }
 
     @Override public void onCreate(Bundle args) { start(); }
     @Override public void onStart() {
         runOnMainSync(() -> {
             try {
+                ApplicationLoader.applicationContext=getTargetContext();
                 render(true, true, false, 384, 1f);
                 render(false, false, false, 411, 1f);
                 render(true, true, false, 320, 1.6f);
                 render(false, false, true, 360, 1.25f);
+                fonts();
+                settings(dp(720), "tablet", true);
+                settings(dp(640), "landscape", false);
             } catch(Throwable t) { error = android.util.Log.getStackTraceString(t); }
         });
         Bundle result = new Bundle();

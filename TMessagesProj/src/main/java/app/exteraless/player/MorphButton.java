@@ -102,6 +102,7 @@ public class MorphButton extends android.view.View {
     }
 
     public void setRadius(float left, float right, boolean animated) {
+        animated &= app.exteraless.appearance.MaterialMotion.enabled();
         if (animated) {
             radiusLeft.target = left;
             radiusRight.target = right;
@@ -117,6 +118,7 @@ public class MorphButton extends android.view.View {
     }
 
     public void setAlt(boolean value, boolean animated) {
+        animated &= app.exteraless.appearance.MaterialMotion.enabled();
         if (animated) {
             alt.target = value ? 1f : 0f;
         } else {
@@ -126,6 +128,7 @@ public class MorphButton extends android.view.View {
     }
 
     public void setActive(boolean value, boolean animated) {
+        animated &= app.exteraless.appearance.MaterialMotion.enabled();
         if (animated) {
             active.target = value ? 1f : 0f;
         } else {
@@ -135,6 +138,7 @@ public class MorphButton extends android.view.View {
     }
 
     public void setBadge(String value, boolean animated) {
+        animated &= app.exteraless.appearance.MaterialMotion.enabled();
         if (value != null) {
             badgeText = value;
         }

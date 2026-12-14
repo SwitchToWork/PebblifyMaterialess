@@ -191,7 +191,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
         // подложка и панель поверх списка, как на экране настроек
         final org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory plateFactory =
-                getBaseSimpleGlass().frostedFactory;
+                app.exteraless.appearance.PlateStyle.factory(getBaseSimpleGlass().frostedFactory, getBaseSimpleGlass().factory);
         headerPlate = new HeaderPlate(context, plateFactory);
         headerPlate.setFillAlpha(0.88f);
         contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));

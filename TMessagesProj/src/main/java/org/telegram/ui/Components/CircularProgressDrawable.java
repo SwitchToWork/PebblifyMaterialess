@@ -76,7 +76,7 @@ public class CircularProgressDrawable extends Drawable implements Drawable.Callb
             m3Drawable = m3IndicatorView.getDrawable();
             if (m3Drawable != null) {
                 m3Drawable.setCallback(this);
-                m3Drawable.setVisible(isVisible(), false);
+                m3Drawable.setVisible(isVisible() && app.exteraless.appearance.MaterialMotion.enabled(), false);
                 updateIndicatorBounds();
             }
         } else {
@@ -135,7 +135,7 @@ public class CircularProgressDrawable extends Drawable implements Drawable.Callb
         }
     }
 
-    private final Paint paint = new Paint(); {
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG); {
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
         paint.setStrokeJoin(Paint.Join.ROUND);
@@ -146,6 +146,12 @@ public class CircularProgressDrawable extends Drawable implements Drawable.Callb
 
     @Override
     public void draw(@NonNull Canvas canvas) {
+        if (currentStyle != M3CircularProgress.STYLE_LEGACY && !app.exteraless.appearance.MaterialMotion.enabled()) {
+            if (m3Drawable != null && m3Drawable.isVisible()) m3Drawable.setVisible(false, false);
+            if (m3 != null && M3CircularProgress.isCircular(currentStyle)) m3.draw(canvas, bounds, angleOffset - 90, 250, paint);
+            else canvas.drawArc(bounds, angleOffset - 90, 250, false, paint);
+            return;
+        }
         if (start < 0) {
             start = SystemClock.elapsedRealtime();
         }
@@ -213,7 +219,7 @@ public class CircularProgressDrawable extends Drawable implements Drawable.Callb
     public boolean setVisible(boolean visible, boolean restart) {
         final boolean changed = super.setVisible(visible, restart);
         if (m3Drawable != null) {
-            m3Drawable.setVisible(visible, restart);
+            m3Drawable.setVisible(visible && app.exteraless.appearance.MaterialMotion.enabled(), restart);
         }
         return changed;
     }

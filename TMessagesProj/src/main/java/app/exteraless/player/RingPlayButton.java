@@ -12,7 +12,6 @@ import android.view.View;
 
 import androidx.annotation.NonNull;
 
-import org.telegram.messenger.LiteMode;
 import org.telegram.messenger.MessageObject;
 
 public class RingPlayButton extends View {
@@ -112,8 +111,10 @@ public class RingPlayButton extends View {
         long now = SystemClock.elapsedRealtime();
         float dt = lastFrame == 0 ? 0.016f : Math.min(0.05f, (now - lastFrame) / 1000f);
         lastFrame = now;
+        boolean motion = app.exteraless.appearance.MaterialMotion.enabled();
+        if (!motion) { alt.snap(alt.target); amplitude = 0; }
         boolean animating = alt.step(dt);
-        float targetAmp = ringVisible && playing && !LiteMode.isPowerSaverApplied() ? maxAmplitude : 0f;
+        float targetAmp = ringVisible && playing && motion ? maxAmplitude : 0f;
         amplitude += (targetAmp - amplitude) * (1f - (float) Math.pow(0.85, dt / 0.04f));
         if (Math.abs(amplitude - targetAmp) < dpf2(0.03f)) {
             amplitude = targetAmp;

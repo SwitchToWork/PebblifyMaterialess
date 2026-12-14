@@ -289,7 +289,7 @@ public class Switch extends View implements Theme.Colorable {
             rippleDrawable.setHotspot(isChecked ? 0 : AndroidUtilities.dp(100), AndroidUtilities.dp(18));
         }
         rippleDrawable.setState(value ? pressedState : StateSet.NOTHING);
-        animatorPressed.setValue(value && isMaterial3SwitchStyle(), attachedToWindow);
+        animatorPressed.setValue(value && isMaterial3SwitchStyle(), attachedToWindow && app.exteraless.appearance.MaterialMotion.enabled());
         invalidate();
     }
 
@@ -312,10 +312,14 @@ public class Switch extends View implements Theme.Colorable {
     private void animateToCheckedState(boolean newCheckedState) {
         cancelCheckAnimator();
         if (isMaterial3SwitchStyle()) {
+            if (!app.exteraless.appearance.MaterialMotion.enabled()) {
+                setProgress(newCheckedState ? 1f : 0f);
+                return;
+            }
             checkSpringAnimator = new SpringAnimation(this, PROGRESS_PROPERTY)
                     .setSpring(new SpringForce(newCheckedState ? 1f : 0f)
-                            .setDampingRatio(0.65f)
-                            .setStiffness(510f))
+                            .setDampingRatio(0.78f)
+                            .setStiffness(740f))
                     .setMinimumVisibleChange(0.001f)
                     .setStartValue(progress);
             checkSpringAnimator.start();
@@ -345,6 +349,7 @@ public class Switch extends View implements Theme.Colorable {
     }
 
     private void animateIcon(boolean newCheckedState) {
+        cancelIconAnimator();
         iconAnimator = ObjectAnimator.ofFloat(this, "iconProgress", newCheckedState ? 1 : 0);
         iconAnimator.setDuration(200);
         iconAnimator.addListener(new AnimatorListenerAdapter() {
@@ -374,6 +379,14 @@ public class Switch extends View implements Theme.Colorable {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         attachedToWindow = false;
+        if (isExteraSwitchStyle()) {
+            cancelCheckAnimator();
+            cancelIconAnimator();
+            setProgress(isChecked ? 1f : 0f);
+            setIconProgress(drawIconType == 0 ? 1f : 0f);
+            animatorPressed.setValue(false, false);
+            animatorIconVisibility.setValue(animatorIconVisibility.getValue(), false);
+        }
     }
 
     public void setOnCheckedChangeListener(OnCheckedChangeListener listener) {
@@ -398,6 +411,11 @@ public class Switch extends View implements Theme.Colorable {
     }
 
     public void setChecked(boolean checked, int iconType, boolean animated) {
+        if (animated && isExteraSwitchStyle()) animated = app.exteraless.appearance.MaterialMotion.enabled();
+        if (checked == isChecked && !animated && isExteraSwitchStyle()) {
+            cancelCheckAnimator();
+            setProgress(checked ? 1f : 0f);
+        }
         if (checked != isChecked) {
             isChecked = checked;
             if (attachedToWindow && animated) {
@@ -426,10 +444,11 @@ public class Switch extends View implements Theme.Colorable {
     }
 
     public void setIconVisible(boolean visible, boolean animated) {
-        animatorIconVisibility.setValue(visible, animated);
+        animatorIconVisibility.setValue(visible, animated && (!isExteraSwitchStyle() || app.exteraless.appearance.MaterialMotion.enabled()));
     }
 
     public void setDrawIconType(int iconType, boolean animated) {
+        if (animated && isExteraSwitchStyle()) animated = app.exteraless.appearance.MaterialMotion.enabled();
         if (drawIconType != iconType) {
             drawIconType = iconType;
             if (attachedToWindow && animated) {

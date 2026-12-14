@@ -360,6 +360,7 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
     }
 
     private void setTargetColors(PlayerColors target, boolean animated) {
+        animated &= app.exteraless.appearance.MaterialMotion.enabled();
         if (colorAnimator != null) {
             colorAnimator.cancel();
             colorAnimator = null;
@@ -623,7 +624,7 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
             cancel.setAction(MotionEvent.ACTION_CANCEL);
             card.onTouchEvent(cancel);
             cancel.recycle();
-            endDrag(velocity);
+            endDrag(velocity, action == MotionEvent.ACTION_UP);
         }
         return true;
     }
@@ -654,8 +655,9 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
         applyTransform();
     }
 
-    private void endDrag(float velocity) {
+    private void endDrag(float velocity, boolean commit) {
         dragging = false;
+        if (card.getParent() != null) card.getParent().requestDisallowInterceptTouchEvent(false);
         float range = baseTranslation - topTranslation;
         float position = dockTranslation() + dragOffset;
         float progress = range > 0 ? (baseTranslation - position) / range : dockProgress;
@@ -663,7 +665,7 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
         dragOffset = 0f;
         dockProgress = progress;
         animateLift(false);
-        setDockTop(top);
+        setDockTop(commit ? top : dockTop);
     }
 
     private void setDockTop(boolean top) {
@@ -673,6 +675,12 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
         }
         if (dockAnimator != null) {
             dockAnimator.cancel();
+        }
+        if (!app.exteraless.appearance.MaterialMotion.enabled()) {
+            dockProgress = top ? 1f : 0f;
+            applyTransform();
+            notifyOffset();
+            return;
         }
         ValueAnimator animator = ValueAnimator.ofFloat(dockProgress, top ? 1f : 0f);
         animator.addUpdateListener(a -> {
@@ -698,6 +706,10 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
     private void animateLift(boolean up) {
         if (liftAnimator != null) {
             liftAnimator.cancel();
+        }
+        if (!app.exteraless.appearance.MaterialMotion.enabled()) {
+            setLift(0f);
+            return;
         }
         liftAnimator = ValueAnimator.ofFloat(lift, up ? 1f : 0f);
         liftAnimator.addUpdateListener(a -> setLift((float) a.getAnimatedValue()));
@@ -764,6 +776,14 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        titleView.animate().cancel();
+        titleView.setAlpha(1f);
+        titleView.setTranslationY(0f);
+        if (showAnimator != null) {
+            showAnimator.cancel();
+            showAnimator = null;
+            showProgress = shown ? 1f : 0f;
+        }
         if (colorAnimator != null) {
             colorAnimator.cancel();
             colorAnimator = null;
@@ -852,6 +872,7 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
     }
 
     public void update(boolean animated) {
+        animated &= app.exteraless.appearance.MaterialMotion.enabled();
         checkThemeColors();
         MessageObject mo = MediaController.getInstance().getPlayingMessageObject();
         boolean want = Md3Player.miniEnabled() && mo != null && mo.isMusic() && mo.getId() != 0;
@@ -872,6 +893,7 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
         playButton.setMessage(mo);
         playButton.setContentDescription(getString(MediaController.getInstance().isMessagePaused() ? R.string.AccActionPlay : R.string.AccActionPause));
         if (changed) {
+            if (shown) app.exteraless.appearance.MaterialMotion.changed(titleView, 4);
             drawnLineProgress = -1f;
             card.invalidate();
             refreshColors(isAttachedToWindow());
@@ -879,7 +901,7 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
     }
 
     private void setShown(boolean value, boolean animated) {
-        if (shown == value && (showAnimator != null || showProgress == (value ? 1f : 0f))) {
+        if (shown == value && (animated && showAnimator != null && showAnimator.isRunning() || showProgress == (value ? 1f : 0f))) {
             return;
         }
         shown = value;
@@ -900,7 +922,7 @@ public class PlayerMiniView extends FrameLayout implements NotificationCenter.No
             applyTransform();
             notifyOffset();
         });
-        showAnimator.setDuration(value ? 450 : 300);
+        showAnimator.setDuration(value ? app.exteraless.appearance.MaterialMotion.EMPHASIS : 210);
         showAnimator.setInterpolator(value ? new CubicBezierInterpolator(0.05, 0.7, 0.1, 1) : new CubicBezierInterpolator(0.3, 0, 0.8, 0.15));
         showAnimator.start();
     }

@@ -53,6 +53,7 @@ public class MateriallessAboutActivity extends BaseFragment {
         frameLayout.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         fragmentView = frameLayout;
         if (BuiltInFeatures.expressiveSettings()) {
+            styleHeader();
             about = new ExpressiveAbout(context,
                     url -> Browser.openUrl(getParentActivity(), url), this::getThemedColor);
             about.setHeroTexts("materialless", FloatingDockConfig.tr(
@@ -80,6 +81,14 @@ public class MateriallessAboutActivity extends BaseFragment {
                 LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
         return fragmentView;
+    }
+
+    private void styleHeader() {
+        actionBar.setCenterTitleAndGlass(true);
+        actionBar.doNotDrawCenterGlass = true;
+        actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
+                org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
+        getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
     }
 
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {

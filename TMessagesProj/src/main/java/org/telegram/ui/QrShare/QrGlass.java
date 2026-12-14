@@ -54,6 +54,14 @@ public final class QrGlass {
         paint.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, alpha))));
     }
 
+    /** Keep the scanner controls legible over the camera, even over white paper. */
+    static void applyMaterialFill(Paint paint, boolean light, float alpha) {
+        int accent = Theme.getColor(Theme.key_featuredStickers_addButton);
+        int surface = androidx.core.graphics.ColorUtils.blendARGB(light ? 0xfff8f8fb : 0xff151619, accent, light ? .14f : .21f);
+        paint.setColor(surface);
+        paint.setAlpha(Math.round(225 * Math.max(0f, Math.min(1f, alpha))));
+    }
+
     // ---- the sheen: white 25% (light scene) / 8% (dark scene, a faint top highlight) → 0 over the top 40dp, a 1 × 64
     // alpha ramp rendered once and stretched
 

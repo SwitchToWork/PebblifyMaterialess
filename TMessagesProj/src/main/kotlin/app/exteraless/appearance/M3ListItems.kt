@@ -23,7 +23,12 @@ object M3ListItems {
     fun tonalBackground(top: Int, bottom: Int): Int = tone(top, bottom, 0.82f)
 
     @JvmStatic
-    fun tonalForeground(top: Int, bottom: Int): Int = tone(top, bottom, 0.32f)
+    fun tonalForeground(top: Int, bottom: Int): Int {
+        val background = tonalBackground(top, bottom) or 0xff000000.toInt()
+        val ink = tone(top, bottom, 0.32f)
+        if (ColorUtils.calculateContrast(ink, background) >= 4.5) return ink
+        return tone(top, bottom, 0.19f)
+    }
 
     private fun tone(top: Int, bottom: Int, lightness: Float): Int {
         val hsl = FloatArray(3)

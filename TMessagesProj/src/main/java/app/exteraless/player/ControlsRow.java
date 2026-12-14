@@ -96,6 +96,7 @@ public class ControlsRow extends ViewGroup implements MorphButton.PressListener 
     }
 
     private void updateTargets(boolean animated) {
+        animated &= isAttachedToWindow() && app.exteraless.appearance.MaterialMotion.enabled();
         float prevW = pressed == prev ? 76 : pressed == play ? 58 : 64;
         float nextW = pressed == next ? 76 : pressed == play ? 58 : 64;
         float playW = pressed == play ? 100 : (pressed == prev || pressed == next) ? 80 : 88;
@@ -166,7 +167,7 @@ public class ControlsRow extends ViewGroup implements MorphButton.PressListener 
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);
         float base = modesVisible ? 312 : 232;
-        scale = Math.min(userScale, (width - dp(16)) / (float) dp(base));
+        scale = Math.max(0f, Math.min(userScale, (width - dp(16)) / (float) dp(base)));
         int height = Math.round(dp(88) * scale);
         measureButtons();
         setMeasuredDimension(width, height);

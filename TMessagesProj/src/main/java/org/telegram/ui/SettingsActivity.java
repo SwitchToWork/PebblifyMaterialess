@@ -430,7 +430,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         actionBarFadeView.setBackground(getBaseSimpleGlass().createActionBarFadeDrawable(actionBarFadeView));
         contentView.addView(actionBarFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         // матовое стекло экрана (как подложка под шапкой чата): сильнее размывает карточку профиля под собой
-        headerPlate = new app.exteraless.appearance.HeaderPlate(context, getBaseSimpleGlass().frostedFactory);
+        headerPlate = new app.exteraless.appearance.HeaderPlate(context,
+                app.exteraless.appearance.PlateStyle.factory(getBaseSimpleGlass().frostedFactory, getBaseSimpleGlass().factory));
         headerPlate.setFillAlpha(PLATE_FILL_ALPHA);
         contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         contentView.addView(simpleActionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP));
@@ -588,7 +589,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     /** Приводит экран в соответствие с переключателем Expressive; true, если пришлось пересобрать. */
     private boolean syncExpressive() {
         if (listView == null || listView.adapter == null
-                || app.exteraless.features.BuiltInFeatures.expressiveSettings() == (expressive != null)) {
+                || (app.exteraless.features.BuiltInFeatures.expressiveSettings() == (expressive != null)
+                && (expressive == null || expressive.largeCards == app.exteraless.features.BuiltInFeatures.largeCards()))) {
             return false;
         }
         setupExpressive(listView.getContext());
@@ -1835,10 +1837,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
             // строки «Настройки materialless / exteraless / ayugram»: плитка обычного размера,
             // увеличена только печенька с самолётиком внутри неё
-            large = false;
+            large = expressiveMode && app.exteraless.features.BuiltInFeatures.largeCards();
             final boolean clientTile = !mini && isClientTile(icon);
             final boolean circleTile = iconBackground.isCircle() && !mini;
-            final int tileDp = expressiveMode ? 40 : circleTile ? 36 : 28;
+            final int tileDp = large ? 50 : expressiveMode ? 40 : circleTile ? 36 : 28;
             final int iconSize = dp(tileDp);
             final ViewGroup.LayoutParams iconParams = iconLayout.getLayoutParams();
             if (iconParams != null && iconParams.width != iconSize) {
@@ -1846,7 +1848,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 iconParams.height = iconSize;
                 iconLayout.setLayoutParams(iconParams);
             }
-            final int glyph = dp(expressiveMode ? (clientTile ? 28 : 24) : clientTile ? (circleTile ? 32 : 27) : 24);
+            final int glyph = dp(large ? (clientTile ? 34 : 28) : expressiveMode ? (clientTile ? 28 : 24) : clientTile ? (circleTile ? 32 : 27) : 24);
             final ViewGroup.LayoutParams glyphParams = iconView.getLayoutParams();
             if (glyphParams != null && glyphParams.width != glyph) {
                 glyphParams.width = glyph;
@@ -1855,12 +1857,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             }
             // стиль Expressive: печенька вместо круга, крупный жирный заголовок, подпись в 2 строки
             iconBackground.setCookie(expressiveMode ? COOKIE_LOBES[Math.abs(icon) % COOKIE_LOBES.length] : 0, 0.07f);
-            titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+            titleView.setTextSize(expressiveMode ? TypedValue.COMPLEX_UNIT_SP : TypedValue.COMPLEX_UNIT_DIP, large ? 18 : 16);
             titleView.setTypeface(expressiveMode ? AndroidUtilities.bold() : AndroidUtilities.regular());
-            subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-            subtitleView.setMaxLines(expressiveMode ? 2 : 1);
+            subtitleView.setTextSize(expressiveMode ? TypedValue.COMPLEX_UNIT_SP : TypedValue.COMPLEX_UNIT_DIP, large ? 14 : 13);
+            subtitleView.setMaxLines(large ? 3 : expressiveMode ? 2 : 1);
             subtitleView.setEllipsize(TextUtils.TruncateAt.END);
-            setPadding(0, expressiveMode ? dp(10) : 0, 0, expressiveMode ? dp(10) : 0);
+            int vertical = large ? dp(15) : expressiveMode ? dp(10) : 0;
+            setPadding(0, vertical, 0, vertical);
             if (!LocaleController.isRTL) {
                 setLeftMargin(iconLayout, dp(expressiveMode ? 20 : 18));
                 setLeftMargin(textLayout, dp(expressiveMode ? 16 : 18));
@@ -1925,7 +1928,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
                     MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
                 );
-                setMeasuredDimension(getMeasuredWidth(), Math.max(dp(64), getMeasuredHeight()));
+                setMeasuredDimension(getMeasuredWidth(), Math.max(dp(large ? 82 : 64), getMeasuredHeight()));
                 return;
             }
             super.onMeasure(

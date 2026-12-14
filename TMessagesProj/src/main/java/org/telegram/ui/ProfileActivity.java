@@ -468,7 +468,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         boolean ongoing = chatId != 0 && getMessagesController().getGroupCall(chatId, false) != null;
         if (expressiveProfile.bind(actionsView.visibleActionsMask(), actionsView.notificationsEnabled(), ongoing) && listView != null) {
             lastMeasuredContentWidth = 0;
-            RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(0);
+            RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(Math.max(emptyRow, emptyRow2));
             if (holder != null && holder.getItemViewType() == ListAdapter.VIEW_TYPE_EXPRESSIVE_ACTIONS) {
                 expressiveProfile.bindTiles((LinearLayout) holder.itemView);
             }
@@ -2701,9 +2701,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         hasOwnBackground = true;
         if (actionsView != null) actionsView.setActionsChangedListener(null);
         boolean group = chatId != 0 && currentChat != null && !ChatObject.isChannelAndNotMegaGroup(currentChat);
-        boolean person = userId != 0 && imageUpdater == null && !isBot;
-        expressiveProfile = BuiltInFeatures.expressiveSettings() && !isTopic && !myProfile && (person || group)
-                ? new ExpressiveProfile(context, resourcesProvider, group, this::onExpressiveAction) : null;
+        boolean hasProfileActions = userId == 0 || imageUpdater == null || myProfile;
+        expressiveProfile = BuiltInFeatures.expressiveSettings() && hasProfileActions
+                ? new ExpressiveProfile(context, resourcesProvider, group, chatId != 0 && !group && !isTopic,
+                        isTopic, this::onExpressiveAction) : null;
         extraHeight = getHeaderExtraHeight();
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override

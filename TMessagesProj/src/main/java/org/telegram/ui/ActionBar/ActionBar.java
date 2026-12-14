@@ -2949,9 +2949,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
         // --- отдельные круглые подложки под кнопки меню ---
         // стиль отдельных кнопок: подложки сплошные и в поиске тоже; круги меню рисуются только вне поиска
-        final boolean separateStyle = separateGlassButtons && menu != null && actionModeFactor == 0
+        final boolean separateStyle = separateGlassButtons && (menu != null || centerTitleAndGlass) && actionModeFactor == 0
                 && !glassOnlyBack && !doNotDrawGlassMenu && !hideGlassPills;
-        final boolean separate = separateStyle && searchFactor == 0;
+        final boolean separate = separateStyle && menu != null && searchFactor == 0;
         int separateCount = 0;
         int separateMinLeft = Integer.MAX_VALUE;
         if (separate) {
@@ -3061,7 +3061,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         // открытие/закрытие поиска: круги под кнопками меню плавно появляются/гаснут вместе с searchFactor,
         // чтобы не было ни стандартного стекла, ни скачка кругов в конце анимации
-        if (separateStyle && !separate && searchFactor < 1f) {
+        if (separateStyle && menu != null && !separate && searchFactor < 1f) {
             final float hasItemsT = animatorHasMenuItems.getFloatValue();
             final float fadeT = 1f - searchFactor;
             for (int i = 0, n = menu.getChildCount(); i < n; i++) {

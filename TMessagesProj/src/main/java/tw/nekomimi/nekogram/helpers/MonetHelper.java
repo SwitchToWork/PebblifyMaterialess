@@ -354,13 +354,13 @@ public class MonetHelper {
                     }
                     switch (parts[0].trim()) {
                         case "s":
-                            saturation = parsed;
+                            saturation = Math.max(0, Math.min(100, parsed));
                             break;
                         case "l":
-                            lightness = parsed;
+                            lightness = Math.max(0, Math.min(100, parsed));
                             break;
                         case "a":
-                            alpha = parsed;
+                            alpha = Math.max(0, Math.min(100, parsed));
                             break;
                         case "t":
                             tone = Math.max(0, Math.min(100, parsed));
@@ -389,7 +389,7 @@ public class MonetHelper {
                 value = ColorUtils.blendARGB(0xff000000, value, lightness / 100f);
             }
             if (alpha != 100) {
-                value = ColorUtils.setAlphaComponent(value, (int) (alpha * 2.55f));
+                value = ColorUtils.setAlphaComponent(value, Math.round(alpha * 2.55f));
             }
             if (key != null && LINK_TEXT_KEYS.contains(key) && isAccentToken(rawColor) && isAccentPaletteNeutral()) {
                 return makeChromaticLink(value);
@@ -404,8 +404,8 @@ public class MonetHelper {
     public static void invalidateCache() {
         synchronized (tokenCache) {
             tokenCache.clear();
+            invalidateRoleTrust();
         }
-        invalidateRoleTrust();
     }
 
     private static Integer resolveToken(String token) {
@@ -414,14 +414,10 @@ public class MonetHelper {
             if (cached != null) {
                 return cached;
             }
+            Integer resolved = computeToken(token);
+            if (resolved != null) tokenCache.put(token, resolved);
+            return resolved;
         }
-        Integer resolved = computeToken(token);
-        if (resolved != null) {
-            synchronized (tokenCache) {
-                tokenCache.put(token, resolved);
-            }
-        }
-        return resolved;
     }
 
     private static boolean isAccentToken(String token) {
@@ -854,10 +850,11 @@ public class MonetHelper {
             return;
         }
 
-        int currentColor = getColor("a1_600");
+        // A missed overlay broadcast leaves the token cache at the previous wallpaper.
+        int currentColor = ApplicationLoader.applicationContext.getColor(android.R.color.system_accent1_600);
 
         // Record the color only on the first call, do not trigger refresh
-        if (lastMonetColor == 0) {
+        if (lastMonetColor == 0 && currentColor == getColor("a1_600")) {
             lastMonetColor = currentColor;
             return;
         }

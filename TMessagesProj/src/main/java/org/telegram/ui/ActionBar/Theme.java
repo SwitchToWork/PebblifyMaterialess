@@ -8251,6 +8251,27 @@ public class Theme {
 
     }
 
+    public static void refreshInterfaceFonts() {
+        Typeface regular = AndroidUtilities.regular(), bold = AndroidUtilities.bold();
+        synchronized (sync) {
+            for (Paint p : new Paint[]{chat_msgTextPaint, chat_msgGameTextPaint, chat_replyTextPaint,
+                    chat_quoteTextPaint, chat_explanationTextPaint, chat_titleLabelTextPaint, chat_forwardNamePaint,
+                    chat_adminPaint, chat_timePaint, chat_ephemeralPaint, dialogs_timePaint, dialogs_onlinePaint,
+                    dialogs_offlinePaint}) if (p != null) p.setTypeface(regular);
+            for (Paint p : new Paint[]{chat_msgBotButtonPaint, chat_namePaint, chat_replyNamePaint,
+                    chat_topicTextPaint, dialogs_countTextPaint, dialogs_countTextPaint2, dialogs_searchNamePaint,
+                    dialogs_searchNameEncryptedPaint, dialogs_messageNamePaint, dialogs_archiveTextPaint,
+                    dialogs_archiveTextPaintSmall, dialogs_tagTextPaint, dialogs_timePaintBold,
+                    dialogs_timePaintBoldAccent}) if (p != null) p.setTypeface(bold);
+            for (Paint[] group : new Paint[][]{dialogs_namePaint, dialogs_nameEncryptedPaint}) {
+                if (group != null) for (Paint p : group) if (p != null) p.setTypeface(bold);
+            }
+            for (Paint[] group : new Paint[][]{dialogs_messagePaint, dialogs_messagePrintingPaint}) {
+                if (group != null) for (Paint p : group) if (p != null) p.setTypeface(regular);
+            }
+        }
+    }
+
     public static void reloadAllResources(Context context) {
         destroyResources();
         if (chat_msgInDrawable != null) {

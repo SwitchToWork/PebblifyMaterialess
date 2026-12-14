@@ -828,7 +828,8 @@ public class QrShareActivity extends BaseFragment {
         va.addUpdateListener(a -> view.setReveal((float) a.getAnimatedValue()));
         final android.animation.AnimatorSet set = new android.animation.AnimatorSet();
         set.playTogether(va);
-        set.setDuration(isOpen ? OPEN_MS : 200); // open: the spring settles by ~0.6 s; close: 200 ms ease-in
+        boolean material = app.exteraless.appearance.AppearanceConfig.md3QrScanner();
+        set.setDuration(material && !app.exteraless.appearance.MaterialMotion.enabled() ? 0 : isOpen ? OPEN_MS : 200);
         set.setInterpolator(new android.view.animation.LinearInterpolator()); // the view eases it
         set.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override

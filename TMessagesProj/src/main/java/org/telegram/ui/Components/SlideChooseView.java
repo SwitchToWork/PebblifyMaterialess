@@ -46,8 +46,6 @@ public class SlideChooseView extends View {
     private float xTouchDown;
     private float yTouchDown;
 
-    private int startMovingPreset;
-
     private String[] optionsStr;
     private int[] optionsSizes;
     private Drawable[] leftDrawables;
@@ -60,8 +58,6 @@ public class SlideChooseView extends View {
 
     private Callback callback;
     private final Theme.ResourcesProvider resourcesProvider;
-
-    private boolean touchWasClose = false;
 
     private Path materialPath;
     private RectF materialRect;
@@ -94,12 +90,12 @@ public class SlideChooseView extends View {
 
             @Override
             protected int getMaxValue() {
-                return optionsStr.length - 1;
+                return optionsStr == null ? 0 : Math.max(0, optionsStr.length - 1);
             }
 
             @Override
             protected CharSequence getContentDescription(View host) {
-                return selectedIndex < optionsStr.length ? optionsStr[selectedIndex] : null;
+                return optionsStr != null && selectedIndex >= 0 && selectedIndex < optionsStr.length ? optionsStr[selectedIndex] : null;
             }
         };
     }
@@ -115,7 +111,9 @@ public class SlideChooseView extends View {
     public void setOptions(int selected, Drawable[] leftDrawables, String... options) {
         this.optionsStr = options;
         this.leftDrawables = leftDrawables;
-        selectedIndex = selected;
+        selectedIndex = Math.max(0, Math.min(selected, options.length - 1));
+        if (minIndex >= options.length) minIndex = options.length - 1;
+        selectedIndex = Math.max(selectedIndex, minIndex);
         optionsSizes = new int[optionsStr.length];
         for (int i = 0; i < optionsStr.length; i++) {
             optionsSizes[i] = (int) Math.ceil(textPaint.measureText(optionsStr[i]));
@@ -147,9 +145,12 @@ public class SlideChooseView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        float x = event.getX();
+        if (optionsStr == null || optionsStr.length < 2 || !isEnabled()) return false;
+        boolean material = canUseMaterialSlider();
+        float x = material && org.telegram.messenger.LocaleController.isRTL ? getWidth() - event.getX() : event.getX();
         float y = event.getY();
-        float indexTouch = MathUtils.clamp((x - sideSide + circleSize / 2f) / (lineSize + gapSize * 2 + circleSize), 0, optionsStr.length - 1);
+        float step = material ? materialStep() : lineSize + gapSize * 2 + circleSize;
+        float indexTouch = MathUtils.clamp((x - sideSide - circleSize / 2f) / Math.max(1f, step), 0, optionsStr.length - 1);
         boolean isClose = Math.abs(indexTouch - Math.round(indexTouch)) < .35f;
         if (isClose) {
             indexTouch = Math.round(indexTouch);
@@ -161,12 +162,12 @@ public class SlideChooseView extends View {
             xTouchDown = x;
             yTouchDown = y;
             selectedIndexTouch = indexTouch;
-            startMovingPreset = selectedIndex;
+            moving = false;
             startMoving = true;
             invalidate();
         } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
             if (!moving) {
-                if (Math.abs(xTouchDown - x) > Math.abs(yTouchDown - y)) {
+                if (getParent() != null && Math.abs(xTouchDown - x) > Math.abs(yTouchDown - y)) {
                     getParent().requestDisallowInterceptTouchEvent(true);
                 }
             }
@@ -185,28 +186,21 @@ public class SlideChooseView extends View {
             }
             invalidate();
         } else if (event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
-            if (!moving) {
-                selectedIndexTouch = indexTouch;
-                if (event.getAction() == MotionEvent.ACTION_UP && Math.round(selectedIndexTouch) != selectedIndex) {
-                    setOption(Math.round(selectedIndexTouch));
-                }
-            } else {
-                if (selectedIndex != startMovingPreset) {
-                    setOption(selectedIndex);
-                }
-            }
+            if (event.getAction() == MotionEvent.ACTION_UP && Math.round(indexTouch) != selectedIndex) setOption(Math.round(indexTouch));
             if (callback != null) {
                 callback.onTouchEnd();
             }
             startMoving = false;
             moving = false;
             invalidate();
-            getParent().requestDisallowInterceptTouchEvent(false);
+            if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
         }
         return true;
     }
 
     private void setOption(int index) {
+        if (optionsStr == null || optionsStr.length == 0) return;
+        index = Math.min(optionsStr.length - 1, Math.max(Math.max(0, minIndex), index));
         if (selectedIndex != index) {
             AndroidUtilities.vibrateCursor(this);
         }
@@ -221,6 +215,7 @@ public class SlideChooseView extends View {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(74), MeasureSpec.EXACTLY));
         circleSize = AndroidUtilities.dp(6);
+        if (optionsStr == null || optionsStr.length == 0) return;
         gapSize = AndroidUtilities.dp(2);
         sideSide = AndroidUtilities.dp(22);
         lineSize = (getMeasuredWidth() - circleSize * optionsStr.length - gapSize * 2 * (optionsStr.length - 1) - sideSide * 2) / Math.max(1, optionsStr.length - 1);
@@ -247,15 +242,23 @@ public class SlideChooseView extends View {
                 && dashedFrom < 0 && minIndex <= 0;
     }
 
+    private float materialStep() {
+        return Math.max(0f, getMeasuredWidth() - sideSide * 2f - circleSize) / Math.max(1, optionsStr.length - 1);
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
+        if (optionsStr == null || optionsStr.length == 0) return;
         final boolean material = canUseMaterialSlider();
-        float selectedIndexAnimated = selectedIndexAnimatedHolder.set(selectedIndex);
-        float movingAnimated = movingAnimatedHolder.set(moving ? 1 : 0);
+        final boolean rtl = material && org.telegram.messenger.LocaleController.isRTL;
+        boolean animate = !material || app.exteraless.appearance.MaterialMotion.enabled();
+        float selectedIndexAnimated = selectedIndexAnimatedHolder.set(selectedIndex, !animate);
+        float movingAnimated = movingAnimatedHolder.set(moving ? 1 : 0, !animate);
         int cy = getMeasuredHeight() / 2 + AndroidUtilities.dp(11);
 
         for (int a = 0; a < optionsStr.length; a++) {
-            int cx = sideSide + (lineSize + gapSize * 2 + circleSize) * a + circleSize / 2;
+            int visual = rtl ? optionsStr.length - 1 - a : a;
+            int cx = sideSide + (material ? Math.round(materialStep() * visual) : (lineSize + gapSize * 2 + circleSize) * a) + circleSize / 2;
             float t = Math.max(0, 1f - Math.abs(a - selectedIndexAnimated));
             float ut = MathUtils.clamp(selectedIndexAnimated - a + 1f, 0, 1);
             int color = ColorUtils.blendARGB(getThemedColor(Theme.key_switchTrack), Theme.multAlpha(getThemedColor(Theme.key_switchTrackChecked), minIndex != Integer.MIN_VALUE && a <= minIndex ? .50f : 1.0f), ut);
@@ -291,9 +294,9 @@ public class SlideChooseView extends View {
 
             if (leftDrawables != null) {
                 canvas.save();
-                if (a == 0) {
+                if (visual == 0) {
                     canvas.translate(AndroidUtilities.dp(12), AndroidUtilities.dp(15.5f));
-                } else if (a == optionsStr.length - 1) {
+                } else if (visual == optionsStr.length - 1) {
                     canvas.translate(getMeasuredWidth() - size - AndroidUtilities.dp(22) - AndroidUtilities.dp(10), AndroidUtilities.dp(28) - AndroidUtilities.dp(12.5f));
                 } else {
                     canvas.translate(cx - size / 2 - AndroidUtilities.dp(10), AndroidUtilities.dp(28) - AndroidUtilities.dp(12.5f));
@@ -302,12 +305,12 @@ public class SlideChooseView extends View {
                 leftDrawables[a].draw(canvas);
                 canvas.restore();
                 canvas.save();
-                canvas.translate((leftDrawables[a].getIntrinsicWidth() / 2f) - AndroidUtilities.dp(a == 0 ? 3 : 2), 0);
+                canvas.translate((leftDrawables[a].getIntrinsicWidth() / 2f) - AndroidUtilities.dp(visual == 0 ? 3 : 2), 0);
             }
 
-            if (a == 0) {
+            if (visual == 0) {
                 canvas.drawText(text, AndroidUtilities.dp(22), AndroidUtilities.dp(28), textPaint);
-            } else if (a == optionsStr.length - 1) {
+            } else if (visual == optionsStr.length - 1) {
                 canvas.drawText(text, getMeasuredWidth() - size - AndroidUtilities.dp(22), AndroidUtilities.dp(28), textPaint);
             } else {
                 canvas.drawText(text, cx - size / 2, AndroidUtilities.dp(28), textPaint);
@@ -320,7 +323,11 @@ public class SlideChooseView extends View {
 
         float cx = sideSide + (lineSize + gapSize * 2 + circleSize) * selectedIndexAnimated + circleSize / 2;
         if (material) {
-            drawMaterialSlider(canvas, cx, cy);
+            int save = canvas.save();
+            if (rtl) canvas.scale(-1f, 1f, getWidth() / 2f, 0);
+            float position = moving ? selectedIndexTouch : selectedIndexAnimated;
+            drawMaterialSlider(canvas, sideSide + materialStep() * position + circleSize / 2f, cy, movingAnimated);
+            canvas.restoreToCount(save);
             return;
         }
         paint.setColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_switchTrackChecked), 80));
@@ -339,10 +346,10 @@ public class SlideChooseView extends View {
      * Метод drawContent exteraGram не декомпилирован (831 инструкция), поэтому подписи
      * оставлены на прежних местах.
      */
-    private void drawMaterialSlider(Canvas canvas, float thumbCx, int cy) {
+    private void drawMaterialSlider(Canvas canvas, float thumbCx, int cy, float press) {
         final float trackHeight = AndroidUtilities.dp(8);
-        final float thumbWidth = AndroidUtilities.dp(3);
-        final float thumbHeight = AndroidUtilities.dp(24);
+        final float thumbWidth = AndroidUtilities.dpf2(3f + 1.5f * press);
+        final float thumbHeight = AndroidUtilities.dpf2(24f + 4f * press);
         final float gap = AndroidUtilities.dp(6);
         final float insideCorner = AndroidUtilities.dp(2);
         final float radius = trackHeight / 2f;

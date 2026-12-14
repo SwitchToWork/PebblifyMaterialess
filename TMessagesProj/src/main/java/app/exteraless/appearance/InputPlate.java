@@ -1,11 +1,8 @@
 package app.exteraless.appearance;
 
 import android.graphics.Canvas;
-import android.graphics.Path;
-import android.graphics.Paint;
 import android.graphics.Rect;
 import android.view.Gravity;
-import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.InsetDrawable;
@@ -30,12 +27,9 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.ChatActivityEnterView;
 import org.telegram.ui.Components.SizeNotifierFrameLayout;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
-import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
-import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
 
 import java.lang.reflect.Field;
 import java.util.HashMap;
-import java.util.WeakHashMap;
 
 import app.exteraless.features.BuiltInFeatures;
 
@@ -86,7 +80,11 @@ public final class InputPlate {
     /** Значок на круглой кнопке справа: тёмный оттенок её цвета. */
     private static final float ON_ACCENT_DARKEN = 0.72f;
 
-    private static final WeakHashMap<View, State> STATES = new WeakHashMap<>();
+    private static final int STATE_TAG = org.telegram.messenger.R.id.materialless_input_plate_state;
+
+    private static State existing(View view) {
+        return view == null ? null : (State) view.getTag(STATE_TAG);
+    }
     private static final HashMap<String, Field> FIELDS = new HashMap<>();
     private static final Field NO_FIELD;
 
@@ -98,16 +96,6 @@ public final class InputPlate {
         }
         NO_FIELD = f;
     }
-
-    private static boolean blurFailed = false;
-
-    /** Бесцветный провайдер: стекло даёт только размытие, заливку и прозрачность рисуем сами. */
-    private static final BlurredBackgroundColorProvider PLATE_GLASS_COLORS = new BlurredBackgroundColorProvider() {
-        @Override public int getShadowColor() { return 0; }
-        @Override public int getBackgroundColor() { return 0; }
-        @Override public int getStrokeColorTop() { return 0; }
-        @Override public int getStrokeColorBottom() { return 0; }
-    };
 
     private static final class State {
         // найденные виды панели
@@ -135,7 +123,7 @@ public final class InputPlate {
         GradientDrawable plateBase;
         PlateDrawable plateView;
         float[] plateRadii;
-        BlurredBackgroundDrawable plateGlass; // blur3-стекло под подложкой
+        PlateStyle plateGlass;
         BlurredBackgroundDrawableViewFactory glassFactory; // фабрика стекла, заданная из ChatActivity
 
         // «таблетка» текста
@@ -172,6 +160,8 @@ public final class InputPlate {
         PorterDuffColorFilter attFilter, emoFilter;
 
         ViewTreeObserver.OnPreDrawListener keeper;
+        ViewTreeObserver.OnWindowFocusChangeListener focus;
+        Runnable pending;
     }
 
     private InputPlate() {
@@ -204,7 +194,7 @@ public final class InputPlate {
         if (!enabled() || view == null) {
             return false;
         }
-        State st = STATES.get(view);
+        State st = existing(view);
         return st != null && st.layoutOk;
     }
 
@@ -215,7 +205,7 @@ public final class InputPlate {
         }
         // пока на экране круги «Ai»/«развернуть», они стоят уже на конечном месте, а поле ещё растёт:
         // клип снимаем сверху целиком, иначе круги обрезались по верху растущего поля
-        State st = STATES.get(view);
+        State st = existing(view);
         if (st != null && topButtonsShown(st)) {
             return view.getMeasuredHeight();
         }
@@ -275,26 +265,15 @@ public final class InputPlate {
             return;
         }
         st.barWatcher = true;
-        view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override
-            public void onViewAttachedToWindow(View v) {
-                if (styled(view)) {
-                    setSystemBarHidden(view, true);
-                }
-            }
-
-            @Override
-            public void onViewDetachedFromWindow(View v) {
-                setSystemBarHidden(view, false);
-            }
-        });
-        // после диалогов и шторки окно получает фокус заново, а панель могла вернуться
-        view.getViewTreeObserver().addOnWindowFocusChangeListener(hasFocus -> {
+        st.focus = hasFocus -> {
             if (hasFocus && styled(view)) {
                 setSystemBarHidden(view, true);
             }
-        });
-        setSystemBarHidden(view, true);
+        };
+        if (view.isAttachedToWindow()) {
+            view.getViewTreeObserver().addOnWindowFocusChangeListener(st.focus);
+            setSystemBarHidden(view, true);
+        }
     }
 
     /** Радиус круга кнопки голосовых/отправки в px или -1, если подложка не активна. */
@@ -318,7 +297,7 @@ public final class InputPlate {
         if (!styled(view) || view.getWidth() <= 0) {
             return false;
         }
-        State st = STATES.get(view);
+        State st = existing(view);
         if (st == null) {
             return false;
         }
@@ -335,7 +314,7 @@ public final class InputPlate {
         if (!styled(view) || view.getWidth() <= 0) {
             return false;
         }
-        State st = STATES.get(view);
+        State st = existing(view);
         if (st == null) {
             return false;
         }
@@ -401,7 +380,7 @@ public final class InputPlate {
         if (!styled(view) || view.getWidth() <= 0) {
             return -1;
         }
-        State st = STATES.get(view);
+        State st = existing(view);
         if (st == null) {
             return -1;
         }
@@ -426,8 +405,10 @@ public final class InputPlate {
         if (!styled(view)) {
             return;
         }
-        State st = STATES.get(view);
+        State st = existing(view);
         if (st != null) {
+            if (st.plateGlass != null) st.plateGlass.updateColors();
+            st.plateArgb = (st.plateArgb & 0xff000000) | (plateColor() & 0xffffff);
             st.attFilter = null;
             st.emoFilter = null;
             try {
@@ -509,7 +490,7 @@ public final class InputPlate {
         if (!enabled()) {
             return false;
         }
-        State st = STATES.get(view);
+        State st = existing(view);
         return st != null && st.applied;
     }
 
@@ -519,8 +500,13 @@ public final class InputPlate {
             return;
         }
         try {
-            AndroidUtilities.runOnUIThread(() -> apply(view));
-            view.post(() -> apply(view));
+            State st = state(view);
+            if (st.pending != null) return;
+            st.pending = () -> {
+                st.pending = null;
+                if (existing(view) == st) apply(view);
+            };
+            view.post(st.pending);
         } catch (Throwable e) {
             FileLog.e(e);
         }
@@ -611,11 +597,44 @@ public final class InputPlate {
         return Math.min(Math.max(extra, AndroidUtilities.dp(40)), AndroidUtilities.dp(64));
     }
 
+    private static void unwatch(ChatActivityEnterView view, State st) {
+        ViewTreeObserver observer = view.getViewTreeObserver();
+        if (observer.isAlive()) {
+            if (st.focus != null) observer.removeOnWindowFocusChangeListener(st.focus);
+            if (st.keeper != null) observer.removeOnPreDrawListener(st.keeper);
+        }
+        if (st.barWatcher && view.isAttachedToWindow()) setSystemBarHidden(view, false);
+    }
+
+    public static void release(ChatActivityEnterView view) {
+        State st = existing(view);
+        if (st == null) return;
+        unwatch(view, st);
+        if (st.pending != null) view.removeCallbacks(st.pending);
+        view.setTag(STATE_TAG, null);
+    }
+
     private static State state(ChatActivityEnterView view) {
-        State st = STATES.get(view);
+        State st = existing(view);
         if (st == null) {
             st = new State();
-            STATES.put(view, st);
+            view.setTag(STATE_TAG, st);
+            view.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) {
+                    State attached = existing(v);
+                    if (attached == null || !enabled()) return;
+                    if (attached.focus != null) {
+                        v.getViewTreeObserver().addOnWindowFocusChangeListener(attached.focus);
+                        setSystemBarHidden(view, true);
+                    }
+                    if (attached.keeper != null) v.getViewTreeObserver().addOnPreDrawListener(attached.keeper);
+                }
+
+                @Override public void onViewDetachedFromWindow(View v) {
+                    State detached = existing(v);
+                    if (detached != null) unwatch(view, detached);
+                }
+            });
         }
         if (!st.bound) {
             st.att = (ImageView) asType(field(view, "attachButton"), ImageView.class);
@@ -723,7 +742,7 @@ public final class InputPlate {
         }
         st.plateBase = d;
         st.plateExtra = extra;
-        if (TRANSLUCENT && BLUR && BuiltInFeatures.inputPlateBlur() && !blurFailed) {
+        if (TRANSLUCENT && BLUR && BuiltInFeatures.inputPlateBlur()) {
             view.setBackground(null);
             st.plateInDraw = true;
             st.plateView = null;
@@ -757,7 +776,7 @@ public final class InputPlate {
         if (!enabled() || canvas == null) {
             return;
         }
-        State st = STATES.get(view);
+        State st = existing(view);
         if (st == null || !st.plateInDraw || st.plateDrawable == null) {
             return;
         }
@@ -767,30 +786,14 @@ public final class InputPlate {
             return;
         }
         int l = 0, t = st.plateTopInset, r = w, b = h + st.plateExtra;
-        if (BLUR && BuiltInFeatures.inputPlateBlur() && !blurFailed) {
-            try {
+        if (BLUR && BuiltInFeatures.inputPlateBlur()) {
+            if (st.plateGlass == null) {
                 Object f = st.glassFactory != null ? st.glassFactory : field(view, "newVoiceGlassFactory");
-                if (f instanceof BlurredBackgroundDrawableViewFactory) {
-                    if (st.plateGlass == null) {
-                        st.plateGlass = ((BlurredBackgroundDrawableViewFactory) f).create(view, PLATE_GLASS_COLORS);
-                        st.plateGlass.setRadius(0);
-                        st.plateGlass.setShadowAlpha(0f);
-                    }
-                    Path path = new Path();
-                    path.addRoundRect(new RectF(l, t, r, b), st.plateRadii, Path.Direction.CW);
-                    canvas.save();
-                    canvas.clipPath(path);
-                    st.plateGlass.setBounds(l, t, r, b);
-                    st.plateGlass.draw(canvas);
-                    Paint tint = new Paint();
-                    tint.setColor(st.plateArgb); // цвет темы с альфой OPACITY поверх размытия
-                    canvas.drawPaint(tint);
-                    canvas.restore();
-                    return;
-                }
-            } catch (Throwable e) {
-                blurFailed = true;
-                FileLog.e(e);
+                if (f instanceof BlurredBackgroundDrawableViewFactory factory) st.plateGlass = new PlateStyle(view, factory);
+            }
+            if (st.plateGlass != null) {
+                st.plateGlass.draw(canvas, l, t, r, b, st.plateRadii[0], st.plateRadii[4], st.plateArgb, st.plateArgb >>> 24, true);
+                return;
             }
         }
         st.plateDrawable.setBounds(l, t, r, b);
@@ -915,7 +918,7 @@ public final class InputPlate {
                 };
             }
             obs.removeOnPreDrawListener(st.keeper);
-            obs.addOnPreDrawListener(st.keeper);
+            if (view.isAttachedToWindow()) obs.addOnPreDrawListener(st.keeper);
         } catch (Throwable e) {
             FileLog.e(e);
         }
@@ -1116,7 +1119,7 @@ public final class InputPlate {
         if (!st.plateTopInit) {
             st.plateTopInit = true;
             st.plateTopAnim = want;
-        } else if (Math.abs(want - st.plateTopAnim) < 1.5f) {
+        } else if (Math.abs(want - st.plateTopAnim) < 1.5f || !MaterialMotion.enabled()) {
             st.plateTopAnim = want;
         } else {
             st.plateTopAnim += (want - st.plateTopAnim) * 0.35f;
@@ -1220,7 +1223,7 @@ public final class InputPlate {
         if (!enabled()) {
             return;
         }
-        State st = STATES.get(view);
+        State st = existing(view);
         if (st == null || !st.bound || !st.hasDark) {
             return;
         }
@@ -1460,7 +1463,7 @@ public final class InputPlate {
                 trash.setScaleY(1f);
                 trash.setTranslationX(0f);
                 trash.setTranslationY(0f);
-                if (st.trashOrig != null && trash.getBackground() == st.trashCircle) {
+                if (trash.getBackground() == st.trashCircle) {
                     trash.setBackground(st.trashOrig);
                 }
             }
@@ -1810,8 +1813,9 @@ public final class InputPlate {
             if (emo != null) {
                 emo.setScaleX(1f);
                 emo.setScaleY(1f);
-                if (st.emoOrig != null && emo.getBackground() == st.noattCircle) {
+                if (emo.getBackground() == st.noattCircle) {
                     emo.setBackground(st.emoOrig);
+                    st.emoOrig = null;
                 }
             }
         } catch (Throwable ignore) {
@@ -1862,6 +1866,8 @@ public final class InputPlate {
     }
 
     private static View senderView(ChatActivityEnterView view, State st) {
+        if (view.senderSelectView != null) return st.sel = view.senderSelectView;
+        if (st.sel != null && st.sel.getParent() == null) st.sel = null;
         if (st.sel != null) {
             return st.sel;
         }

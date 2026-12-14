@@ -5347,6 +5347,7 @@ public class ChatActivity extends BaseFragment implements
         }
 
         chatListView = new ChatListRecyclerView(context, themeDelegate) {
+            { unifiedChatMotion = true; }
             private int lastWidth;
 
             private final ArrayList<ChatMessageCell> drawTimeAfter = new ArrayList<>();
@@ -6359,6 +6360,10 @@ public class ChatActivity extends BaseFragment implements
                     drawChatForegroundElements(canvas);
                     canvas.restoreToCount(restoreToCount);
                 } else {
+                    if (!inPreviewMode && !isInsideContainer && fragmentTransition == null && !startedTrackingSlidingView
+                            && !hasTextSelection() && !isTryingTextSelection() && !SizeNotifierFrameLayout.drawingBlur) {
+                        canvas.translate(0, chatScrollOffset());
+                    }
                     drawChatBackgroundElements(canvas);
                     super.dispatchDraw(canvas);
                     drawChatForegroundElements(canvas);
@@ -8636,7 +8641,8 @@ public class ChatActivity extends BaseFragment implements
         if (app.exteraless.appearance.HeaderPlate.enabled() && parentChatActivity == null && !isInsideContainer && !inPreviewMode && !inBubbleMode) {
             // materialless: одна подложка с блюром под всей шапкой, под панелью закрепа и кнопками;
             // берём «матовый» источник (как подложка под клавиатурой): у стеклянного блюр почти не виден
-            headerPlate = new app.exteraless.appearance.HeaderPlate(context, glassBackgroundDrawableFactoryFrosted);
+            headerPlate = new app.exteraless.appearance.HeaderPlate(context,
+                    app.exteraless.appearance.PlateStyle.factory(glassBackgroundDrawableFactoryFrosted, glassBackgroundDrawableFactory));
             contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             topPanelLayout.hideBackground = true;
             // в стиле отдельных кнопок подложки кнопок рисуются поверх общей подложки шапки
@@ -8828,7 +8834,9 @@ public class ChatActivity extends BaseFragment implements
         chatActivityEnterView.setVisibility(View.VISIBLE);
         chatActivityEnterView.getEditField().adaptiveCreateLinkDialog = true;
         // materialless: подложка панели ввода размывается матовым источником, как подложка шапки
-        app.exteraless.appearance.InputPlate.setGlassFactory(chatActivityEnterView, glassBackgroundDrawableFactoryFrosted);
+        final var plateFactory = app.exteraless.appearance.PlateStyle.factory(glassBackgroundDrawableFactoryFrosted, glassBackgroundDrawableFactory);
+        app.exteraless.appearance.InputPlate.setGlassFactory(chatActivityEnterView, plateFactory);
+        if (app.exteraless.appearance.InputPlate.enabled()) chatInputViewsContainer.setActionPlate(plateFactory);
         if (chatMode == MODE_EDIT_BUSINESS_LINK) {
             chatActivityEnterView.setDelegate(new ChatActivityEnterView.ChatActivityEnterViewDelegate() {
                 @Override
@@ -53116,6 +53124,9 @@ public class ChatActivity extends BaseFragment implements
             bottomOverlay.setTranslationY(dp(54) * hideFactor);
         }
         if (chatInputViewsContainer != null) {
+            float overlay = bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_CHAT_CONTAINER)
+                    + bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_TEXT_CONTAINER);
+            chatInputViewsContainer.setActionPlateVisibility(overlay * (1f - hideFactor) * (1f - animatorPullingDownContainerVisibility.getFloatValue()));
             chatInputViewsContainer.setInputBubbleAlpha((int) (255 * (1f - hideFactor)));
             chatInputViewsContainer.setInputBubbleTranslationY(dp(54) * hideFactor);
         }

@@ -114,12 +114,23 @@ class MateriallessUpdaterTests(unittest.TestCase):
         harness = (ROOT / "tests/updater/SettingsOrderGestureTest.java").read_text(encoding="utf-8")
         self.run_java("SettingsOrderGestureTest", harness.replace("// PRODUCTION_TOUCH", touch).replace("// PRODUCTION_DRAG", drag))
 
+    def test_monet_refresh_after_wallpaper_change_without_broadcast(self):
+        source = (JAVA / 'tw/nekomimi/nekogram/helpers/MonetHelper.java').read_text(encoding='utf-8')
+        cache = source[source.index('    public static void invalidateCache('):source.index('    private static boolean isAccentToken(')]
+        refresh = source[source.index('    public static void refreshMonetThemeIfChanged('):source.rfind('}')]
+        harness = (ROOT / 'tests/updater/MonetRefreshTest.java').read_text(encoding='utf-8')
+        self.run_java('MonetRefreshTest', harness.replace('// PRODUCTION_MONET', cache + refresh))
+
     def test_input_plate_respects_disabled_blur(self):
         source = (JAVA / "app/exteraless/appearance/InputPlate.java").read_text(encoding="utf-8")
         start = source.index("    public static void drawPlate(")
         draw = source[start:source.index("    // ----", start)]
         harness = (ROOT / "tests/updater/InputPlateBlurTest.java").read_text(encoding="utf-8")
-        self.run_java("InputPlateBlurTest", harness.replace("// PRODUCTION_DRAW", draw))
+        style = (JAVA / "app/exteraless/appearance/PlateStyle.java").read_text(encoding="utf-8")
+        style = style[style.index('public final class PlateStyle'):].replace('public final class', 'static final class', 1)
+        style = style[:style.index('    public static Drawable header(')] + style[style.index('    public PlateStyle('):]
+        factory = source[source.index('    public static void setGlassFactory('):source.index('    /** Цвет поверхности')]
+        self.run_java("InputPlateBlurTest", harness.replace("// PRODUCTION_DRAW", style + factory + draw))
 
     def test_anonymous_sticker_upload_does_not_mutate_cached_metadata(self):
         source = (JAVA / "app/exteraless/features/UnlinkedStickers.java").read_text(encoding="utf-8")

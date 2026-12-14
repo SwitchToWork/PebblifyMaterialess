@@ -482,6 +482,7 @@ public class LyricsView extends FrameLayout {
         }
 
         void setRole(int value, boolean animated) {
+            animated &= app.exteraless.appearance.MaterialMotion.enabled();
             role = value;
             float targetOpacity = value == ROLE_PAST ? OPACITY_PAST : value == ROLE_FUTURE ? OPACITY_FUTURE : 1f;
             float targetScale = value == ROLE_ACTIVE ? ACTIVE_SCALE : 1f;
@@ -560,7 +561,7 @@ public class LyricsView extends FrameLayout {
             ensureLayout(getWidth());
             float alpha = Math.max(0f, Math.min(1f, opacity.value));
             int baseAlpha = colorActive >>> 24;
-            boolean live = role == ROLE_ACTIVE && !plain;
+            boolean live = role == ROLE_ACTIVE && !plain && app.exteraless.appearance.MaterialMotion.enabled();
             float progress = live ? lineProgress() : 0f;
             int pad = plain ? dp(6) : dp(10);
             canvas.save();
