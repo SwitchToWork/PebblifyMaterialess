@@ -1,3 +1,9 @@
+## 1.7.6
+**Changed**
+- Chat list: the header now matches the settings and chat headers. A frosted blur plate with rounded bottom corners sits under the title, the search bar and the folder tabs. Search and ⋮ buttons have solid round backgrounds; the title has none.
+- Chat list: the search bar and folder tabs are solid pills instead of transparent glass. The cache-size chip stays inside the search bar.
+- Chat list: on scroll the plate shrinks to the title row with the buttons. Pinned folder tabs stay under it, and chats pass beneath the plate only while scrolling.
+
 ## 1.7.5
 **Added**
 - Badges appear to the right of the sender's name in group chat messages (up to three, like in the profile and chat header). Private chats show no name above messages, so badges stay in the header there.
