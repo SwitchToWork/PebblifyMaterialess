@@ -1582,6 +1582,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
 
     @Override
     public boolean onFragmentCreate() {
+        localColorOwnerId = getUserConfig().getClientUserId();
         getNotificationCenter().addWeakObserver(this, NotificationCenter.currentUserPremiumStatusChanged);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.starUserGiftsLoaded);
         getNotificationCenter().addWeakObserver(this, NotificationCenter.starGiftsLoaded);
@@ -1948,17 +1949,19 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
         });
     }
 
+    private long localColorOwnerId;
     private boolean applyingName, applyingProfile;
     private boolean applying;
     private void apply() {
-        if (applying || !isChannel && !getUserConfig().isPremiumOrLocal()) {
+        if (isFinished || applying || !isChannel && (localColorOwnerId == 0
+                || getUserConfig().getClientUserId() != localColorOwnerId || !getUserConfig().isPremiumOrLocal())) {
             return;
         }
 
         if (isChannel) {
             finishFragment();
         } else {
-            LocalPeerColorHelper.apply(namePage.selectedColor, namePage.selectedEmoji, profilePage.selectedColor, profilePage.selectedEmoji);
+            LocalPeerColorHelper.apply(currentAccount, namePage.selectedColor, namePage.selectedEmoji, profilePage.selectedColor, profilePage.selectedEmoji);
             final TLRPC.User me = getUserConfig().getCurrentUser();
             if (me.color == null) {
                 me.color = new TLRPC.TL_peerColor();

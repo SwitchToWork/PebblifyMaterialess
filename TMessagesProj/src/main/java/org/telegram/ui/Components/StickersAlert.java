@@ -1454,10 +1454,23 @@ public class StickersAlert extends BottomSheet implements NotificationCenter.Not
             MediaDataController.getInstance(currentAccount).toggleStickerSet(context, stickerSet, 1, parentFragment, false, true);
         } else if (id == menu_copy_sticker_set) {
             // Na: copy sticker set
+            final long copyOwnerId = UserConfig.getInstance(currentAccount).getClientUserId();
+            if (copyOwnerId == 0) {
+                return;
+            }
             dismiss();
             StickersDialogs.showShortNameEditorDialog(resourcesProvider, containerView.getContext(), short_name -> {
+                if (UserConfig.getInstance(currentAccount).getClientUserId() != copyOwnerId) {
+                    return;
+                }
                 StickersDialogs.showNameEditorDialog(null, resourcesProvider, containerView.getContext(), (pack_name, whenDone) -> {
-                    StickerSetHelper.INSTANCE.copyStickerSet(short_name, pack_name, stickerSet, UserConfig.selectedAccount);
+                    if (UserConfig.getInstance(currentAccount).getClientUserId() != copyOwnerId) {
+                        if (whenDone != null) {
+                            whenDone.run(false);
+                        }
+                        return;
+                    }
+                    StickerSetHelper.INSTANCE.copyStickerSet(short_name, pack_name, stickerSet, currentAccount);
                     if (whenDone != null) {
                         whenDone.run(true);
                     }

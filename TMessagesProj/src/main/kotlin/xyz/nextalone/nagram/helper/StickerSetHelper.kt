@@ -39,6 +39,8 @@ object StickerSetHelper {
     }
 
     private fun createStickerSet(shortName: CharSequence, packName: CharSequence, stickers: ArrayList<TL_inputStickerSetItem>, currentAccount: Int) {
+        val ownerId = UserConfig.getInstance(currentAccount).getClientUserId()
+        if (ownerId == 0L) return
         val req = TL_stickers_createStickerSet()
         req.user_id = TL_inputUserSelf()
         req.title = packName.toString()
@@ -46,9 +48,14 @@ object StickerSetHelper {
         req.stickers.addAll(stickers)
         ConnectionsManager.getInstance(currentAccount).sendRequest(req) { response: TLObject?, error: TL_error? ->
             AndroidUtilities.runOnUIThread {
+                if (UserConfig.getInstance(currentAccount).getClientUserId() != ownerId) return@runOnUIThread
                 if (response is TL_messages_stickerSet) {
                     MediaDataController.getInstance(currentAccount).toggleStickerSet(null, response, 2, null, false, false)
-                    AndroidUtilities.runOnUIThread({ NotificationCenter.getInstance(UserConfig.selectedAccount).postNotificationNameOnUIThread(NotificationCenter.customStickerCreated, false, response) }, 250)
+                    AndroidUtilities.runOnUIThread({
+                        if (UserConfig.getInstance(currentAccount).getClientUserId() == ownerId) {
+                            NotificationCenter.getInstance(currentAccount).postNotificationNameOnUIThread(NotificationCenter.customStickerCreated, false, response)
+                        }
+                    }, 250)
                 }
                 if (error != null) {
                     BulletinFactory.showError(error)
