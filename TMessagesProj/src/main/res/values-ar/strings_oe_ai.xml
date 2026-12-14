@@ -45,6 +45,8 @@
     <string name="OEAiPresetName">اسم هذا الزوج</string>
     <string name="OEAiRoleAdd">إضافة دور خاص بك</string>
     <string name="OEAiRoleName">الاسم</string>
+    <string name="OEAiRoleRequired">أكمل هذا الحقل</string>
+    <string name="OEAiRoleNameTaken">يوجد دور بهذا الاسم بالفعل. اختر اسمًا آخر.</string>
     <string name="OEAiRolePrompt">تعليمات للنموذج</string>
     <string name="OEAiThoughtTime">فكّر لمدة %1$d ث</string>
     <string name="OEAiDetails">التفاصيل</string>

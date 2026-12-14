@@ -44,6 +44,12 @@
 - Local profile colors and emoji status are saved for the source account. Closed color screens and screens belonging to a previous owner cannot apply changes; clearing a status no longer restores its legacy value during settings migration.
 - AyuGram history import adds missing reactions to existing messages without duplicating them on repeated imports. Database copying runs off the UI thread; cancellation and errors remove temporary files, and stale dialogs cannot start an import after the owner changes.
 - Stopped AI requests and responses arriving after the sheet closes no longer update the UI or history. `cancelAll()` also cancels queued requests and callbacks waiting for UI delivery; late streaming chunks are discarded.
+- Deleting an inactive AI preset keeps the current service selected. Changing settings cancels the previous connection test. Custom roles that share a name with a built-in role keep their instructions and icons.
+- The AI editor uses the style selected on the Translate tab for translations.
+- Translator settings let you follow the app language again or pin a specific language. Favorites no longer displace the Default option.
+- Photo and story translations respect the app language and region. Voice messages use the open transcript. The selected-text dialog offers a retry after a network error.
+- Late replies no longer replace a newer translation in the translation sheet, bookmarks or AyuGram history. Switching providers preserves the auto-translation preference.
+- The LLM translator takes the key and endpoint from the same preset. Removed message text, chat context and authentication data from translator diagnostic logs.
 
 ## 1.7.3
 **Changed**

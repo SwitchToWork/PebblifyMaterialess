@@ -53,6 +53,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 
+import app.exteraless.utils.text.TranslatorUtils;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.MessageHelper;
 import tw.nekomimi.nekogram.translate.Translator;
@@ -1110,7 +1111,7 @@ public class TranslateController extends BaseController {
         }
 
         // --- NagramX Start ---
-        if (MessageHelper.shouldSkipTranslation(message.messageOwner.message)) {
+        if (MessageHelper.shouldSkipTranslation(source.text)) {
             return;
         }
 
@@ -1120,7 +1121,9 @@ public class TranslateController extends BaseController {
             }
 
             final String llmContext = buildLlmAutoTranslateContext(message);
-            Translator.translateWithContext(TranslatorKt.getCode2Locale(language), message.messageOwner.message, message.messageOwner.entities, llmContext, new Translator.Companion.TranslateCallBack2() {
+            final ArrayList<TLRPC.MessageEntity> sourceEntities = source.entities == null
+                    ? new ArrayList<>() : source.entities;
+            Translator.translateWithContext(TranslatorKt.getCode2Locale(language), source.text, sourceEntities, llmContext, new Translator.Companion.TranslateCallBack2() {
                 @Override
                 public void onSuccess(@NonNull TLRPC.TL_textWithEntities finalText) {
                     synchronized (TranslateController.this) {
@@ -2067,7 +2070,7 @@ public class TranslateController extends BaseController {
 
     public boolean canTranslateStory(TL_stories.StoryItem storyItem) {
         return storyItem != null && !TextUtils.isEmpty(storyItem.caption) && !Emoji.fullyConsistsOfEmojis(storyItem.caption) && (
-            storyItem.detectedLng == null && storyItem.translatedText != null && TextUtils.equals(storyItem.translatedLng, NekoConfig.translateToLang.String()) ||
+            storyItem.detectedLng == null && storyItem.translatedText != null && TranslatorUtils.matchesTargetLanguage(storyItem.translatedLng) ||
             storyItem.detectedLng != null && !isLanguageRestricted(storyItem.detectedLng)
         );
     }
@@ -2079,9 +2082,9 @@ public class TranslateController extends BaseController {
 
         final StoryKey key = new StoryKey(storyItem);
 
-        String toLang = NekoConfig.translateToLang.String();
+        final String toLang = TranslatorUtils.getResolvedTargetLanguageCode();
 
-        if (storyItem.translatedText != null && TextUtils.equals(storyItem.translatedLng, toLang)) {
+        if (storyItem.translatedText != null && toLang.equalsIgnoreCase(storyItem.translatedLng)) {
             if (done != null) {
                 done.run();
             }
@@ -2098,10 +2101,11 @@ public class TranslateController extends BaseController {
 
         // --- NagramX Start ---
         if (NekoConfig.translationProvider.Int() != Translator.providerTelegram) {
-            Translator.translate(storyItem.caption, storyItem.entities, new Translator.Companion.TranslateCallBack2() {
+            Translator.translate(TranslatorKt.getCode2Locale(toLang), storyItem.caption,
+                    storyItem.entities == null ? new ArrayList<>() : storyItem.entities, new Translator.Companion.TranslateCallBack2() {
                 @Override
                 public void onSuccess(@NonNull TLRPC.TL_textWithEntities finalText) {
-                    storyItem.translatedLng = NekoConfig.translateToLang.String();
+                    storyItem.translatedLng = toLang;
                     storyItem.translatedText = finalText;
                     getMessagesController().getStoriesController().getStoriesStorage().putStoryInternal(storyItem.dialogId, storyItem);
                     translatingStories.remove(key);
@@ -2116,7 +2120,7 @@ public class TranslateController extends BaseController {
                         if (unsupported) {
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, LocaleController.getString(R.string.TranslationFailedAlert2) + " " + error);
                         }
-                        storyItem.translatedLng = NekoConfig.translateToLang.String();
+                        storyItem.translatedLng = toLang;
                         storyItem.translatedText = null;
                         getMessagesController().getStoriesController().getStoriesStorage().putStoryInternal(storyItem.dialogId, storyItem);
                         translatingStories.remove(key);
@@ -2134,7 +2138,7 @@ public class TranslateController extends BaseController {
         req.flags |= 2;
         final TLRPC.TL_textWithEntities text = new TLRPC.TL_textWithEntities();
         text.text = storyItem.caption;
-        text.entities = storyItem.entities;
+        text.entities = storyItem.entities == null ? new ArrayList<>() : storyItem.entities;
         req.text.add(text);
         req.to_lang = normalizeLanguage(toLang);
         getConnectionsManager().sendRequest(req, (res, err) -> {
@@ -2184,12 +2188,29 @@ public class TranslateController extends BaseController {
     }
 
     private static class StoryKey {
-        public long dialogId;
-        public int storyId;
+        public final long dialogId;
+        public final int storyId;
 
         public StoryKey(TL_stories.StoryItem storyItem) {
             dialogId = storyItem.dialogId;
             storyId = storyItem.id;
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof StoryKey)) {
+                return false;
+            }
+            StoryKey key = (StoryKey) other;
+            return dialogId == key.dialogId && storyId == key.storyId;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(dialogId, storyId);
         }
     }
 
@@ -2235,8 +2256,8 @@ public class TranslateController extends BaseController {
             detectedLanguage = messageObject.messageOwner.originalLanguage;
         }
         return messageObject != null && messageObject.messageOwner != null && !TextUtils.isEmpty(messageObject.messageOwner.message) && (
-            detectedLanguage == null && messageObject.messageOwner.translatedText != null && TextUtils.equals(messageObject.messageOwner.translatedToLanguage, NekoConfig.translateToLang.String()) ||
-            detectedLanguage != null && !isLanguageRestricted(messageObject.messageOwner.originalLanguage)
+            detectedLanguage == null && messageObject.messageOwner.translatedText != null && TranslatorUtils.matchesTargetLanguage(messageObject.messageOwner.translatedToLanguage) ||
+            detectedLanguage != null && !isLanguageRestricted(detectedLanguage)
         ) && !messageObject.translated;
     }
 
@@ -2247,9 +2268,9 @@ public class TranslateController extends BaseController {
 
         final MessageKey key = new MessageKey(messageObject);
 
-        String toLang = NekoConfig.translateToLang.String();
+        final String toLang = TranslatorUtils.getResolvedTargetLanguageCode();
 
-        if (messageObject.messageOwner.translatedText != null && TextUtils.equals(messageObject.messageOwner.translatedToLanguage, toLang)) {
+        if (messageObject.messageOwner.translatedText != null && toLang.equalsIgnoreCase(messageObject.messageOwner.translatedToLanguage)) {
             if (done != null) {
                 done.run();
             }
@@ -2267,10 +2288,12 @@ public class TranslateController extends BaseController {
         // --- NagramX Start ---
         if (NekoConfig.translationProvider.Int() != Translator.providerTelegram) {
             final long start = System.currentTimeMillis();
-            Translator.translate(messageObject.messageOwner.message, messageObject.messageOwner.entities, new Translator.Companion.TranslateCallBack2() {
+            Translator.translate(TranslatorKt.getCode2Locale(toLang), messageObject.messageOwner.message,
+                    messageObject.messageOwner.entities == null ? new ArrayList<>() : messageObject.messageOwner.entities,
+                    new Translator.Companion.TranslateCallBack2() {
                 @Override
                 public void onSuccess(@NonNull TLRPC.TL_textWithEntities finalText) {
-                    messageObject.messageOwner.translatedToLanguage = NekoConfig.translateToLang.String().toLowerCase();
+                    messageObject.messageOwner.translatedToLanguage = toLang;
                     messageObject.messageOwner.translatedText = finalText;
                     getMessagesStorage().updateMessageCustomParams(key.dialogId, messageObject.messageOwner);
                     AndroidUtilities.runOnUIThread (() -> NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.messageTranslated, messageObject));
@@ -2286,7 +2309,7 @@ public class TranslateController extends BaseController {
                         if (unsupported) {
                             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.showBulletin, Bulletin.TYPE_ERROR, LocaleController.getString(R.string.TranslationFailedAlert2) + " " + error);
                         }
-                        messageObject.messageOwner.translatedToLanguage = NekoConfig.translateToLang.String().toLowerCase();
+                        messageObject.messageOwner.translatedToLanguage = toLang;
                         messageObject.messageOwner.translatedText = null;
                         getMessagesStorage().updateMessageCustomParams(key.dialogId, messageObject.messageOwner);
                         translatingPhotos.remove(key);
@@ -2354,21 +2377,38 @@ public class TranslateController extends BaseController {
         if (lng == null) return null;
         if (lng.contains("_")) {
             final String[] parts = lng.split("_", 2);
-            return parts[0].toLowerCase() + "-" + parts[1].toUpperCase();
+            return parts[0].toLowerCase(Locale.ROOT) + "-" + parts[1].toUpperCase(Locale.ROOT);
         } else if (lng.contains("-")) {
             final String[] parts = lng.split("-", 2);
-            return parts[0].toLowerCase() + "-" + parts[1].toUpperCase();
+            return parts[0].toLowerCase(Locale.ROOT) + "-" + parts[1].toUpperCase(Locale.ROOT);
         }
         return lng;
     }
 
     private static class MessageKey {
-        public long dialogId;
-        public int id;
+        public final long dialogId;
+        public final int id;
 
         public MessageKey(MessageObject msg) {
             dialogId = msg.getDialogId();
             id = msg.getId();
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            if (this == other) {
+                return true;
+            }
+            if (!(other instanceof MessageKey)) {
+                return false;
+            }
+            MessageKey key = (MessageKey) other;
+            return dialogId == key.dialogId && id == key.id;
+        }
+
+        @Override
+        public int hashCode() {
+            return Objects.hash(dialogId, id);
         }
     }
 

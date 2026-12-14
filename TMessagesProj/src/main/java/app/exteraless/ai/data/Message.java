@@ -1,5 +1,6 @@
 package app.exteraless.ai.data;
 
+import java.util.Arrays;
 import java.util.Objects;
 
 public final class Message {
@@ -45,11 +46,16 @@ public final class Message {
         if (other == null || Message.class != other.getClass()) {
             return false;
         }
-        return Objects.equals(content, ((Message) other).content);
+        Message message = (Message) other;
+        return Objects.equals(role, message.role)
+                && Objects.equals(content, message.content)
+                && Arrays.equals(imageData, message.imageData)
+                && Objects.equals(mimeType, message.mimeType);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(role, content);
+        int result = Objects.hash(role, content, mimeType);
+        return 31 * result + Arrays.hashCode(imageData);
     }
 }

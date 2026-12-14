@@ -45,6 +45,8 @@
     <string name="OEAiPresetName">Name for this pair</string>
     <string name="OEAiRoleAdd">Add your own</string>
     <string name="OEAiRoleName">Name</string>
+    <string name="OEAiRoleRequired">Fill in this field</string>
+    <string name="OEAiRoleNameTaken">A role already has this name. Choose another name.</string>
     <string name="OEAiRolePrompt">Instruction for the model</string>
     <string name="OEAiThoughtTime">Thought for %1$d s</string>
     <string name="OEAiDetails">Details</string>

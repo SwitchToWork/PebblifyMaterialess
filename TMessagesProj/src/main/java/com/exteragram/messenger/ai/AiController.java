@@ -18,6 +18,7 @@ import org.telegram.ui.Components.BulletinFactory;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import app.exteraless.ai.AiConfig;
 import app.exteraless.ai.data.Role;
@@ -107,11 +108,7 @@ public final class AiController {
     }
 
     public boolean updateRole(Role from, Role to) {
-        if (from == null || to == null) {
-            return false;
-        }
-        app.exteraless.ai.AiController.removeRole(from);
-        return app.exteraless.ai.AiController.addRole(to);
+        return app.exteraless.ai.AiController.replaceRole(from, to);
     }
 
     public void updateService(Service from, Service to) {
@@ -188,7 +185,7 @@ public final class AiController {
         if (!file.exists() || !file.isFile()) {
             return false;
         }
-        String lower = path.toLowerCase();
+        String lower = path.toLowerCase(Locale.ROOT);
         return lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg")
                 || lower.endsWith(".webp") || lower.endsWith(".heic") || lower.endsWith(".heif");
     }

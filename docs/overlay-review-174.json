@@ -2,35 +2,167 @@
   "date": "2026-12-14",
   "scope": "fork-owned Java, Kotlin and Python source; Telegram integration ranges tracked separately",
   "reviewed_sources": {
-    "TMessagesProj/src/main/java/app/exteraless/ai/AiController.java": {
-      "lines": 112,
-      "sha256": "3af343f51cc619ad346c93e4bdf5b32348683e1dc81ab08eff09379e5be6cd09",
+    "TMessagesProj/src/main/java/app/exteraless/ai/AiConfig.java": {
+      "lines": 293,
+      "sha256": "edddc659fdd6a0342e7079a66a3296a89f8cf840ca606d40c7ec1c83c758eb41",
       "reviewed_ranges": [
         [
           1,
-          112
+          293
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/AiController.java": {
+      "lines": 139,
+      "sha256": "3453aabb422b044381cdea97dda13ef013fdbb864a017fdf7a237da1165a7e4d",
+      "reviewed_ranges": [
+        [
+          1,
+          139
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
     "TMessagesProj/src/main/java/app/exteraless/ai/TelegramAiReplacement.java": {
-      "lines": 217,
-      "sha256": "bb6baef54410c14cb57ab40f9614e355a1c0f53cdaa6df97f91053edc54a32b1",
+      "lines": 218,
+      "sha256": "15c8c189c7b9b5a21471d6cfd37ed269dbef2ab1bb3d326d03bfec39d5a7acd9",
       "reviewed_ranges": [
         [
           1,
-          217
+          218
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/data/Message.java": {
+      "lines": 61,
+      "sha256": "b0f316f803e60984786c364e8f2ff5af84e55f84b279af41cc23b0f230a2507a",
+      "reviewed_ranges": [
+        [
+          1,
+          61
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/data/ModelInfo.java": {
+      "lines": 32,
+      "sha256": "c3a52bfa21821fcfa397a42804617394d2942c0c3ce369e21be93d554957da48",
+      "reviewed_ranges": [
+        [
+          1,
+          32
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/data/Provider.java": {
+      "lines": 100,
+      "sha256": "f25f5aaff1cd729cfbd62b0080cadbe2f8b634e2ed32b860909d662edc025b19",
+      "reviewed_ranges": [
+        [
+          1,
+          100
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/data/Role.java": {
+      "lines": 78,
+      "sha256": "364a169771f6abd4599679bd9c62d92da15b8fa4296813021a261abc8fbf7177",
+      "reviewed_ranges": [
+        [
+          1,
+          78
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/data/Service.java": {
+      "lines": 196,
+      "sha256": "884d988b0d8bc4a8f05bc5ecfd24cbe24cceebc8e72c6f19763f98addc613894",
+      "reviewed_ranges": [
+        [
+          1,
+          196
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/data/Suggestions.java": {
+      "lines": 47,
+      "sha256": "b0fbe31c5bc0b358724c454e79ef279e99ab22cd28349761290e87e7d915df65",
+      "reviewed_ranges": [
+        [
+          1,
+          47
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
     "TMessagesProj/src/main/java/app/exteraless/ai/network/Client.java": {
-      "lines": 979,
-      "sha256": "a26f8552cf83587237a42353fd2e27bb3e016a78ca285c54f0c5455209b484cf",
+      "lines": 968,
+      "sha256": "ccba3bd72cb15809c3c4da7a30912eb1e5fc1133186d364c3c9786473771d23b",
       "reviewed_ranges": [
         [
           1,
-          979
+          968
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/network/GenerationCallback.java": {
+      "lines": 16,
+      "sha256": "09c0995600fe274695c8bf8daa0643b9212521e316735389ef0f8f893451339d",
+      "reviewed_ranges": [
+        [
+          1,
+          16
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/network/ModelsCatalog.java": {
+      "lines": 146,
+      "sha256": "bdb77dc20eb6ec1788dc7e74ee173bef11bf3eac230a82bb647d209910fc5843",
+      "reviewed_ranges": [
+        [
+          1,
+          146
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/network/ReasoningFilter.java": {
+      "lines": 79,
+      "sha256": "126bfdd05a88e9be54b9f2de380a77369380e6c19bd21287a7e5920ffe3ef862",
+      "reviewed_ranges": [
+        [
+          1,
+          79
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/network/ToolHandler.java": {
+      "lines": 19,
+      "sha256": "b49e2161d5cdbec1eaf976a06a8151606cf1966efacfecd0e6a041c3b93782c8",
+      "reviewed_ranges": [
+        [
+          1,
+          19
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/ui/AiModelPicker.java": {
+      "lines": 316,
+      "sha256": "3e9bc01f670b4b38561302ed19b655c674d008cf128ecc004a49654579969fc1",
+      "reviewed_ranges": [
+        [
+          1,
+          316
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
@@ -42,6 +174,17 @@
         [
           1,
           675
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/ai/ui/AiSettingsActivity.java": {
+      "lines": 970,
+      "sha256": "d8cca6d1fcd1139216683e7de9984dc9bb16d08ba04180ae5e7bbfca0e66f4b2",
+      "reviewed_ranges": [
+        [
+          1,
+          970
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
@@ -262,6 +405,17 @@
         [
           1,
           35
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/components/TranslateBeforeSendWrapper.java": {
+      "lines": 57,
+      "sha256": "a74cea72e11fb89f2231a3292997755e1b9ee1a5ce7094969b54249f0205155a",
+      "reviewed_ranges": [
+        [
+          1,
+          57
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
@@ -684,6 +838,50 @@
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
+    "TMessagesProj/src/main/java/app/exteraless/utils/text/TranslatorUtils.java": {
+      "lines": 146,
+      "sha256": "7aaee432e1ef4e0e368b41fb757291a4b2bf8ebf781f15ce904f639404ebc8e1",
+      "reviewed_ranges": [
+        [
+          1,
+          146
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/exteragram/messenger/ai/AiController.java": {
+      "lines": 201,
+      "sha256": "75441a9367c10f7e265a188293901b5777ad136092cf4b68ceb78f8348487aaf",
+      "reviewed_ranges": [
+        [
+          1,
+          201
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/exteragram/messenger/ai/ui/GenerateFromMessageBottomSheet.java": {
+      "lines": 125,
+      "sha256": "3c953846fe5e7bb45c5febaefef1b02136e5a13fd07d389939c201e5c565ae11",
+      "reviewed_ranges": [
+        [
+          1,
+          125
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/exteragram/messenger/ai/ui/ResponseAlert.java": {
+      "lines": 43,
+      "sha256": "8d589ed72c18b4e48e6de34f7ffc622f5f14b3234618b7f315a06ce102daf029",
+      "reviewed_ranges": [
+        [
+          1,
+          43
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
     "TMessagesProj/src/main/java/com/radolyn/ayugram/AyuUtils.java": {
       "lines": 265,
       "sha256": "8faa99a67bf3f15961c9b3599c0c9f43cf88a56a19a1a782d1bb5e3115de55a8",
@@ -1014,6 +1212,226 @@
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/CellGroup.java": {
+      "lines": 67,
+      "sha256": "ef884057cef98c89fd86859149a7095749a98c15bf6b5202b5642a106973023f",
+      "reviewed_ranges": [
+        [
+          1,
+          67
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/ConfigItem.java": {
+      "lines": 184,
+      "sha256": "65161f6ed60e2439f6c783b51aa3e31ad30f13d92743bde384ee1e6036c5dbd6",
+      "reviewed_ranges": [
+        [
+          1,
+          184
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/AbstractConfigCell.java": {
+      "lines": 21,
+      "sha256": "79dab139d89d5787870c6b13c75e8320a5c4006975b38fc4301bf9777b237d74",
+      "reviewed_ranges": [
+        [
+          1,
+          21
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigCellCheckBox.java": {
+      "lines": 97,
+      "sha256": "97585e95ab25bebc73167437fe61cc45ff5802ddbc5964a8ddd4dd26143f3cf8",
+      "reviewed_ranges": [
+        [
+          1,
+          97
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigCellCustom.java": {
+      "lines": 40,
+      "sha256": "979f0661a2a1c97f10a1a4205c3344094858328f475c24dcc09e15ed7cddd4fd",
+      "reviewed_ranges": [
+        [
+          1,
+          40
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigCellDivider.java": {
+      "lines": 19,
+      "sha256": "491a30eeda2443328976778c4ce8960891bdf58a8036800db33c11a77f8f123c",
+      "reviewed_ranges": [
+        [
+          1,
+          19
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigCellHeader.java": {
+      "lines": 28,
+      "sha256": "e7d00c0be3cc2d41fbc2877da630115206394184dd115dad12f2f7ddc891d3fa",
+      "reviewed_ranges": [
+        [
+          1,
+          28
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigCellNotice.java": {
+      "lines": 33,
+      "sha256": "f431b3b122d036918e684e3919d1936cec4fe9c6177b43b83100a863b3ba8588",
+      "reviewed_ranges": [
+        [
+          1,
+          33
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigCellSelectBox.java": {
+      "lines": 129,
+      "sha256": "866b374b2b34d4d5d9303a46b653f0b11076d27726a5dc86f667642b938f6555",
+      "reviewed_ranges": [
+        [
+          1,
+          129
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigCellText.java": {
+      "lines": 61,
+      "sha256": "a7399290247f58d84474bc8b3990a60aad3137bf998c6df0aeec4fa1d04a99c4",
+      "reviewed_ranges": [
+        [
+          1,
+          61
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigCellTextCheck.java": {
+      "lines": 79,
+      "sha256": "1ca8c9e2b2e06985267ec907a9555687bf059f6382fb604ded64fcdafd71f271",
+      "reviewed_ranges": [
+        [
+          1,
+          79
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigCellTextCheck2.java": {
+      "lines": 151,
+      "sha256": "b7bc55a5c32f44a6d7df6c7c86bc3eb9895b988165d30abaef746668c49c7acb",
+      "reviewed_ranges": [
+        [
+          1,
+          151
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigCellTextCheckIcon.java": {
+      "lines": 127,
+      "sha256": "050c86218b08ff78e56fc10d86cedc14e7d392354d84da1614c1003821d10fe1",
+      "reviewed_ranges": [
+        [
+          1,
+          127
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigCellTextDetail.java": {
+      "lines": 176,
+      "sha256": "f216a5c5602b5e283c5de503024b636273f063246e9fc6f10cd0e0137acd04be",
+      "reviewed_ranges": [
+        [
+          1,
+          176
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigCellTextInput.java": {
+      "lines": 150,
+      "sha256": "13c3a3fc8ff84d6f3be6efbed92994bde54e0f31fe3e34fc3aba95a4c9ba2a46",
+      "reviewed_ranges": [
+        [
+          1,
+          150
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigCellTextInput2.java": {
+      "lines": 127,
+      "sha256": "e578ad0e4794816f537bf2ef0a03f19755e5b1872d0b40b0f2ae5e7abb0109dd",
+      "reviewed_ranges": [
+        [
+          1,
+          127
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/ConfigItemKeyLinked.java": {
+      "lines": 70,
+      "sha256": "4ca2d3597bcac1fd731ed800829e43dd1d47540af2df21097d99e0c61f28c972",
+      "reviewed_ranges": [
+        [
+          1,
+          70
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/WithBindConfig.java": {
+      "lines": 7,
+      "sha256": "400b9a79e3175c40dfc36336e1ea5f5303ca2a73d25a72f33b80d8955a717d34",
+      "reviewed_ranges": [
+        [
+          1,
+          7
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/WithKey.java": {
+      "lines": 5,
+      "sha256": "468ee14151b1f00839c9b087f363bd82c002ed3a4faecdc99dd7f610cf7d6d21",
+      "reviewed_ranges": [
+        [
+          1,
+          5
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/config/cell/WithOnClick.java": {
+      "lines": 5,
+      "sha256": "2cd68450fb73c2c3c42eabd02be7fb990297b9de4e7da165ac5c87d972a2869f",
+      "reviewed_ranges": [
+        [
+          1,
+          5
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
     "TMessagesProj/src/main/java/tw/nekomimi/nekogram/helpers/MessageHelper.java": {
       "lines": 1486,
       "sha256": "033982129257407436c5cf09246837422db3fb203765366b9e9fe17bb866f41c",
@@ -1036,6 +1454,171 @@
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/llm/LlmConfig.kt": {
+      "lines": 136,
+      "sha256": "196bc3084d72286f5ffd0432f9d932e17d129ddc4b8fcc4b50f1f6d6bae958d9",
+      "reviewed_ranges": [
+        [
+          1,
+          136
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/llm/net/LlmResponse.java": {
+      "lines": 8,
+      "sha256": "4a837295bbd6f4e1aad7b6f27d82ea18aab9cc51da8ed07dcc80b316722fc438",
+      "reviewed_ranges": [
+        [
+          1,
+          8
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/llm/net/LlmTransport.java": {
+      "lines": 170,
+      "sha256": "c770a82097e9fe3fd1ef0f5e8601ea9a0dc4ecf045683fba014e14f5e29cd559",
+      "reviewed_ranges": [
+        [
+          1,
+          170
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/llm/net/OpenAICompatClient.java": {
+      "lines": 163,
+      "sha256": "30396c9b2211283d513aa5a087dd6716c75f7e16138aec718031c1791630c60a",
+      "reviewed_ranges": [
+        [
+          1,
+          163
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/llm/net/VertexGeminiClient.java": {
+      "lines": 154,
+      "sha256": "cb55781b6840b2ad25ceaf02c0680bb75c704b3a156c25ccdeed99518f8c375d",
+      "reviewed_ranges": [
+        [
+          1,
+          154
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/llm/preset/PresetRegistry.kt": {
+      "lines": 54,
+      "sha256": "5e4059814866d7efa9a67f52c69c9ef691a0718e68a5fc2601f639fcfdc8092d",
+      "reviewed_ranges": [
+        [
+          1,
+          54
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/llm/ui/EditTextFactory.java": {
+      "lines": 85,
+      "sha256": "93c9c4cf20b62cd4b20b5e0f735f76036dbbe19889ffddc2e9afdfbda0e52474",
+      "reviewed_ranges": [
+        [
+          1,
+          85
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/llm/utils/ModelUtil.kt": {
+      "lines": 263,
+      "sha256": "bbb582a7ceb0d2e96c30bbcadc6c9eb12b61c12f2999e13824869ba3933955fe",
+      "reviewed_ranges": [
+        [
+          1,
+          263
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/llm/utils/UrlNormalizer.kt": {
+      "lines": 63,
+      "sha256": "7f585708353a55aa772ecfbf44a1a97bdf521787037a5c524466d609c0a48811",
+      "reviewed_ranges": [
+        [
+          1,
+          63
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/menu/translate/TranslateItem.java": {
+      "lines": 22,
+      "sha256": "53f8e0f065549591b83674e07d62fa03fa1fc147cf54b25b854caf3a9104e29a",
+      "reviewed_ranges": [
+        [
+          1,
+          22
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/menu/translate/TranslatePopupWrapper.java": {
+      "lines": 65,
+      "sha256": "fd990712c5481e4d944f609950eb1a4a27bc509339021ba8a9e4526d27b7c266",
+      "reviewed_ranges": [
+        [
+          1,
+          65
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/parts/ArticleTrans.kt": {
+      "lines": 138,
+      "sha256": "d4304179767a67a7647086f72389db245451a70d9980e940d95259fa9089b67d",
+      "reviewed_ranges": [
+        [
+          1,
+          138
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/parts/DialogTrans.kt": {
+      "lines": 64,
+      "sha256": "5f36e596acc2ec7dfcbda190afb3818450d5bca484394c438df0a47ab0c1728c",
+      "reviewed_ranges": [
+        [
+          1,
+          64
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/parts/MessageTrans.kt": {
+      "lines": 821,
+      "sha256": "95060b8e259f76d35fb0ffcad6a223e47cc4518b19e59c175191efc23d6ea5e7",
+      "reviewed_ranges": [
+        [
+          1,
+          821
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/parts/PollTransUpdates.kt": {
+      "lines": 13,
+      "sha256": "31342c5612c512ca7521e97ad34de96a5a703c32663cf47fda79bce05b91295b",
+      "reviewed_ranges": [
+        [
+          1,
+          13
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
     "TMessagesProj/src/main/java/tw/nekomimi/nekogram/settings/GhostModeActivity.java": {
       "lines": 365,
       "sha256": "69cc428e662b8de1362769b129ad54b37603ff3326dfad44d2858121db911ee2",
@@ -1043,6 +1626,237 @@
         [
           90,
           179
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/settings/NekoTranslatorSettingsActivity.java": {
+      "lines": 1498,
+      "sha256": "72c284d1286dfa0b5e15e834d38dd82f6a85ba56ebcfab72e9f6fcd4fb177157",
+      "reviewed_ranges": [
+        [
+          1,
+          1498
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/CustomElementHandler.java": {
+      "lines": 92,
+      "sha256": "da8bd17d7d6b5256b00c4e43c1da926a480be086bcf6aecb9c65c39fcc6ecdae",
+      "reviewed_ranges": [
+        [
+          1,
+          92
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/HTMLKeeper.java": {
+      "lines": 494,
+      "sha256": "097bb74a3f844dc45aabf0e6f078de1f5d705eb91d5a9e015a5e897ec6ded8c8",
+      "reviewed_ranges": [
+        [
+          1,
+          494
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/HTMLTagAttributesHandler.java": {
+      "lines": 116,
+      "sha256": "6bbf088897d18abbe70fbe083396e681cbdf9359e68e7000c1d886e711a2245f",
+      "reviewed_ranges": [
+        [
+          1,
+          116
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/TransUtils.java": {
+      "lines": 31,
+      "sha256": "436497b88946fb220417926219459fd137c63d3159847a2d48a387d3eee3788b",
+      "reviewed_ranges": [
+        [
+          1,
+          31
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/Translator.kt": {
+      "lines": 491,
+      "sha256": "753e63af977ed345de0385cf597217c47b24e110223557eb0f1d55ff036d5370",
+      "reviewed_ranges": [
+        [
+          1,
+          491
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/DeepLTranslator.kt": {
+      "lines": 153,
+      "sha256": "564fdd52219c0761d360ad048692860362aa2f665e1d2ebcc16a2b53e5e5bea2",
+      "reviewed_ranges": [
+        [
+          1,
+          153
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/GoogleAppTranslator.kt": {
+      "lines": 113,
+      "sha256": "9b94b5448bdbc0a33dcdd72ac7223a5760a3bd970879f1ee5d3a7c0fcf6cdbaf",
+      "reviewed_ranges": [
+        [
+          1,
+          113
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/GoogleCloudTranslator.kt": {
+      "lines": 117,
+      "sha256": "aaf3298f355c9f33911365ed7991174bf94746d1c25264fca15660eb90e4a3d4",
+      "reviewed_ranges": [
+        [
+          1,
+          117
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/GoogleTranslator.kt": {
+      "lines": 180,
+      "sha256": "5a65a368dcd3c3ef15e44f5ed2a944c9185e2206134e46b64010a92ab53b31ec",
+      "reviewed_ranges": [
+        [
+          1,
+          180
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/LLMTranslator.kt": {
+      "lines": 269,
+      "sha256": "6121ae4190517d04c86543df136f495bd386487e57726ee389d46fb4b26d7b30",
+      "reviewed_ranges": [
+        [
+          1,
+          269
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/LingoTranslator.kt": {
+      "lines": 109,
+      "sha256": "367670e332a116d9ee5027c3c1eea151ba8a11885b084237afbd6349710391a1",
+      "reviewed_ranges": [
+        [
+          1,
+          109
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/MicrosoftTranslator.kt": {
+      "lines": 83,
+      "sha256": "502cbaf874f37cd686bd3db31d41258ce844ce4a83749573bb9187a686d0eed1",
+      "reviewed_ranges": [
+        [
+          1,
+          83
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/RealMicrosoftTranslator.kt": {
+      "lines": 68,
+      "sha256": "413196aa5763b882c39d7cc65964351bfff28847371a6720d9e0d8eea0a298f1",
+      "reviewed_ranges": [
+        [
+          1,
+          68
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/TelegramAPITranslator.kt": {
+      "lines": 110,
+      "sha256": "b9afdcdf1c1e3495f9911488fac3aabf0cc96f3780ecf0d41da449486cba569d",
+      "reviewed_ranges": [
+        [
+          1,
+          110
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/TranSmartTranslator.kt": {
+      "lines": 132,
+      "sha256": "c7de7261dcd43c3f967c71b7f8010c0c2a652704d54c380462016d5912aeb386",
+      "reviewed_ranges": [
+        [
+          1,
+          132
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/YandexTranslator.kt": {
+      "lines": 88,
+      "sha256": "50f7a77e468bd8f43f7acd09ce3f97045f734a33d96f24d075f32479bd2ba68c",
+      "reviewed_ranges": [
+        [
+          1,
+          88
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/fallback/DeepLTranslatorNeko.java": {
+      "lines": 13,
+      "sha256": "063241eb57de1a9a09c9a4c66e03a2686c3ea905afbe17a919a6d023b30b5eee",
+      "reviewed_ranges": [
+        [
+          1,
+          13
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/fallback/GoogleTranslatorNeko.java": {
+      "lines": 13,
+      "sha256": "3fc1c292b71c7798a8ef3e4a93b006769e79834e3a5f5b21223a55cd600bcf88",
+      "reviewed_ranges": [
+        [
+          1,
+          13
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/translate/source/raw/BingTranslatorRaw.java": {
+      "lines": 204,
+      "sha256": "4c62cfc0062c2d6930430cbe2daf019fed099f1d148f8e80b0a9dd69741d0775",
+      "reviewed_ranges": [
+        [
+          1,
+          204
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/ui/BookmarksActivity.java": {
+      "lines": 1040,
+      "sha256": "d8d7ae0a731aa675bb772623f57da9301e29b150679bf445a0b80f8434766082",
+      "reviewed_ranges": [
+        [
+          713,
+          771
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
@@ -1058,6 +1872,28 @@
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/ui/NekoDelegateFragment.java": {
+      "lines": 1527,
+      "sha256": "53e0596ada8ed2451198c4d55be7bc94e4747160e1aae6e1f439b70b93c372f9",
+      "reviewed_ranges": [
+        [
+          1,
+          1527
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/ui/PopupBuilder.kt": {
+      "lines": 48,
+      "sha256": "523563ee74abf98f0b6cf4e5f662867a5e7a51f74311971e59087ab293f4bdb2",
+      "reviewed_ranges": [
+        [
+          1,
+          48
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
     "TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/AlertUtil.kt": {
       "lines": 196,
       "sha256": "954aef0216ece4fa8eced7eb55e7d13d9d4d47b60265cc19f6f89bcccfe91d1f",
@@ -1065,6 +1901,149 @@
         [
           1,
           196
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/AndroidUtil.java": {
+      "lines": 384,
+      "sha256": "baca99dc6a225e1124ad35fd8a9e5daccd6d7e201d23e3dc49639a37a764f4f8",
+      "reviewed_ranges": [
+        [
+          1,
+          384
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/AppScope.kt": {
+      "lines": 9,
+      "sha256": "51f93a226c764a21f4bc15a56b12ffc0c892cd3b837c4a72f4b9c594335be018",
+      "reviewed_ranges": [
+        [
+          1,
+          9
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/BrowserUtils.java": {
+      "lines": 62,
+      "sha256": "c52d68138dfcf1a3375f6737aea1fa2f739815b385677513e20c66eff16b70d4",
+      "reviewed_ranges": [
+        [
+          1,
+          62
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/DnsFactory.kt": {
+      "lines": 424,
+      "sha256": "bf2ec618d876d4e770e986af72390e76c1fcf2f3c96b02b2587adb4e2c3a5a31",
+      "reviewed_ranges": [
+        [
+          1,
+          424
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/FileUtil.kt": {
+      "lines": 86,
+      "sha256": "3f257a5f4978e25fb5b8c8d4029944868cb70f078c03f74fc03f4508cf98974f",
+      "reviewed_ranges": [
+        [
+          1,
+          86
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/GsonUtil.kt": {
+      "lines": 18,
+      "sha256": "624363513efe40fcb8f34345143e6e333e254488edcd1846705733c0554fd597",
+      "reviewed_ranges": [
+        [
+          1,
+          18
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/HttpClient.kt": {
+      "lines": 39,
+      "sha256": "257f1f44cf9afd44e38fffc1560afba1919da96301bef0922ff650dd9ca89fea",
+      "reviewed_ranges": [
+        [
+          1,
+          39
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/Langs.kt": {
+      "lines": 76,
+      "sha256": "b2272e7f1d9ee898c5fff342831e95a299b22e26903baf3ae36fb8af06d95bb1",
+      "reviewed_ranges": [
+        [
+          1,
+          76
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/LocaleUtil.kt": {
+      "lines": 42,
+      "sha256": "d6939cdcca622251e7a830e310fa0bc777c29d0185104b345f1aba0fc07b7e83",
+      "reviewed_ranges": [
+        [
+          1,
+          42
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/ShareUtil.kt": {
+      "lines": 35,
+      "sha256": "5c57ed0ff6e2eb79fc5a4dc744c29ce0afb85c2537d385b1f41658f60750fa56",
+      "reviewed_ranges": [
+        [
+          1,
+          35
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/StickersUtil.kt": {
+      "lines": 303,
+      "sha256": "113f76154735351ccb7b7022cec0e54f9273fc901bff44529d9f207d9229cd9f",
+      "reviewed_ranges": [
+        [
+          1,
+          303
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/utils/StringUtils.kt": {
+      "lines": 81,
+      "sha256": "53ecda64bc29101606295f966925cb300c257abe34810f5402d8a66a4e6c391e",
+      "reviewed_ranges": [
+        [
+          1,
+          81
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/NaConfig.kt": {
+      "lines": 1801,
+      "sha256": "82489941e28373b71400f1d80e9c7739ced73843d19b8f341c5d1c9812e0c2fa",
+      "reviewed_ranges": [
+        [
+          1563,
+          1591
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
@@ -1150,7 +2129,9 @@
           9919
         ]
       ],
-      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 931,
+      "reviewed_added_lines": 89
     },
     "TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java": {
       "lines": 12865,
@@ -1165,7 +2146,9 @@
           3989
         ]
       ],
-      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 297,
+      "reviewed_added_lines": 13
     },
     "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java": {
       "lines": 1759,
@@ -1176,11 +2159,13 @@
           502
         ]
       ],
-      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 253,
+      "reviewed_added_lines": 31
     },
     "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java": {
-      "lines": 54020,
-      "sha256": "95771af00ebf4a6827ce46286ebcf0dc8a2621d4204d87bac02461b9188beb85",
+      "lines": 54019,
+      "sha256": "0bd0508ac08d73dd63386ffeb92c18ae30b36529ce11ea9afc5f2f65fd0bdb1b",
       "reviewed_ranges": [
         [
           14495,
@@ -1195,11 +2180,21 @@
           46872
         ],
         [
-          49442,
-          49488
+          49246,
+          49325
+        ],
+        [
+          49441,
+          49487
+        ],
+        [
+          52597,
+          52663
         ]
       ],
-      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 6377,
+      "reviewed_added_lines": 421
     },
     "TMessagesProj/src/main/java/org/telegram/ui/ActionBar/BaseFragment.java": {
       "lines": 1776,
@@ -1222,7 +2217,9 @@
           1075
         ]
       ],
-      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 42,
+      "reviewed_added_lines": 7
     },
     "TMessagesProj/src/main/java/org/telegram/ui/Components/AlertsCreator.java": {
       "lines": 9500,
@@ -1233,7 +2230,9 @@
           8324
         ]
       ],
-      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 193,
+      "reviewed_added_lines": 66
     },
     "TMessagesProj/src/main/java/org/telegram/ui/Components/StickersAlert.java": {
       "lines": 2737,
@@ -1248,7 +2247,9 @@
           1498
         ]
       ],
-      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 137,
+      "reviewed_added_lines": 54
     },
     "TMessagesProj/src/main/java/org/telegram/ui/PeerColorActivity.java": {
       "lines": 4218,
@@ -1263,7 +2264,9 @@
           2073
         ]
       ],
-      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 22,
+      "reviewed_added_lines": 7
     },
     "TMessagesProj/src/main/java/org/telegram/ui/Components/DeleteMessagesBottomSheet.java": {
       "lines": 1514,
@@ -1274,7 +2277,9 @@
           1329
         ]
       ],
-      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 213,
+      "reviewed_added_lines": 9
     },
     "TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java": {
       "lines": 3289,
@@ -1293,7 +2298,405 @@
           2767
         ]
       ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 83,
+      "reviewed_added_lines": 63
+    },
+    "TMessagesProj/src/main/java/org/telegram/messenger/TranslateController.java": {
+      "lines": 2805,
+      "sha256": "08fea0ccac23457efbad0eec4ac14fbbbd3bed7696a1f37485992631ce7b194a",
+      "reviewed_ranges": [
+        [
+          1,
+          413
+        ],
+        [
+          461,
+          493
+        ],
+        [
+          652,
+          802
+        ],
+        [
+          876,
+          904
+        ],
+        [
+          1011,
+          1195
+        ],
+        [
+          1214,
+          1311
+        ],
+        [
+          1415,
+          1630
+        ],
+        [
+          1748,
+          1915
+        ],
+        [
+          1940,
+          1964
+        ],
+        [
+          2042,
+          2415
+        ],
+        [
+          2694,
+          2805
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 422,
+      "reviewed_added_lines": 422
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/Components/TranslateAlert2.java": {
+      "lines": 2032,
+      "sha256": "666162c61399062a32224e60f1af34ccca41215489b24c4fa47ad03ee81fbb33",
+      "reviewed_ranges": [
+        [
+          1,
+          217
+        ],
+        [
+          280,
+          745
+        ],
+        [
+          952,
+          1140
+        ],
+        [
+          1214,
+          1252
+        ],
+        [
+          1292,
+          1396
+        ],
+        [
+          1512,
+          1535
+        ],
+        [
+          1711,
+          1826
+        ],
+        [
+          1829,
+          1860
+        ],
+        [
+          1892,
+          2010
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 136,
+      "reviewed_added_lines": 136
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/Components/AIEditorAlert.java": {
+      "lines": 3162,
+      "sha256": "73ee91cd12a4ea97ba346bd8b42d2c404275acbea899ed5c0f0eb95ebdb114c2",
+      "reviewed_ranges": [
+        [
+          98,
+          105
+        ],
+        [
+          401,
+          428
+        ],
+        [
+          454,
+          514
+        ],
+        [
+          723,
+          749
+        ],
+        [
+          1213,
+          1288
+        ],
+        [
+          1389,
+          1460
+        ],
+        [
+          1643,
+          1659
+        ],
+        [
+          1679,
+          1870
+        ],
+        [
+          1965,
+          1983
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 51,
+      "reviewed_added_lines": 51
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/Stories/PeerStoriesView.java": {
+      "lines": 8595,
+      "sha256": "92198a8153877ac89793237cb13095c6e428a02b5c48c04e04177df423920119",
+      "reviewed_ranges": [
+        [
+          224,
+          225
+        ],
+        [
+          2147,
+          2193
+        ],
+        [
+          5414,
+          5428
+        ],
+        [
+          7009,
+          7026
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 151,
+      "reviewed_added_lines": 5
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/PhotoViewer.java": {
+      "lines": 25224,
+      "sha256": "0401679db4947274622f9059ea830cf46b8960bafd426abe49fb8f5cdd585eff",
+      "reviewed_ranges": [
+        [
+          362,
+          364
+        ],
+        [
+          5972,
+          5997
+        ],
+        [
+          15508,
+          15521
+        ],
+        [
+          16181,
+          16200
+        ],
+        [
+          17247,
+          17276
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 1288,
+      "reviewed_added_lines": 14
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/SecretMediaViewer.java": {
+      "lines": 2777,
+      "sha256": "6b59cd8ea6591d6e7eee9c23e5b2648a897285494e7f6a0c852cb288b16a7675",
+      "reviewed_ranges": [
+        [
+          117,
+          117
+        ],
+        [
+          1171,
+          1183
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 45,
+      "reviewed_added_lines": 3
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/StickersActivity.java": {
+      "lines": 1372,
+      "sha256": "ef7ddede1eeb9f416ae61a6603f361261a1452bcfe9d56eb556a55491e3c1b88",
+      "reviewed_ranges": [
+        [
+          1,
+          262
+        ],
+        [
+          264,
+          300
+        ],
+        [
+          376,
+          388
+        ],
+        [
+          435,
+          448
+        ],
+        [
+          554,
+          572
+        ],
+        [
+          795,
+          842
+        ],
+        [
+          852,
+          867
+        ],
+        [
+          930,
+          1033
+        ],
+        [
+          1061,
+          1173
+        ],
+        [
+          1205,
+          1372
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 307,
+      "reviewed_added_lines": 307
+    },
+    "TMessagesProj/src/main/java/org/telegram/messenger/MessageObject.java": {
+      "lines": 14330,
+      "sha256": "a67dda5eb75055ffb6ae59a5f1b98bc0b64d290355ba85f167e7016aaeda3d1d",
+      "reviewed_ranges": [
+        [
+          4000,
+          4072
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 449,
+      "reviewed_added_lines": 33
+    },
+    "TMessagesProj/src/main/java/org/telegram/messenger/LocaleController.java": {
+      "lines": 5034,
+      "sha256": "73e80f06ef8484709b8e4453c012a18d3c0a6146b40df0272b2272a60ebbfe8f",
+      "reviewed_ranges": [
+        [
+          1373,
+          1423
+        ],
+        [
+          1481,
+          1492
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed.",
+      "added_lines": 327,
+      "reviewed_added_lines": 7
+    },
+    "TMessagesProj/src/main/java/androidx/recyclerview/widget/ItemTouchHelper.java": {
+      "lines": 2498,
+      "sha256": "2f1ee876ef4a7d98478ba4971fedc7094b3bc38b45247a6b3713a5b21da348e6",
+      "reviewed_ranges": [
+        [
+          47,
+          48
+        ],
+        [
+          698,
+          698
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+    },
+    "TMessagesProj/src/main/java/androidx/recyclerview/widget/RecyclerView.java": {
+      "lines": 13691,
+      "sha256": "5dbbc6205d033cc0ec91f243ae53fdb4ffbc703a6cf9db436f593db43a7f2ca4",
+      "reviewed_ranges": [
+        [
+          100,
+          102
+        ],
+        [
+          7145,
+          7147
+        ],
+        [
+          8980,
+          8983
+        ],
+        [
+          11412,
+          11415
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+    },
+    "TMessagesProj/src/main/java/me/vkryl/android/ViewUtils.java": {
+      "lines": 98,
+      "sha256": "91941efea0d08e5ee9267e2542344c1f62f45d53697aa3f862c2018684fb0ff2",
+      "reviewed_ranges": [
+        [
+          30,
+          31
+        ],
+        [
+          84,
+          84
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+    },
+    "TMessagesProj/src/main/java/me/vkryl/android/util/ClickHelper.java": {
+      "lines": 228,
+      "sha256": "b64b2db5a0c0902ba6b8a3877f50f98de9b1a5962dc2cdc8740871affc82e3c9",
+      "reviewed_ranges": [
+        [
+          29,
+          29
+        ],
+        [
+          151,
+          151
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+    },
+    "TMessagesProj/src/main/java/org/webrtc/AndroidVideoDecoder.java": {
+      "lines": 688,
+      "sha256": "adf8ca3674d67082fdd2705aac32edeccc03988f0fd92756274e36849eefdbd1",
+      "reviewed_ranges": [
+        [
+          371,
+          375
+        ],
+        [
+          377,
+          377
+        ],
+        [
+          419,
+          421
+        ],
+        [
+          427,
+          429
+        ],
+        [
+          493,
+          495
+        ]
+      ],
       "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
     }
+  },
+  "telegram_diff": {
+    "base": "5fc363df8fdccbe9bf636a4be1a958c2832f3cd5",
+    "path": "TMessagesProj/src/main/java/org/telegram/",
+    "files_added_or_modified": 702,
+    "files_with_added_lines": 688,
+    "added_lines": 50332,
+    "reviewed_added_lines": 1738
   }
 }

@@ -12,6 +12,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.UserConfig;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.Objects;
 
 import app.exteraless.ai.data.Message;
@@ -22,8 +23,12 @@ import app.exteraless.ai.data.Suggestions;
 
 public final class AiConfig {
 
-    public static final Service DEFAULT_SERVICE = new Service("default",
-            Provider.PRESETS.get(0).getUrl(), Provider.PRESETS.get(0).getModel(), null);
+    public static final Service DEFAULT_SERVICE = defaultService();
+
+    private static Service defaultService() {
+        Provider provider = Provider.PRESETS.get(0);
+        return new Service("default", provider.getUrl(), provider.getModel(), null);
+    }
 
     private static final String KEY_HISTORY = "history";
     private static final String KEY_ROLES = "roles";
@@ -166,12 +171,44 @@ public final class AiConfig {
         getEditor().putString(KEY_SERVICES, GSON.toJson(services)).apply();
     }
 
-    public static ArrayList<Role> getRoles() {
-        return read(KEY_ROLES, new TypeToken<ArrayList<Role>>() {}.getType());
+    public static synchronized ArrayList<Role> getRoles() {
+        ArrayList<Role> roles = read(KEY_ROLES, new TypeToken<ArrayList<Role>>() {}.getType());
+        // Older clients preferred the custom prompt when a built-in had the same name.
+        HashSet<String> names = new HashSet<>();
+        for (Role role : roles) {
+            names.add(role.getName());
+        }
+        String selected = getSelectedRole();
+        boolean changed = false;
+        for (Role role : roles) {
+            String name = role.getName();
+            if (!Suggestions.isReserved(name)) {
+                continue;
+            }
+            int suffix = 2;
+            String renamed;
+            do {
+                renamed = name + " (" + suffix++ + ")";
+            } while (!names.add(renamed));
+            role.setName(renamed);
+            if (TextUtils.equals(selected, name)) {
+                selected = renamed;
+            }
+            changed = true;
+        }
+        if (changed) {
+            saveRoles(roles, selected);
+        }
+        return roles;
     }
 
     public static void saveRoles(ArrayList<Role> roles) {
         getEditor().putString(KEY_ROLES, GSON.toJson(roles)).apply();
+    }
+
+    static void saveRoles(ArrayList<Role> roles, String selected) {
+        getEditor().putString(KEY_ROLES, GSON.toJson(roles))
+                .putString(KEY_SELECTED_ROLE, selected).apply();
     }
 
     public static ArrayList<Message> getConversationHistory() {
@@ -196,9 +233,12 @@ public final class AiConfig {
     }
 
     public static Service getSelectedService() {
-        ArrayList<Service> services = getServices();
+        return getSelectedService(getServices());
+    }
+
+    static Service getSelectedService(ArrayList<Service> services) {
         if (services.isEmpty()) {
-            return DEFAULT_SERVICE;
+            return defaultService();
         }
         String selectedId = getSelectedServiceId();
         if (!TextUtils.isEmpty(selectedId)) {
@@ -240,7 +280,11 @@ public final class AiConfig {
         }
         try {
             ArrayList<T> parsed = GSON.fromJson(raw, type);
-            return parsed == null ? new ArrayList<>() : parsed;
+            if (parsed == null) {
+                return new ArrayList<>();
+            }
+            parsed.removeIf(Objects::isNull);
+            return parsed;
         } catch (Exception e) {
             FileLog.e("AiConfig: cannot read " + key, e);
             return new ArrayList<>();

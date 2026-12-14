@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.exteraless.ai.AiConfig;
+import app.exteraless.ai.AiController;
 import app.exteraless.ai.data.Message;
 import app.exteraless.ai.data.Role;
 import app.exteraless.ai.data.Service;
@@ -271,19 +272,7 @@ public class Client {
         if (roleOverride != null) {
             return roleOverride;
         }
-        String selected = AiConfig.getSelectedRole();
-        for (Role role : AiConfig.getRoles()) {
-            if (TextUtils.equals(role.getName(), selected)) {
-                return role;
-            }
-        }
-        for (app.exteraless.ai.data.Suggestions suggestion
-                : app.exteraless.ai.data.Suggestions.values()) {
-            if (TextUtils.equals(suggestion.getRole().getName(), selected)) {
-                return suggestion.getRole();
-            }
-        }
-        return null;
+        return AiController.getSelectedRole();
     }
 
     public String getResponse(String prompt, GenerationCallback callback) {

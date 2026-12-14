@@ -141,7 +141,8 @@ public final class TelegramAiReplacement {
             }
             return describeDefaultTone(tone, title);
         }
-        if (input instanceof TL_aicompose.inputAiComposeToneID && selected instanceof TL_aicompose.TL_aiComposeTone) {
+        if (input instanceof TL_aicompose.inputAiComposeToneID && selected instanceof TL_aicompose.TL_aiComposeTone
+                && TL_aicompose.InputAiComposeTone.equals(input, TL_aicompose.InputAiComposeTone.from(selected))) {
             TL_aicompose.TL_aiComposeTone tone = (TL_aicompose.TL_aiComposeTone) selected;
             if (!TextUtils.isEmpty(tone.prompt)) {
                 return "following this style: " + tone.prompt;

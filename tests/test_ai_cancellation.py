@@ -137,6 +137,13 @@ public final class AiConfig {
     public static int getTemperature(){return 10;}
 }
 """,
+        "app/exteraless/ai/AiController.java": """
+package app.exteraless.ai;
+import app.exteraless.ai.data.Role;
+public final class AiController {
+    public static Role getSelectedRole() {return new Role("assistant", "");}
+}
+""",
         "tw/nekomimi/nekogram/utils/HttpClient.java": """
 package tw.nekomimi.nekogram.utils;
 import okhttp3.OkHttpClient;

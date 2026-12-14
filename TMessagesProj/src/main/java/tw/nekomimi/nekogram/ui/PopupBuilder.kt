@@ -19,29 +19,16 @@ class PopupBuilder @JvmOverloads constructor(anchor: View, dialog: Boolean = fal
     }
 
     fun setItems(items: Array<CharSequence?>, listener: (Int, CharSequence) -> Unit) {
-
-        removeAllSubItems()
-
-        for (item in items) {
-            if (item == null) continue
-            addSubItem(items.indexOf(item), item)
-        }
-
-        setDelegate {
-
-            listener(it, items[it]!!)
-
-        }
-
+        setItems(items.asList(), listener)
     }
 
     fun setItems(items: List<CharSequence?>, listener: (Int, CharSequence) -> Unit) {
 
         removeAllSubItems()
 
-        for (item in items) {
+        for ((index, item) in items.withIndex()) {
             if (item == null) continue
-            addSubItem(items.indexOf(item), item)
+            addSubItem(index, item)
         }
 
         setDelegate {

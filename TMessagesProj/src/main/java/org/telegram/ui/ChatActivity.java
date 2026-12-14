@@ -49260,7 +49260,6 @@ public class ChatActivity extends BaseFragment implements
     private void updateBotHelpCellClick(BotHelpCell cell) {
         final CharSequence text = cell.getText();
         if (!TextUtils.isEmpty(text)) {
-            String toLang = NekoConfig.translateToLang.String();
             cell.setOnClickListener(e -> {
                 ActionBarPopupWindow.ActionBarPopupWindowLayout layout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext());
                 Drawable shadowDrawable2 = ContextCompat.getDrawable(getContext(), R.drawable.popup_fixed_alert4).mutate();
@@ -49292,7 +49291,7 @@ public class ChatActivity extends BaseFragment implements
                             scrimPopupWindow = null;
                             scrimPopupWindowItems = null;
                         }
-                        DialogTransKt.startTrans(getParentActivity(), text.toString(), locale.getLanguage());
+                        DialogTransKt.startTrans(getParentActivity(), text.toString(), TranslatorKt.getLocale2code(locale));
                         if (dismiss[1] != null) dismiss[1].run();
                         return Unit.INSTANCE;
                     });
@@ -49304,7 +49303,7 @@ public class ChatActivity extends BaseFragment implements
                 translateLlmButton.setVisibility(LlmConfig.isLLMTranslatorAvailable() && !LlmConfig.llmIsDefaultProvider() ? View.VISIBLE : View.GONE);
                 translateLlmButton.setTextAndIcon(LocaleController.getString(R.string.TranslateMessageLLM), R.drawable.magic_stick_solar);
                 translateLlmButton.setOnClickListener(e4 -> {
-                    DialogTransKt.startTrans(getParentActivity(), text.toString(), toLang, Translator.providerLLMTranslator);
+                    DialogTransKt.startTrans(getParentActivity(), text.toString(), NekoConfig.translateToLang.String(), Translator.providerLLMTranslator);
                     if (dismiss[2] != null) dismiss[2].run();
                 });
                 translateLlmButton.setOnLongClickListener(view -> {
@@ -49314,7 +49313,7 @@ public class ChatActivity extends BaseFragment implements
                             scrimPopupWindow = null;
                             scrimPopupWindowItems = null;
                         }
-                        DialogTransKt.startTrans(getParentActivity(), text.toString(), locale.getLanguage(), Translator.providerLLMTranslator);
+                        DialogTransKt.startTrans(getParentActivity(), text.toString(), TranslatorKt.getLocale2code(locale), Translator.providerLLMTranslator);
                         if (dismiss[2] != null) dismiss[2].run();
                         return Unit.INSTANCE;
                     });

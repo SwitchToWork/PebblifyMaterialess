@@ -1843,7 +1843,7 @@ public class AIEditorAlert extends BottomSheetWithRecyclerListView implements No
             if (aiFallbackCancel != null) {
                 aiFallbackCancel.run();
             }
-            aiFallbackCancel = app.exteraless.ai.TelegramAiReplacement.compose(req, styleTabs.getSelectedTone(), from_lang,
+            aiFallbackCancel = app.exteraless.ai.TelegramAiReplacement.compose(req, tab == TAB_TRANSLATE ? translateToneObj : styleTabs.getSelectedTone(), from_lang,
                 res -> onResult.run(res, null),
                 (code, error) -> {
                     com.exteragram.messenger.ai.AiController.showErrorBulletin(bulletinContainer, resourcesProvider, code);

@@ -3,6 +3,7 @@ package app.exteraless.ai.data;
 import android.text.TextUtils;
 
 import java.io.Serializable;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -102,7 +103,7 @@ public class Service implements Serializable {
         if (separator <= 0) {
             return "https://" + trimmed;
         }
-        String scheme = trimmed.substring(0, separator).toLowerCase();
+        String scheme = trimmed.substring(0, separator).toLowerCase(Locale.ROOT);
         String rest = trimmed.substring(separator + 3);
         return (scheme.endsWith("http") ? "http://" : "https://") + rest;
     }
@@ -148,8 +149,15 @@ public class Service implements Serializable {
         if (model == null) {
             return "";
         }
-        String[] parts = model.split("/");
-        String tail = parts[parts.length - 1];
+        int end = model.length();
+        while (end > 0 && model.charAt(end - 1) == '/') {
+            end--;
+        }
+        if (end == 0) {
+            return "";
+        }
+        int slash = model.lastIndexOf('/', end - 1);
+        String tail = model.substring(slash + 1, end);
         int colon = tail.indexOf(':');
         return colon != -1 ? tail.substring(0, colon) : tail;
     }
