@@ -35,4 +35,13 @@ public enum Suggestions {
     public Role getRole() {
         return role;
     }
+
+    public static boolean isReserved(String name) {
+        for (Suggestions suggestion : values()) {
+            if (suggestion.role.getName().equals(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
 }

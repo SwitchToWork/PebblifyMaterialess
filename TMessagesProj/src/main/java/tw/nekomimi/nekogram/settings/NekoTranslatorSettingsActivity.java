@@ -89,7 +89,6 @@ import tw.nekomimi.nekogram.llm.ui.EditTextFactory;
 import tw.nekomimi.nekogram.llm.utils.ModelUtil;
 import tw.nekomimi.nekogram.llm.utils.UrlNormalizer;
 import tw.nekomimi.nekogram.translate.Translator;
-import tw.nekomimi.nekogram.translate.TranslatorKt;
 import tw.nekomimi.nekogram.ui.PopupBuilder;
 import tw.nekomimi.nekogram.utils.AndroidUtil;
 import xyz.nextalone.nagram.NaConfig;
@@ -241,11 +240,10 @@ public class NekoTranslatorSettingsActivity extends BaseNekoXSettingsActivity {
 
     private ListAdapter listAdapter;
     private int oldLlmProvider;
-    private final boolean isAutoTranslateEnabled;
+    private boolean restoreAutoTranslate;
 
     public NekoTranslatorSettingsActivity() {
         initialTranslationProvider = NekoConfig.translationProvider.Int();
-        isAutoTranslateEnabled = NaConfig.INSTANCE.getTelegramUIAutoTranslate().Bool();
         oldLlmProvider = NaConfig.INSTANCE.getLlmProviderPreset().Int();
         rebuildRowsForLlmProvider(oldLlmProvider);
         checkContextRows();
@@ -422,24 +420,26 @@ public class NekoTranslatorSettingsActivity extends BaseNekoXSettingsActivity {
         if (position == cellGroup.rows.indexOf(translationProviderRow)) {
             showProviderSelectionPopup(view, NekoConfig.translationProvider, () -> {
                 int provider = NekoConfig.translationProvider.Int();
-                if (provider == Translator.providerTelegram) {
-                    boolean isRealPremium = UserConfig.getInstance(currentAccount).isPremium();
-                    if (isAutoTranslateEnabled && !isRealPremium) {
-                        NaConfig.INSTANCE.getTelegramUIAutoTranslate().setConfigBool(false);
+                ConfigItem autoTranslate = NaConfig.INSTANCE.getTelegramUIAutoTranslate();
+                if (provider == Translator.providerTelegram && !UserConfig.getInstance(currentAccount).isPremium()) {
+                    if (autoTranslate.Bool()) {
+                        restoreAutoTranslate = true;
+                        autoTranslate.setConfigBool(false);
                         listAdapter.notifyItemChanged(cellGroup.rows.indexOf(useTelegramUIAutoTranslateRow));
                         BulletinFactory.of(this).createSimpleBulletin(R.raw.info, getString(R.string.LoginEmailResetPremiumRequiredTitle)).show();
-                        AndroidUtil.showInputError(((ConfigCellTextCheck) useTelegramUIAutoTranslateRow).cell);
+                        AndroidUtil.showInputError(view);
                     }
-                } else {
-                    NaConfig.INSTANCE.getTelegramUIAutoTranslate().setConfigBool(isAutoTranslateEnabled);
+                } else if (restoreAutoTranslate) {
+                    restoreAutoTranslate = false;
+                    autoTranslate.setConfigBool(true);
                     listAdapter.notifyItemChanged(cellGroup.rows.indexOf(useTelegramUIAutoTranslateRow));
                 }
                 checkTranslationKeyRows();
                 listAdapter.notifyItemChanged(position);
             });
         } else if (position == cellGroup.rows.indexOf(translateToLangRow)) {
-            Translator.showTargetLangSelect(view, false, (locale) -> {
-                NekoConfig.translateToLang.setConfigString(TranslatorKt.getLocale2code(locale));
+            Translator.showTargetLanguageSetting(view, code -> {
+                NekoConfig.translateToLang.setConfigString(code);
                 listAdapter.notifyItemChanged(position);
                 return Unit.INSTANCE;
             });

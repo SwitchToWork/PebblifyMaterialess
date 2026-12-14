@@ -7039,24 +7039,20 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 return;
             }
         }
-        int index = filterTabsView.getTabsCount() - 1;
         ArrayList<MessagesController.DialogFilter> filters = getMessagesController().getDialogFilters();
-        for (int i = 0; i < filters.size(); ++i) {
-            if (filters.get(i).id == fid) {
-                index = i;
-                break;
-            }
+        if (fid == 0 && filterTabsView.getDefaultTabId() == -1) {
+            filterTabsView.toggleAllTabs(true);
         }
-
-        FilterTabsView.Tab tab = filterTabsView.getTab(index);
-        if (tab != null) {
-            if (viewPages != null && viewPages.length > 0 && viewPages[0].selectedType == tab.id) {
+        for (int position = 0; position < filterTabsView.getTabsCount(); position++) {
+            FilterTabsView.Tab tab = filterTabsView.getTab(position);
+            if (tab != null && tab.id >= 0 && tab.id < filters.size() && filters.get(tab.id).id == fid) {
+                if (viewPages == null || viewPages.length == 0 || viewPages[0].selectedType != tab.id) {
+                    filterTabsView.scrollToTab(tab, position);
+                }
                 return;
             }
-            filterTabsView.scrollToTab(tab, index);
-        } else {
-            filterTabsView.selectLastTab();
         }
+        filterTabsView.selectLastTab();
     }
 
     public void switchToCurrentSelectedMode(boolean animated) {
@@ -7142,52 +7138,39 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 canShowFilterTabsView = true;
                 boolean updateCurrentTab = filterTabsView.isEmpty();
                 updateFilterTabsVisibility(animated);
-                int id = filterTabsView.getCurrentTabId();
-                int stableId = filterTabsView.getCurrentTabStableId();
-                boolean selectWithStableId = false;
-                if (id != filterTabsView.getDefaultTabId() && id >= filters.size()) {
-                    filterTabsView.resetTabId();
-                    selectWithStableId = true;
-                }
-                filterTabsView.removeTabs();
-                for (int a = 0, N = filters.size(); a < N; a++) {
-                    if (filters.get(a).isDefault()) {
-                        if (filterTabsView.showAllChatsTab) filterTabsView.addTab(a, 0, LocaleController.getString(R.string.FilterAllChats), filters.get(a).emoticon, null, false, true, filters.get(a).locked);
-                    } else {
-                        final MessagesController.DialogFilter filter = filters.get(a);
-                        filterTabsView.addFolderTab(a, filter);
-                    }
-                }
-                int startupIndex = -1;
+                final int oldIndex = filterTabsView.getCurrentTabId();
+                final int oldFilterId = filterTabsView.getCurrentFilterId();
+                final int oldStableId = filterTabsView.getCurrentTabStableId();
+                int targetIndex = -1;
                 if (!startupFolderApplied) {
                     startupFolderApplied = true;
-                    startupIndex = isMainFolderList() ? app.exteraless.chats.StartupFolder.targetIndex(currentAccount, filters) : -1;
+                    if (isMainFolderList()) targetIndex = app.exteraless.chats.StartupFolder.targetIndex(currentAccount, filters);
                 }
-                if (startupIndex >= 0 && filterTabsView.selectTabWithStableId(filters.get(startupIndex).isDefault() ? 0 : filters.get(startupIndex).localId)) {
-                    id = startupIndex;
-                    updateCurrentTab = true;
-                    viewPages[0].selectedType = id;
-                } else if (NekoConfig.hideAllTab.Bool() && stableId <= 0) {
-                    id = filterTabsView.getFirstTabId();
-                    updateCurrentTab = true;
-                    viewPages[0].selectedType = id;
-                    filterTabsView.selectTabWithStableId(filterTabsView.getStableId(0));
-                } else if (stableId >= 0) {
-                    if (selectWithStableId) {
-                        if (!filterTabsView.selectTabWithStableId(stableId)) {
-                            while (id >= 0 && !filterTabsView.selectTabWithStableId(filterTabsView.getStableId(id))) {
-                                id--;
-                            }
-                            if (id < 0) {
-                                id = 0;
-                            }
-                        }
+                filterTabsView.resetTabId();
+                filterTabsView.removeTabs();
+                for (int a = 0, N = filters.size(); a < N; a++) {
+                    final MessagesController.DialogFilter filter = filters.get(a);
+                    if (filter.isDefault()) {
+                        if (!filterTabsView.showAllChatsTab) continue;
+                        filterTabsView.addTab(a, 0, LocaleController.getString(R.string.FilterAllChats), filter.emoticon, null, false, true, filter.locked);
+                    } else {
+                        filterTabsView.addFolderTab(a, filter);
                     }
-                    if (filterTabsView.getStableId(viewPages[0].selectedType) != stableId) {
-                        updateCurrentTab = true;
-                        viewPages[0].selectedType = id;
-                    }
+                    if (targetIndex < 0 && filter.id == oldFilterId) targetIndex = a;
                 }
+                // The server may replace filter objects and assign new local IDs on refresh.
+                if (targetIndex < 0) {
+                    targetIndex = Math.min(oldIndex, filters.size() - 1);
+                    while (targetIndex >= 0 && !filterTabsView.hasTab(targetIndex)) targetIndex--;
+                }
+                if (targetIndex >= 0 && filterTabsView.hasTab(targetIndex)) {
+                    MessagesController.DialogFilter target = filters.get(targetIndex);
+                    filterTabsView.selectTabWithStableId(target.isDefault() ? 0 : target.localId);
+                }
+                int index = filterTabsView.getCurrentTabId();
+                updateCurrentTab |= viewPages[0].selectedType != index || oldStableId != filterTabsView.getCurrentTabStableId()
+                        || oldFilterId != filterTabsView.getCurrentFilterId();
+                viewPages[0].selectedType = index;
                 for (int a = 0; a < viewPages.length; a++) {
                     if (viewPages[a].selectedType >= filters.size()) {
                         viewPages[a].selectedType = filters.size() - 1;

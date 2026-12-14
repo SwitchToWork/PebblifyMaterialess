@@ -154,7 +154,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
     @Override
     public boolean onFragmentCreate() {
         ModelsCatalog.load(loaded -> {
-            if (loaded && listAdapter != null) {
+            if (loaded && !isFinished && !isFinishing() && listAdapter != null) {
                 listAdapter.notifyDataSetChanged();
             }
         });
@@ -167,8 +167,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
     }
 
     private Service service() {
-        Service selected = AiController.getSelected();
-        return selected == null ? AiConfig.DEFAULT_SERVICE : selected;
+        return AiController.getSelected();
     }
 
     private String keyUrl() {
@@ -182,10 +181,21 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
     }
 
     private void store(Service service) {
+        resetTest();
         AiController.saveService(service);
+        rebuildRowsAndNotify();
+    }
+
+    private void resetTest() {
+        Client client = testClient;
+        String requestId = testRequestId;
+        testClient = null;
+        testRequestId = null;
         testStatus = null;
         testFailed = false;
-        rebuildRowsAndNotify();
+        if (client != null && requestId != null) {
+            client.cancel(requestId);
+        }
     }
 
     @Override
@@ -200,12 +210,14 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                         store(service);
                     });
         } else if (position == modelRow) {
-            AiModelPicker.show(getParentActivity(), resourcesProvider, service().getModel(),
-                    value -> {
-                        Service service = service();
-                        service.setModel(value);
-                        store(service);
-                    });
+            Service original = service();
+            AiModelPicker.show(getParentActivity(), resourcesProvider, original.getModel(), value -> {
+                if (isFinished || isFinishing()) return;
+                Service current = service();
+                if (!TextUtils.equals(original.getId(), current.getId()) || !original.equals(current)) return;
+                current.setModel(value);
+                store(current);
+            });
         } else if (position == keyRow) {
             showInput(getString(R.string.OEAiKey), service().getKey(),
                     InputType.TYPE_CLASS_TEXT, value -> {
@@ -257,21 +269,26 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                     getString(R.string.OEAiNotConfigured)).show();
             return;
         }
-        testClient = new Client.Builder().build();
-        testRequestId = UUID.randomUUID().toString();
+        final String requestId = UUID.randomUUID().toString();
+        testClient = new Client.Builder().serviceOverride(service()).build();
+        testRequestId = requestId;
         testFailed = false;
         testStatus = null;
         notifyRow(testRow);
         ArrayList<Message> messages = new ArrayList<>();
         messages.add(new Message("user", "ping"));
-        testClient.generate(testRequestId, messages, new GenerationCallback() {
+        testClient.generate(requestId, messages, new GenerationCallback() {
             @Override
             public void onChunk(String chunk) {
             }
 
             @Override
             public void onResponse(String response) {
+                if (!requestId.equals(testRequestId)) {
+                    return;
+                }
                 testRequestId = null;
+                testClient = null;
                 testFailed = false;
                 testStatus = getString(R.string.OEAiTestOk);
                 notifyRow(testRow);
@@ -279,7 +296,11 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
 
             @Override
             public void onError(int code, String message) {
+                if (!requestId.equals(testRequestId)) {
+                    return;
+                }
                 testRequestId = null;
+                testClient = null;
                 testFailed = true;
                 testStatus = code == 0 ? getString(R.string.OEAiFailed)
                         : getString(R.string.OEAiFailed) + " · " + code;
@@ -307,9 +328,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
 
     @Override
     public void onFragmentDestroy() {
-        if (testClient != null && testRequestId != null) {
-            testClient.cancel(testRequestId);
-        }
+        resetTest();
         super.onFragmentDestroy();
     }
 
@@ -366,6 +385,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
         row.setPadding(dp(22), 0, dp(onDelete == null ? 22 : 8), 0);
         row.setBackground(Theme.getSelectorDrawable(false));
         row.setOnClickListener(listener);
+        row.setSelected(selected);
 
         if (TextUtils.isEmpty(iconUrl)) {
             TextView letter = new TextView(context);
@@ -375,7 +395,9 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
             letter.setTextColor(getThemedColor(Theme.key_dialogTextBlue));
             letter.setBackground(Theme.createRoundRectDrawable(dp(9), Theme.multAlpha(
                     getThemedColor(Theme.key_dialogTextBlue), 0.12f)));
-            letter.setText(TextUtils.isEmpty(title) ? "?" : title.substring(0, 1).toUpperCase());
+            letter.setText(TextUtils.isEmpty(title) ? "?"
+                    : title.substring(0, title.offsetByCodePoints(0, 1)).toUpperCase(Locale.getDefault()));
+            letter.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             row.addView(letter, LayoutHelper.createLinear(32, 32, Gravity.CENTER_VERTICAL,
                     0, 0, 14, 0));
         } else {
@@ -429,7 +451,8 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
             delete.setBackground(Theme.createSelectorDrawable(
                     getThemedColor(Theme.key_dialogButtonSelector), 1));
             delete.setOnClickListener(onDelete);
-            row.addView(delete, LayoutHelper.createLinear(40, 40, Gravity.CENTER_VERTICAL,
+            delete.setContentDescription(getString(R.string.Delete) + " " + title);
+            row.addView(delete, LayoutHelper.createLinear(48, 48, Gravity.CENTER_VERTICAL,
                     4, 0, 0, 0));
         }
         return row;
@@ -457,9 +480,8 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
             list.addView(optionRow(context, preset.getDisplayName(), describe(preset),
                     provider == null ? null : provider.getIconUrl(), selected, v -> {
                         dialog.dismiss();
+                        resetTest();
                         AiConfig.setSelectedServices(preset);
-                        testStatus = null;
-                        testFailed = false;
                         rebuildRowsAndNotify();
                     }, selected ? null : v -> {
                         dialog.dismiss();
@@ -496,8 +518,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                     }
                     Service preset = service().copy();
                     preset.setName(value);
-                    AiController.saveService(preset);
-                    rebuildRowsAndNotify();
+                    store(preset);
                 });
     }
 
@@ -613,22 +634,30 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
             String title = name.getText().toString().trim();
             String text = prompt.getText().toString().trim();
             if (TextUtils.isEmpty(title) || TextUtils.isEmpty(text)) {
+                EditTextBoldCursor empty = TextUtils.isEmpty(title) ? name : prompt;
+                empty.requestFocus();
+                empty.setError(getString(R.string.OEAiRoleRequired));
                 return;
             }
             Role role = new Role(title, text);
-            if (AiController.addRole(role)) {
-                AiConfig.setSelectedAiRole(role);
-                notifyRow(roleRow);
+            if (!AiController.addRole(role)) {
+                name.requestFocus();
+                name.setError(getString(R.string.OEAiRoleNameTaken));
+                return;
             }
-            AndroidUtilities.hideKeyboard(name);
+            AiConfig.setSelectedAiRole(role);
+            notifyRow(roleRow);
+            dialog.dismiss();
         });
-        builder.setNegativeButton(getString(R.string.Cancel), null);
+        builder.setNegativeButton(getString(R.string.Cancel), (dialog, which) -> dialog.dismiss());
         AlertDialog dialog = builder.create();
+        dialog.setDismissDialogByButtons(false);
         dialog.setOnShowListener(d -> AndroidUtilities.runOnUIThread(() -> {
+            if (!dialog.isShowing()) return;
             name.requestFocus();
             AndroidUtilities.showKeyboard(name);
         }, 60));
-        showDialog(dialog);
+        showDialog(dialog, d -> AndroidUtilities.hideKeyboard(name));
     }
 
     private EditTextBoldCursor editField(Context context, String hint, String value, boolean singleLine) {
@@ -865,6 +894,7 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                 }
                 case TYPE_SETTINGS: {
                     TextSettingsCell cell = (TextSettingsCell) holder.itemView;
+                    cell.setDrawLoading(position == testRow && testRequestId != null, 20, position == testRow);
                     cell.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
                     cell.setTextValueColor(getThemedColor(Theme.key_windowBackgroundWhiteValueText));
                     if (position == providerRow) {
@@ -894,7 +924,6 @@ public class AiSettingsActivity extends BaseNekoSettingsActivity {
                                     ? Theme.key_text_RedRegular
                                     : Theme.key_windowBackgroundWhiteGreenText));
                         }
-                        cell.setDrawLoading(testRequestId != null, 20, true);
                     } else if (position == roleRow) {
                         cell.setTextAndValue(getString(R.string.OEAiRole),
                                 AiController.getSelectedRole().getName(), true);

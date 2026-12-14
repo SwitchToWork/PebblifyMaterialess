@@ -45,6 +45,8 @@
     <string name="OEAiPresetName">Название пары</string>
     <string name="OEAiRoleAdd">Добавить свою</string>
     <string name="OEAiRoleName">Название</string>
+    <string name="OEAiRoleRequired">Заполните это поле</string>
+    <string name="OEAiRoleNameTaken">Роль с таким названием уже есть. Выберите другое название.</string>
     <string name="OEAiRolePrompt">Указание для модели</string>
     <string name="OEAiThoughtTime">Думал %1$d с</string>
     <string name="OEAiDetails">Подробности</string>

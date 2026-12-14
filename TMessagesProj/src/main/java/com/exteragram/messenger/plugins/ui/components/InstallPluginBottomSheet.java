@@ -7,7 +7,6 @@ import android.widget.LinearLayout;
 
 import org.telegram.messenger.FileLoader;
 import org.telegram.messenger.MessageObject;
-import org.telegram.messenger.UserConfig;
 import org.telegram.ui.ActionBar.BottomSheet;
 
 import java.io.File;
@@ -46,7 +45,7 @@ public abstract class InstallPluginBottomSheet extends BottomSheet {
             if (messageObject == null || messageObject.messageOwner == null) {
                 return null;
             }
-            final File file = FileLoader.getInstance(UserConfig.selectedAccount)
+            final File file = FileLoader.getInstance(messageObject.currentAccount)
                     .getPathToMessage(messageObject.messageOwner);
             return file == null ? null : new PluginInstallParams(file.getAbsolutePath(), false);
         }

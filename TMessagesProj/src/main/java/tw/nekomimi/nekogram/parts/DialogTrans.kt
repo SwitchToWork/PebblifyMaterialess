@@ -4,7 +4,6 @@ import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import tw.nekomimi.nekogram.NekoConfig
@@ -49,14 +48,14 @@ fun startTrans(
                 }
             }
         }.onFailure { e ->
-            scope.cancel()
+            if (canceled.get()) return@launch
             withContext(Dispatchers.Main) {
                 dialog.uDismiss()
                 if (!canceled.get()) {
                     AlertUtil.showTransFailedDialog(
                         ctx, e is UnsupportedOperationException, e.message ?: e.javaClass.simpleName
                     ) {
-                        startTrans(ctx, text, toLang, finalProvider)
+                        startTrans(ctx, text, toLang, provider)
                     }
                 }
             }

@@ -60,7 +60,9 @@ public class AiModelPicker extends BottomSheet {
         if (context == null) {
             return;
         }
-        new AiModelPicker(context, resourcesProvider, currentModel, onPick).show();
+        AiModelPicker picker = new AiModelPicker(context, resourcesProvider, currentModel, onPick);
+        picker.show();
+        if (picker.isShowing()) picker.load();
     }
 
     private AiModelPicker(Context context, Theme.ResourcesProvider resourcesProvider,
@@ -116,7 +118,7 @@ public class AiModelPicker extends BottomSheet {
         listView.setLayoutManager(new LinearLayoutManager(context));
         listView.setAdapter(adapter);
         listView.setOnItemClickListener((view, position) -> {
-            if (position < 0 || position >= filtered.size()) {
+            if (isDismissed() || position < 0 || position >= filtered.size()) {
                 return;
             }
             if (onPick != null) {
@@ -141,12 +143,14 @@ public class AiModelPicker extends BottomSheet {
 
         container.setMinimumHeight((int) (AndroidUtilities.displaySize.y * 0.68f));
         setCustomView(container);
-        load();
     }
 
     private void load() {
-        ModelsCatalog.load(loaded -> applyFilter());
+        ModelsCatalog.load(loaded -> {
+            if (loaded && !isDismissed() && !models.isEmpty()) applyFilter();
+        });
         new Client.Builder().build().listModels((list, error) -> {
+            if (isDismissed()) return;
             progressView.setVisibility(View.GONE);
             loadError = TextUtils.isEmpty(error) ? null : error;
             models.clear();
@@ -180,8 +184,9 @@ public class AiModelPicker extends BottomSheet {
         if (customModel != null) {
             filtered.add(0, customModel);
         }
-        emptyView.setVisibility(filtered.isEmpty() ? View.VISIBLE : View.GONE);
-        if (filtered.isEmpty()) {
+        boolean showEmpty = filtered.isEmpty() && progressView.getVisibility() != View.VISIBLE;
+        emptyView.setVisibility(showEmpty ? View.VISIBLE : View.GONE);
+        if (showEmpty) {
             emptyView.setText(loadError == null ? getString(R.string.OEAiModelsEmpty) : loadError);
         }
         adapter.notifyDataSetChanged();

@@ -45,6 +45,8 @@
     <string name="OEAiPresetName">Nombre del par</string>
     <string name="OEAiRoleAdd">Añadir la tuya</string>
     <string name="OEAiRoleName">Nombre</string>
+    <string name="OEAiRoleRequired">Rellena este campo</string>
+    <string name="OEAiRoleNameTaken">Ya hay un rol con este nombre. Elige otro.</string>
     <string name="OEAiRolePrompt">Instrucción para el modelo</string>
     <string name="OEAiThoughtTime">Pensó %1$d s</string>
     <string name="OEAiDetails">Detalles</string>

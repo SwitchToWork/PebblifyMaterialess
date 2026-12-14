@@ -50,11 +50,15 @@ public final class AiController {
             return;
         }
         ArrayList<Service> services = AiConfig.getServices();
-        services.removeIf(item -> Objects.equals(item.getId(), service.getId()));
+        String serviceId = service.getId();
+        String selectedId = AiConfig.getSelectedService(services).getId();
+        if (!services.removeIf(item -> Objects.equals(item.getId(), serviceId))) {
+            return;
+        }
         AiConfig.saveServices(services);
         if (services.isEmpty()) {
             AiConfig.clearSelectedService();
-        } else {
+        } else if (Objects.equals(serviceId, selectedId)) {
             AiConfig.setSelectedServices(services.get(0));
         }
     }
@@ -74,8 +78,9 @@ public final class AiController {
     }
 
     public static Role getSelectedRole() {
+        List<Role> roles = getAllRoles();
         String selected = AiConfig.getSelectedRole();
-        for (Role role : getAllRoles()) {
+        for (Role role : roles) {
             if (TextUtils.equals(role.getName(), selected)) {
                 return role;
             }
@@ -84,17 +89,36 @@ public final class AiController {
     }
 
     public static boolean addRole(Role role) {
-        if (role == null || TextUtils.isEmpty(role.getName())) {
+        return saveRole(null, role);
+    }
+
+    public static boolean replaceRole(Role from, Role to) {
+        return from != null && saveRole(from, to);
+    }
+
+    private static boolean saveRole(Role from, Role to) {
+        if (to == null || TextUtils.isEmpty(to.getName()) || Suggestions.isReserved(to.getName())) {
             return false;
         }
         ArrayList<Role> roles = AiConfig.getRoles();
-        for (Role existing : roles) {
-            if (TextUtils.equals(existing.getName(), role.getName())) {
-                return false;
-            }
+        int index = from == null ? -1 : roles.indexOf(from);
+        if (from != null && index < 0) {
+            return false;
         }
-        roles.add(role);
-        AiConfig.saveRoles(roles);
+        int existing = roles.indexOf(to);
+        if (existing >= 0 && existing != index) {
+            return false;
+        }
+        if (from == null) {
+            roles.add(to);
+        } else {
+            roles.set(index, to);
+        }
+        if (from != null && from.isSelected()) {
+            AiConfig.saveRoles(roles, to.getName());
+        } else {
+            AiConfig.saveRoles(roles);
+        }
         return true;
     }
 
@@ -103,10 +127,13 @@ public final class AiController {
             return;
         }
         ArrayList<Role> roles = AiConfig.getRoles();
-        roles.removeIf(item -> TextUtils.equals(item.getName(), role.getName()));
-        AiConfig.saveRoles(roles);
-        if (TextUtils.equals(AiConfig.getSelectedRole(), role.getName())) {
-            AiConfig.setSelectedRole(Suggestions.ASSISTANT.getRole().getName());
+        if (!roles.remove(role)) {
+            return;
+        }
+        if (role.isSelected()) {
+            AiConfig.saveRoles(roles, Suggestions.ASSISTANT.getRole().getName());
+        } else {
+            AiConfig.saveRoles(roles);
         }
     }
 }

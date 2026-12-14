@@ -60,7 +60,7 @@ public class LoadingModelView extends FrameLayout {
         }
 
         public void setProgress(float value) {
-            progress = value;
+            progress = Float.isNaN(value) ? 0f : MathUtils.clamp(value, 0f, 1f);
             invalidate();
         }
     }
@@ -121,12 +121,12 @@ public class LoadingModelView extends FrameLayout {
     }
 
     public void setProgress(float value) {
-        int percent = (int) Math.ceil(MathUtils.clamp(value, 0f, 1f) * 100f);
+        progressView.setProgress(value);
+        int percent = (int) Math.ceil(progressView.progress * 100f);
         percentsTextView.cancelAnimation();
         percentsTextView.setText(percent == 100
                         ? LocaleController.getString(R.string.ModelUnzipping)
                         : String.format(Locale.US, "%d%%", percent),
                 !LocaleController.isRTL);
-        progressView.setProgress(value);
     }
 }

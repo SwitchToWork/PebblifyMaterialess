@@ -13,6 +13,7 @@ import java.util.Locale;
 
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.translate.Translator;
+import tw.nekomimi.nekogram.translate.TranslatorKt;
 
 /**
  * Перевод текста под именем {@code com.exteragram.messenger.utils.text.TranslatorUtils}.
@@ -57,6 +58,12 @@ public final class TranslatorUtils {
     public static void translate(CharSequence text, String fromLanguage, String toLanguage,
                                  ArrayList<TLRPC.MessageEntity> entities,
                                  TranslateCallback callback) {
+        translate(text, toLanguage, entities, NekoConfig.translationProvider.Int(), callback);
+    }
+
+    public static void translate(CharSequence text, String toLanguage,
+                                 ArrayList<TLRPC.MessageEntity> entities, int provider,
+                                 TranslateCallback callback) {
         if (TextUtils.isEmpty(text)) {
             if (callback != null) {
                 AndroidUtilities.runOnUIThread(callback::onFailed);
@@ -65,7 +72,7 @@ public final class TranslatorUtils {
         }
         Locale target = localeOf(toLanguage != null ? toLanguage : getResolvedTargetLanguageCode());
         ArrayList<TLRPC.MessageEntity> payload = entities == null ? new ArrayList<>() : entities;
-        Translator.translate(target, text.toString(), payload, new Translator.Companion.TranslateCallBack2() {
+        Translator.translateWithContext(target, text.toString(), payload, null, provider, new Translator.Companion.TranslateCallBack2() {
             @Override
             public void onSuccess(TLRPC.TL_textWithEntities finalText) {
                 if (callback == null) {
@@ -86,10 +93,11 @@ public final class TranslatorUtils {
 
     public static String getResolvedTargetLanguageCode() {
         String configured = NekoConfig.translateToLang.String();
-        if (!TextUtils.isEmpty(configured)) {
-            return configured;
-        }
-        return LocaleController.getInstance().getCurrentLocale().getLanguage();
+        return TranslatorKt.getLocale2code(TranslatorKt.getCode2Locale(configured == null ? "" : configured));
+    }
+
+    public static boolean matchesTargetLanguage(String language) {
+        return !TextUtils.isEmpty(language) && getResolvedTargetLanguageCode().equalsIgnoreCase(language.replace('_', '-'));
     }
 
     public static String getResolvedTargetLanguageCode(String fallback) {

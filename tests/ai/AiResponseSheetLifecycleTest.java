@@ -15,7 +15,7 @@ public class AiResponseSheetLifecycleTest extends BottomSheetStub {
     static final class Theme {static final int key_text_RedRegular=1;}
     static final class AndroidUtilities {static void cancelRunOnUIThread(Runnable runnable){}}
     static final class Client {int canceled;void cancel(String requestId){canceled++;}}
-    static final class R {static final class string {static final int OEAiFailed=1;}}
+    static final class R {static final class string {static final int OEAiFailed=1, OEAiInsert=2, Close=3;}}
     static final class Message {
         final String role,content; Message(String role,String content){this.role=role;this.content=content;}
     }
@@ -30,7 +30,10 @@ public class AiResponseSheetLifecycleTest extends BottomSheetStub {
         static Service getSelected(){return new Service();}
     }
     static final class View {
-        static final int GONE=8;
+        static final int GONE=8, VISIBLE=0;
+        int getScrollY(){return 0;}
+        void post(Runnable action){action.run();}
+        void scrollTo(int x, int y){}
         int visibility; CharSequence text;
         void setVisibility(int value){visibility=value;}
         void setText(CharSequence value){text=value;}
@@ -45,6 +48,10 @@ public class AiResponseSheetLifecycleTest extends BottomSheetStub {
     String requestId="request";
     Runnable cursorTick=()->{};
     View loadingView=new View(),answerView=new View(),statusView=new View();
+    View scrollView=new View(),copyButton=new View(),primaryButton=new View();
+    boolean allowInsert=true;
+    Callback<String> onInsert;
+    StringBuilder reasoning=new StringBuilder();
     Callback<String> onComplete;
     GenerationCallback callback=// PRODUCTION_CALLBACK;
     int inserted;
@@ -52,17 +59,21 @@ public class AiResponseSheetLifecycleTest extends BottomSheetStub {
     int getThemedColor(int key){return key;}
     String getString(int id){return "failed";}
     void collapseReasoning(){}
-    void appendReasoning(String value){ }
+    void appendReasoning(String value){reasoning.append(value);}
     void showReasoningTail(){}
-    void finish(){finished=true;}
+    void buildAnswer(String text){answerView.setText(text);}
     CharSequence display(){return answer.toString();}
+    // PRODUCTION_PRIMARY
+    // PRODUCTION_FINISH
+    @Override
     // PRODUCTION_DISMISS
 
     static void check(boolean value,String message){if(!value)throw new AssertionError(message);}
     void reset(){answer.setLength(0);finished=false;failed=false;AiConfig.history.clear();inserted=0;}
     void assertStaleIgnored(){
-        finished=true;
+        check(finished,"The sheet still accepts callbacks");
         callback.onChunk("stale"); callback.onReasoning("thought"); callback.onResponse("late"); callback.onError(500,"late");
+        check(reasoning.length()==0,"A stale callback revealed reasoning");
         check(answer.length()==0,"A stale callback changed the answer");
         check(AiConfig.history.isEmpty(),"A stale callback changed history");
         check(!failed,"A stale error changed the closed sheet");
@@ -76,14 +87,28 @@ public class AiResponseSheetLifecycleTest extends BottomSheetStub {
         check(inserted==1,"Successful response did not complete once");
         check(finished,"Successful response did not finish the sheet");
     }
-    void stop(){client.cancel(requestId);finish();}
-    void stopped(){reset();onComplete=value->inserted++;stop();assertStaleIgnored();check(client.canceled==1,"Stop did not cancel its request");}
-    void dismissed(){reset();onComplete=value->inserted++;dismiss();assertStaleIgnored();check(client.canceled==1,"Dismiss did not cancel its request");}
+    void stopped(){
+        reset(); onComplete=value->inserted++;
+        onPrimaryClick();
+        assertStaleIgnored();
+        check(client.canceled==1 && dismissals==0,"Stop must cancel without closing the sheet");
+    }
+    void dismissed(){
+        reset(); onComplete=value->inserted++;
+        dismiss();
+        assertStaleIgnored();
+        check(client.canceled==1 && dismissals==1,"Dismiss must close and cancel the request");
+    }
     void stoppedAfterPartial(){
         reset();onComplete=value->inserted++;
-        callback.onChunk("partial");stop();callback.onChunk("stale");callback.onResponse("late");
+        List<String> pasted=new ArrayList<>();
+        onInsert=pasted::add;
+        callback.onChunk("partial");onPrimaryClick();callback.onChunk("stale");callback.onResponse("late");
         check(answer.toString().equals("partial"),"Stop discarded or extended the partial answer");
         check(AiConfig.history.isEmpty()&&inserted==0,"Stop persisted or completed the partial answer");
+        check(pasted.isEmpty() && dismissals==0,"Stop inserted a draft automatically");
+        onPrimaryClick();
+        check(pasted.equals(List.of("partial")) && dismissals==1,"Insert did not use the stopped answer");
     }
     void errorThenResponse(){
         reset(); onComplete=value->inserted++;

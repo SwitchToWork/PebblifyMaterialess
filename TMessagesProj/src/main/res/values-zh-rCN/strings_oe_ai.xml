@@ -45,6 +45,8 @@
     <string name="OEAiPresetName">组合名称</string>
     <string name="OEAiRoleAdd">添加自定义</string>
     <string name="OEAiRoleName">名称</string>
+    <string name="OEAiRoleRequired">请填写此项</string>
+    <string name="OEAiRoleNameTaken">该角色名称已被使用，请输入其他名称。</string>
     <string name="OEAiRolePrompt">给模型的指令</string>
     <string name="OEAiThoughtTime">思考了 %1$d 秒</string>
     <string name="OEAiDetails">详情</string>

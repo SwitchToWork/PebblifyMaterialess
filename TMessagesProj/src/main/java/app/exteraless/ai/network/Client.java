@@ -16,6 +16,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -24,6 +25,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import app.exteraless.ai.AiConfig;
+import app.exteraless.ai.AiController;
 import app.exteraless.ai.data.Message;
 import app.exteraless.ai.data.Role;
 import app.exteraless.ai.data.Service;
@@ -186,17 +188,17 @@ public class Client {
                         return;
                     }
                     JSONArray data = new JSONObject(body.string()).optJSONArray("data");
-                    final ArrayList<String> models = new ArrayList<>();
+                    final LinkedHashSet<String> models = new LinkedHashSet<>();
                     if (data != null) {
                         for (int a = 0; a < data.length(); a++) {
                             JSONObject item = data.optJSONObject(a);
                             String id = text(item, "id");
-                            if (!TextUtils.isEmpty(id)) {
-                                models.add(id);
+                            if (id != null && !id.trim().isEmpty()) {
+                                models.add(id.trim());
                             }
                         }
                     }
-                    AndroidUtilities.runOnUIThread(() -> callback.run(models, null));
+                    AndroidUtilities.runOnUIThread(() -> callback.run(new ArrayList<>(models), null));
                 } catch (Exception e) {
                     AndroidUtilities.runOnUIThread(() -> callback.run(null, e.getMessage()));
                 }
@@ -271,19 +273,7 @@ public class Client {
         if (roleOverride != null) {
             return roleOverride;
         }
-        String selected = AiConfig.getSelectedRole();
-        for (Role role : AiConfig.getRoles()) {
-            if (TextUtils.equals(role.getName(), selected)) {
-                return role;
-            }
-        }
-        for (app.exteraless.ai.data.Suggestions suggestion
-                : app.exteraless.ai.data.Suggestions.values()) {
-            if (TextUtils.equals(suggestion.getRole().getName(), selected)) {
-                return suggestion.getRole();
-            }
-        }
-        return null;
+        return AiController.getSelectedRole();
     }
 
     public String getResponse(String prompt, GenerationCallback callback) {

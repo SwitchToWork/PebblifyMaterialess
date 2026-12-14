@@ -1,6 +1,5 @@
 package tw.nekomimi.nekogram.translate
 
-import android.text.TextUtils
 import android.view.View
 import androidx.core.content.edit
 import kotlinx.coroutines.launch
@@ -9,7 +8,6 @@ import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Response
 import org.telegram.messenger.AndroidUtilities
-import org.telegram.messenger.FileLog
 import org.telegram.messenger.LocaleController
 import org.telegram.messenger.LocaleController.getString
 import org.telegram.messenger.R
@@ -19,7 +17,6 @@ import tw.nekomimi.nekogram.NekoConfig
 import tw.nekomimi.nekogram.translate.source.*
 import tw.nekomimi.nekogram.ui.PopupBuilder
 import tw.nekomimi.nekogram.utils.AppScope
-import tw.nekomimi.nekogram.utils.receiveLazy
 import xyz.nextalone.nagram.NaConfig
 import java.io.IOException
 import java.util.Arrays
@@ -27,30 +24,18 @@ import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-val String.code2Locale: Locale by receiveLazy<String, Locale> {
-    val ret: Locale = if (this.isBlank()) {
-        LocaleController.getInstance().currentLocale
-    } else {
+val String.code2Locale: Locale
+    get() {
+        if (isBlank()) return LocaleController.getInstance().currentLocale
         val args = replace('-', '_').split('_')
-
-        if (args.size == 1) {
-            Locale(args[0])
-        } else {
-            Locale(args[0], args[1])
-        }
+        return if (args.size == 1) Locale(args[0]) else Locale(args[0], args[1])
     }
-    ret
-}
 
-val Locale.locale2code by receiveLazy<Locale, String> {
-    if (TextUtils.isEmpty(country)) {
-        language
-    } else {
-        "$language-$country"
-    }
-}
+val Locale.locale2code: String
+    get() = if (country.isEmpty()) language else "$language-$country"
 
-val LocaleController.LocaleInfo.locale by receiveLazy<LocaleController.LocaleInfo, Locale> { pluralLangCode.code2Locale }
+val LocaleController.LocaleInfo.locale: Locale
+    get() = pluralLangCode.orEmpty().code2Locale
 
 @Suppress("ConstPropertyName")
 interface Translator {
@@ -254,20 +239,21 @@ interface Translator {
         )
 
         @Throws(Exception::class)
-        suspend fun translateArticle(to: Locale, query: String): String {
+        suspend fun translateArticle(to: Locale, query: String): String =
+            translateArticle(to, query, articleProvider())
+
+        fun articleProvider(): Int {
             val provider = if (NaConfig.enableSeparateArticleTranslator.Bool()) {
                 NaConfig.articleTranslationProvider.Int()
             } else {
                 NekoConfig.translationProvider.Int()
             }
-            val result: TLRPC.TL_textWithEntities = translateBase(
-                to,
-                query,
-                ArrayList(),
-                getBulkTranslateProvider(provider)
-            )
-            return result.text.toString()
+            return getBulkTranslateProvider(provider)
         }
+
+        @Throws(Exception::class)
+        suspend fun translateArticle(to: Locale, query: String, provider: Int): String =
+            translateBase(to, query, ArrayList(), provider).text.toString()
 
         private fun getBulkTranslateProvider(provider: Int): Int {
             return when (provider) {
@@ -376,14 +362,28 @@ interface Translator {
         fun showTargetLangSelect(
             anchor: View, input: Boolean = false, full: Boolean = false, callback: (Locale) -> Unit
         ) {
+            showTargetLangPicker(anchor, input, full, false) { locale, _ -> callback(locale) }
+        }
+
+        @JvmStatic
+        fun showTargetLanguageSetting(anchor: View, callback: (String) -> Unit) {
+            showTargetLangPicker(anchor, false, false, true) { locale, followApp ->
+                callback(if (followApp) "" else locale.locale2code)
+            }
+        }
+
+        private fun showTargetLangPicker(
+            anchor: View, input: Boolean, full: Boolean, setting: Boolean, callback: (Locale, Boolean) -> Unit
+        ) {
             val builder = PopupBuilder(anchor)
 
             // Get built-in language list
             val locales: MutableList<Locale> = if (full) {
-                availableLocaleList.filter { it.variant.isBlank() }.toMutableList()
+                availableLocaleList.filter { it.variant.isBlank() && it.language.isNotBlank() }.toMutableList()
             } else {
                 LocaleController.getInstance().languages.asSequence().map { it.pluralLangCode }.toSet()
-                    .filter { !it.lowercase().contains("duang") }.map { it.code2Locale }
+                    .filter { !it.isNullOrBlank() && !it.contains("duang", ignoreCase = true) }
+                    .map { it.code2Locale }.distinct()
                     .toMutableList()
             }
 
@@ -397,14 +397,9 @@ interface Translator {
             locales.add(0, firstLocale)
 
             // Get preferred languages and insert after first position
-            val preferredLocales = NaConfig.preferredTranslateTargetLangList.mapNotNull { lang ->
-                try {
-                    lang.code2Locale
-                } catch (e: Exception) {
-                    FileLog.e(e)
-                    null
-                }
-            }
+            val preferredLocales = NaConfig.preferredTranslateTargetLangList
+                .filter { it.isNotBlank() }.map { it.code2Locale }
+                .filter { it != firstLocale && it.language.isNotBlank() }.distinct()
 
             if (preferredLocales.isNotEmpty()) {
                 // Remove existing preferred languages to avoid duplicates
@@ -425,6 +420,9 @@ interface Translator {
                 locales.addAll(firstLevelLocales)
             }
 
+            // Settings distinguish following the interface from pinning today's language.
+            if (setting) locales.add(1 + preferredLocales.size, firstLocale)
+
             val currLocale = LocaleController.getInstance().currentLocale
             val localeNames = arrayOfNulls<CharSequence>(if (full) locales.size else locales.size + 1)
 
@@ -444,9 +442,9 @@ interface Translator {
 
             builder.setItems(localeNames) { index: Int, _ ->
                 if (index == locales.size) {
-                    showTargetLangSelect(anchor, input, true, callback)
+                    showTargetLangPicker(anchor, input, true, setting, callback)
                 } else {
-                    callback(locales[index])
+                    callback(locales[index], setting && index == 0)
                 }
             }
 

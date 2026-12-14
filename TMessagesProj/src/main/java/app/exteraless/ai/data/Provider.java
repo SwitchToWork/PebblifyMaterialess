@@ -5,6 +5,7 @@ import android.text.TextUtils;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 public final class Provider {
 
@@ -90,7 +91,7 @@ public final class Provider {
         if (TextUtils.isEmpty(url)) {
             return null;
         }
-        String trimmed = url.trim().toLowerCase();
+        String trimmed = url.trim().toLowerCase(Locale.ROOT);
         while (trimmed.endsWith("/")) {
             trimmed = trimmed.substring(0, trimmed.length() - 1);
         }

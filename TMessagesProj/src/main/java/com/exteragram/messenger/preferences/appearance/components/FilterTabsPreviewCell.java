@@ -33,11 +33,14 @@ import xyz.nextalone.nagram.NaConfig;
 @SuppressLint("ViewConstructor")
 public class FilterTabsPreviewCell extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
 
-    private static final int[] SAMPLE_IDS = {100, 101, 102, 103};
+    // Real folder IDs and local stable IDs are nonnegative. -1 means no selection.
+    private static final int[] SAMPLE_IDS = {-2, -3, -4, -5};
     private static final String[] SAMPLE_EMOTICONS = {"👤", "👥", "📢", "🤖"};
     private static final int[] SAMPLE_TITLES = {R.string.FilterContacts, R.string.FilterGroups, R.string.FilterChannels, R.string.FilterBots};
 
     private final FilterTabsView filterTabsView;
+    private final int currentAccount;
+    private NotificationCenter observedNotificationCenter;
     private final GlassSourceColor backgroundSource;
     private final Map<Integer, Integer> idsWithCounters = new HashMap<>();
     private final int counterSeed = Utilities.random.nextInt(40) + 20;
@@ -45,10 +48,11 @@ public class FilterTabsPreviewCell extends FrameLayout implements NotificationCe
     public FilterTabsPreviewCell(Context context) {
         super(context);
         setWillNotDraw(false);
+        currentAccount = UserConfig.selectedAccount;
 
         backgroundSource = new GlassSourceColor();
         backgroundSource.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-        filterTabsView = new FilterTabsView(context, null);
+        filterTabsView = new FilterTabsView(context, null, currentAccount);
         filterTabsView.setPadding(0, dp(7), 0, dp(7));
         BlurredBackgroundDrawable background = new BlurredBackgroundDrawableViewFactory(backgroundSource)
                 .create(filterTabsView, BlurredBackgroundProviderImpl.topPanel(null));
@@ -115,7 +119,7 @@ public class FilterTabsPreviewCell extends FrameLayout implements NotificationCe
         idsWithCounters.clear();
         boolean hideAllChats = NekoConfig.hideAllTab.Bool();
         filterTabsView.showAllChatsTab = !hideAllChats;
-        ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(UserConfig.selectedAccount).getDialogFilters();
+        ArrayList<MessagesController.DialogFilter> filters = MessagesController.getInstance(currentAccount).getDialogFilters();
         int added = 0;
         int selectedId = -1;
         for (int i = 0; i < filters.size(); i++) {
@@ -123,8 +127,8 @@ public class FilterTabsPreviewCell extends FrameLayout implements NotificationCe
             if (filter.isDefault() && hideAllChats) {
                 continue;
             }
-            if (i == 0 || i == 1 || i == 3) {
-                idsWithCounters.put(filter.id, counterSeed / (i + 1));
+            if (added == 0 || added == 1 || added == 3) {
+                idsWithCounters.put(filter.id, counterSeed / (added + 1));
             }
             if (selectedId == -1) {
                 selectedId = filter.id;
@@ -138,9 +142,8 @@ public class FilterTabsPreviewCell extends FrameLayout implements NotificationCe
             added++;
         }
         for (int i = 0; i < SAMPLE_IDS.length && added < 6; i++, added++) {
-            int position = filters.size() + i;
-            if (position == 0 || position == 1 || position == 3) {
-                idsWithCounters.put(SAMPLE_IDS[i], counterSeed / (position + 1));
+            if (added == 0 || added == 1 || added == 3) {
+                idsWithCounters.put(SAMPLE_IDS[i], counterSeed / (added + 1));
             }
             if (selectedId == -1) {
                 selectedId = SAMPLE_IDS[i];
@@ -159,18 +162,22 @@ public class FilterTabsPreviewCell extends FrameLayout implements NotificationCe
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        NotificationCenter.getInstance(UserConfig.selectedAccount).addObserver(this, NotificationCenter.dialogFiltersUpdated);
+        observedNotificationCenter = NotificationCenter.getInstance(currentAccount);
+        observedNotificationCenter.addObserver(this, NotificationCenter.dialogFiltersUpdated);
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        NotificationCenter.getInstance(UserConfig.selectedAccount).removeObserver(this, NotificationCenter.dialogFiltersUpdated);
+        if (observedNotificationCenter != null) {
+            observedNotificationCenter.removeObserver(this, NotificationCenter.dialogFiltersUpdated);
+            observedNotificationCenter = null;
+        }
     }
 
     @Override
     public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.dialogFiltersUpdated) {
+        if (observedNotificationCenter != null && id == NotificationCenter.dialogFiltersUpdated && account == currentAccount) {
             updateTabs(true);
         }
     }

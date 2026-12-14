@@ -126,7 +126,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
     private BaseFragment fragment;
     private Utilities.CallbackReturn<URLSpan, Boolean> onLinkPress;
     private boolean firstTranslation = true;
-    private final boolean nekoProviders = app.exteraless.chats.ChatsConfig.translateInSheet.Bool();
+    private final boolean nekoProviders;
     private int sheetProvider = tw.nekomimi.nekogram.NekoConfig.translationProvider.Int();
 
     public TranslateAlert2(
@@ -135,24 +135,26 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         CharSequence text, ArrayList<TLRPC.MessageEntity> entities,
         Theme.ResourcesProvider resourcesProvider
     ) {
-        this(context, fromLanguage, toLanguage, text, entities, null, 0, false, null, resourcesProvider);
+        this(context, org.telegram.messenger.UserConfig.selectedAccount, fromLanguage, toLanguage, text, entities, null, 0, false, null, resourcesProvider);
     }
 
     private TranslateAlert2(
-        Context context,
+        Context context, int currentAccount,
         String fromLanguage, String toLanguage,
         CharSequence text, ArrayList<TLRPC.MessageEntity> entities, TLRPC.InputPeer peer, int messageId, boolean sum,
         TL_iv.RichMessage richMessage,
         Theme.ResourcesProvider resourcesProvider
     ) {
         super(context, false, resourcesProvider);
+        this.currentAccount = currentAccount;
+        this.nekoProviders = !sum && richMessage == null && app.exteraless.chats.ChatsConfig.translateInSheet.Bool();
 
         backgroundPaddingLeft = 0;
 
         fixNavigationBar();
 
         this.reqText = text;
-        this.providerEntities = entities;
+        this.reqMessageEntities = entities;
         this.reqPeer = peer;
         this.reqMessageId = messageId;
         this.reqSum = sum;
@@ -319,6 +321,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
     }
 
     public void translate() {
+        final int translationRequest = ++providerRequest;
         if (reqId != null) {
             ConnectionsManager.getInstance(currentAccount).cancelRequest(reqId, true);
             reqId = null;
@@ -328,9 +331,8 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
             aiReplacementCancel = null;
         }
 
-        if (nekoProviders && reqRichMessage == null && !reqSum
-                && sheetProvider != tw.nekomimi.nekogram.translate.Translator.providerTelegram) {
-            translateWithProvider();
+        if (nekoProviders && sheetProvider != tw.nekomimi.nekogram.translate.Translator.providerTelegram) {
+            translateWithProvider(translationRequest);
             return;
         }
 
@@ -359,6 +361,9 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
             req.to_lang = normalizeLanguage(lang);
             reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> {
                 AndroidUtilities.runOnUIThread(() -> {
+                    if (translationRequest != providerRequest || isDismissed()) {
+                        return;
+                    }
                     reqId = null;
                     if (res instanceof TLRPC.TL_messages_translatedRichMessage &&
                         !((TLRPC.TL_messages_translatedRichMessage) res).result.isEmpty() &&
@@ -395,7 +400,11 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
             req.id = reqMessageId;
             req.to_lang = normalizeLanguage(lang);
             final Utilities.Callback2<TLRPC.TL_textWithEntities, TLRPC.TL_error> onResult = (res, err) -> {
+                if (translationRequest != providerRequest || isDismissed()) {
+                    return;
+                }
                 reqId = null;
+                aiReplacementCancel = null;
                 if (err != null && "TRANSLATIONS_DISABLED_ALT".equalsIgnoreCase(err.text)) {
                     translateAlt();
                 } else if (res != null) {
@@ -416,10 +425,10 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
                 }
             };
             if (app.exteraless.ai.TelegramAiReplacement.replacesSummaries(currentAccount)) {
-                aiReplacementCancel = app.exteraless.ai.TelegramAiReplacement.translate(textWithEntities.text, lang, res -> {
-                    aiReplacementCancel = null;
-                    onResult.run(res, null);
-                }, (code, message) -> {
+                aiReplacementCancel = app.exteraless.ai.TelegramAiReplacement.translate(textWithEntities.text, lang, res -> onResult.run(res, null), (code, message) -> {
+                    if (translationRequest != providerRequest || isDismissed()) {
+                        return;
+                    }
                     aiReplacementCancel = null;
                     if (firstTranslation) {
                         dismiss();
@@ -452,6 +461,9 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         req.to_lang = normalizeLanguage(lang);
         reqId = ConnectionsManager.getInstance(currentAccount).sendRequest(req, (res, err) -> {
             AndroidUtilities.runOnUIThread(() -> {
+                if (translationRequest != providerRequest || isDismissed()) {
+                    return;
+                }
                 reqId = null;
                 if (err != null && "TRANSLATIONS_DISABLED_ALT".equalsIgnoreCase(err.text)) {
                     translateAlt();
@@ -488,11 +500,9 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/96.0.4664.55 Safari/537.36"
     };
     private int providerRequest;
-    private ArrayList<TLRPC.MessageEntity> providerEntities;
 
-    private void translateWithProvider() {
-        final int request = ++providerRequest;
-        app.exteraless.utils.text.TranslatorUtils.translate(reqText == null ? "" : reqText, toLanguage, providerEntities, new app.exteraless.utils.text.TranslatorUtils.TranslateCallback() {
+    private void translateWithProvider(int request) {
+        app.exteraless.utils.text.TranslatorUtils.translate(reqText == null ? "" : reqText, toLanguage, reqMessageEntities, sheetProvider, new app.exteraless.utils.text.TranslatorUtils.TranslateCallback() {
             @Override
             public void onSuccess(TLRPC.TL_textWithEntities result) {
                 if (request != providerRequest || isDismissed() || result == null) {
@@ -525,8 +535,11 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
     }
 
     private void onProviderSelected(int provider) {
-        if (sheetProvider == provider) {
+        if (isDismissed() || !nekoProviders || sheetProvider == provider) {
             return;
+        }
+        if (adapter.mMainView == textViewContainer) {
+            prevToLanguage = toLanguage;
         }
         sheetProvider = provider;
         if (provider != tw.nekomimi.nekogram.translate.Translator.providerTelegram || org.telegram.messenger.UserConfig.getInstance(currentAccount).isPremium()) {
@@ -538,6 +551,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
     }
 
     private void translateAlt() {
+        final int request = ++providerRequest;
         final String text = reqText == null ? "" : reqText.toString();
         String _fromLng = fromLanguage;
         if (_fromLng != null) {
@@ -557,6 +571,9 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         final String toLng = _toLng;
 
         alternativeTranslate(text, fromLng, toLng, (res, rateLimit) -> {
+            if (request != providerRequest || isDismissed()) {
+                return;
+            }
             if (res != null) {
                 firstTranslation = false;
                 textView.setText(preprocessText(res));
@@ -1104,6 +1121,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
 
     @Override
     public void dismissInternal() {
+        providerRequest++;
         if (reqId != null) {
             ConnectionsManager.getInstance(currentAccount).cancelRequest(reqId, true);
             reqId = null;
@@ -1897,7 +1915,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
     }
 
     public static TranslateAlert2 showAlert(Context context, BaseFragment fragment, int currentAccount, TLRPC.InputPeer peer, int msgId, boolean sum, String fromLanguage, String toLanguage, CharSequence text, ArrayList<TLRPC.MessageEntity> entities, boolean noforwards, Utilities.CallbackReturn<URLSpan, Boolean> onLinkPress, Runnable onDismiss) {
-        TranslateAlert2 alert = new TranslateAlert2(context, fromLanguage, toLanguage, text, entities, peer, msgId, sum, null, null) {
+        TranslateAlert2 alert = new TranslateAlert2(context, currentAccount, fromLanguage, toLanguage, text, entities, peer, msgId, sum, null, null) {
             @Override
             public void dismiss() {
                 super.dismiss();
@@ -1923,7 +1941,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         if (context == null) {
             return null;
         }
-        TranslateAlert2 alert = new TranslateAlert2(context, fromLanguage, toLanguage, null, null, peer, msgId, false, richMessage, null) {
+        TranslateAlert2 alert = new TranslateAlert2(context, currentAccount, fromLanguage, toLanguage, null, null, peer, msgId, false, richMessage, null) {
             @Override
             public void dismiss() {
                 super.dismiss();
@@ -1949,7 +1967,7 @@ public class TranslateAlert2 extends BottomSheet implements NotificationCenter.N
         if (context == null) {
             return null;
         }
-        TranslateAlert2 alert = new TranslateAlert2(context, fromLanguage, toLanguage, text, entities, null) {
+        TranslateAlert2 alert = new TranslateAlert2(context, currentAccount, fromLanguage, toLanguage, text, entities, null, 0, false, null, null) {
             @Override
             public void dismiss() {
                 super.dismiss();

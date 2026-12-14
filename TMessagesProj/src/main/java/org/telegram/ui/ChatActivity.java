@@ -37666,14 +37666,7 @@ public class ChatActivity extends BaseFragment implements
                             showDialog(builder.create());
                         }
                     } else if (locFile.getName().toLowerCase().endsWith(".nekox-stickers.json") || fileName.endsWith(".nekox-stickers.json")) {
-                        File finalLocFile = locFile;
-                        AlertUtil.showConfirm(getParentActivity(),
-                                getString(R.string.ImportStickersList),
-                                R.drawable.msg_sticker, getString(R.string.Import),
-                                false, () -> {
-                                    presentFragment(new StickersActivity(finalLocFile));
-                                }
-                        );
+                        StickersActivity.confirmImport(ChatActivity.this, locFile);
                     } else if (locFile.getName().toLowerCase().endsWith(".nekox-settings.json") || fileName.endsWith(".nekox-settings.json")) {
                         File finalLocFile = locFile;
                         SettingsBackupHelper.importSettings(getParentActivity(), finalLocFile);
@@ -46878,12 +46871,7 @@ public class ChatActivity extends BaseFragment implements
                         scrollToPositionOnRecreate = -1;
                     }
                 } else if (message.getDocumentName().toLowerCase().endsWith(".nekox-stickers.json")) {
-                    File finalLocFile = locFile;
-                    AlertUtil.showConfirm(getParentActivity(),
-                            getString(R.string.ImportStickersList),
-                            R.drawable.msg_sticker, getString(R.string.Import), false, () -> {
-                                presentFragment(new StickersActivity(finalLocFile));
-                            });
+                    StickersActivity.confirmImport(ChatActivity.this, locFile);
                 } else if (message.getDocumentName().toLowerCase().endsWith(".nekox-settings.json")) {
                     File finalLocFile = locFile;
                     SettingsBackupHelper.importSettings(getParentActivity(), finalLocFile);
@@ -49276,7 +49264,6 @@ public class ChatActivity extends BaseFragment implements
     private void updateBotHelpCellClick(BotHelpCell cell) {
         final CharSequence text = cell.getText();
         if (!TextUtils.isEmpty(text)) {
-            String toLang = NekoConfig.translateToLang.String();
             cell.setOnClickListener(e -> {
                 ActionBarPopupWindow.ActionBarPopupWindowLayout layout = new ActionBarPopupWindow.ActionBarPopupWindowLayout(getContext());
                 Drawable shadowDrawable2 = ContextCompat.getDrawable(getContext(), R.drawable.popup_fixed_alert4).mutate();
@@ -49308,7 +49295,7 @@ public class ChatActivity extends BaseFragment implements
                             scrimPopupWindow = null;
                             scrimPopupWindowItems = null;
                         }
-                        DialogTransKt.startTrans(getParentActivity(), text.toString(), locale.getLanguage());
+                        DialogTransKt.startTrans(getParentActivity(), text.toString(), TranslatorKt.getLocale2code(locale));
                         if (dismiss[1] != null) dismiss[1].run();
                         return Unit.INSTANCE;
                     });
@@ -49320,7 +49307,7 @@ public class ChatActivity extends BaseFragment implements
                 translateLlmButton.setVisibility(LlmConfig.isLLMTranslatorAvailable() && !LlmConfig.llmIsDefaultProvider() ? View.VISIBLE : View.GONE);
                 translateLlmButton.setTextAndIcon(LocaleController.getString(R.string.TranslateMessageLLM), R.drawable.magic_stick_solar);
                 translateLlmButton.setOnClickListener(e4 -> {
-                    DialogTransKt.startTrans(getParentActivity(), text.toString(), toLang, Translator.providerLLMTranslator);
+                    DialogTransKt.startTrans(getParentActivity(), text.toString(), NekoConfig.translateToLang.String(), Translator.providerLLMTranslator);
                     if (dismiss[2] != null) dismiss[2].run();
                 });
                 translateLlmButton.setOnLongClickListener(view -> {
@@ -49330,7 +49317,7 @@ public class ChatActivity extends BaseFragment implements
                             scrimPopupWindow = null;
                             scrimPopupWindowItems = null;
                         }
-                        DialogTransKt.startTrans(getParentActivity(), text.toString(), locale.getLanguage(), Translator.providerLLMTranslator);
+                        DialogTransKt.startTrans(getParentActivity(), text.toString(), TranslatorKt.getLocale2code(locale), Translator.providerLLMTranslator);
                         if (dismiss[2] != null) dismiss[2].run();
                         return Unit.INSTANCE;
                     });

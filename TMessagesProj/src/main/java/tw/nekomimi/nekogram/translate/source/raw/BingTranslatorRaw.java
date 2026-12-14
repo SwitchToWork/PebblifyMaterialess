@@ -47,8 +47,6 @@ public class BingTranslatorRaw {
             fetchConfig();
         }
 
-        FileLog.d("performTranslation parameters - ig: " + ig + ", iid: " + iid + ", key: " + key + ", token: " + token);
-
         return performTranslation(from, to, text);
     }
 
@@ -168,7 +166,6 @@ public class BingTranslatorRaw {
             JSONObject translation = translations.getJSONObject(0);
             return translation.getString("text");
         } catch (JSONException e) {
-            FileLog.e("Failed to parse translation response: ", e);
             throw new IOException("Failed to parse translation response", e);
         }
     }
@@ -191,7 +188,6 @@ public class BingTranslatorRaw {
         tokenTs = prefs.getLong("tokenTs", 0);
         tokenExpiryInterval = prefs.getLong("tokenExpiryInterval", 0);
         if (ig == null) fetchConfig();
-        FileLog.d("loadConfigFromPrefs, ig: " + ig + ", iid: " + iid + ", key: " + key + ", token: " + token + ", tokenTs: " + tokenTs + ", tokenExpiryInterval:" + tokenExpiryInterval);
     }
 
     private void saveConfigToPrefs() {
@@ -204,6 +200,5 @@ public class BingTranslatorRaw {
         editor.putLong("tokenTs", tokenTs);
         editor.putLong("tokenExpiryInterval", tokenExpiryInterval);
         editor.apply();
-        FileLog.d("saveConfigToPrefs, ig: " + ig + ", iid: " + iid + ", key: " + key + ", token: " + token + ", tokenTs: " + tokenTs + ", tokenExpiryInterval:" + tokenExpiryInterval);
     }
 }

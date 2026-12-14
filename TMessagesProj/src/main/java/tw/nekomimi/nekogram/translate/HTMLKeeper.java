@@ -36,6 +36,7 @@ import org.telegram.ui.Components.TextStyleSpan;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.IdentityHashMap;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -45,7 +46,7 @@ public class HTMLKeeper {
 
     private static final Pattern PATTERN_A_HREF = Pattern.compile("<a href=\".*?\">");
     private static final Pattern PATTERN_SPAN_COLOR_TO_Q = Pattern.compile("<span style=\"color:.*?;\">(.*?)</span>");
-    private static final Pattern PATTERN_Q_TO_SPAN_COLOR = Pattern.compile("<q>(.*?)</q>");
+    private static final Pattern PATTERN_Q_TO_SPAN_COLOR = Pattern.compile("<q>(.*?)</q>", Pattern.DOTALL);
     private static final Pattern PATTERN_TRAILING_NEWLINE = Pattern.compile("[\n\r]$");
     private static final Pattern PATTERN_NEWLINE_TO_BR = Pattern.compile("\n");
 
@@ -74,17 +75,17 @@ public class HTMLKeeper {
 
             ArrayList<CharacterStyle> currentActiveSpans = new ArrayList<>(Arrays.asList(spans));
 
-            for (int j = lastActiveSpans.size() - 1; j >= 0; j--) {
-                CharacterStyle lastSpan = lastActiveSpans.get(j);
-                if (!currentActiveSpans.contains(lastSpan)) {
-                    closeTagFor(out, lastSpan);
-                }
+            // Crossing spans must close and reopen the inner tags at the transition.
+            int shared = 0;
+            while (shared < lastActiveSpans.size() && shared < currentActiveSpans.size()
+                    && lastActiveSpans.get(shared) == currentActiveSpans.get(shared)) {
+                shared++;
             }
-
-            for (CharacterStyle currentSpan : currentActiveSpans) {
-                if (!lastActiveSpans.contains(currentSpan)) {
-                    openTagFor(out, currentSpan);
-                }
+            for (int j = lastActiveSpans.size() - 1; j >= shared; j--) {
+                closeTagFor(out, lastActiveSpans.get(j));
+            }
+            for (int j = shared; j < currentActiveSpans.size(); j++) {
+                openTagFor(out, currentActiveSpans.get(j));
             }
 
             out.append(StringEscapeUtils.escapeHtml4(text.subSequence(i, next).toString()));
@@ -127,11 +128,11 @@ public class HTMLKeeper {
     private static void closeTagFor(StringBuilder out, CharacterStyle span) {
         if (span instanceof StyleSpan) {
             int style = ((StyleSpan) span).getStyle();
-            if ((style & Typeface.BOLD) != 0) {
-                out.append("</b>");
-            }
             if ((style & Typeface.ITALIC) != 0) {
                 out.append("</i>");
+            }
+            if ((style & Typeface.BOLD) != 0) {
+                out.append("</b>");
             }
         } else if (span instanceof TypefaceSpan) {
             out.append("</tt>");
@@ -164,7 +165,7 @@ public class HTMLKeeper {
         ArrayList<TLRPC.MessageEntity> entitiesForNewLogic = new ArrayList<>();
 
         for (TLRPC.MessageEntity entity : entities) {
-            if (entity instanceof TLRPC.TL_messageEntityBlockquote || entity instanceof TLRPC.TL_messageEntityPre pre && pre.offset + pre.length == text.length()) { // TODO: Handle Pre Entities that are not at the end
+            if (entity instanceof TLRPC.TL_messageEntityBlockquote || entity instanceof TLRPC.TL_messageEntityPre) {
                 entitiesForNewLogic.add(entity);
             } else {
                 entitiesForOldLogic.add(entity);
@@ -173,6 +174,8 @@ public class HTMLKeeper {
 
         MediaDataController.addTextStyleRuns(entitiesForOldLogic, text, messSpan);
         CharacterStyle[] mSpans = messSpan.getSpans(0, messSpan.length(), CharacterStyle.class);
+        // Telegram splits a single link into multiple runs at each change of style.
+        IdentityHashMap<TLRPC.MessageEntity, URLSpan> links = new IdentityHashMap<>();
         for (CharacterStyle mSpan : mSpans) {
             if (mSpan instanceof TextStyleSpan) {
                 int start = messSpan.getSpanStart(mSpan);
@@ -200,23 +203,25 @@ public class HTMLKeeper {
                 if ((((TextStyleSpan) mSpan).getStyleFlags() & TextStyleSpan.FLAG_STYLE_SPOILER) > 0) {
                     messSpan.setSpan(new ForegroundColorSpan(Theme.getColor(Theme.key_chat_messagePanelText)), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
-                if ((((TextStyleSpan) mSpan).getStyleFlags() & TextStyleSpan.FLAG_STYLE_URL) > 0) {
-                    String url = ((TextStyleSpan) mSpan).getTextStyleRun().urlEntity.url;
-                    if (url != null || !includeLink) {
-                        messSpan.setSpan(new URLSpan(url), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                TLRPC.MessageEntity link = ((TextStyleSpan) mSpan).getTextStyleRun().urlEntity;
+                if (link != null) {
+                    String url = link instanceof TLRPC.TL_messageEntityMentionName mention
+                            ? "tg://user?id=" + mention.user_id : link.url;
+                    if (url == null && includeLink) continue;
+                    URLSpan span = links.get(link);
+                    if (span != null && messSpan.getSpanEnd(span) == start) {
+                        start = messSpan.getSpanStart(span);
+                    } else {
+                        span = new URLSpan(url == null ? "" : url);
+                        links.put(link, span);
                     }
-                }
-                if ((((TextStyleSpan) mSpan).getStyleFlags() & TextStyleSpan.FLAG_STYLE_MENTION) > 0) {
-                    if (((TextStyleSpan) mSpan).getTextStyleRun().urlEntity instanceof TLRPC.TL_messageEntityMentionName) {
-                        long id = ((TLRPC.TL_messageEntityMentionName) ((TextStyleSpan) mSpan).getTextStyleRun().urlEntity).user_id;
-                        messSpan.setSpan(new URLSpan("tg://user?id=" + id), start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    }
+                    messSpan.setSpan(span, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 }
             }
         }
 
         for (TLRPC.MessageEntity entity : entitiesForNewLogic) {
-            if (entity == null || entity.length <= 0 || entity.offset < 0 || entity.offset >= messSpan.length() || (entity.offset + entity.length) > messSpan.length()) {
+            if (entity.length <= 0 || entity.offset < 0 || entity.length > messSpan.length() - entity.offset) {
                 continue;
             }
             int start = entity.offset;
@@ -405,9 +410,11 @@ public class HTMLKeeper {
         stack.parse(string);
         for (int i = 0; i < stack.stack.size(); i++) {
             HTMLTagPosition tagPosition = stack.stack.get(i);
-            String tag = tagPosition.tag();
-            tag = tag.replace("<", "").replace(">", "").replace(" ", "");
-            if (!tag.contains("/")) {
+            String tag = tagPosition.tag().trim();
+            int attributes = tag.indexOf(' ');
+            if (attributes >= 0) tag = tag.substring(0, attributes);
+            if (!Arrays.asList(list_html_params).contains(tag.startsWith("/") ? tag.substring(1) : tag)) continue;
+            if (!tag.startsWith("/")) {
                 listUnclosedTags.add(0, tag);
                 listUnopenedTags.add(0, tag);
             } else {

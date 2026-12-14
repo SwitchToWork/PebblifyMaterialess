@@ -28,7 +28,6 @@ import org.telegram.ui.LaunchActivity;
 
 import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
-import java.util.ArrayList;
 import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -68,6 +67,9 @@ public abstract class LocaleUtils {
         SpannableStringBuilder builder = new SpannableStringBuilder(text);
         Matcher matcher = AndroidUtilities.WEB_URL.matcher(text);
         while (matcher.find()) {
+            if (builder.getSpans(matcher.start(), matcher.end(), URLSpan.class).length > 0) {
+                continue;
+            }
             try {
                 builder.setSpan(new URLSpanNoUnderline(ensureUrlHasHttps(matcher.group(0))),
                         matcher.start(), matcher.end(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
@@ -92,20 +94,15 @@ public abstract class LocaleUtils {
             return text;
         }
         SpannableStringBuilder builder = new SpannableStringBuilder(text);
-        int start = -1;
         for (int i = 0; i < text.length(); i++) {
-            char c = text.charAt(i);
-            if (c == '@') {
-                start = i;
+            if (text.charAt(i) != '@') {
                 continue;
             }
-            if (start == -1) {
-                continue;
-            }
-            int end = i + 1;
-            if (end != text.length() && (Character.isLetterOrDigit(text.charAt(end))
+            int start = i;
+            int end = start + 1;
+            while (end < text.length() && (Character.isLetterOrDigit(text.charAt(end))
                     || text.charAt(end) == '_')) {
-                continue;
+                end++;
             }
             if (end - start > 1) {
                 URLSpan[] existing = builder.getSpans(start, end, URLSpan.class);
@@ -130,7 +127,7 @@ public abstract class LocaleUtils {
                     }
                 }
             }
-            start = -1;
+            i = end - 1;
         }
         return builder;
     }
@@ -143,22 +140,23 @@ public abstract class LocaleUtils {
         if (holder == null || holder.length == 0 || holder[0] == null) {
             return;
         }
-        CharSequence text = holder[0];
-        Spannable spannable = text instanceof Spannable
-                ? (Spannable) text
-                : Spannable.Factory.getInstance().newSpannable(text.toString());
-        Matcher matcher = MARKDOWN_LINK_PATTERN.matcher(spannable);
-        ArrayList<String> sources = new ArrayList<>();
-        ArrayList<CharSequence> replacements = new ArrayList<>();
+        Matcher matcher = MARKDOWN_LINK_PATTERN.matcher(holder[0]);
+        SpannableStringBuilder result = null;
+        int removed = 0;
         while (matcher.find()) {
-            int start = matcher.start(1);
-            int end = matcher.end(1);
-            if (start < 0 || end < 0 || start > end || end > spannable.length()) {
-                continue;
+            if (result == null) {
+                result = new SpannableStringBuilder(holder[0]);
             }
-            SpannableStringBuilder label =
-                    new SpannableStringBuilder(spannable.subSequence(start, end));
-            label.setSpan(new URLSpanReplacement(ensureUrlHasHttps(matcher.group(2))) {
+            int start = matcher.start() - removed;
+            int end = start + matcher.end(1) - matcher.start(1);
+            // Delete just the syntax, keeping formatting on the label and surrounding text.
+            result.delete(matcher.end(1) - removed, matcher.end() - removed);
+            result.delete(start, matcher.start(1) - removed);
+            removed += matcher.end() - matcher.start() - (end - start);
+            for (URLSpan span : result.getSpans(start, end, URLSpan.class)) {
+                result.removeSpan(span);
+            }
+            result.setSpan(new URLSpanReplacement(ensureUrlHasHttps(matcher.group(2))) {
                 @Override
                 public void onClick(View view) {
                     if (onClick != null) {
@@ -166,15 +164,9 @@ public abstract class LocaleUtils {
                     }
                     super.onClick(view);
                 }
-            }, 0, label.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sources.add(matcher.group(0));
-            replacements.add(label);
+            }, start, end, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
-        if (sources.isEmpty()) {
-            return;
-        }
-        holder[0] = TextUtils.replace(holder[0], sources.toArray(new String[0]),
-                replacements.toArray(new CharSequence[0]));
+        if (result != null) holder[0] = result;
     }
 
     public static CharSequence fullyFormatText(CharSequence text) {
@@ -186,12 +178,10 @@ public abstract class LocaleUtils {
         if (TextUtils.isEmpty(text)) {
             return text;
         }
-        CharSequence[] holder = new CharSequence[]{formatWithURLs(text)};
+        CharSequence[] holder = new CharSequence[]{text};
         parseMarkdownLinks(holder, onClick);
-        CharSequence formatted = holder[0];
-        return AndroidUtilities.replaceTags(fragment == null || onClick == null
-                ? formatWithUsernames(formatted)
-                : formatWithUsernames(formatted, fragment, onClick));
+        BaseFragment target = fragment != null ? fragment : LaunchActivity.getSafeLastFragment();
+        return AndroidUtilities.replaceTags(formatWithUsernames(formatWithURLs(holder[0]), target, onClick));
     }
 
     public static String getAppName() {

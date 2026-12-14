@@ -6,7 +6,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import org.telegram.messenger.BuildVars
-import org.telegram.messenger.FileLog
 import org.telegram.messenger.LocaleController.getString
 import org.telegram.messenger.R
 import org.telegram.tgnet.TLRPC
@@ -21,7 +20,6 @@ import tw.nekomimi.nekogram.translate.code2Locale
 import tw.nekomimi.nekogram.utils.AndroidUtil
 import xyz.nextalone.nagram.NaConfig
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.CoroutineContext
 import kotlin.random.Random
 import kotlin.time.Duration.Companion.milliseconds
@@ -65,40 +63,26 @@ object LLMTranslator : Translator {
     private fun currentTranslationContext(): String? = translationContextThreadLocal.get()
 
     private var apiKeys: List<String> = emptyList()
-    private val apiKeyIndex = AtomicInteger(0)
+    private var apiKeyIndex = 0
     private var currentProvider = -1
     private var cachedKeyString: String? = null
 
-    private fun updateApiKeys() {
-        val llmProvider = NaConfig.llmProviderPreset.Int()
-        val keyConfig = LlmConfig.getApiKeyConfigItem(llmProvider)
-        val key = keyConfig.String()
-
-        if (currentProvider == llmProvider && cachedKeyString == key) {
-            return
+    @Synchronized
+    private fun getNextApiKey(provider: Int): String? {
+        val key = LlmConfig.getApiKeyConfigItem(provider).String().orEmpty()
+        if (currentProvider != provider || cachedKeyString != key) {
+            apiKeys = key.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+            cachedKeyString = key
+            currentProvider = provider
+            apiKeyIndex = 0
         }
-
-        apiKeys = if (!key.isNullOrBlank()) {
-            key.split(",").map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        } else {
-            emptyList()
-        }
-        cachedKeyString = key
-        currentProvider = llmProvider
-        apiKeyIndex.set(0)
-    }
-
-    private fun getNextApiKey(): String? {
-        updateApiKeys()
         if (apiKeys.isEmpty()) {
             return null
         }
 
-        val index = apiKeyIndex.getAndIncrement() % apiKeys.size
-        if (apiKeyIndex.get() >= apiKeys.size * 2) {
-            apiKeyIndex.set(index + 1)
-        }
-        return apiKeys[index]
+        val next = apiKeys[apiKeyIndex]
+        apiKeyIndex = (apiKeyIndex + 1) % apiKeys.size
+        return next
     }
 
     override suspend fun doTranslate(
@@ -171,11 +155,8 @@ object LLMTranslator : Translator {
 
     @Throws(IOException::class, RateLimitException::class, UnsupportedOperationException::class)
     private fun doLLMTranslate(to: String, query: String): String {
-        val apiKey = getNextApiKey() ?: throw UnsupportedOperationException(getString(R.string.ApiKeyNotSet))
-        val apiKeyForLog = apiKey.takeLast(2)
-        FileLog.d("createPost: Bearer $apiKeyForLog")
-
         val llmProviderPreset = NaConfig.llmProviderPreset.Int()
+        val apiKey = getNextApiKey(llmProviderPreset) ?: throw UnsupportedOperationException(getString(R.string.ApiKeyNotSet))
         val apiUrl = LlmConfig.getEffectiveBaseUrl(llmProviderPreset)
         val model = LlmConfig.getEffectiveModelName(llmProviderPreset)
 
@@ -184,8 +165,8 @@ object LLMTranslator : Translator {
         val sysPrompt = configuredSystemPrompt?.takeIf { it.isNotEmpty() }
             ?: generateSystemPrompt()
         val userPrompt = NaConfig.llmUserPrompt.String()?.takeIf { it.isNotEmpty() }
-            ?.replace("@text", if (hasCustomSystemPrompt) query else "<TEXT>$query</TEXT>")
             ?.replace("@toLang", to)
+            ?.replace("@text", if (hasCustomSystemPrompt) query else "<TEXT>$query</TEXT>")
             ?: generatePrompt(query, to)
 
         val contextPrompt = currentTranslationContext()
@@ -209,8 +190,6 @@ object LLMTranslator : Translator {
                 put("content", userPrompt)
             })
         }
-        FileLog.d("Requesting LLM API with model: $model, messages: $messages")
-
         val response = if (llmProviderPreset == PresetRegistry.GOOGLE_AGENT_PLATFORM) {
             VertexGeminiClient.generateContent(apiUrl, apiKey, model, messages)
         } else {

@@ -15,7 +15,6 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
-import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.LaunchActivity;
@@ -370,7 +369,7 @@ public class PluginsController extends com.exteragram.messenger.plugins.PluginsC
             return false;
         }
         try {
-            File path = FileLoader.getInstance(UserConfig.selectedAccount).getPathToMessage(message.messageOwner);
+            File path = FileLoader.getInstance(message.currentAccount).getPathToMessage(message.messageOwner);
             return path != null && hasPluginExtension(path.getName());
         } catch (Throwable t) {
             return false;

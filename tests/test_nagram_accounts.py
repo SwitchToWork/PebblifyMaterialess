@@ -1,48 +1,22 @@
 """Compile Nagram Kotlin helpers and execute their account-sensitive call sites."""
 import os
-import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
 
+from kotlin_harness import cached_jar, kotlin_toolchain
+
 ROOT = Path(__file__).resolve().parents[1]
 MAIN = ROOT / "TMessagesProj/src/main"
 
 
-def cached_jar(cache, group, artifact, version=None):
-    directory = cache / group / artifact
-    candidates = sorted(directory.glob(f"{version or '*'}/*/{artifact}-*.jar"))
-    return candidates[-1] if candidates else None
-
-
 @pytest.fixture(scope="module")
 def nagram_classes(tmp_path_factory):
-    if not shutil.which("javac"):
-        pytest.skip("JDK required")
-    cache = Path(os.environ.get("GRADLE_USER_HOME", Path.home() / ".gradle")) / "caches/modules-2/files-2.1"
-    compiler = cached_jar(cache, "org.jetbrains.kotlin", "kotlin-compiler-embeddable")
+    cache, dependencies, stdlib = kotlin_toolchain()
     gson = cached_jar(cache, "com.google.code.gson", "gson")
-    if not compiler or not gson:
-        pytest.skip("Kotlin compiler and Gson from the project Gradle cache required")
-    version = compiler.parent.parent.name
-    dependencies = [compiler]
-    for group, artifact, release in [
-        ("org.jetbrains.kotlin", "kotlin-stdlib", version),
-        ("org.jetbrains.kotlin", "kotlin-script-runtime", version),
-        ("org.jetbrains.kotlin", "kotlin-reflect", None),
-        ("org.jetbrains.kotlin", "kotlin-build-tools-api", version),
-        ("org.jetbrains.kotlin", "kotlin-daemon-embeddable", version),
-        ("org.jetbrains.kotlinx", "kotlinx-coroutines-core-jvm", None),
-        ("org.jetbrains.intellij.deps", "trove4j", None),
-        ("org.jetbrains", "annotations", None),
-    ]:
-        jar = cached_jar(cache, group, artifact, release)
-        if jar:
-            dependencies.append(jar)
-    stdlib = cached_jar(cache, "org.jetbrains.kotlin", "kotlin-stdlib", version)
-    if not stdlib:
-        pytest.skip("Matching Kotlin standard library required")
+    if not gson:
+        pytest.skip("Gson from the project Gradle cache required")
     output = tmp_path_factory.mktemp("nagram-accounts")
     stubs = {
         "android/content/SharedPreferences.java": """package android.content;

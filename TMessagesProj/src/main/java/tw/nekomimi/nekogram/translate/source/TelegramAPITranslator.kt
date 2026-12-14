@@ -78,9 +78,9 @@ object TelegramAPITranslator : Translator {
 
     @JvmStatic
     fun convertLanguageCode(language: String, country: String): String {
-        val languageLowerCase = language.lowercase(Locale.getDefault())
+        val languageLowerCase = language.lowercase(Locale.ROOT)
         val code: String = if (!TextUtils.isEmpty(country)) {
-            val countryUpperCase = country.uppercase(Locale.getDefault())
+            val countryUpperCase = country.uppercase(Locale.ROOT)
             if (targetLanguages.contains("$languageLowerCase-$countryUpperCase")) {
                 "$languageLowerCase-$countryUpperCase"
             } else if (languageLowerCase == "zh") {
