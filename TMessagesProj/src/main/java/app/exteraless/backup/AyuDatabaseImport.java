@@ -18,6 +18,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -33,7 +34,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import tw.nekomimi.nekogram.utils.AlertUtil;
+import tw.nekomimi.nekogram.ui.BottomBuilder;
 
 public final class AyuDatabaseImport {
 
@@ -57,25 +58,46 @@ public final class AyuDatabaseImport {
     }
 
     public static void importFromUri(BaseFragment fragment, Uri uri) {
-        File file = new File(AndroidUtilities.getCacheDir(), "ayu-import-" + System.currentTimeMillis() + ".sqlite");
-        try (InputStream input = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri)) {
-            if (input == null) {
-                return;
-            }
-            try (OutputStream output = new FileOutputStream(file)) {
-                byte[] buffer = new byte[8192];
-                int read;
-                while ((read = input.read(buffer)) != -1) {
-                    output.write(buffer, 0, read);
-                }
-            }
-        } catch (Exception e) {
-            FileLog.e(e);
-            file.delete();
-            BulletinFactory.of(fragment).createSimpleBulletin(R.raw.error, getString(R.string.OEAyuDatabaseImportFailed)).show();
+        if (fragment == null) {
             return;
         }
-        confirm(fragment, file, true);
+        final int account = fragment.getCurrentAccount();
+        final long ownerId = UserConfig.getInstance(account).getClientUserId();
+        if (!isSourceAvailable(fragment, account, ownerId)) {
+            return;
+        }
+        Utilities.globalQueue.postRunnable(() -> {
+            if (!isSourceAvailable(fragment, account, ownerId)) {
+                return;
+            }
+            File staged = null;
+            try {
+                staged = File.createTempFile("ayu-import-", ".sqlite", AndroidUtilities.getCacheDir());
+                try (InputStream input = ApplicationLoader.applicationContext.getContentResolver().openInputStream(uri)) {
+                    if (input == null) {
+                        throw new IOException("Unable to open the selected database");
+                    }
+                    try (OutputStream output = new FileOutputStream(staged)) {
+                        byte[] buffer = new byte[8192];
+                        int read;
+                        while ((read = input.read(buffer)) != -1) {
+                            output.write(buffer, 0, read);
+                        }
+                    }
+                }
+            } catch (Exception e) {
+                FileLog.e(e);
+                deleteTemporary(staged, true);
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (isSourceAvailable(fragment, account, ownerId)) {
+                        BulletinFactory.of(fragment).createSimpleBulletin(R.raw.error, getString(R.string.OEAyuDatabaseImportFailed)).show();
+                    }
+                });
+                return;
+            }
+            final File file = staged;
+            AndroidUtilities.runOnUIThread(() -> confirm(fragment, file, true, account, ownerId));
+        });
     }
 
     public static void confirm(BaseFragment fragment, File file) {
@@ -83,41 +105,85 @@ public final class AyuDatabaseImport {
     }
 
     private static void confirm(BaseFragment fragment, File file, boolean temporary) {
-        Activity activity = fragment.getParentActivity();
-        if (activity == null) {
+        if (fragment == null) {
+            deleteTemporary(file, temporary);
             return;
         }
-        AlertUtil.showConfirm(activity,
-                getString(R.string.OEAyuDatabaseImport),
-                getString(R.string.OEAyuDatabaseImportInfo),
-                R.drawable.msg_download,
-                getString(R.string.Import),
-                false,
-                () -> run(fragment, file, temporary));
+        final int account = fragment.getCurrentAccount();
+        confirm(fragment, file, temporary, account, UserConfig.getInstance(account).getClientUserId());
     }
 
-    private static void run(BaseFragment fragment, File file, boolean temporary) {
-        Activity activity = fragment.getParentActivity();
-        if (activity == null) {
+    private static void confirm(BaseFragment fragment, File file, boolean temporary, int account, long ownerId) {
+        if (!isSourceAvailable(fragment, account, ownerId)) {
+            deleteTemporary(file, temporary);
             return;
         }
+        final boolean[] accepted = new boolean[1];
+        final BottomBuilder builder = new BottomBuilder(fragment.getParentActivity());
+        builder.addTitle(getString(R.string.OEAyuDatabaseImport), getString(R.string.OEAyuDatabaseImportInfo));
+        builder.addItem(getString(R.string.Import), R.drawable.msg_download, false, null).setOnClickListener(view -> {
+            if (accepted[0]) {
+                return;
+            }
+            accepted[0] = true;
+            builder.dismiss();
+            run(fragment, file, temporary, account, ownerId);
+        });
+        builder.addCancelItem();
+        if (fragment.showDialog(builder.create(), dialog -> {
+            if (!accepted[0]) {
+                deleteTemporary(file, temporary);
+            }
+        }) == null) {
+            deleteTemporary(file, temporary);
+        }
+    }
+
+    private static boolean isSourceAvailable(BaseFragment fragment, int account, long ownerId) {
+        return fragment != null && !fragment.isFinished && fragment.getParentActivity() != null
+                && fragment.getCurrentAccount() == account && ownerId != 0
+                && UserConfig.getInstance(account).getClientUserId() == ownerId;
+    }
+
+    private static void deleteTemporary(File file, boolean temporary) {
+        if (temporary && file != null) {
+            file.delete();
+        }
+    }
+
+    private static void run(BaseFragment fragment, File file, boolean temporary, int account, long ownerId) {
+        if (!isSourceAvailable(fragment, account, ownerId)) {
+            deleteTemporary(file, temporary);
+            return;
+        }
+        Activity activity = fragment.getParentActivity();
         AlertDialog progressDialog = new AlertDialog(activity, AlertDialog.ALERT_TYPE_SPINNER, fragment.getResourceProvider());
         progressDialog.setCanCancel(false);
-        progressDialog.show();
+        if (fragment.showDialog(progressDialog) == null) {
+            deleteTemporary(file, temporary);
+            return;
+        }
         Utilities.globalQueue.postRunnable(() -> {
-            int added;
+            int added = -1;
             try {
-                added = merge(file);
+                if (UserConfig.getInstance(account).getClientUserId() == ownerId) {
+                    added = merge(file);
+                }
             } catch (Exception e) {
                 FileLog.e(e);
-                added = -1;
-            }
-            if (temporary) {
-                file.delete();
+            } finally {
+                deleteTemporary(file, temporary);
             }
             final int result = added;
             AndroidUtilities.runOnUIThread(() -> {
-                progressDialog.dismiss();
+                try {
+                    progressDialog.dismiss();
+                } catch (Exception e) {
+                    FileLog.e(e);
+                }
+                if (!isSourceAvailable(fragment, account, ownerId)) {
+                    return;
+                }
                 if (result < 0) {
                     BulletinFactory.of(fragment).createSimpleBulletin(R.raw.error, getString(R.string.OEAyuDatabaseImportFailed)).show();
                 } else {
@@ -128,36 +194,38 @@ public final class AyuDatabaseImport {
     }
 
     private static int merge(File file) throws IOException {
-        File copy = new File(AndroidUtilities.getCacheDir(), "ayu-merge-" + System.currentTimeMillis() + ".sqlite");
-        if (!AndroidUtilities.copyFile(file, copy)) {
-            throw new IOException("Failed to stage database");
-        }
-        try (SQLiteDatabase source = SQLiteDatabase.openDatabase(copy.getAbsolutePath(), null, SQLiteDatabase.OPEN_READWRITE)) {
-            if (!source.isDatabaseIntegrityOk()) {
-                throw new IOException("Database integrity check failed");
+        File copy = File.createTempFile("ayu-merge-", ".sqlite", AndroidUtilities.getCacheDir());
+        try {
+            if (!AndroidUtilities.copyFile(file, copy)) {
+                throw new IOException("Failed to stage database");
             }
-            if (!hasTable(source, DELETED) && !hasTable(source, EDITED)) {
-                throw new IOException("Not a message database");
-            }
-            AyuDatabase database = AyuData.getDatabase();
-            if (database == null) {
-                throw new IOException("Message database is closed");
-            }
-            SupportSQLiteDatabase target = database.getOpenHelper().getWritableDatabase();
-            target.beginTransaction();
-            try {
-                HashMap<Long, Long> deletedIds = new HashMap<>();
-                int added = copyDeleted(source, target, deletedIds);
-                copyReactions(source, target, deletedIds);
-                added += copyEdited(source, target);
-                copyAll(source, target, DELETED_DIALOGS, DELETED_DIALOGS, Collections.emptyMap());
-                copyAll(source, target, READS, READS, READ_ALIASES);
-                copyAll(source, target, CONTENTS_READS, CONTENTS_READS, READ_ALIASES);
-                copyLastSeen(source, target);
-                target.setTransactionSuccessful();
-                return added;
-            } finally {
-                target.endTransaction();
+            try (SQLiteDatabase source = SQLiteDatabase.openDatabase(copy.getAbsolutePath(), null, SQLiteDatabase.OPEN_READWRITE)) {
+                if (!source.isDatabaseIntegrityOk()) {
+                    throw new IOException("Database integrity check failed");
+                }
+                if (!hasTable(source, DELETED) && !hasTable(source, EDITED)) {
+                    throw new IOException("Not a message database");
+                }
+                AyuDatabase database = AyuData.getDatabase();
+                if (database == null) {
+                    throw new IOException("Message database is closed");
+                }
+                SupportSQLiteDatabase target = database.getOpenHelper().getWritableDatabase();
+                target.beginTransaction();
+                try {
+                    HashMap<Long, Long> deletedIds = new HashMap<>();
+                    int added = copyDeleted(source, target, deletedIds);
+                    copyReactions(source, target, deletedIds);
+                    added += copyEdited(source, target);
+                    copyAll(source, target, DELETED_DIALOGS, DELETED_DIALOGS, Collections.emptyMap());
+                    copyAll(source, target, READS, READS, READ_ALIASES);
+                    copyAll(source, target, CONTENTS_READS, CONTENTS_READS, READ_ALIASES);
+                    copyLastSeen(source, target);
+                    target.setTransactionSuccessful();
+                    return added;
+                } finally {
+                    target.endTransaction();
+                }
             }
         } finally {
             SQLiteDatabase.deleteDatabase(copy);
@@ -180,8 +248,17 @@ public final class AyuDatabaseImport {
                 return 0;
             }
             while (row.moveToNext()) {
-                if (exists(target, "SELECT 1 FROM `" + DELETED + "` WHERE userId = ? AND dialogId = ? AND topicId = ? AND messageId = ? LIMIT 1",
-                        row.getLong(userId), row.getLong(dialogId), topicId < 0 ? 0 : row.getLong(topicId), row.getLong(messageId))) {
+                long existingId = 0;
+                try (Cursor existing = target.query("SELECT fakeId FROM `" + DELETED + "` WHERE userId = ? AND dialogId = ? AND topicId = ? AND messageId = ? LIMIT 1",
+                        new Object[]{row.getLong(userId), row.getLong(dialogId), topicId < 0 ? 0 : row.getLong(topicId), row.getLong(messageId)})) {
+                    if (existing.moveToFirst()) {
+                        existingId = existing.getLong(0);
+                    }
+                }
+                if (existingId != 0) {
+                    if (fakeId >= 0) {
+                        ids.put(row.getLong(fakeId), existingId);
+                    }
                     continue;
                 }
                 long id = target.insert(DELETED, SQLiteDatabase.CONFLICT_ABORT, values(row, columns, Collections.emptyMap(), "fakeId"));
@@ -213,6 +290,10 @@ public final class AyuDatabaseImport {
                 }
                 ContentValues values = values(row, columns, Collections.emptyMap(), "fakeReactionId");
                 values.put("deletedMessageId", mapped);
+                if (exists(target, "SELECT 1 FROM `" + REACTIONS + "` WHERE deletedMessageId = ? AND isCustom = ? AND documentId = ? AND emoticon IS ? LIMIT 1",
+                        mapped, values.get("isCustom"), values.get("documentId"), values.get("emoticon"))) {
+                    continue;
+                }
                 target.insert(REACTIONS, SQLiteDatabase.CONFLICT_IGNORE, values);
             }
         }

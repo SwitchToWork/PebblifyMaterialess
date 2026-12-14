@@ -42,6 +42,7 @@
 - Ghost story viewing is scoped to the account and viewer: closing one viewer preserves another viewer's session. Failed opens release their session, and a stale prompt cannot open stories after the owner changes.
 - Copying a sticker set retains the source account in its input dialogs and completion event. An owner change cancels stale actions and response handling.
 - Local profile colors and emoji status are saved for the source account. Closed color screens and screens belonging to a previous owner cannot apply changes; clearing a status no longer restores its legacy value during settings migration.
+- AyuGram history import adds missing reactions to existing messages without duplicating them on repeated imports. Database copying runs off the UI thread; cancellation and errors remove temporary files, and stale dialogs cannot start an import after the owner changes.
 
 ## 1.7.3
 **Changed**
