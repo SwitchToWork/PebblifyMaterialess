@@ -32,6 +32,10 @@
 - Invalid emoji link ranges no longer throw an exception while parsing a message.
 - Resetting text animations stops older frame loops. The tilt sensor clears its registration on release and can register again.
 - The two double-tap preview rows no longer control each other's animations, and their animations stop when the screen closes.
+- Clearing saved AyuGram history affects only the selected account. Shared attachments are preserved, while unused files and thumbnails are removed from the saved attachments folder.
+- Saved dialogs restore after enabling the feature and signing in, and can retry after a temporary database failure. An older result cannot apply to a different owner of the account slot.
+- Temporary deletion, read and selection-reset permissions are isolated by account and reset when the owner changes. Manual reads, read-after-send and delayed offline updates retain the source account.
+- Fixed the history loading boundary when only one sent message remains in the list.
 
 ## 1.7.3
 **Changed**

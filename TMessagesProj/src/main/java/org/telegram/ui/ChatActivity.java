@@ -27950,7 +27950,7 @@ public class ChatActivity extends BaseFragment implements
                 }
             }
 
-            if (AyuState.getHideSelection()) {
+            if (AyuState.getHideSelection(currentAccount)) {
                 // thanks to the som fucking tg bug & poor design,
                 // I can't deselect messages rn
                 // neither they can deselect themselves
@@ -29750,8 +29750,8 @@ public class ChatActivity extends BaseFragment implements
             Integer mid = markAsDeletedMessages.get(a);
             MessageObject obj = chatAdapter != null && chatAdapter.isFiltered ? filteredMessagesDict.get(mid) :  messagesDict[loadIndex].get(mid);
 
-            if (!AyuSavePreferences.saveDeletedMessageFor(currentAccount, getDialogId(), obj) || AyuState.isDeletePermitted(getDialogId(), mid)) {
-                AyuState.messageDeleted(getDialogId(), mid);
+            if (!AyuSavePreferences.saveDeletedMessageFor(currentAccount, getDialogId(), obj) || AyuState.isDeletePermitted(currentAccount, getDialogId(), mid)) {
+                AyuState.messageDeleted(currentAccount, getDialogId(), mid);
             } else {
                 continue;
             }
@@ -37312,7 +37312,7 @@ public class ChatActivity extends BaseFragment implements
                 presentFragment(new AyuMessageHistory(selectedObject));
                 break;
             case AyuConstants.OPTION_TTL:
-                AyuState.setAllowReadPacket(true, 1);
+                AyuState.setAllowReadPacket(currentAccount, true, 1);
                 if (selectedObject.messageOwner.ttl == 0x7FFFFFFF) {
                     selectedObject.messageOwner.ttl = 1;
                 }
@@ -37431,7 +37431,7 @@ public class ChatActivity extends BaseFragment implements
                 });
                 break;
             case AyuConstants.OPTION_READ_MESSAGE:
-                AyuGhostUtils.markReadOnServer(selectedObject, false);
+                AyuGhostUtils.markReadOnServer(currentAccount, selectedObject, false);
                 BotWebViewVibrationEffect.SELECTION_CHANGE.vibrate();
                 break;
             case OPTION_RETRY: {
@@ -38438,7 +38438,7 @@ public class ChatActivity extends BaseFragment implements
                                 TLRPC.Updates updates = (TLRPC.Updates) response;
                                 getMessagesController().processUpdates(updates, false);
                                 for (int i = 0; i < req.id.size(); i++) {
-                                    AyuState.permitDeleteMessage(dialog_id, req.id.get(i));
+                                    AyuState.permitDeleteMessage(currentAccount, dialog_id, req.id.get(i));
                                 }
                                 AndroidUtilities.runOnUIThread(() -> NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.messagesDeleted, req.id, getUserConfig().getClientUserId() == dialog_id ? 0 : -dialog_id, true, true));
                             } else if (error.text != null) {
@@ -49453,7 +49453,7 @@ public class ChatActivity extends BaseFragment implements
             builder.setTitle(LocaleController.getString(R.string.ClearDeleted));
             builder.setMessage(LocaleController.getString(R.string.ClearDeletedAlertMessage));
             builder.setPositiveButton(LocaleController.getString(R.string.Clear), (dialogInterface, i) -> {
-                AyuMessagesController.getInstance().deleteCurrent(dialog_id, mergeDialogId, () -> {
+                AyuMessagesController.getInstance().deleteCurrent(getUserConfig().getClientUserId(), dialog_id, mergeDialogId, () -> {
                     AndroidUtilities.runOnUIThread(() -> {
                         getNotificationCenter().removeObserver(ChatActivity.this, NotificationCenter.closeChats);
                         getNotificationCenter().postNotificationName(NotificationCenter.closeChats);

@@ -122,7 +122,7 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
             if (!view.isEnabled()) return;
             NekoConfig.sendReadMessagePackets.toggleConfigBool();
             ((CheckBoxCell) view).setChecked(NekoConfig.sendReadMessagePackets.Bool(), true);
-            AyuState.setAllowReadPacket(false, -1);
+            AyuState.setAllowReadPacket(currentAccount, false, -1);
             updateGhostViews();
         } else if (position == sendReadStoriesPacketsRow) {
             if (!view.isEnabled()) return;
@@ -147,7 +147,7 @@ public class GhostModeActivity extends BaseNekoSettingsActivity {
         } else if (position == markReadAfterSendRow) {
             NekoConfig.markReadAfterSend.toggleConfigBool();
             ((TextCheckCell) view).setChecked(NekoConfig.markReadAfterSend.Bool());
-            AyuState.setAllowReadPacket(false, -1);
+            AyuState.setAllowReadPacket(currentAccount, false, -1);
         } else if (position == sendWithoutSoundRow) {
             NaConfig.INSTANCE.getSilentMessageByDefault().toggleConfigBool();
             ((TextCheckCell) view).setChecked(NaConfig.INSTANCE.getSilentMessageByDefault().Bool());

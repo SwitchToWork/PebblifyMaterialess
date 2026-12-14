@@ -1,6 +1,6 @@
 {
   "date": "2026-12-14",
-  "scope": "fork-owned Java, Kotlin and Python source; Telegram integration candidates tracked separately",
+  "scope": "fork-owned Java, Kotlin and Python source; Telegram integration ranges tracked separately",
   "reviewed_sources": {
     "TMessagesProj/src/main/java/app/exteraless/appearance/FloatingDockConfig.java": {
       "lines": 683,
@@ -42,6 +42,39 @@
         [
           1,
           950
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/backup/AyuDatabaseImport.java": {
+      "lines": 345,
+      "sha256": "d30aace2cf18435916b85470e02923e34dbc662f919214ebae758c0e79371594",
+      "reviewed_ranges": [
+        [
+          1,
+          345
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/backup/EtgBackup.java": {
+      "lines": 756,
+      "sha256": "1c3c31ae4e61650d68f03dbe640f62701d00cffab3287f0315c4703bd73a4e41",
+      "reviewed_ranges": [
+        [
+          1,
+          756
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/app/exteraless/backup/InvisibleEncryptor.java": {
+      "lines": 92,
+      "sha256": "da856315198a44f84cc75943bf6eb2bc1dacde89482a9da9f3ee0096550ae42a",
+      "reviewed_ranges": [
+        [
+          1,
+          92
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
@@ -585,6 +618,248 @@
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
     },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/AyuUtils.java": {
+      "lines": 265,
+      "sha256": "8faa99a67bf3f15961c9b3599c0c9f43cf88a56a19a1a782d1bb5e3115de55a8",
+      "reviewed_ranges": [
+        [
+          1,
+          265
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/database/AyuData.java": {
+      "lines": 383,
+      "sha256": "bb0a720812bf566c2a1a6acebfaea92f68a3a545b4ad781d1fb3c463ce43ac16",
+      "reviewed_ranges": [
+        [
+          1,
+          383
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/database/AyuDatabase.java": {
+      "lines": 50,
+      "sha256": "b4a730e0b5026d24891d98b1ef67597506ccf2c6219353d2eb8237971d58cf92",
+      "reviewed_ranges": [
+        [
+          1,
+          50
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/database/dao/DeletedDialogDao.java": {
+      "lines": 28,
+      "sha256": "e0ab4ba9b5abeb8bfc1c77a74a5e7bb30df378437e3c28c29105c2a987514a8a",
+      "reviewed_ranges": [
+        [
+          1,
+          28
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/database/dao/DeletedMessageDao.java": {
+      "lines": 94,
+      "sha256": "d40c7c3b7bdeeffe0bc175cd858f6a9fce2b75e46e0cfaf45a4689f656d4056f",
+      "reviewed_ranges": [
+        [
+          1,
+          94
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/database/dao/EditedMessageDao.java": {
+      "lines": 56,
+      "sha256": "c7a514774539c1144a3cc549635735feec5e85aabdf9ecc645aeb5ddb4a36bac",
+      "reviewed_ranges": [
+        [
+          1,
+          56
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/database/dao/SpyDao.java": {
+      "lines": 26,
+      "sha256": "d12e8e794acb5dcc8dae7f0f6f6e83441a01b558e1761eb3869d386c24492486",
+      "reviewed_ranges": [
+        [
+          1,
+          26
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuDeletedDialogs.java": {
+      "lines": 241,
+      "sha256": "100bd01436bc61ab1f5b2bf1824101f8f902f4f90c5fa712870c3e5cc6928aa4",
+      "reviewed_ranges": [
+        [
+          1,
+          241
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuForwardLoader.java": {
+      "lines": 195,
+      "sha256": "30736f0c8f1650fd93719e155cc851a76e1b69d8cb94788f8fe542b2d8a3020e",
+      "reviewed_ranges": [
+        [
+          1,
+          195
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuMessagesController.java": {
+      "lines": 465,
+      "sha256": "19696984f6e15fd75bd98c69dc930d5a2d77ba1cd91d57179bc4e9fa4b8278b3",
+      "reviewed_ranges": [
+        [
+          1,
+          465
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuSavePreferences.java": {
+      "lines": 256,
+      "sha256": "707f8a4d98d3379a7a3d898995a18a5d578bded6b89071c0acf020d99336e5c1",
+      "reviewed_ranges": [
+        [
+          1,
+          256
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/messages/AyuSpyController.java": {
+      "lines": 207,
+      "sha256": "36c20cfe3c5c1260e158fb6c9d5607e14a744cd6ac7d8cb37e1704e73faf00b7",
+      "reviewed_ranges": [
+        [
+          1,
+          207
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/proprietary/AyuHistoryHook.java": {
+      "lines": 264,
+      "sha256": "ef98d7289b40967a02b2b5f366074f2bb1bb82e0c0766fef24d5a9d2a871766f",
+      "reviewed_ranges": [
+        [
+          1,
+          264
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/ui/AyuMessageHistory.java": {
+      "lines": 1047,
+      "sha256": "21579bd701f78ddbc16997c97a45e1e864706597f9a736e51f18cbaab26256ed",
+      "reviewed_ranges": [
+        [
+          1,
+          1047
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/ui/AyuViewDeleted.java": {
+      "lines": 1328,
+      "sha256": "3e8c2e5ed5b795d76360cc848eade316e10717faf19a861ba00c993a13b5dbcb",
+      "reviewed_ranges": [
+        [
+          1,
+          1328
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/utils/AyuGhostPreferences.java": {
+      "lines": 39,
+      "sha256": "807c026af1d0642973531ad903470d96c7800359e601fd7fab44ae8e9f0e2229",
+      "reviewed_ranges": [
+        [
+          1,
+          39
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/utils/AyuGhostUtils.java": {
+      "lines": 398,
+      "sha256": "4a926446fa615a89278114684a2687eb4efc108a7fc57dfd6ad8d1427f30a7e0",
+      "reviewed_ranges": [
+        [
+          1,
+          398
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/utils/AyuQueues.java": {
+      "lines": 12,
+      "sha256": "76e10ba44103118b88bb005eff7691c4e7cd3863f445aca25685d14452482406",
+      "reviewed_ranges": [
+        [
+          1,
+          12
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/utils/AyuState.java": {
+      "lines": 205,
+      "sha256": "b40417246c21937469280102c7453725952caad0b07263f52dcae3ab411a7554",
+      "reviewed_ranges": [
+        [
+          1,
+          205
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/utils/AyuStateVariable.java": {
+      "lines": 34,
+      "sha256": "a9695aa6b569dcb4e0125d7e2eba2b12f86e403bfb25808ec2f91512523ca5a4",
+      "reviewed_ranges": [
+        [
+          1,
+          34
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/com/radolyn/ayugram/utils/LastSeenHelper.java": {
+      "lines": 264,
+      "sha256": "789f58306bfb8ea1935b666c66635fa7e31ba8c02781c45cb7186b9b7a07e025",
+      "reviewed_ranges": [
+        [
+          1,
+          264
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/helpers/MessageHelper.java": {
+      "lines": 1486,
+      "sha256": "033982129257407436c5cf09246837422db3fb203765366b9e9fe17bb866f41c",
+      "reviewed_ranges": [
+        [
+          615,
+          662
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
     "TMessagesProj/src/main/java/tw/nekomimi/nekogram/helpers/PasscodeHelper.java": {
       "lines": 166,
       "sha256": "4c20bb60e4a5a0172ec7eb22c9f3743c49c86dd91114f12839c0c9def08b406e",
@@ -595,6 +870,170 @@
         ]
       ],
       "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/java/tw/nekomimi/nekogram/settings/GhostModeActivity.java": {
+      "lines": 365,
+      "sha256": "69cc428e662b8de1362769b129ad54b37603ff3326dfad44d2858121db911ee2",
+      "reviewed_ranges": [
+        [
+          90,
+          179
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/helper/AudioEnhance.kt": {
+      "lines": 68,
+      "sha256": "6030c4f7029e5550ecf80ac50d9fc41f15831322a5ef35ebfb0a6817655a7dcd",
+      "reviewed_ranges": [
+        [
+          1,
+          68
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/helper/BookmarksHelper.kt": {
+      "lines": 277,
+      "sha256": "ff53f7439d87e0505b5c5f4ccfa74134d2af0f1638bc40a59781477222c24201",
+      "reviewed_ranges": [
+        [
+          1,
+          277
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/helper/DoubleTap.kt": {
+      "lines": 91,
+      "sha256": "eeb9f479bdb8a1caed46a55fe8c4d471f1b2641c30c0e8e1c38ea1330d1c7f5d",
+      "reviewed_ranges": [
+        [
+          1,
+          91
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/helper/LocalPeerColorHelper.kt": {
+      "lines": 115,
+      "sha256": "6d075ffa9a4c846ed01d4935b515afe6c1ff2d12694068056d47a42f5faae984",
+      "reviewed_ranges": [
+        [
+          1,
+          115
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/helper/LocalPremiumStatusHelper.kt": {
+      "lines": 116,
+      "sha256": "315e6d18c9940a2452839cf7d5759a487e3a00a7b68168ea31baed7fcc856982",
+      "reviewed_ranges": [
+        [
+          1,
+          116
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    },
+    "TMessagesProj/src/main/kotlin/xyz/nextalone/nagram/helper/StickerSetHelper.kt": {
+      "lines": 59,
+      "sha256": "1b8ae5b95c13665de3ccf43bc10062875788459e0c9826200027568e307cf4ee",
+      "reviewed_ranges": [
+        [
+          1,
+          59
+        ]
+      ],
+      "notes": "Source read and control/data flow reviewed in the 2026-12-14 overlay audit. Runtime and integration coverage tracked separately."
+    }
+  },
+  "reviewed_integration_sources": {
+    "TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java": {
+      "lines": 26841,
+      "sha256": "9d345bbd6dbee7017c729ef0a8572e3a80fc2044fefd1de0d193d859149c1af7",
+      "reviewed_ranges": [
+        [
+          9790,
+          9919
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+    },
+    "TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java": {
+      "lines": 12865,
+      "sha256": "be9162c08787938b1c95b302631152439fbe75cebea5e9dc32c0559319a276b7",
+      "reviewed_ranges": [
+        [
+          1695,
+          1739
+        ],
+        [
+          3955,
+          3989
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+    },
+    "TMessagesProj/src/main/java/org/telegram/tgnet/ConnectionsManager.java": {
+      "lines": 1759,
+      "sha256": "d98ee7695a9f36c8c8194d8b028dede0e1ac993ea828e3ab43e4ef2772bb9e07",
+      "reviewed_ranges": [
+        [
+          443,
+          502
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java": {
+      "lines": 54020,
+      "sha256": "0886b026fd12562f8794ad3c0db21042ba4ef7ee6a9545b12f0b29a84b191607",
+      "reviewed_ranges": [
+        [
+          37290,
+          37464
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/Components/AlertsCreator.java": {
+      "lines": 9500,
+      "sha256": "77379235c2bfaa55e38d232e0a6a6fe2fba36230ff05106b7d93f8a50bdd51da",
+      "reviewed_ranges": [
+        [
+          8190,
+          8324
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/Components/DeleteMessagesBottomSheet.java": {
+      "lines": 1514,
+      "sha256": "b049042baf52fe778ffc9f6f9ff923947ddd4cf43b105b157d7eea9003ae4f08",
+      "reviewed_ranges": [
+        [
+          1250,
+          1329
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
+    },
+    "TMessagesProj/src/main/java/org/telegram/ui/Stories/StoryViewer.java": {
+      "lines": 3281,
+      "sha256": "4f7f2d349b392a4caa520bbd4c7aa4303f3459abcd34156b7eb53c7289166ecb",
+      "reviewed_ranges": [
+        [
+          350,
+          429
+        ],
+        [
+          2700,
+          2759
+        ]
+      ],
+      "notes": "Only these integration ranges were read in this pass; the full Telegram file is not marked reviewed."
     }
   }
 }
