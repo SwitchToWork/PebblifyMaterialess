@@ -3,8 +3,6 @@ import glob
 import json
 import os
 
-from pyrogram import Client
-
 APK_GLOB = "TMessagesProj/build/outputs/apk/release/*.apk"
 CAPTION_LIMIT = 1024
 TITLE = "New CI Build!"
@@ -69,6 +67,13 @@ def caption():
 
 
 async def main() -> None:
+    # GitHub Releases provides OTA. Only the Telegram delivery is optional here.
+    if "[skip telegram]" in os.environ.get("COMMIT_MESSAGE", "").lower():
+        print("Telegram delivery skipped by commit request")
+        return
+
+    from pyrogram import Client
+
     apks = sorted(glob.glob(APK_GLOB), key=os.path.getmtime)
     if not apks:
         raise SystemExit(f"APK не найден: {APK_GLOB}")
