@@ -662,6 +662,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private FragmentContextView fragmentContextView;
     private FrameLayout fragmentContextViewWrapper;
     private DialogsActivityTopPanelLayout topPanelLayout;
+    /** materialless: общая подложка шапки списка чатов (блюр, скруглённый низ), как в настройках и в шапке чата. */
+    private app.exteraless.appearance.HeaderPlate headerPlate;
+    private boolean headerPlateOn;
     private DialogsActivityTopBubblesFadeView topBubblesFadeView;
     private ActiveGiftAuctionsHintCell activeGiftAuctionsHintCell;
     private DialogsHintCell dialogsHintCell;
@@ -950,6 +953,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 return true;
             }
             if (SizeNotifierFrameLayout.drawingBlur) {
+                if (child == headerPlate) {
+                    return true;
+                }
                 return super.drawChild(canvas, child, drawingTime);
             }
             boolean result;
@@ -1096,6 +1102,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                     drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
+                } else if (headerPlate != null && searchAnimationProgress == 0f) {
+                    // шапку рисует HeaderPlate
                 } else {
                     blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                     drawBlurRect(canvas, 0, blurBounds, actionBarDefaultPaint, true);
@@ -1145,9 +1153,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
             }
             updateContextViewPosition();
+            updateHeaderPlate();
             updateStoriesViewAlpha(storiesAlpha);
             super.dispatchDraw(canvas);
-            drawHeaderShadow(canvas, top + actionBarHeight);
+            if (headerPlate == null || searchAnimationProgress > 0f) {
+                drawHeaderShadow(canvas, top + actionBarHeight);
+            }
 
             /*if (fragmentContextView != null && fragmentContextView.isCallStyle()) {
                 canvas.save();
@@ -3304,9 +3315,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         dialogsHintCell = null;
         communityPendingRequests = null;
         topPanelLayout = null;
+        headerPlate = null;
+        headerPlateOn = app.exteraless.appearance.HeaderPlate.enabled() && !onlySelect && !inPreviewMode && communityId == 0;
 
         ActionBarMenu menu = actionBar.createMenu();
         menu.setTranslationX(-dp(5));
+        if (headerPlateOn) {
+            // у каждой кнопки шапки (поиск, три точки) своя сплошная круглая подложка, отступы как в чате
+            actionBar.setSeparateGlassButtons(true);
+        }
         searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);
         searchItem.setOnClickListener(v -> {
             showSearch(true, false, true);
@@ -4920,6 +4937,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
         }
 
+        if (headerPlateOn) {
+            headerPlate = new app.exteraless.appearance.HeaderPlate(context, iBlur3FactoryFrostedLiquidGlass);
+            headerPlate.setFillAlpha(0.88f);
+            contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        }
         topBubblesFadeView = new DialogsActivityTopBubblesFadeView(context);
         topBubblesFadeView.setColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         contentView.addView(topBubblesFadeView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 100, Gravity.TOP));
@@ -5366,6 +5388,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             filterTabsViewBackground.setPadding(dp(6.666f));
             filterTabsView.setPadding(0, dp(7), 0, dp(7));
             filterTabsView.setBlurredBackground(filterTabsViewBackground);
+            if (headerPlateOn) {
+                filterTabsView.setSolidFill(true);
+            }
             filterTabsView.setOnUnreadOnlyBannerListeners(() -> {
                 getMessagesController().setFilterUnreadOnly(getUnreadOnlyBannerFilter(), false);
             }, () -> {
@@ -5384,6 +5409,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         if (fragmentSearchField != null) {
             fragmentSearchField.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(fragmentSearchField, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
+            if (headerPlateOn) {
+                fragmentSearchField.setSolidFill(true);
+            }
         }
 
         dialogStoriesCell = new DialogStoriesCell(context, this, currentAccount, isArchive() ? DialogStoriesCell.TYPE_ARCHIVE : DialogStoriesCell.TYPE_DIALOGS) {
@@ -6815,6 +6843,36 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    /**
+     * Низ общей подложки: от нижнего края кругов кнопок шапки (отступ как в чате), а пока строка поиска и вкладки
+     * папок на месте, до их низа плюс тот же отступ. При скролле поиск уезжает вверх, подложка сжимается до
+     * заголовка и кнопок; закреплённые вкладки папок остаются под подложкой.
+     */
+    private void updateHeaderPlate() {
+        if (headerPlate == null || actionBar == null) {
+            return;
+        }
+        final float fade = (1f - searchAnimationProgress) * (1f - progressToActionMode);
+        headerPlate.setAlpha(fade);
+        final int visibility = fade > 0.001f ? View.VISIBLE : View.GONE;
+        if (headerPlate.getVisibility() != visibility) {
+            headerPlate.setVisibility(visibility);
+        }
+        if (visibility != View.VISIBLE) {
+            return;
+        }
+        final int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+        float bottom = actionBar.getTranslationY() + actionBar.getMeasuredHeight();
+        bottom += app.exteraless.appearance.ChatHeaderUiHelper.getPlateBottomExtra(actionBar);
+        if (fragmentSearchField != null && fragmentSearchField.getVisibility() == View.VISIBLE && shouldShowIdleSearchField()) {
+            bottom = Math.max(bottom, fragmentSearchField.getY() + fragmentSearchField.getHeight() - fragmentSearchField.getPaddingBottom() + edge);
+        }
+        if (filterTabsView != null && filterTabsView.getVisibility() == View.VISIBLE && filterTabsView.getAlpha() > 0f) {
+            bottom = Math.max(bottom, filterTabsView.getY() + filterTabsView.getHeight() - dp(6.666f) + edge);
+        }
+        headerPlate.setPlateBottom(bottom);
+    }
+
     private void updateContextViewPosition() {
         float searchTabsHeight = 0;
         if (searchTabsAndFiltersLayout != null && searchTabsAndFiltersLayout.getVisibility() != View.GONE) {
@@ -6870,7 +6928,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             topBubblesFadeView.setTranslationY(fadeViewT - searchOffset);
             final float s = lerp(dp(7), dp(50), Math.min(topPanelsVisibility, filtersTabVisibility));
             topBubblesFadeView.setPosition(s, Math.min(dp(40), topPanelsHeight + filtersTabHeight - s));
-            topBubblesFadeView.setAlpha(Math.max(filtersTabVisibility, topPanelsVisibility));
+            topBubblesFadeView.setAlpha(headerPlate != null ? 0f : Math.max(filtersTabVisibility, topPanelsVisibility));
         }
     }
 
