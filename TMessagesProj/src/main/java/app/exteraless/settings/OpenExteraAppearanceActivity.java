@@ -975,6 +975,9 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
             switch (holder.getItemViewType()) {
+                case TYPE_FAB_SHAPE:
+                    ((FabShapeCell) holder.itemView).updateSelection(false);
+                    break;
                 case TYPE_HEADER: {
                     HeaderCell cell = (HeaderCell) holder.itemView;
                     if (position == appearanceHeaderRow) {

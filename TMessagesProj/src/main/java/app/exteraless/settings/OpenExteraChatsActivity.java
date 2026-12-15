@@ -3,6 +3,8 @@ package app.exteraless.settings;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.ComponentName;
@@ -15,7 +17,6 @@ import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.LinearLayout;
 import android.util.TypedValue;
@@ -42,6 +43,7 @@ import org.telegram.ui.Cells.TextCheckCell2;
 import org.telegram.ui.Cells.TextInfoPrivacyCell;
 import org.telegram.ui.Cells.TextSettingsCell;
 import org.telegram.ui.Components.BulletinFactory;
+import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.SeekBarView;
@@ -56,6 +58,7 @@ import java.util.Locale;
 
 import app.exteraless.OpenExteraConfig;
 import app.exteraless.appearance.AppearanceConfig;
+import app.exteraless.appearance.MaterialMotion;
 import app.exteraless.chats.ChatsConfig;
 import app.exteraless.chats.DoubleTapCell;
 import app.exteraless.chats.StickerShapeCell;
@@ -403,6 +406,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
 
     @Override
     public void onFragmentDestroy() {
+        if (stickerSizeCell != null) stickerSizeCell.cancelReset();
         DoubleTapCell.SetReactionCell.dismissPopup();
         super.onFragmentDestroy();
     }
@@ -903,27 +907,18 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         return view;
     }
 
-    /** Плавный возврат слайдера к стандартному размеру за 200 мс. */
+    /** Сохраняем результат сразу. Промежуточные кадры видны только в превью. */
     private void resetStickerSize() {
-        if (resetItem != null) {
-            AndroidUtilities.updateViewVisibilityAnimated(resetItem, false, 0.5f, true);
-        }
-        ValueAnimator animator = ValueAnimator.ofFloat(NekoConfig.stickerSize.Float(), STICKER_SIZE_DEFAULT);
-        animator.setDuration(200);
-        animator.addUpdateListener(animation -> {
-            float value = (float) animation.getAnimatedValue();
-            NekoConfig.stickerSize.setConfigFloat(value);
-            if (stickerSizeCell != null) {
-                stickerSizeCell.setStickerSize(value);
-            }
-        });
-        animator.start();
+        if (NekoConfig.stickerSize.Float() == STICKER_SIZE_DEFAULT) return;
+        NekoConfig.stickerSize.setConfigFloat(STICKER_SIZE_DEFAULT);
+        updateResetItem();
+        if (stickerSizeCell != null) stickerSizeCell.resetSize();
     }
 
-    /** Кнопка возвращается при первом же движении слайдера. */
-    private void showResetItem() {
-        if (resetItem != null && resetItem.getVisibility() != View.VISIBLE) {
-            AndroidUtilities.updateViewVisibilityAnimated(resetItem, true, 0.5f, true);
+    private void updateResetItem() {
+        boolean show = NekoConfig.stickerSize.Float() != STICKER_SIZE_DEFAULT;
+        if (resetItem != null && show != (resetItem.getTag() != null)) {
+            AndroidUtilities.updateViewVisibilityAnimated(resetItem, show, 0.5f, MaterialMotion.enabled());
         }
     }
 
@@ -1147,9 +1142,14 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
 
     private void toggleAllCameraSettings() {
         boolean enable = cameraSettingsSelected() == 0;
-        if (ChatsConfig.cameraType() != CAMERA_TYPE_TELEGRAM) {
+        int type = ChatsConfig.cameraType();
+        if (type != CAMERA_TYPE_TELEGRAM) {
             // При недоступном железе флаг всегда гасится.
             setSeamlessSwitching(enable && isSeamlessSwitchingAvailable());
+        }
+        if (type == CAMERA_TYPE_CAMERA_X) {
+            ChatsConfig.cameraMirrorMode.setConfigBool(enable);
+            ChatsConfig.startWithWideAngleCamera.setConfigBool(enable);
         }
         ChatsConfig.extendedFramesPerSecond.setConfigBool(enable);
         ChatsConfig.cameraStabilization.setConfigBool(enable);
@@ -2285,100 +2285,145 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     }
 
     /** Слайдер размера стикеров с живым превью переписки. */
-    /**
-     * Слайдер размера стикеров. Оформление перенесено из exteraGram 12.9.0
-     * (AltSeekbar): синий жирный заголовок 15sp, рядом плашка со значением
-     * (12sp bold, фон — тот же цвет с alpha 0.15, скругление 4dp), под слайдером
-     * серые подписи краёв 13sp. Диапазон 4..20.
-     */
-    private class StickerSizeCell extends FrameLayout {
+    private class StickerSizeCell extends LinearLayout {
 
         private final StickerSizePreviewMessagesCell messagesCell;
         private final SeekBarView sizeBar;
         private final TextView headerValue;
         private final int startStickerSize = 4;
         private final int endStickerSize = 20;
+        private float displayedSize = NekoConfig.stickerSize.Float();
+        private ValueAnimator resetAnimator;
 
         public StickerSizeCell(Context context) {
             super(context);
-            setWillNotDraw(false);
+            setOrientation(VERTICAL);
 
             LinearLayout header = new LinearLayout(context);
             header.setOrientation(LinearLayout.HORIZONTAL);
-            header.setGravity(Gravity.CENTER_VERTICAL);
+            header.setLayoutDirection(LocaleController.isRTL ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
+            header.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
 
             TextView title = new TextView(context);
-            title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             title.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
             title.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueHeader));
             title.setText(getString(R.string.StickerSize));
-            header.addView(title, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT,
-                    LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
-
             headerValue = new TextView(context);
-            headerValue.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+            headerValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             headerValue.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
             headerValue.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlueHeader));
             headerValue.setPadding(dp(5.33f), dp(2), dp(5.33f), dp(2));
             headerValue.setBackground(Theme.createRoundRectDrawable(dp(4),
                     Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhiteBlueHeader), 0.15f)));
-            header.addView(headerValue, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT,
-                    LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 6, 1, 0, 0));
+            headerValue.setMaxLines(1);
+            headerValue.setGravity(Gravity.CENTER);
+            header.addView(title, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
+            header.addView(headerValue, LayoutHelper.createLinearRelatively(LayoutHelper.WRAP_CONTENT,
+                    LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 6, 0, 0, 0));
+            addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 21, 17, 21, 0));
 
-            addView(header, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
-                    LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 21, 17, 21, 0));
-
-            FrameLayout edges = new FrameLayout(context);
+            LinearLayout edges = new LinearLayout(context);
+            boolean reversed = LocaleController.isRTL && NaConfig.INSTANCE.getSliderStyle().Int() == SeekBarView.SLIDER_STYLE_MD3;
+            edges.setLayoutDirection(reversed ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
             TextView left = new TextView(context);
-            left.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            left.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             left.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
             left.setText(getString(R.string.OEStickerSizeSmall));
-            edges.addView(left, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT,
-                    LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL));
+            left.setGravity(Gravity.START);
+            edges.addView(left, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 1f));
             TextView right = new TextView(context);
-            right.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
+            right.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             right.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
             right.setText(getString(R.string.OEStickerSizeLarge));
-            edges.addView(right, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT,
-                    LayoutHelper.WRAP_CONTENT, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
-            addView(edges, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
-                    LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 21, 52, 21, 0));
+            right.setGravity(Gravity.END);
+            edges.addView(right, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, 1f));
+            addView(edges, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 21, 12, 21, 0));
 
             sizeBar = new SeekBarView(context);
             sizeBar.setReportChanges(true);
             sizeBar.setSeparatorsCount(endStickerSize - startStickerSize + 1);
-            sizeBar.setDelegate((stop, progress) -> {
-                NekoConfig.stickerSize.setConfigFloat(startStickerSize
-                        + (endStickerSize - startStickerSize) * progress);
-                updateValueText();
-                StickerSizeCell.this.invalidate();
-                showResetItem();
+            sizeBar.setDelegate(new SeekBarView.SeekBarViewDelegate() {
+                @Override
+                public void onSeekBarPressed(boolean pressed) {
+                    if (pressed) cancelReset();
+                    else if (displayedSize != NekoConfig.stickerSize.Float()) bindSize();
+                }
+
+                @Override
+                public void onSeekBarDrag(boolean stop, float progress) {
+                    cancelReset();
+                    float size = startStickerSize + (endStickerSize - startStickerSize) * progress;
+                    if (size != NekoConfig.stickerSize.Float()) NekoConfig.stickerSize.setConfigFloat(size);
+                    displayedSize = size;
+                    StickerSizeCell.this.invalidate();
+                    updateResetItem();
+                }
+
+                @Override public int getStepsCount() { return endStickerSize - startStickerSize; }
+                @Override public CharSequence getContentDescription() {
+                    return getString(R.string.StickerSize) + ", " + Math.round(displayedSize);
+                }
             });
-            addView(sizeBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 38,
-                    Gravity.LEFT | Gravity.TOP, 9, 78, 9, 0));
+            addView(sizeBar, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 9, 2, 9, 6));
 
-            messagesCell = new StickerSizePreviewMessagesCell(context, OpenExteraChatsActivity.this);
-            addView(messagesCell, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
-                    LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 0, 126, 0, 0));
-
+            messagesCell = new StickerSizePreviewMessagesCell(context, OpenExteraChatsActivity.this) {
+                @Override protected float getPreviewSize() { return displayedSize; }
+            };
+            addView(messagesCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
             updateValueText();
         }
 
         private void updateValueText() {
-            headerValue.setText(String.valueOf(Math.round(NekoConfig.stickerSize.Float())));
+            String value = String.valueOf(Math.round(displayedSize));
+            if (!value.contentEquals(headerValue.getText())) headerValue.setText(value);
         }
 
-        /** Программная установка размера — ею пользуется кнопка сброса в шапке. */
-        void setStickerSize(float size) {
-            NekoConfig.stickerSize.setConfigFloat(size);
+        private void displaySize(float size) {
+            displayedSize = size;
             sizeBar.setProgress((size - startStickerSize) / (float) (endStickerSize - startStickerSize));
             invalidate();
+        }
+
+        private void cancelReset() {
+            if (resetAnimator != null) resetAnimator.cancel();
+        }
+
+        private void resetSize() {
+            cancelReset();
+            if (!isAttachedToWindow() || !MaterialMotion.enabled() || displayedSize == STICKER_SIZE_DEFAULT) {
+                displaySize(STICKER_SIZE_DEFAULT);
+                return;
+            }
+            resetAnimator = ValueAnimator.ofFloat(displayedSize, STICKER_SIZE_DEFAULT).setDuration(MaterialMotion.ENTER);
+            resetAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+            resetAnimator.addUpdateListener(a -> displaySize((float) a.getAnimatedValue()));
+            resetAnimator.addListener(new AnimatorListenerAdapter() {
+                @Override public void onAnimationEnd(Animator animation) {
+                    if (resetAnimator == animation) resetAnimator = null;
+                }
+            });
+            resetAnimator.start();
+        }
+
+        private void bindSize() {
+            if (resetAnimator == null) displaySize(NekoConfig.stickerSize.Float());
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            cancelReset();
+            super.onDetachedFromWindow();
+        }
+
+        @Override protected void onAttachedToWindow() {
+            super.onAttachedToWindow();
+            bindSize();
         }
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-            sizeBar.setProgress((NekoConfig.stickerSize.Float() - startStickerSize)
+            if (!sizeBar.isDragging()) sizeBar.setProgress((displayedSize - startStickerSize)
                     / (float) (endStickerSize - startStickerSize));
         }
 
@@ -2387,7 +2432,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             super.invalidate();
             if (messagesCell != null) messagesCell.invalidate();
             if (sizeBar != null) sizeBar.invalidate();
-            updateValueText();
+            if (headerValue != null) updateValueText();
         }
     }
 
@@ -2485,6 +2530,14 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position, boolean partial) {
             switch (holder.getItemViewType()) {
+                case TYPE_STICKER_SIZE:
+                    stickerSizeCell = (StickerSizeCell) holder.itemView;
+                    stickerSizeCell.bindSize();
+                    updateResetItem();
+                    break;
+                case TYPE_STICKER_SHAPE:
+                    ((StickerShapeCell) holder.itemView).updateSelection(false);
+                    break;
                 case TYPE_SET_REACTION:
                     ((DoubleTapCell.SetReactionCell) holder.itemView).update(false);
                     break;

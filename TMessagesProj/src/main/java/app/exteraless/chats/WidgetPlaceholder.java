@@ -18,6 +18,8 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 
+import app.exteraless.appearance.MaterialMotion;
+
 public final class WidgetPlaceholder {
 
     private final Runnable invalidate;
@@ -30,7 +32,7 @@ public final class WidgetPlaceholder {
     private final Path play = new Path();
     private final RectF rect = new RectF();
     private boolean pressed;
-    private boolean loading;
+    private boolean interactive;
 
     public WidgetPlaceholder(Runnable invalidate) {
         this.invalidate = invalidate;
@@ -42,13 +44,15 @@ public final class WidgetPlaceholder {
     }
 
     public boolean draw(Canvas canvas, int width, int height, boolean out, Theme.ResourcesProvider resourcesProvider, boolean loading, boolean interactive) {
-        this.loading = loading;
+        this.interactive = interactive && !loading;
+        if (!this.interactive) pressed = false;
         final int textColor = Theme.getColor(out ? Theme.key_chat_messageTextOut : Theme.key_chat_messageTextIn, resourcesProvider);
         paint.setColor(Theme.multAlpha(textColor, 0.06f));
         canvas.drawRect(0, 0, width, height, paint);
 
-        final float pressedValue = pressedT.set(pressed);
-        final float loadingValue = loadingT.set(loading);
+        final boolean animate = MaterialMotion.enabled();
+        final float pressedValue = pressedT.set(pressed, !animate);
+        final float loadingValue = loadingT.set(loading, !animate);
         final boolean vertical = height >= dp(108);
         final float radius = dp(vertical ? 24 : 18);
 
@@ -72,12 +76,16 @@ public final class WidgetPlaceholder {
         } else {
             final float textWidth = Math.max(titlePaint.measureText(title), subtitlePaint.measureText(subtitle));
             final float left = Math.max(dp(16), (width - radius * 2 - dp(12) - textWidth) / 2f);
-            cx = left + radius;
+            cx = LocaleController.isRTL ? width - left - radius : left + radius;
             cy = height / 2f;
             final float textLeft = left + radius * 2 + dp(12);
             final float available = width - textLeft - dp(16);
-            canvas.drawText(ellipsize(title, titlePaint, available), textLeft, cy - dp(3), titlePaint);
-            canvas.drawText(ellipsize(subtitle, subtitlePaint, available), textLeft, cy + dp(15), subtitlePaint);
+            final Paint.Align align = LocaleController.isRTL ? Paint.Align.RIGHT : Paint.Align.LEFT;
+            final float x = LocaleController.isRTL ? width - textLeft : textLeft;
+            titlePaint.setTextAlign(align);
+            subtitlePaint.setTextAlign(align);
+            canvas.drawText(ellipsize(title, titlePaint, available), x, cy - dp(3), titlePaint);
+            canvas.drawText(ellipsize(subtitle, subtitlePaint, available), x, cy + dp(15), subtitlePaint);
         }
 
         final float scale = 1f - 0.08f * pressedValue;
@@ -102,21 +110,19 @@ public final class WidgetPlaceholder {
             rect.set(cx - radius + inset, cy - radius + inset, cx + radius - inset, cy + radius - inset);
             spinnerPaint.setStrokeWidth(dp(2.5f));
             spinnerPaint.setColor(Theme.multAlpha(iconColor, loadingValue));
-            final float rotation = SystemClock.uptimeMillis() % 1000 / 1000f * 360f;
+            final float rotation = animate ? SystemClock.uptimeMillis() % 1000 / 1000f * 360f : -90f;
             canvas.drawArc(rect, rotation, 100f, false, spinnerPaint);
         }
         canvas.restore();
-        return loading || loadingValue > 0f && loadingValue < 1f;
+        return animate && (loading || loadingT.isInProgress());
     }
 
     public boolean onTouchEvent(MotionEvent event, int width, int height, Runnable onTap) {
         final boolean inside = event.getX() >= 0 && event.getX() < width && event.getY() >= 0 && event.getY() < height;
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                if (!inside || loading) {
-                    return false;
-                }
-                pressed = true;
+                pressed = inside && interactive;
+                if (!pressed) return false;
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (!inside) {
@@ -124,11 +130,11 @@ public final class WidgetPlaceholder {
                 }
                 break;
             case MotionEvent.ACTION_UP:
-                if (pressed) {
-                    onTap.run();
-                }
+                boolean activate = pressed && inside && interactive;
                 pressed = false;
+                if (activate) onTap.run();
                 break;
+            case MotionEvent.ACTION_POINTER_DOWN:
             case MotionEvent.ACTION_CANCEL:
                 pressed = false;
                 break;
@@ -138,6 +144,7 @@ public final class WidgetPlaceholder {
     }
 
     private static void drawCentered(Canvas canvas, String text, TextPaint paint, float available, float cx, float baseline) {
+        paint.setTextAlign(Paint.Align.LEFT);
         final String shown = ellipsize(text, paint, available);
         canvas.drawText(shown, cx - paint.measureText(shown) / 2f, baseline, paint);
     }

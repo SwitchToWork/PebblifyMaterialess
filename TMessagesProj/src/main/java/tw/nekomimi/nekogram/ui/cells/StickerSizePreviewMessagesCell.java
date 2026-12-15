@@ -100,7 +100,7 @@ public class StickerSizePreviewMessagesCell extends LinearLayout {
         messageObjects[0].replyMessageObject = new MessageObject(UserConfig.selectedAccount, message, true, false);
 
         message = new TLRPC.TL_message();
-        message.message = NekoConfig.stickerSize.Float() < 9 ? getString(R.string.StickerSizeDialogMessageSmallOne) : getString(R.string.StickerSizeDialogMessageBigOne);
+        message.message = replyText();
         message.date = date + 1270;
         message.dialog_id = -1;
         message.flags = 259;
@@ -116,7 +116,12 @@ public class StickerSizePreviewMessagesCell extends LinearLayout {
         messageObjects[1].replyMessageObject = messageObjects[0];
 
         for (int a = 0; a < cells.length; a++) {
-            cells[a] = new ChatMessageCell(context, UserConfig.selectedAccount, false, null, resourcesProvider);
+            cells[a] = new ChatMessageCell(context, UserConfig.selectedAccount, false, null, resourcesProvider) {
+                @Override
+                protected float getStickerDisplaySize() {
+                    return getPreviewSize();
+                }
+            };
             cells[a].setDelegate(new ChatMessageCell.ChatMessageCellDelegate() {
 
                 @Override
@@ -173,14 +178,26 @@ public class StickerSizePreviewMessagesCell extends LinearLayout {
         });
     }
 
+    protected float getPreviewSize() {
+        return NekoConfig.stickerSize.Float();
+    }
+
+    private String replyText() {
+        return getString(getPreviewSize() < 9 ? R.string.StickerSizeDialogMessageSmallOne : R.string.StickerSizeDialogMessageBigOne);
+    }
+
     @Override
     public void invalidate() {
         super.invalidate();
+        if (cells == null || cells[1] == null) return;
         for (int a = 0; a < cells.length; a++) {
             if (a == 1) {
-                messageObjects[a].messageOwner.message = NekoConfig.stickerSize.Float() < 9 ? getString(R.string.StickerSizeDialogMessageSmallOne) : getString(R.string.StickerSizeDialogMessageBigOne);
-                messageObjects[a].applyNewText();
-                messageObjects[a].resetLayout();
+                String reply = replyText();
+                if (!reply.equals(messageObjects[a].messageOwner.message)) {
+                    messageObjects[a].messageOwner.message = reply;
+                    messageObjects[a].applyNewText();
+                    messageObjects[a].resetLayout();
+                }
             }
             cells[a].setMessageObject(messageObjects[a], null, false, false, false);
             cells[a].invalidate();

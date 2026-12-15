@@ -244,7 +244,7 @@ public class LayoutHelper {
     }
 
     public static LinearLayout.LayoutParams createLinearRelatively(float width, float height, int gravity, float startMargin, float topMargin, float endMargin, float bottomMargin) {
-        final LinearLayout.LayoutParams layoutParams = new LinearLayout.LayoutParams(getSize(width), getSize(height), getAbsoluteGravity(gravity));
+        final LinearLayout.LayoutParams layoutParams = createLinearRelatively(width, height, gravity);
         layoutParams.leftMargin = AndroidUtilities.dp(LocaleController.isRTL ? endMargin : startMargin);
         layoutParams.topMargin = AndroidUtilities.dp(topMargin);
         layoutParams.rightMargin = AndroidUtilities.dp(LocaleController.isRTL ? startMargin : endMargin);
@@ -253,7 +253,7 @@ public class LayoutHelper {
     }
 
     public static LinearLayout.LayoutParams createLinearRelatively(float width, float height, int gravity) {
-        return new LinearLayout.LayoutParams(getSize(width), getSize(height), getAbsoluteGravity(gravity));
+        return createLinear(width, height, getAbsoluteGravity(gravity));
     }
 
 

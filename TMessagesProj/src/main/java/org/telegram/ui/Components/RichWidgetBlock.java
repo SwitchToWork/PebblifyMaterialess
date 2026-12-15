@@ -302,7 +302,10 @@ public final class RichWidgetBlock extends RichMessageLayout.RichBlock
 
     @Override
     protected void onDetachedFromWindow() {
-        if (player == null) return;
+        if (player == null) {
+            tapPlaceholder = null;
+            return;
+        }
         stop();
         player.unbind();
         // Once this block let the widget go, another one still attached may run it.

@@ -1,174 +1,170 @@
 package app.exteraless.chats;
 
-import android.animation.ValueAnimator;
-import android.annotation.SuppressLint;
+import static org.telegram.messenger.AndroidUtilities.dp;
+
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Rect;
+import android.graphics.Path;
 import android.graphics.RectF;
-import android.graphics.drawable.ShapeDrawable;
-import android.graphics.drawable.shapes.RoundRectShape;
-import android.text.TextPaint;
-import android.widget.FrameLayout;
+import android.util.TypedValue;
+import android.view.Gravity;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.core.graphics.ColorUtils;
 
-import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.Easings;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.ScaleStateListAnimator;
 
-/**
- * Плитки выбора формы стикеров: Default / Rounded / Message.
- * Порт компонента exteraGram, значение хранится в {@link ChatsConfig#stickerShape}.
- */
+import java.util.Arrays;
+
+import app.exteraless.appearance.ShapePreview;
+import app.exteraless.features.BuiltInFeatures;
+
+/** Плитки выбора формы стикеров с общей областью нажатия для подписи и примера. */
 public class StickerShapeCell extends LinearLayout {
-
-    private static class StickerShape extends FrameLayout {
-
-        private final boolean isRounded;
-        private final boolean isRoundedAsMsg;
-        private final TextPaint textPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private static class StickerShape extends ShapePreview {
+        private final int shape;
+        private final TextView caption;
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
-        private final Paint outlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private float progress;
+        private final Path bubble = new Path();
+        private final float[] corners = new float[8];
+        private final float longestWord;
+        private boolean compact;
 
-        public StickerShape(Context context, boolean rounded, boolean roundedAsMsg) {
-            super(context);
-            setWillNotDraw(false);
-
-            isRounded = rounded;
-            isRoundedAsMsg = roundedAsMsg;
-
-            textPaint.setTextSize(AndroidUtilities.dp(13));
-
-            outlinePaint.setStyle(Paint.Style.STROKE);
-            outlinePaint.setColor(ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_switchTrack), 0x3F));
-            outlinePaint.setStrokeWidth(Math.max(2, AndroidUtilities.dp(1f)));
-
-            int shape = ChatsConfig.stickerShape();
-            setSelected(!isRounded && !isRoundedAsMsg && shape == 0
-                    || isRounded && shape == 1
-                    || isRoundedAsMsg && shape == 2, false);
+        StickerShape(Context context, int shape, String label) {
+            super(context, label, 8);
+            this.shape = shape;
+            caption = new TextView(context);
+            caption.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            caption.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            caption.setText(label);
+            caption.setIncludeFontPadding(false);
+            float longest = 0;
+            for (String word : label.split("\\s+")) longest = Math.max(longest, caption.getPaint().measureText(word));
+            longestWord = longest;
+            addView(caption);
+            arrange(false);
         }
 
-        @Override
-        protected void onDraw(Canvas canvas) {
-            int color = Theme.getColor(Theme.key_switchTrack);
-            int r = Color.red(color);
-            int g = Color.green(color);
-            int b = Color.blue(color);
+        private void arrange(boolean compact) {
+            this.compact = compact;
+            setMinimumHeight(dp(compact ? 64 : 108));
+            caption.setGravity(compact ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.CENTER);
+            caption.setLayoutParams(compact
+                    ? LayoutHelper.createFrameRelatively(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
+                        Gravity.CENTER_VERTICAL, 84, 6, 0, 6)
+                    : LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
+                        Gravity.TOP, 0, 88, 0, 0));
+        }
 
-            rect.set(0, 0, getMeasuredWidth(), AndroidUtilities.dp(80));
-            Theme.dialogs_onlineCirclePaint.setColor(Color.argb(20, r, g, b));
-            canvas.drawRoundRect(rect, AndroidUtilities.dp(8), AndroidUtilities.dp(8), Theme.dialogs_onlineCirclePaint);
+        void updateColor() {
+            int surface = Theme.getColor(Theme.key_windowBackgroundWhite) | Color.BLACK;
+            int accent = Theme.getColor(Theme.key_windowBackgroundWhiteValueText);
+            caption.setTextColor(isSelected() && ColorUtils.calculateContrast(accent, surface) >= 4.5
+                    ? accent : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        }
 
-            float stroke = outlinePaint.getStrokeWidth() / 2;
-            rect.set(stroke, stroke, getMeasuredWidth() - stroke, AndroidUtilities.dp(80) - stroke);
-            canvas.drawRoundRect(rect, AndroidUtilities.dp(8), AndroidUtilities.dp(8), outlinePaint);
-
-            String text = isRounded
-                    ? LocaleController.getString(R.string.OEChatsStickerShapeRounded)
-                    : isRoundedAsMsg
-                    ? LocaleController.getString(R.string.OEChatsStickerShapeMessage)
-                    : LocaleController.getString(R.string.Default);
-            int width = (int) Math.ceil(textPaint.measureText(text));
-            canvas.drawText(text, (getMeasuredWidth() - width) >> 1, AndroidUtilities.dp(102), textPaint);
-
-            rect.set(AndroidUtilities.dp(10), AndroidUtilities.dp(10), getMeasuredWidth() - AndroidUtilities.dp(10), AndroidUtilities.dp(70));
-            Theme.dialogs_onlineCirclePaint.setColor(Color.argb(90, r, g, b));
-            if (!isRounded && !isRoundedAsMsg) {
-                canvas.drawRect(rect, Theme.dialogs_onlineCirclePaint);
-            } else if (isRounded) {
-                canvas.drawRoundRect(rect, AndroidUtilities.dp(6), AndroidUtilities.dp(6), Theme.dialogs_onlineCirclePaint);
+        @Override protected void onDraw(Canvas canvas) {
+            if (compact) {
+                drawCard(canvas, LocaleController.isRTL ? getWidth() - dp(72) : 0, (getHeight() - dp(60)) / 2, dp(72), dp(60));
             } else {
-                @SuppressLint("DrawAllocation") Rect bounds = new Rect();
-                rect.round(bounds);
-                int rad = AndroidUtilities.dp(SharedConfig.bubbleRadius);
-                @SuppressLint("DrawAllocation") ShapeDrawable drawable = new ShapeDrawable(new RoundRectShape(
-                        new float[]{rad, rad, rad, rad, rad, rad, rad / 3f, rad / 3f}, null, null));
-                drawable.getPaint().setColor(Theme.dialogs_onlineCirclePaint.getColor());
-                drawable.setBounds(bounds);
-                drawable.draw(canvas);
+                drawCard(canvas, 0, 0, getWidth(), dp(80));
             }
         }
 
-        private void setProgress(float progress) {
-            this.progress = progress;
-            textPaint.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText),
-                    Theme.getColor(Theme.key_windowBackgroundWhiteValueText), progress));
-            outlinePaint.setColor(ColorUtils.blendARGB(
-                    ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_switchTrack), 0x3F),
-                    Theme.getColor(Theme.key_windowBackgroundWhiteValueText), progress));
-            outlinePaint.setStrokeWidth(Math.max(2, AndroidUtilities.dp(AndroidUtilities.lerp(1f, 2f, progress))));
-            invalidate();
-        }
-
-        private void setSelected(boolean selected, boolean animate) {
-            float to = selected ? 1 : 0;
-            if (to == progress && animate) {
-                return;
-            }
-            if (animate) {
-                ValueAnimator animator = ValueAnimator.ofFloat(progress, to).setDuration(250);
-                animator.setInterpolator(Easings.easeInOutQuad);
-                animator.addUpdateListener(animation -> setProgress((Float) animation.getAnimatedValue()));
-                animator.start();
+        @Override protected void drawSample(Canvas canvas, int width, int height, float selection) {
+            int color = BuiltInFeatures.expressiveSettings()
+                    ? ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2),
+                        Theme.getColor(Theme.key_windowBackgroundWhiteValueText), selection)
+                    : Theme.getColor(Theme.key_switchTrack);
+            paint.setColor(Theme.multAlpha(color, .36f + .17f * selection));
+            float inset = dp(10) + dp(3) * selection;
+            rect.set(inset, inset, width - inset, height - inset);
+            if (shape == 2) {
+                Arrays.fill(corners, dp(SharedConfig.bubbleRadius));
+                int tail = LocaleController.isRTL ? 4 : 6;
+                corners[tail] = corners[tail + 1] = corners[0] / 3f;
+                bubble.rewind();
+                bubble.addRoundRect(rect, corners, Path.Direction.CW);
+                canvas.drawPath(bubble, paint);
             } else {
-                setProgress(to);
+                int radius = shape == 1 ? dp(6) : 0;
+                canvas.drawRoundRect(rect, radius, radius, paint);
             }
         }
     }
 
-    private final StickerShape[] stickerShape = new StickerShape[3];
+    private final StickerShape[] options = new StickerShape[3];
 
     public StickerShapeCell(Context context) {
         super(context);
-        setOrientation(HORIZONTAL);
+        setBaselineAligned(false);
+        setLayoutDirection(LocaleController.isRTL ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
+        setPadding(dp(17), dp(10), dp(17), dp(12));
         setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
-        setPadding(AndroidUtilities.dp(13), AndroidUtilities.dp(10), AndroidUtilities.dp(13), 0);
-
-        for (int a = 0; a < 3; a++) {
-            boolean rounded = a == 1;
-            boolean roundedAsMsg = a == 2;
-            stickerShape[a] = new StickerShape(context, rounded, roundedAsMsg);
-            ScaleStateListAnimator.apply(stickerShape[a], 0.03f, 1.5f);
-            addView(stickerShape[a], LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, 0.5f, 8, 0, 8, 0));
-            stickerShape[a].setOnClickListener(v -> {
-                for (int b = 0; b < 3; b++) {
-                    stickerShape[b].setSelected(v == stickerShape[b], true);
-                }
-                ChatsConfig.stickerShape.setConfigInt(rounded ? 1 : (roundedAsMsg ? 2 : 0));
+        for (int i = 0; i < options.length; i++) {
+            final int index = i;
+            String label = LocaleController.getString(i == 0 ? R.string.Default : i == 1
+                    ? R.string.OEChatsStickerShapeRounded : R.string.OEChatsStickerShapeMessage);
+            StickerShape option = options[i] = new StickerShape(context, index, label);
+            addView(option, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 4, 0, 4, 0));
+            option.setOnClickListener(v -> {
+                if (ChatsConfig.stickerShape() == index) return;
+                ChatsConfig.stickerShape.setConfigInt(index);
+                updateSelection(true);
                 updateStickerPreview();
             });
         }
+        updateSelection(false);
     }
 
-    @Override
-    public void invalidate() {
+    @Override protected void onMeasure(int widthSpec, int heightSpec) {
+        int width = MeasureSpec.getSize(widthSpec) - getPaddingLeft() - getPaddingRight();
+        int tile = width / options.length - 2 * dp(4);
+        boolean stack = tile < dp(56);
+        for (StickerShape option : options) stack |= option.longestWord > tile;
+        if (stack != (getOrientation() == VERTICAL)) {
+            setOrientation(stack ? VERTICAL : HORIZONTAL);
+            for (StickerShape option : options) {
+                option.arrange(stack);
+                option.setLayoutParams(stack
+                        ? LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 2, 4, 2)
+                        : LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 4, 0, 4, 0));
+            }
+        }
+        super.onMeasure(widthSpec, heightSpec);
+    }
+
+    public void updateSelection(boolean animated) {
+        int selected = ChatsConfig.stickerShape();
+        for (StickerShape option : options) {
+            option.setChecked(option.shape == selected, animated);
+            option.updateColor();
+        }
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        updateSelection(false);
+    }
+
+    @Override public void invalidate() {
         super.invalidate();
-        for (int a = 0; a < 3; a++) {
-            if (stickerShape[a] != null) {
-                stickerShape[a].invalidate();
+        if (options == null) return;
+        for (StickerShape option : options) {
+            if (option != null) {
+                option.updateColor();
+                option.invalidate();
             }
         }
     }
 
-    /** Вызывается после смены формы — чтобы обновить превью переписки. */
-    protected void updateStickerPreview() {
-    }
-
-    @Override
-    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        super.onMeasure(
-                MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(130), MeasureSpec.EXACTLY));
-    }
+    protected void updateStickerPreview() {}
 }

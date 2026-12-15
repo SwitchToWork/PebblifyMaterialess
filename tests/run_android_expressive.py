@@ -339,15 +339,19 @@ class UpdateSheet {
     write('WindowControls', host.replace('// PLAYER_OPTIONS', fields))
 
 
-def run():
+def graphics_jar(temp):
     core = next((GRADLE / 'caches/modules-2/files-2.1/androidx.core/core/1.19.0').glob('*/*.aar'))
+    jar = Path(temp) / 'colors.jar'
+    with zipfile.ZipFile(core) as aar, zipfile.ZipFile(io.BytesIO(aar.read('classes.jar'))) as src, zipfile.ZipFile(jar, 'w') as dest:
+        for path in src.namelist():
+            if path.startswith(('androidx/core/graphics/ColorUtils', 'androidx/core/graphics/PathParser', 'androidx/core/math/MathUtils')):
+                dest.writestr(path, src.read(path))
+    return jar
+
+
+def run():
     with tempfile.TemporaryDirectory() as temp:
-        jar = Path(temp) / 'colors.jar'
-        with zipfile.ZipFile(core) as aar, zipfile.ZipFile(io.BytesIO(aar.read('classes.jar'))) as src, zipfile.ZipFile(jar, 'w') as dest:
-            for path in src.namelist():
-                if path.startswith(('androidx/core/graphics/ColorUtils', 'androidx/core/graphics/PathParser', 'androidx/core/math/MathUtils')):
-                    dest.writestr(path, src.read(path))
-        run_instrumentation(sys.argv[1], PACKAGE, 'ExpressiveTest', 'expressive', generate, [jar],
+        run_instrumentation(sys.argv[1], PACKAGE, 'ExpressiveTest', 'expressive', generate, [graphics_jar(temp)],
                             components='<activity android:name=".WindowControls" android:theme="@android:style/Theme.Material.Light.NoActionBar"/>',
                             screenshots=Path(sys.argv[2]))
 

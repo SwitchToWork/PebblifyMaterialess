@@ -14,7 +14,6 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
 import android.view.View;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
@@ -25,7 +24,6 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
-import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -35,6 +33,8 @@ import org.telegram.ui.Cells.ChatMessageTransitionParams;
 import org.telegram.ui.Components.BackgroundGradientDrawable;
 import org.telegram.ui.Components.MotionBackgroundDrawable;
 import org.telegram.ui.recyclerview.ChatListItemAnimator;
+
+import app.exteraless.appearance.MaterialMotion;
 
 @SuppressLint("ViewConstructor")
 public class WideChannelPostsPreviewCell extends FrameLayout {
@@ -54,6 +54,13 @@ public class WideChannelPostsPreviewCell extends FrameLayout {
     private int animateFromHeight;
     private float heightProgress = 1f;
     private Runnable onResized;
+    private ViewTreeObserver resizeObserver;
+    private final ViewTreeObserver.OnPreDrawListener resizeListener = () -> {
+        if (resizeObserver == null) return true;
+        cancelResizeCallback();
+        if (onResized != null && isAttachedToWindow()) onResized.run();
+        return true;
+    };
 
     public WideChannelPostsPreviewCell(Context context, BaseFragment fragment) {
         super(context);
@@ -150,6 +157,7 @@ public class WideChannelPostsPreviewCell extends FrameLayout {
     }
 
     public void setOnResized(Runnable onResized) {
+        if (this.onResized != onResized) cancelResizeCallback();
         this.onResized = onResized;
     }
 
@@ -162,8 +170,7 @@ public class WideChannelPostsPreviewCell extends FrameLayout {
         }
         final ChatMessageTransitionParams params = cell.getTransitionParams();
         final boolean canAnimate = animated && isAttachedToWindow() && getHeight() > 0 && params.wasDraw
-                && SharedConfig.animationsEnabled()
-                && (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled());
+                && MaterialMotion.enabled();
         final int fromHeight = getHeight();
         messageObject.wide = wide;
         messageObject.resetLayout();
@@ -224,19 +231,16 @@ public class WideChannelPostsPreviewCell extends FrameLayout {
     }
 
     private void dispatchResized() {
-        if (onResized == null) {
-            return;
+        if (onResized == null || resizeObserver != null || !isAttachedToWindow()) return;
+        resizeObserver = getViewTreeObserver();
+        resizeObserver.addOnPreDrawListener(resizeListener);
+    }
+
+    private void cancelResizeCallback() {
+        if (resizeObserver != null && resizeObserver.isAlive()) {
+            resizeObserver.removeOnPreDrawListener(resizeListener);
         }
-        getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
-            @Override
-            public boolean onPreDraw() {
-                getViewTreeObserver().removeOnPreDrawListener(this);
-                if (onResized != null) {
-                    onResized.run();
-                }
-                return true;
-            }
-        });
+        resizeObserver = null;
     }
 
     private static void applyBoundsProgress(ChatMessageTransitionParams params, int deltaLeft, int deltaRight,
@@ -345,6 +349,7 @@ public class WideChannelPostsPreviewCell extends FrameLayout {
         if (animator != null) {
             animator.cancel();
         }
+        cancelResizeCallback();
         if (backgroundGradientDisposable != null) {
             backgroundGradientDisposable.dispose();
             backgroundGradientDisposable = null;

@@ -1,14 +1,13 @@
 package app.exteraless.appearance;
 
-import android.animation.ValueAnimator;
+import static org.telegram.messenger.AndroidUtilities.dp;
+
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
+import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
-import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 
 import androidx.core.content.ContextCompat;
@@ -17,9 +16,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.Easings;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Components.ScaleStateListAnimator;
 
 /**
  * Выбор формы плавающей кнопки: две карточки-превью, круг и «squircle».
@@ -32,85 +29,52 @@ import org.telegram.ui.Components.ScaleStateListAnimator;
 public class FabShapeCell extends LinearLayout {
 
     /** Одна карточка: макет списка чатов с кнопкой нужной формы в правом нижнем углу. */
-    private static class FabShape extends FrameLayout {
-
-        private final PreviewBackgroundDrawable backgroundDrawable = new PreviewBackgroundDrawable(12f);
+    private static class FabShape extends ShapePreview {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final RectF rect = new RectF();
         private final boolean squareFab;
-
-        private float progress;
-        private ValueAnimator animator;
+        private final Drawable icon;
+        private int iconColor;
 
         FabShape(Context context, boolean squareFab) {
-            super(context);
-            setWillNotDraw(false);
+            super(context, LocaleController.getString(squareFab ? R.string.OEAppearanceAvatarCornersLeft
+                    : R.string.OEAppearanceAvatarCornersRight), 12);
             this.squareFab = squareFab;
-            setBackground(backgroundDrawable);
-            setSelected(squareFab == AppearanceConfig.squareFab(), false);
-        }
-
-        private void setProgress(float value) {
-            progress = value;
-            backgroundDrawable.setSelectionProgress(value);
-        }
-
-        void setSelected(boolean selected, boolean animated) {
-            float to = selected ? 1f : 0f;
-            if (animator != null) {
-                animator.cancel();
-                animator = null;
-            }
-            if (!animated) {
-                setProgress(to);
-                return;
-            }
-            if (to == progress) {
-                return;
-            }
-            animator = ValueAnimator.ofFloat(progress, to).setDuration(250);
-            animator.setInterpolator(Easings.easeInOutQuad);
-            animator.addUpdateListener(a -> setProgress((Float) a.getAnimatedValue()));
-            animator.start();
+            Drawable compose = ContextCompat.getDrawable(context, R.drawable.filled_fab_compose_32);
+            icon = compose == null ? null : compose.mutate();
+            if (icon != null) icon.setTint(iconColor = Theme.getColor(Theme.key_chats_actionIcon));
         }
 
         @Override
-        @SuppressLint("DrawAllocation")
-        protected void onDraw(Canvas canvas) {
-            final int centerX = AndroidUtilities.dp(22);
-            final int half = centerX / 2;
-            int centerY = AndroidUtilities.dp(21);
-
+        protected void drawSample(Canvas canvas, int width, int height, float selection) {
+            int save = canvas.save();
+            if (LocaleController.isRTL) canvas.scale(-1, 1, width / 2f, 0);
+            float centerX = dp(22), half = dp(11);
+            float corners = AppearanceConfig.getAvatarCorners(half * 2f);
+            float lineSpace = width - dp(91);
             for (int a = 0; a < 2; a++) {
-                centerY += AndroidUtilities.dp(a == 0 ? 0 : 32);
-
-                Theme.dialogs_onlineCirclePaint.setColor(PreviewColors.getMockColor(false));
-                float corners = AppearanceConfig.getAvatarCorners(half * 2f);
+                int centerY = dp(21 + a * 32);
+                paint.setColor(PreviewColors.getMockColor(true));
                 canvas.drawRoundRect(centerX - half, centerY - half, centerX + half, centerY + half,
-                        corners, corners, Theme.dialogs_onlineCirclePaint);
-
-                for (int b = 0; b < 2; b++) {
-                    Theme.dialogs_onlineCirclePaint.setColor(PreviewColors.getMockColor(b == 0));
-                    int shift = b * 10;
-                    rect.set(AndroidUtilities.dp(41), centerY - AndroidUtilities.dp(7 - shift),
-                            getMeasuredWidth() - AndroidUtilities.dp(b == 0 ? 70 : 55),
-                            centerY - AndroidUtilities.dp(3 - shift));
-                    canvas.drawRoundRect(rect, AndroidUtilities.dp(2), AndroidUtilities.dp(2),
-                            Theme.dialogs_onlineCirclePaint);
+                        corners, corners, paint);
+                for (int b = 0; b < 2 && lineSpace > 0; b++) {
+                    paint.setColor(PreviewColors.getMockColor(b == 0));
+                    float top = centerY + dp(10 * b) - dp(7);
+                    rect.set(dp(41), top, dp(41) + lineSpace * (b == 0 ? .72f : 1f), top + dp(4));
+                    canvas.drawRoundRect(rect, dp(2), dp(2), paint);
                 }
             }
-
-            Theme.dialogs_onlineCirclePaint.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
-            rect.set(getMeasuredWidth() - AndroidUtilities.dp(42), getMeasuredHeight() - AndroidUtilities.dp(42),
-                    getMeasuredWidth() - AndroidUtilities.dp(12), getMeasuredHeight() - AndroidUtilities.dp(12));
-            float fabCorners = AndroidUtilities.dp(squareFab ? 9 : 100);
-            canvas.drawRoundRect(rect, fabCorners, fabCorners, Theme.dialogs_onlineCirclePaint);
-
-            Drawable icon = ContextCompat.getDrawable(getContext(), R.drawable.filled_fab_compose_32);
+            canvas.restoreToCount(save);
+            float x = LocaleController.isRTL ? dp(27) : width - dp(27);
+            float y = height - dp(27) - dp(2) * selection;
+            paint.setColor(Theme.getColor(Theme.key_featuredStickers_addButton));
+            rect.set(x - dp(15), y - dp(15), x + dp(15), y + dp(15));
+            int radius = dp(squareFab ? 9 : 15);
+            canvas.drawRoundRect(rect, radius, radius, paint);
             if (icon != null) {
-                icon.setColorFilter(new PorterDuffColorFilter(
-                        Theme.getColor(Theme.key_chats_actionIcon), PorterDuff.Mode.SRC_IN));
-                icon.setBounds(getMeasuredWidth() - AndroidUtilities.dp(37), getMeasuredHeight() - AndroidUtilities.dp(37),
-                        getMeasuredWidth() - AndroidUtilities.dp(17), getMeasuredHeight() - AndroidUtilities.dp(17));
+                int color = Theme.getColor(Theme.key_chats_actionIcon);
+                if (iconColor != color) icon.setTint(iconColor = color);
+                icon.setBounds((int) x - dp(10), (int) y - dp(10), (int) x + dp(10), (int) y + dp(10));
                 icon.draw(canvas);
             }
         }
@@ -134,25 +98,30 @@ public class FabShapeCell extends LinearLayout {
         this.onChanged = onChanged;
         setWillNotDraw(false);
         setOrientation(HORIZONTAL);
+        setLayoutDirection(LocaleController.isRTL ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
+        setBaselineAligned(false);
         setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         setPadding(AndroidUtilities.dp(13), AndroidUtilities.dp(15), AndroidUtilities.dp(13), AndroidUtilities.dp(21));
 
         for (int a = 0; a < 2; a++) {
             final boolean square = a == 1;
             fabShape[a] = new FabShape(context, square);
-            ScaleStateListAnimator.apply(fabShape[a], 0.03f, 1.5f);
-            addView(fabShape[a], LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT,
-                    0.5f, 8, 0, 8, 0));
+            addView(fabShape[a], LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, 8, 0, 8, 0));
             fabShape[a].setOnClickListener(v -> {
-                for (int b = 0; b < 2; b++) {
-                    fabShape[b].setSelected(v == fabShape[b], true);
-                }
+                if (AppearanceConfig.squareFab() == square) return;
                 AppearanceConfig.squareFab.setConfigBool(square);
+                updateSelection(true);
                 if (this.onChanged != null) {
                     this.onChanged.run();
                 }
             });
         }
+        updateSelection(false);
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        updateSelection(false);
     }
 
     public void setOnChanged(Runnable onChanged) {
@@ -168,14 +137,14 @@ public class FabShapeCell extends LinearLayout {
 
     /** Перечитать настройку, если её поменяли снаружи (например сбросом настроек). */
     public void updateSelection(boolean animated) {
-        for (int a = 0; a < 2; a++) {
-            fabShape[a].setSelected((a == 1) == AppearanceConfig.squareFab(), animated);
-        }
+        boolean square = AppearanceConfig.squareFab();
+        for (FabShape option : fabShape) option.setChecked(option.squareFab == square, animated);
     }
 
     @Override
     public void invalidate() {
         super.invalidate();
+        if (fabShape == null) return;
         setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
         for (int a = 0; a < 2; a++) {
             if (fabShape[a] != null) {
