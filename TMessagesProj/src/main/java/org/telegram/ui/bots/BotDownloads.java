@@ -747,7 +747,7 @@ public class BotDownloads {
                     final float hasPercent = this.animatedHasPercent.set(this.hasPercent);
 
                     strokePaint.setColor(Theme.multAlpha(0xFFFFFFFF, .15f * (1.0f - done) * (1.0f - hasPercent)));
-                    canvas.drawArc(rect, (-90 + -((-1.0f + ((System.currentTimeMillis() - start) % 600) / 600.0f) * 360)), -90.0f, false, strokePaint);
+                    app.exteraless.appearance.M3CircularProgress.drawTransfer(canvas, rect, -90 - ((System.currentTimeMillis() - start) % 600) * .6f, -90f, strokePaint);
 
                     float t = ((System.currentTimeMillis() - start) * .45f) % 5400;
                     float segment0 = Math.max(0, 1520 * t / 5400f - 20);
@@ -767,8 +767,8 @@ public class BotDownloads {
 ////                        length += -animatedProgress.set(progress) * 360 * hasPercent;
 ////                    }
                     strokePaint.setColor(Theme.multAlpha(0xFFFFFFFF, 1.0f * (1.0f - done)));
-                    canvas.drawArc(rect, -90 - segment0, -360 * Math.max(.02f, animatedProgress.set(progress)) * hasPercent, false, strokePaint);
-                    invalidateSelf();
+                    app.exteraless.appearance.M3CircularProgress.drawTransfer(canvas, rect, -90 - segment0, -360 * Math.max(.02f, animatedProgress.set(progress)) * hasPercent, strokePaint);
+                    if (app.exteraless.appearance.M3CircularProgress.animateTransfer()) invalidateSelf();
                     canvas.restore();
                 }
 

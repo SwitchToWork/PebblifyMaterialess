@@ -17,6 +17,7 @@ import android.graphics.RectF;
 import android.widget.FrameLayout;
 
 import app.exteraless.appearance.AppearanceConfig;
+import app.exteraless.appearance.MaterialMotion;
 
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 
@@ -68,6 +69,17 @@ public class LineProgressView extends FrameLayout {
         return AppearanceConfig.newLoadingStyle() && !m3Failed;
     }
 
+    public static int transferHeightDp(int classicHeight) {
+        return AppearanceConfig.newLoadingStyle() ? 10 : classicHeight;
+    }
+
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (useM3()) ensureM3Indicator();
+        if (m3Indicator != null) m3Indicator.setVisibility(useM3() ? VISIBLE : GONE);
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+    }
+
     private void ensureM3Indicator() {
         if (m3Indicator != null || m3Failed) {
             return;
@@ -81,6 +93,7 @@ public class LineProgressView extends FrameLayout {
             addView(m3Indicator, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
             applyM3Config();
         } catch (Throwable t) {
+            if (m3Indicator != null) removeView(m3Indicator);
             m3Failed = true;
             m3Indicator = null;
         }
@@ -99,7 +112,7 @@ public class LineProgressView extends FrameLayout {
         final int amplitude = wavy ? Math.min(AndroidUtilities.dp(3), Math.max(0, (h - thickness) / 2)) : 0;
         m3Indicator.setWaveAmplitude(amplitude);
         m3Indicator.setWavelength(wavy && amplitude > 0 ? AndroidUtilities.dp(40) : 0);
-        m3Indicator.setWaveSpeed(wavy && amplitude > 0 ? AndroidUtilities.dp(15) : 0);
+        m3Indicator.setWaveSpeed(wavy && amplitude > 0 && MaterialMotion.enabled() ? AndroidUtilities.dp(15) : 0);
         if (progressColor != 0) {
             m3Indicator.setIndicatorColor(progressColor);
         }
@@ -162,6 +175,8 @@ public class LineProgressView extends FrameLayout {
     }
 
     public void setProgress(float value, boolean animated) {
+        value = Float.isNaN(value) ? 0f : Math.max(0f, Math.min(1f, value));
+        animated &= value > currentProgress && (!useM3() || MaterialMotion.enabled());
         if (!animated) {
             animatedProgressValue = value;
             animationProgressStart = value;
@@ -191,14 +206,10 @@ public class LineProgressView extends FrameLayout {
      * При выключенном newLoadingStyle тип принудительно 0, как в exteraGram.
      */
     public void setProgressType(int type) {
+        if (typeSet && this.type == type) {
+            return;
+        }
         typeSet = true;
-        if (!AppearanceConfig.newLoadingStyle()) {
-            this.type = 0;
-            return;
-        }
-        if (this.type == type) {
-            return;
-        }
         this.type = type;
         applyM3Config();
         invalidate();
@@ -206,16 +217,7 @@ public class LineProgressView extends FrameLayout {
 
     @Override
     public void onDraw(Canvas canvas) {
-        if (useM3()) {
-            ensureM3Indicator();
-        }
-        if (m3Indicator != null && useM3()) {
-            m3Indicator.setVisibility(VISIBLE);
-            return;
-        }
-        if (m3Indicator != null) {
-            m3Indicator.setVisibility(GONE);
-        }
+        if (m3Indicator != null && m3Indicator.getVisibility() == VISIBLE) return;
         if (backColor != 0 && animatedProgressValue != 1) {
             progressPaint.setColor(backColor);
             progressPaint.setAlpha((int) (255 * animatedAlphaValue));

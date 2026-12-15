@@ -1000,7 +1000,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
             lineProgressView.setProgress(currentProgress / 100.0f, false);
             lineProgressView.setProgressColor(getThemedColor(Theme.key_dialogLineProgress));
             lineProgressView.setBackColor(getThemedColor(Theme.key_dialogLineProgressBackground));
-            containerView.addView(lineProgressView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 4, Gravity.LEFT | Gravity.CENTER_VERTICAL, 24, 0, 24, 0));
+            containerView.addView(lineProgressView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LineProgressView.transferHeightDp(4), Gravity.LEFT | Gravity.CENTER_VERTICAL, 24, 0, 24, 0));
 
             lineProgressViewPercent = new TextView(getContext());
             lineProgressViewPercent.setTypeface(AndroidUtilities.bold());

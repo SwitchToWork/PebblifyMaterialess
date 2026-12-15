@@ -80,6 +80,7 @@ final class ChangelogEntries {
     static String date(String version, boolean ru) {
         int day;
         switch (version) {
+            case "1.7.7": day = 15; break;
             case "1.7.6": case "1.7.5": case "1.7.4": day = 14; break;
             case "1.7.3": case "1.7.1": case "1.7.0": day = 13; break;
             case "1.6.9": case "1.6.8": case "1.6.7": case "1.6.6": case "1.6.5": day = 12; break;

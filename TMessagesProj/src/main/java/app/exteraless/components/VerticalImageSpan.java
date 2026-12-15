@@ -14,9 +14,6 @@ import android.text.style.ImageSpan;
 import org.telegram.messenger.LocaleController;
 import org.telegram.ui.ActionBar.Theme;
 
-import java.util.ArrayList;
-import java.util.List;
-
 public class VerticalImageSpan extends ImageSpan {
 
     public VerticalImageSpan(Drawable drawable) {
@@ -24,24 +21,22 @@ public class VerticalImageSpan extends ImageSpan {
     }
 
     public static SpannableStringBuilder createSpan(Context context, int resId, String text, String placeholder, int colorKey, Theme.ResourcesProvider resourcesProvider) {
-        SpannableStringBuilder builder = new SpannableStringBuilder(text);
-        List<Integer> positions = new ArrayList<>();
-        int index = text.indexOf(placeholder);
-        while (index >= 0) {
-            positions.add(index);
-            index = text.indexOf(placeholder, index + 1);
-        }
-        if (positions.isEmpty()) {
+        SpannableStringBuilder builder = new SpannableStringBuilder(text == null ? "" : text);
+        if (text == null || placeholder == null || placeholder.isEmpty()) return builder;
+        int position = text.indexOf(placeholder);
+        if (position < 0) {
             return builder;
         }
         Drawable drawable = context.getDrawable(resId);
         if (drawable == null) {
             return builder;
         }
+        drawable = drawable.mutate();
         drawable.setBounds(0, 0, drawable.getIntrinsicWidth(), drawable.getIntrinsicHeight());
         drawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(colorKey, resourcesProvider), PorterDuff.Mode.MULTIPLY));
-        for (int position : positions) {
+        while (position >= 0) {
             builder.setSpan(new VerticalImageSpan(drawable), position, position + placeholder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            position = text.indexOf(placeholder, position + placeholder.length());
         }
         return builder;
     }

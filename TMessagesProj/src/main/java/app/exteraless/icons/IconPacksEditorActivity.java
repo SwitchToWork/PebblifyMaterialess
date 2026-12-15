@@ -365,6 +365,7 @@ public class IconPacksEditorActivity extends BaseNekoSettingsActivity {
         // saveCustomIcon/resetCustomIcon сами чистят кэши и перечитывают паки,
         // здесь остаётся перечитать метаданные и перерисовать список
         showDialog(new ReplaceIconBottomSheet(getParentActivity(), packId, entry.id, () -> {
+            if (isFinished || isFinishing()) return;
             pack = IconPackStorage.findPackById(packId);
             updateList();
         }));

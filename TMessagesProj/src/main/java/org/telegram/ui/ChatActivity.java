@@ -31600,8 +31600,7 @@ public class ChatActivity extends BaseFragment implements
                         invalidateChatListViewTopPadding();
                     }
                 });
-                searchExpandAnimator.setDuration(250);
-                searchExpandAnimator.setInterpolator(ChatListItemAnimator.DEFAULT_INTERPOLATOR);
+                configureSearchExpansion();
                 searchExpandAnimator.start();
             } else {
                 chatActivityEnterView.setVisibility(View.INVISIBLE);
@@ -31647,8 +31646,7 @@ public class ChatActivity extends BaseFragment implements
                         invalidateChatListViewTopPadding();
                     }
                 });
-                searchExpandAnimator.setDuration(250);
-                searchExpandAnimator.setInterpolator(ChatListItemAnimator.DEFAULT_INTERPOLATOR);
+                configureSearchExpansion();
                 searchExpandAnimator.start();
             }
 
@@ -39475,7 +39473,7 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         if (!actionBar.isSearchFieldVisible()) {
-            animatorSearchFieldVisibility.setValue(true, true);
+            animatorSearchFieldVisibility.setValue(true, actionBar.useSearchMotion());
             if (headerItem != null) {
                 headerItem.setVisibility(View.GONE);
             }
@@ -39549,7 +39547,7 @@ public class ChatActivity extends BaseFragment implements
         boolean channelHashtags = hashtag.contains("@");
         checkHashtagStories(true);
         if (!actionBar.isSearchFieldVisible()) {
-            animatorSearchFieldVisibility.setValue(true, true);
+            animatorSearchFieldVisibility.setValue(true, actionBar.useSearchMotion());
             if (headerItem != null) {
                 headerItem.setVisibility(View.GONE);
             }
@@ -39648,7 +39646,7 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         if (!actionBar.isSearchFieldVisible()) {
-            animatorSearchFieldVisibility.setValue(true, true);
+            animatorSearchFieldVisibility.setValue(true, actionBar.useSearchMotion());
             if (headerItem != null) {
                 headerItem.setVisibility(View.GONE);
             }
@@ -39710,7 +39708,7 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         if (!actionBar.isSearchFieldVisible()) {
-            animatorSearchFieldVisibility.setValue(true, true);
+            animatorSearchFieldVisibility.setValue(true, actionBar.useSearchMotion());
             if (headerItem != null) {
                 headerItem.setVisibility(View.GONE);
             }
@@ -43722,7 +43720,7 @@ public class ChatActivity extends BaseFragment implements
             searchingHashtag = null;
 			searchItem.setSearchFieldHint(isSupportedTags() ? LocaleController.getString(R.string.SavedTagSearchHint) : LocaleController.getString(R.string.Search));
             searchItem.setSearchFieldCaption(null);
-            animatorSearchFieldVisibility.setValue(false, true);
+            animatorSearchFieldVisibility.setValue(false, actionBar.useSearchMotion());
             animatorSearchHashtagHistoryVisibility.setValue(false, true);
             if (ALLOW_HEADER_ATTACH && chatActivityEnterView.hasText() && TextUtils.isEmpty(chatActivityEnterView.getSlowModeTimer()) && (currentChat == null || ChatObject.canSendPlain(currentChat)) && !isSidebarAttach()) {
                 boolean showAttachItem = !isTitleCentered();
@@ -53111,7 +53109,13 @@ public class ChatActivity extends BaseFragment implements
     private final BoolAnimator animatorPollAddAnswerVisibility = new BoolAnimator(ANIMATOR_ID_POLL_ADD_ANSWER_VISIBILITY, this, CubicBezierInterpolator.EASE_OUT_QUINT, 520);
     private final BoolAnimator animatorHideTopPanelByEmojiKeyboardExpanded = new BoolAnimator(ANIMATOR_ID_HIDE_TOP_PANEL_BY_EMOJI_KEYBOARD_EXPANDED, this, CubicBezierInterpolator.EASE_OUT_QUINT, 320);
     private final BoolAnimator animatorSearchResultAsListVisibility = new BoolAnimator(ANIMATOR_ID_SEARCH_RESULT_LIST_VISIBILITY, this, CubicBezierInterpolator.EASE_OUT_QUINT, 320);
-    private final BoolAnimator animatorSearchFieldVisibility = new BoolAnimator(ANIMATOR_ID_SEARCH_FIELD_VISIBILITY, this, CubicBezierInterpolator.EASE_OUT_QUINT, 320);
+    private void configureSearchExpansion() {
+        boolean material = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+        searchExpandAnimator.setDuration(!actionBar.useSearchMotion() ? 0 : material ? app.exteraless.appearance.MaterialMotion.EMPHASIS : 250);
+        searchExpandAnimator.setInterpolator(material ? CubicBezierInterpolator.EASE_OUT_QUINT : ChatListItemAnimator.DEFAULT_INTERPOLATOR);
+    }
+
+    private final BoolAnimator animatorSearchFieldVisibility = new BoolAnimator(ANIMATOR_ID_SEARCH_FIELD_VISIBILITY, this, CubicBezierInterpolator.EASE_OUT_QUINT, app.exteraless.appearance.MaterialMotion.EMPHASIS);
     private final BoolAnimator animatorSearchHashtagHistoryVisibility = new BoolAnimator(ANIMATOR_ID_SEARCH_HASHTAG_HISTORY_VISIBILITY, this, CubicBezierInterpolator.EASE_OUT_QUINT, 320);
 
     public static final int MESSAGE_INPUT_CONTAINER = 1;
@@ -53168,7 +53172,8 @@ public class ChatActivity extends BaseFragment implements
         }
         if (chatInputViewsContainer != null) {
             float overlay = bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_CHAT_CONTAINER)
-                    + bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_TEXT_CONTAINER);
+                    + bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_TEXT_CONTAINER)
+                    + bottomViewsVisibilityController.getVisibility(MESSAGE_SEARCH_CONTAINER);
             float visible = 1f - animatorPullingDownContainerVisibility.getFloatValue();
             chatInputViewsContainer.setActionPlateVisibility(overlay * (1f - hideFactor) * visible,
                     actionFactor * (1f - pollAddOptionVisibility) * visible);

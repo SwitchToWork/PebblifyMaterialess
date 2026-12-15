@@ -7,6 +7,7 @@ import android.content.Context;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
@@ -14,12 +15,14 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.LaunchActivity;
 
@@ -53,7 +56,7 @@ public final class FloatingDockEditor {
 
     private static Context activityContext(Context fallback) {
         LaunchActivity act = LaunchActivity.instance;
-        return act != null && !act.isFinishing() ? act : fallback;
+        return act != null && !act.isFinishing() && !act.isDestroyed() ? act : fallback;
     }
 
     public static void show(Context context, Theme.ResourcesProvider rp) {
@@ -105,10 +108,10 @@ public final class FloatingDockEditor {
         cCard = FloatingDockStyle.opaque(Theme.getColor(Theme.key_windowBackgroundWhite, rp));
         cText = FloatingDockStyle.opaque(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, rp));
         cPage = FloatingDockStyle.opaque(Theme.getColor(Theme.key_windowBackgroundGray, rp));
-        cSub = FloatingDockStyle.mix(cText, cCard, 0.45f);
+        cSub = FloatingDockStyle.readable(FloatingDockStyle.mix(cText, cCard, 0.4f), cCard);
         cChip = FloatingDockStyle.mix(cCard, cText, 0.10f);
         cInd = c.indicator;
-        cOnInd = c.sel;
+        cOnInd = FloatingDockStyle.readable(c.sel, cInd);
         cBar = c.bar;
         cUnsel = c.unsel;
         cDark = FloatingDockStyle.lum(cCard) < 128;
@@ -144,6 +147,8 @@ public final class FloatingDockEditor {
         }
         dlg.setOnDismissListener(d -> {
             dialog = null;
+            dragIndex = -1;
+            scroll.removeCallbacks(refresh);
             rows.clear();
         });
         render();
@@ -161,15 +166,23 @@ public final class FloatingDockEditor {
         LinearLayout top = new LinearLayout(ctx);
         top.setOrientation(LinearLayout.HORIZONTAL);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(dp(8), dp(28), dp(8), dp(4));
+        top.setPadding(dp(8), dp(6), dp(8), dp(4));
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            v.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
+                    insets.getSystemWindowInsetRight(), insets.getSystemWindowInsetBottom());
+            return insets;
+        });
         FrameLayout back = new FrameLayout(ctx);
-        back.addView(FloatingDockIconsHolder.back(ctx, cText), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        back.addView(headerIcon(R.drawable.ic_ab_back, cText), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        back.setContentDescription(tr("Назад", "Back"));
+        FloatingDockStyle.touchFeedback(back, cText, dp(24), true);
         back.setOnClickListener(v -> dismiss());
         top.addView(back, new LinearLayout.LayoutParams(dp(48), dp(48)));
         TextView title = text(tr("Настроить панель", "Customize the dock"), 20, cText, true);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1f));
         FrameLayout reset = new FrameLayout(ctx);
-        reset.addView(FloatingDockIconsHolder.reset(ctx, cSub), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        reset.addView(headerIcon(R.drawable.msg_reset, cSub), new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
+        FloatingDockStyle.touchFeedback(reset, cText, dp(24), true);
         reset.setContentDescription(tr("Сбросить кнопки", "Reset buttons"));
         reset.setOnClickListener(v -> {
             setSel(new ArrayList<>(FloatingDockConfig.DEFAULT_KEYS));
@@ -224,10 +237,13 @@ public final class FloatingDockEditor {
     }
 
     private void renderLater() {
-        if (scroll != null) {
-            scroll.post(this::render);
+        if (scroll != null && dialog != null) {
+            scroll.removeCallbacks(refresh);
+            scroll.post(refresh);
         }
     }
+
+    private final Runnable refresh = this::render;
 
     private void setSel(List<String> keys) {
         sel = new ArrayList<>(FloatingDockConfig.saveButtons(keys));
@@ -266,10 +282,14 @@ public final class FloatingDockEditor {
         holder.setGravity(Gravity.CENTER);
         holder.setBackground(rr(cPage, 18));
         holder.setPadding(dp(10), dp(10), dp(10), dp(10));
+        HorizontalScrollView preview = new HorizontalScrollView(ctx);
+        preview.setHorizontalScrollBarEnabled(false);
+        preview.setFillViewport(true);
+        preview.setBackground(rr(cBar, 30));
+        preview.setClipToOutline(true);
         LinearLayout cap = new LinearLayout(ctx);
         cap.setOrientation(LinearLayout.HORIZONTAL);
         cap.setGravity(Gravity.CENTER);
-        cap.setBackground(rr(cBar, 30));
         cap.setPadding(dp(6), 0, dp(6), 0);
         boolean showLabels = FloatingDockConfig.bool("show_labels");
         String selected = null;
@@ -291,16 +311,19 @@ public final class FloatingDockEditor {
             item.addView(iconView(k, first ? cOnInd : cUnsel, first), new LinearLayout.LayoutParams(dp(24), dp(24)));
             if (first && showLabels) {
                 TextView tv = text(FloatingDockConfig.label(k), 12, cOnInd, true);
-                tv.setSingleLine(true);
+                tv.setMaxLines(1);
+                tv.setEllipsize(TextUtils.TruncateAt.END);
+                tv.setMaxWidth(dp(124));
                 LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
                 tlp.setMargins(dp(6), 0, 0, 0);
                 item.addView(tv, tlp);
             }
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(0, dp(40), first && showLabels ? 2f : 1f);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(first ? -2 : dp(34), dp(40), 1f);
             ilp.setMargins(dp(2), 0, dp(2), 0);
             cap.addView(item, ilp);
         }
-        holder.addView(cap, new LinearLayout.LayoutParams(0, dp(56), 1f));
+        preview.addView(cap, new FrameLayout.LayoutParams(-2, -1));
+        holder.addView(preview, new LinearLayout.LayoutParams(0, dp(56), 1f));
         if (FloatingDockConfig.num("search_placement") == 1) {
             FloatingDockStyle.Colors colors = FloatingDockStyle.compute(rp);
             int size = dp(FloatingDockConfig.num("search_size"));
@@ -318,24 +341,30 @@ public final class FloatingDockEditor {
         hlp.setMargins(0, 0, 0, dp(10));
         card.addView(holder, hlp);
 
-        int perRow = 3;
+        int perRow = columns();
         List<String> all = FloatingDockConfig.DEFAULT_ORDER;
         for (int r = 0; r < all.size(); r += perRow) {
             LinearLayout row = new LinearLayout(ctx);
             row.setOrientation(LinearLayout.HORIZONTAL);
             int end = Math.min(all.size(), r + perRow);
             for (int i = r; i < end; i++) {
-                row.addView(chip(all.get(i)), cellLp(72));
+                row.addView(chip(all.get(i)), cellLp(76));
             }
             for (int i = end - r; i < perRow; i++) {
-                row.addView(new View(ctx), cellLp(72));
+                row.addView(new View(ctx), cellLp(76));
             }
             card.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
     }
 
+    private int columns() {
+        android.content.res.Configuration config = ctx.getResources().getConfiguration();
+        return config.screenWidthDp >= 360 * Math.max(1f, config.fontScale) ? 3 : 2;
+    }
+
     private LinearLayout.LayoutParams cellLp(int h) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(h), 1f);
+        float extra = Math.max(0f, ctx.getResources().getConfiguration().fontScale - 1f);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(h + 38 * extra), 1f);
         lp.setMargins(dp(3), dp(3), dp(3), dp(3));
         return lp;
     }
@@ -345,18 +374,24 @@ public final class FloatingDockEditor {
         LinearLayout v = new LinearLayout(ctx);
         v.setOrientation(LinearLayout.VERTICAL);
         v.setGravity(Gravity.CENTER);
-        v.setBackground(rr(on ? cInd : cChip, 16));
-        v.setContentDescription(FloatingDockConfig.label(key));
-        int rgb = on ? cOnInd : cUnsel;
+        v.setSelected(on);
+        v.setPadding(dp(5), 0, dp(5), 0);
+        GradientDrawable background = rr(on ? cInd : cChip, 18);
+        if (on) background.setStroke(dp(1), FloatingDockStyle.mix(cInd, cOnInd, .55f));
+        v.setBackground(background);
+        int rgb = on ? cOnInd : FloatingDockStyle.readable(cSub, cChip);
+        FloatingDockStyle.touchFeedback(v, rgb, dp(18), true);
         v.addView(iconView(key, rgb, on), new LinearLayout.LayoutParams(dp(24), dp(24)));
         String label = FloatingDockConfig.label(key);
         if (key.equals("search") && FloatingDockConfig.num("search_placement") == 1) {
             label += tr(" · справа", " · right");
         }
+        v.setContentDescription(label);
         TextView tv = text(label, 12, rgb, true);
-        tv.setSingleLine(true);
+        tv.setMaxLines(2);
+        tv.setEllipsize(TextUtils.TruncateAt.END);
         tv.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-2, -2);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
         tlp.setMargins(0, dp(4), 0, 0);
         v.addView(tv, tlp);
         v.setOnClickListener(x -> toggle(key));
@@ -377,8 +412,9 @@ public final class FloatingDockEditor {
         LinearLayout card = cardOrder;
         card.removeAllViews();
         head(card, tr("Порядок вкладок", "Tab order"),
-                tr("Зажми ручку справа и тяни вверх или вниз", "Hold the handle and drag up or down"));
-        rowH = dp(52);
+                tr("Перетащите вкладку за ручку или нажмите на неё, чтобы выбрать место.", "Drag a handle or tap it to choose a position."));
+        dragIndex = -1;
+        rowH = dp(52 + 26 * Math.max(0f, ctx.getResources().getConfiguration().fontScale - 1f));
         LinearLayout box = new LinearLayout(ctx);
         box.setOrientation(LinearLayout.VERTICAL);
         rows.clear();
@@ -392,6 +428,8 @@ public final class FloatingDockEditor {
             row.setContentDescription(FloatingDockConfig.label(k));
             row.addView(iconView(k, cText, false), new LinearLayout.LayoutParams(dp(24), dp(24)));
             TextView tv = text(FloatingDockConfig.label(k), 16, cText, false);
+            tv.setMaxLines(2);
+            tv.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, -2, 1f);
             tlp.setMargins(dp(14), 0, 0, 0);
             row.addView(tv, tlp);
@@ -399,7 +437,9 @@ public final class FloatingDockEditor {
             ImageView hi = new ImageView(ctx);
             hi.setImageDrawable(FloatingDockIcons.makeIcon(FloatingDockIcons.ICON_HANDLE, cSub, dp(24)));
             handle.addView(hi, new FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER));
-            handle.setOnTouchListener((v, ev) -> onHandle(index, ev));
+            handle.setContentDescription(tr("Переместить ", "Move ") + FloatingDockConfig.label(k));
+            handle.setOnClickListener(v -> choosePosition(index));
+            handle.setOnTouchListener((v, ev) -> onHandle(v, index, ev));
             row.addView(handle, new LinearLayout.LayoutParams(dp(56), -1));
             box.addView(row, new LinearLayout.LayoutParams(-1, rowH));
             rows.add(row);
@@ -407,9 +447,26 @@ public final class FloatingDockEditor {
         card.addView(box, new LinearLayout.LayoutParams(-1, -2));
     }
 
-    private boolean onHandle(int i, MotionEvent ev) {
+    private void choosePosition(int index) {
+        if (dialog == null || index < 0 || index >= sel.size()) return;
+        String[] positions = new String[sel.size()];
+        for (int j = 0; j < positions.length; j++) positions[j] = (j + 1) + ". " + FloatingDockConfig.label(sel.get(j));
+        new android.app.AlertDialog.Builder(ctx, cDark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle(tr("Переместить на позицию", "Move to position"))
+                .setItems(positions, (d, target) -> move(index, target)).show();
+    }
+
+    private void move(int from, int target) {
+        if (dialog == null || from == target || from < 0 || target < 0 || Math.max(from, target) >= sel.size()) return;
+        ArrayList<String> next = new ArrayList<>(sel);
+        next.add(target, next.remove(from));
+        setSel(next);
+    }
+
+    private boolean onHandle(View handle, int i, MotionEvent ev) {
         int act = ev.getActionMasked();
         int n = rows.size();
+        if (dialog == null || i < 0 || i >= n || n != sel.size()) return false;
         float h = rowH;
         if (act == MotionEvent.ACTION_DOWN) {
             dragIndex = i;
@@ -421,7 +478,7 @@ public final class FloatingDockEditor {
             scroll.requestDisallowInterceptTouchEvent(true);
             return true;
         }
-        if (dragIndex < 0) {
+        if (dragIndex != i) {
             if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) {
                 scroll.requestDisallowInterceptTouchEvent(false);
             }
@@ -445,7 +502,13 @@ public final class FloatingDockEditor {
                     } else if (t < from && j >= t && j < from) {
                         ty = h;
                     }
-                    rows.get(j).animate().translationY(ty).setDuration(120).start();
+                    View row = rows.get(j);
+                    row.animate().cancel();
+                    if (MaterialMotion.enabled() && FloatingDockConfig.bool("animations")) {
+                        row.animate().translationY(ty).setDuration(120).start();
+                    } else {
+                        row.setTranslationY(ty);
+                    }
                 }
             }
             return true;
@@ -455,10 +518,11 @@ public final class FloatingDockEditor {
             scroll.requestDisallowInterceptTouchEvent(false);
             int t = act == MotionEvent.ACTION_UP ? dragTarget : from;
             if (t != from) {
-                ArrayList<String> next = new ArrayList<>(sel);
-                next.add(t, next.remove(from));
-                setSel(next);
+                move(from, t);
             } else {
+                if (act == MotionEvent.ACTION_UP && Math.abs(ev.getRawY() - dragY0) < android.view.ViewConfiguration.get(ctx).getScaledTouchSlop()) {
+                    handle.performClick();
+                }
                 renderLater();
             }
             return true;
@@ -472,7 +536,7 @@ public final class FloatingDockEditor {
         card.removeAllViews();
         head(card, tr("Готовые наборы", "Presets"),
                 ru ? FloatingDockConfig.PRESETS.length + " пресетов" : FloatingDockConfig.PRESETS.length + " presets");
-        int perRow = 3;
+        int perRow = columns();
         FloatingDockConfig.Preset[] presets = FloatingDockConfig.PRESETS;
         for (int r = 0; r < presets.length; r += perRow) {
             LinearLayout row = new LinearLayout(ctx);
@@ -509,9 +573,12 @@ public final class FloatingDockEditor {
         v.setOrientation(LinearLayout.VERTICAL);
         v.setGravity(Gravity.CENTER);
         v.setBackground(rr(on ? cInd : cChip, 16));
+        v.setSelected(on);
         int fg = on ? cOnInd : cText;
+        FloatingDockStyle.touchFeedback(v, fg, dp(16), true);
         TextView t1 = text(ru ? p.ru : p.en, 13, fg, true);
-        t1.setSingleLine(true);
+        t1.setMaxLines(2);
+        t1.setEllipsize(TextUtils.TruncateAt.END);
         t1.setGravity(Gravity.CENTER);
         v.addView(t1, new LinearLayout.LayoutParams(-2, -2));
         TextView t2 = text(plural(p.keys.size()), 11, on ? fg : cSub, false);
@@ -546,6 +613,8 @@ public final class FloatingDockEditor {
         track.addView(knob, klp);
         row.addView(track, new LinearLayout.LayoutParams(dp(52), dp(32)));
         row.setClickable(true);
+        row.setSelected(on);
+        row.setMinimumHeight(dp(48));
         row.setOnClickListener(v -> {
             FloatingDockConfig.set("show_labels", !FloatingDockConfig.bool("show_labels"));
             renderLater();
@@ -595,11 +664,12 @@ public final class FloatingDockEditor {
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(dp(16), dp(18), dp(16), dp(10));
         root.setBackground(rr(cCard, 28));
-        root.addView(text(tr("Форма поиска", "Search shape"), 22, cText, true), new LinearLayout.LayoutParams(-1, -2));
-        TextView description = text(tr("Нажмите на образец, чтобы выбрать форму.", "Tap a sample to select a shape."), 14, cSub, false);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-1, -2);
-        dlp.topMargin = dp(4);
-        root.addView(description, dlp);
+        ScrollView sv = new ScrollView(ctx);
+        LinearLayout grid = new LinearLayout(ctx);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        sv.addView(grid, new FrameLayout.LayoutParams(-1, -2));
+        root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        grid.addView(text(tr("Форма поиска", "Search shape"), 22, cText, true), new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout example = new LinearLayout(ctx);
         example.setGravity(Gravity.CENTER);
@@ -628,22 +698,12 @@ public final class FloatingDockEditor {
         example.addView(sample, slp);
         LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(-1, -2);
         elp.setMargins(0, dp(14), 0, dp(8));
-        root.addView(example, elp);
+        grid.addView(example, elp);
         caption = text("", 14, cText, true);
-        root.addView(caption, new LinearLayout.LayoutParams(-1, -2));
-        TextView note = text(tr("Для отдельной кнопки справа. Цвета и размер — из ваших настроек.",
-                "For the separate button on the right. Uses your colors and size."), 12, cSub, false);
-        LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(-1, -2);
-        nlp.setMargins(0, dp(4), 0, dp(8));
-        root.addView(note, nlp);
-
-        ScrollView sv = new ScrollView(ctx);
-        LinearLayout grid = new LinearLayout(ctx);
-        grid.setOrientation(LinearLayout.VERTICAL);
-        sv.addView(grid, new FrameLayout.LayoutParams(-1, -2));
-        root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
-        int columns = width >= dp(340) ? 3 : 2;
+        caption.setPadding(dp(4), 0, dp(4), dp(10));
+        grid.addView(caption, new LinearLayout.LayoutParams(-1, -2));
         float fontScale = Math.max(1f, ctx.getResources().getConfiguration().fontScale);
+        int columns = width >= dp(340 * fontScale) ? 3 : 2;
         int cellHeight = dp(78 + 30 * fontScale);
         int shapes = FloatingDockIcons.SEARCH_SHAPES.length;
         int[] palette = FloatingDockStyle.searchPalette(colors);
@@ -660,7 +720,8 @@ public final class FloatingDockEditor {
                 cell.setFocusable(true);
                 FrameLayout s = new FrameLayout(ctx);
                 int sampleSize = dp(52);
-                s.setBackground(FloatingDockStyle.searchBackground(colors, sampleSize, index));
+                s.setBackground(FloatingDockStyle.searchShapeDrawable(palette[0], sampleSize, index,
+                        Math.max(dp(1), dp(FloatingDockConfig.num("border_width"))), colors.border));
                 int isz = FloatingDockStyle.searchIconSize(sampleSize, index);
                 s.addView(iconView("search", palette[1], false), new FrameLayout.LayoutParams(isz, isz, Gravity.CENTER));
                 s.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -736,22 +797,10 @@ public final class FloatingDockEditor {
         caption.setText(FloatingDockIcons.shapeLabel(selected) + " · " + FloatingDockConfig.num("search_size") + " dp");
     }
 
-    /** Мелкие иконки редактора (стрелка назад, сброс). */
-    private static final class FloatingDockIconsHolder {
-        static final String BACK = "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z";
-        static final String RESET = "M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08"
-                + "c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z";
-
-        static View back(Context c, int color) {
-            ImageView iv = new ImageView(c);
-            iv.setImageDrawable(FloatingDockIcons.makeIcon(BACK, color, dp(24)));
-            return iv;
-        }
-
-        static View reset(Context c, int color) {
-            ImageView iv = new ImageView(c);
-            iv.setImageDrawable(FloatingDockIcons.makeIcon(RESET, color, dp(24)));
-            return iv;
-        }
+    private ImageView headerIcon(int resource, int color) {
+        ImageView icon = new ImageView(ctx);
+        icon.setImageDrawable(ctx.getResources().getDrawable(resource, ctx.getTheme()).mutate());
+        icon.setColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN);
+        return icon;
     }
 }

@@ -158,7 +158,8 @@ public class ImportingAlert extends BottomSheet implements NotificationCenter.No
         lineProgressView = new LineProgressView(getContext());
         lineProgressView.setProgressColor(getThemedColor(Theme.key_featuredStickers_addButton));
         lineProgressView.setBackColor(getThemedColor(Theme.key_dialogLineProgressBackground));
-        frameLayout.addView(lineProgressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 4, Gravity.LEFT | Gravity.TOP, 50, 307, 50, 0));
+        int transferHeight = LineProgressView.transferHeightDp(4);
+        frameLayout.addView(lineProgressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, transferHeight, Gravity.LEFT | Gravity.TOP, 50, 309 - transferHeight / 2, 50, 0));
 
         cell = new BottomSheetCell(context, resourcesProvider);
         cell.setBackground(null);

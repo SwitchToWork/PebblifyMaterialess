@@ -1,3 +1,23 @@
+## 1.7.7
+**Added**
+- **Search on the left** Scrolling the chat list collapses search into the left corner. If a back arrow or menu is already there, search stays on the right. Choose a side under Navigation and settings.
+- **Ghost mode** Show a Ghost button when the left corner is free. Tap it to open settings or hold it to toggle the mode.
+- **New Year hat** The hat sits level above the final “ss”. Tilt it to the right under Launch and decoration.
+
+**Changed**
+- **Saved Messages** Hold the title to smoothly expand the search field. The controls at the bottom now have a background.
+- **File transfers** Material indicators show a wave when uploading and downloading files, videos and voice messages.
+- **Holiday lights** Lights appear below the header when you select chats or open the recipient picker, including the Share sheet.
+
+**Fixed**
+- **Material settings** Removed the extra space above the first row and fixed clipping while scrolling.
+- **Premium emoji** Icons and locks stay fully visible at the edges as you scroll. Reordering packs keeps the selected tab.
+- **Back gesture** Cancelling a swipe keeps the current screen and the drawer in place. Changing the transition style takes effect without restarting the app and respects disabled animations.
+- **Icons and dock** Fixed switching packs, pasting several icons in a row and reordering tabs. The editor fits narrow windows.
+- **Side menu** Dragging an account across several rows keeps the other accounts in order.
+- **Composer** Selecting text shows the formatting button. Clearing the selection restores the previous tab.
+- **Sharing** Channel direct messages keep the selected recipient whether the comment comes first or last. Fixed the message count when sharing with several recipients who charge Stars.
+
 ## 1.7.6
 **Added**
 - **Fonts** Preview Cyrillic and Latin text in Appearance and navigation, or open a local TTF or OTF file up to 16 MB.

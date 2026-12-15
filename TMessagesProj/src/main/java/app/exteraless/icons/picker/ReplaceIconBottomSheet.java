@@ -1,6 +1,5 @@
 package app.exteraless.icons.picker;
 
-import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.ClipData;
@@ -57,9 +56,6 @@ public class ReplaceIconBottomSheet extends BottomSheet {
     private final String resourceName;
     private final Runnable onChanged;
 
-    private final ImageView currentPreview;
-    private final TextCell resetCell;
-
     public ReplaceIconBottomSheet(Context context, String packId, int resId, Runnable onChanged) {
         super(context, false);
         this.packId = packId;
@@ -95,10 +91,9 @@ public class ReplaceIconBottomSheet extends BottomSheet {
         root.addView(previews, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
                 0, 18, 0, 12));
 
-        previews.addView(buildPreview(context, getString(R.string.IconPickerOriginal), originalDrawable(), null),
+        previews.addView(buildPreview(context, getString(R.string.IconPickerOriginal), originalDrawable()),
                 LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
-        currentPreview = new ImageView(context);
-        previews.addView(buildPreview(context, getString(R.string.IconPickerCurrent), currentDrawable(), currentPreview),
+        previews.addView(buildPreview(context, getString(R.string.IconPickerCurrent), currentDrawable()),
                 LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
 
         TextCell fromFilesCell = new TextCell(context);
@@ -111,7 +106,7 @@ public class ReplaceIconBottomSheet extends BottomSheet {
         fromClipboardCell.setOnClickListener(v -> pasteFromClipboard());
         root.addView(fromClipboardCell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 50));
 
-        resetCell = new TextCell(context);
+        TextCell resetCell = new TextCell(context);
         resetCell.setTextAndIcon(getString(R.string.Reset), R.drawable.msg_reset, false);
         resetCell.setColors(Theme.key_text_RedRegular, Theme.key_text_RedRegular);
         resetCell.setOnClickListener(v -> resetIcon());
@@ -121,9 +116,9 @@ public class ReplaceIconBottomSheet extends BottomSheet {
         setCustomView(root);
     }
 
-    private FrameLayout buildPreview(Context context, String label, Drawable drawable, ImageView reuse) {
+    private FrameLayout buildPreview(Context context, String label, Drawable drawable) {
         FrameLayout container = new FrameLayout(context);
-        ImageView image = reuse == null ? new ImageView(context) : reuse;
+        ImageView image = new ImageView(context);
         image.setScaleType(ImageView.ScaleType.FIT_CENTER);
         applyDrawable(image, drawable);
         container.addView(image, LayoutHelper.createFrame(48, 48, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 8, 0, 0));
@@ -167,7 +162,9 @@ public class ReplaceIconBottomSheet extends BottomSheet {
 
     private Drawable currentDrawable() {
         try {
-            return ApplicationLoader.applicationContext.getResources().getDrawable(resId);
+            IconPack pack = IconPackStorage.findPackById(packId);
+            Drawable edited = pack == null ? null : IconPackManager.getInstance().getPackIconDrawable(pack, resId);
+            return edited != null ? edited : getContext().getResources().getDrawable(resId);
         } catch (Throwable t) {
             FileLog.e(t);
             return null;
@@ -190,7 +187,7 @@ public class ReplaceIconBottomSheet extends BottomSheet {
             public void didSelectFiles(DocumentSelectActivity activity, ArrayList<String> files, String caption, boolean notify, int scheduleDate) {
                 activity.finishFragment();
                 if (!files.isEmpty()) {
-                    apply(new File(files.get(0)), false);
+                    apply(new File(files.get(0)));
                 }
             }
 
@@ -201,12 +198,18 @@ public class ReplaceIconBottomSheet extends BottomSheet {
                 }
                 String path = photos.get(0).path;
                 if (path != null) {
-                    apply(new File(path), false);
+                    apply(new File(path));
                 }
             }
 
             @Override
             public void startDocumentSelectActivity() {
+                if (!(fragment.getParentActivity() instanceof LaunchActivity owner)
+                        || !owner.pickIconImage(data -> {
+                            if (!fragment.isFinished && fragment.getParentActivity() == owner) applyUri(data.getData());
+                        })) {
+                    finish(false);
+                }
             }
         });
         fragment.presentFragment(selector);
@@ -222,31 +225,53 @@ public class ReplaceIconBottomSheet extends BottomSheet {
                         .createErrorBulletin(getString(R.string.IconPickerClipboardEmpty)).show();
                 return;
             }
-            File temp = new File(ApplicationLoader.applicationContext.getCacheDir(), "oe_icon_clipboard.png");
-            try (InputStream in = getContext().getContentResolver().openInputStream(uri);
-                 OutputStream out = new FileOutputStream(temp)) {
-                if (in == null) {
-                    return;
-                }
-                byte[] buffer = new byte[8192];
-                int read;
-                while ((read = in.read(buffer)) > 0) {
-                    out.write(buffer, 0, read);
-                }
-            }
-            apply(temp, true);
+            applyUri(uri);
         } catch (Throwable t) {
             FileLog.e("openExtera: failed to paste icon from clipboard", t);
+            finish(false);
         }
     }
 
-    private void apply(File source, boolean deleteSource) {
+    private void applyUri(Uri uri) {
+        Utilities.globalQueue.postRunnable(() -> {
+            boolean ok = saveIconFromUri(uri);
+            AndroidUtilities.runOnUIThread(() -> finish(ok));
+        });
+    }
+
+    private boolean saveIconFromUri(Uri uri) {
+        File temp = null;
+        Context context = ApplicationLoader.applicationContext;
+        try (InputStream in = context.getContentResolver().openInputStream(uri)) {
+            if (in == null) return false;
+            String type = context.getContentResolver().getType(uri);
+            String suffix = "image/svg+xml".equalsIgnoreCase(type) ? ".svg"
+                    : "image/webp".equalsIgnoreCase(type) ? ".webp"
+                    : "image/jpeg".equalsIgnoreCase(type) ? ".jpg" : ".png";
+            temp = File.createTempFile("oe_icon_", suffix, context.getCacheDir());
+            try (OutputStream out = new FileOutputStream(temp)) {
+                byte[] buffer = new byte[8192];
+                long size = 0;
+                int read;
+                while ((read = in.read(buffer)) > 0) {
+                    size += read;
+                    if (size > IconPackStorage.MAX_SINGLE_FILE_SIZE) return false;
+                    out.write(buffer, 0, read);
+                }
+                if (size == 0) return false;
+            }
+            return IconPackManager.getInstance().saveCustomIcon(packId, resId, temp);
+        } catch (Exception e) {
+            FileLog.e("openExtera: cannot read selected icon", e);
+            return false;
+        } finally {
+            if (temp != null) temp.delete();
+        }
+    }
+
+    private void apply(File source) {
         Utilities.globalQueue.postRunnable(() -> {
             boolean ok = IconPackManager.getInstance().saveCustomIcon(packId, resId, source);
-            if (deleteSource) {
-                //noinspection ResultOfMethodCallIgnored
-                source.delete();
-            }
             AndroidUtilities.runOnUIThread(() -> finish(ok));
         });
     }
@@ -259,16 +284,16 @@ public class ReplaceIconBottomSheet extends BottomSheet {
     }
 
     private void finish(boolean changed) {
-        if (changed) {
-            applyDrawable(currentPreview, currentDrawable());
-            resetCell.setVisibility(hasReplacement() ? android.view.View.VISIBLE : android.view.View.GONE);
-            if (onChanged != null) {
-                onChanged.run();
+        if (!changed) {
+            if (isShowing()) {
+                BulletinFactory.of(getContainer(), null).createErrorBulletin(getString(R.string.IconPackErrorStorage)).show();
+            } else {
+                BaseFragment fragment = LaunchActivity.getSafeLastFragment();
+                if (fragment != null) BulletinFactory.of(fragment).createErrorBulletin(getString(R.string.IconPackErrorStorage)).show();
             }
+            return;
         }
-        try {
-            dismiss();
-        } catch (Exception ignore) {
-        }
+        if (onChanged != null) onChanged.run();
+        if (isShowing()) dismiss();
     }
 }

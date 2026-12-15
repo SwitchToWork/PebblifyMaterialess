@@ -234,7 +234,8 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
 
         progressView = new LineProgressView(context);
         progressView.setProgressColor(getThemedColor(Theme.key_sharedMedia_startStopLoadIcon));
-        addView(progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 2, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.TOP, LocaleController.isRTL ? 0 : 72, 54, LocaleController.isRTL ? 72 : 0, 0));
+        int transferHeight = Math.min(8, LineProgressView.transferHeightDp(2));
+        addView(progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, transferHeight, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, LocaleController.isRTL ? 0 : 72, 0, LocaleController.isRTL ? 72 : 0, 0));
 
         checkBox = new CheckBox2(context, 21, resourcesProvider);
         checkBox.setVisibility(INVISIBLE);

@@ -786,8 +786,9 @@ public class SharedPhotoVideoCell2 extends FrameLayout {
                     imageReceiver.getCenterX() + r, imageReceiver.getCenterY() + r
             );
             final float a = (System.currentTimeMillis() % 1500L) / 1500f * 360f;
-            canvas.drawArc(AndroidUtilities.rectTmp, a, animatedProgress.set(lerp(0.15f, 0.95f, currentMessageObject != null ? currentMessageObject.getProgress() : 0f)) * 360, false, progressPaint);
-            invalidate();
+            float sweep = animatedProgress.set(lerp(0.15f, 0.95f, currentMessageObject != null ? currentMessageObject.getProgress() : 0f)) * 360;
+            app.exteraless.appearance.M3CircularProgress.drawTransfer(canvas, AndroidUtilities.rectTmp, a, sweep, progressPaint);
+            if (app.exteraless.appearance.M3CircularProgress.animateTransfer()) invalidate();
         }
 
         bounds.set(imageReceiver.getImageX(), imageReceiver.getImageY(), imageReceiver.getImageX2(), imageReceiver.getImageY2());

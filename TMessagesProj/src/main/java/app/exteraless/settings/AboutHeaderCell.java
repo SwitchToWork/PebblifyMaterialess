@@ -75,7 +75,7 @@ public class AboutHeaderCell extends LinearLayout {
     /** Шапка произвольного раздела: свой логотип, подложка и название; шапочка Деда Мороза только у materialless. */
     public AboutHeaderCell(Context context, int logoRes, int logoBackground, CharSequence titleText, boolean allowHat) {
         super(context);
-        this.allowHat = allowHat;
+        this.allowHat = allowHat && titleText != null && titleText.toString().endsWith("ss");
         setOrientation(VERTICAL);
         setGravity(Gravity.CENTER);
 
@@ -115,7 +115,7 @@ public class AboutHeaderCell extends LinearLayout {
         // Позиция считается по метрикам текста, поэтому не зависит от шрифта и размера.
         final ImageView hat = new ImageView(context);
         hatView = hat;
-        hat.setVisibility(allowHat && app.exteraless.appearance.NewYearHat.enabled() ? VISIBLE : GONE);
+        hat.setVisibility(this.allowHat && app.exteraless.appearance.NewYearHat.enabled() ? VISIBLE : GONE);
         hat.setImageResource(R.drawable.ml_title_hat);
         hat.setScaleType(ImageView.ScaleType.FIT_XY);
 
@@ -129,21 +129,23 @@ public class AboutHeaderCell extends LinearLayout {
                     return;
                 }
                 android.text.TextPaint paint = title.getPaint();
-                String str = text.toString();
-                // Горизонталь: середина между началом и концом последних двух букв.
-                float start = paint.measureText(str, 0, len - 2);
-                float end = paint.measureText(str, 0, len);
-                // ширина шапочки равна ширине «ss», пропорции сохраняются (PNG 66×61)
-                final int hatW = Math.round((end - start) * 1.05f);
+                android.text.Layout layout = title.getLayout();
+                if (layout == null) return;
+                float start = layout.getPrimaryHorizontal(len - 2);
+                float end = layout.getPrimaryHorizontal(len);
+                final int hatW = Math.round(Math.abs(end - start) * 1.06f);
                 final int hatH = Math.round(hatW * 61f / 66f);
                 float centerX = title.getLeft() + title.getPaddingLeft() + (start + end) / 2f;
                 // Вертикаль: верх строчной «s», шапка слегка заходит на неё.
                 Rect bounds = new Rect();
                 paint.getTextBounds("s", 0, 1, bounds);
                 float sTop = title.getTop() + title.getBaseline() + bounds.top;
-                int hatLeft = Math.round(centerX - hatW / 2f);
-                int hatBottom = Math.round(sTop) + Math.round(hatH * 0.1f);
-                hat.layout(hatLeft, hatBottom - hatH, hatLeft + hatW, hatBottom);
+                int hatLeft = Math.round(centerX - hatW * .48f);
+                int hatTop = Math.round(sTop - hatH * .87f);
+                hat.layout(hatLeft, hatTop, hatLeft + hatW, hatTop + hatH);
+                hat.setPivotX(centerX - hatLeft);
+                hat.setPivotY(sTop - hatTop);
+                hat.setRotation(app.exteraless.appearance.NewYearHat.angle());
             }
         };
         titleHolder.setClipChildren(false);
@@ -172,6 +174,7 @@ public class AboutHeaderCell extends LinearLayout {
             return;
         }
         int visibility = allowHat && app.exteraless.appearance.NewYearHat.enabled() ? VISIBLE : GONE;
+        if (visibility == VISIBLE) hatView.setRotation(app.exteraless.appearance.NewYearHat.angle());
         if (hatView.getVisibility() != visibility) {
             hatView.setVisibility(visibility);
             requestLayout();

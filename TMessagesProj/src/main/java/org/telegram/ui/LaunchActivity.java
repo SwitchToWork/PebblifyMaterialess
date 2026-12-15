@@ -7114,6 +7114,31 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     public HashMap<Integer, Callback> callbacks = new HashMap<>();
 
+    private static final int PICK_ICON_IMAGE = 18177;
+    private Callback pendingIconImage;
+
+    public boolean pickIconImage(Callback callback) {
+        if (pendingIconImage != null || isFinishing() || isDestroyed()) return false;
+        pendingIconImage = callback;
+        try {
+            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+            startActivityForResult(intent, PICK_ICON_IMAGE);
+            return true;
+        } catch (RuntimeException e) {
+            pendingIconImage = null;
+            FileLog.e(e);
+            return false;
+        }
+    }
+
+    private void handleIconImage(int resultCode, Intent data) {
+        Callback receiver = pendingIconImage;
+        pendingIconImage = null;
+        if (receiver != null && resultCode == Activity.RESULT_OK && data != null && data.getData() != null) {
+            receiver.invoke(data);
+        }
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         if (SharedConfig.passcodeHash.length() != 0 && SharedConfig.lastPauseTime != 0) {
@@ -7138,6 +7163,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             return;
         }
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_ICON_IMAGE) {
+            handleIconImage(resultCode, data);
+            return;
+        }
         if (GramWalletStorageAuth.onActivityResult(this, requestCode, resultCode)) return;
         if (requestCode == SCREEN_CAPTURE_REQUEST_CODE) {
             if (resultCode == Activity.RESULT_OK) {
@@ -7429,7 +7458,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onDestroy() {
-        app.exteraless.icons.picker.IconPickerController.onDestroy();
+        pendingIconImage = null;
+        app.exteraless.icons.picker.IconPickerController.onDestroy(this);
         app.exteraless.plugins.PluginsController.getInstance().executeOnAppEvent(app.exteraless.plugins.PluginsConstants.EVENT_APP_STOP);
         GramWalletStorageAuth.onActivityDestroyed(this);
         PipCoordinator.getInstance().onActivityDestroy(this);

@@ -293,7 +293,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     protected void measureChildWithMargins(View child, int parentWidthMeasureSpec, int widthUsed, int parentHeightMeasureSpec, int heightUsed) {
         if (separateGlassButtons && child instanceof ChatAvatarContainer && chatAvatarContainer == null
                 && child.getLayoutParams() instanceof MarginLayoutParams
-                && menu != null && !isSearchFieldVisible && !menu.searchFieldVisible()) {
+                && menu != null && !isSearchActive()) {
             final MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
             if (avatarDefaultRightMargin < 0) {
                 avatarDefaultRightMargin = lp.rightMargin;
@@ -315,7 +315,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             lp.rightMargin = Math.max(0, width - visibleRight + shift);
         } else if (separateGlassButtons && child instanceof ChatAvatarContainer && chatAvatarContainer == child
                 && child.getLayoutParams() instanceof MarginLayoutParams
-                && menu != null && !isSearchFieldVisible && !menu.searchFieldVisible()) {
+                && menu != null && !isSearchActive()) {
             // комментарии/темы: контейнер названия ужимаем по правому краю плашки, чтобы текст не вылезал на кнопки справа
             // и контейнер не перехватывал их нажатия
             final MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
@@ -338,7 +338,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final int containerLeft = stretchedLeft - chatAvatarContainer.getLeftPadding() + p + Math.round(glassAvatarGap);
             final int allowed = Math.max(dp(60), visibleRight - dp(12) - containerLeft);
             lp.rightMargin = Math.max(0, width - lp.leftMargin - allowed);
-        } else if (child instanceof ChatAvatarContainer && avatarDefaultRightMargin >= 0
+        } else if (!separateGlassButtons && child instanceof ChatAvatarContainer && avatarDefaultRightMargin >= 0
                 && child.getLayoutParams() instanceof MarginLayoutParams) {
             ((MarginLayoutParams) child.getLayoutParams()).rightMargin = avatarDefaultRightMargin;
         }
@@ -807,7 +807,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             Drawable drawable = Theme.getCurrentHolidayDrawable();
             if (drawable != null) {
                 SimpleTextView titleView = child == titlesContainer ? titleTextView[0] : (SimpleTextView) child;
-                if (titleView != null && titleView.getVisibility() == View.VISIBLE && titleView.getText() != null && titleView.getText().length() > 0 && Character.isLetter(titleView.getText().charAt(titleView.getText().length() - 1))) {
+                if (titleView != null && titleView.getVisibility() == View.VISIBLE && titleView.getText() != null && titleView.getText().toString().endsWith("ss")) {
                     final float[] span = titleView.getLastTwoLettersSpan();
                     if (span != null) {
                         // Точки считаются в координатах ActionBar через матрицы всех родителей,
@@ -816,17 +816,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         final float[] right = {span[1], span[2]};
                         mapFromDescendant(titleView, left);
                         mapFromDescendant(titleView, right);
-                        final float spanW = Math.abs(right[0] - left[0]);
-                        final float hatScale = spanW * 1.05f / drawable.getIntrinsicWidth();
-                        final int hatW = Math.round(drawable.getIntrinsicWidth() * hatScale);
-                        final int hatH = Math.round(drawable.getIntrinsicHeight() * hatScale);
-                        final float centerX = (left[0] + right[0]) / 2f;
-                        final int x = Math.round(centerX - hatW / 2f) + Theme.getCurrentHolidayDrawableXOffset();
-                        // низ шапочки чуть заходит на верх строчной «s»
-                        final int y = Math.round(left[1]) + Math.round(hatH * 0.1f) + Theme.getCurrentHolidayDrawableYOffset();
-                        drawable.setBounds(x, y - hatH, x + hatW, y);
-                        drawable.setAlpha((int) (255 * (titlesContainer != null ? titlesContainer.getAlpha() : 1f) * titleView.getAlpha()));
-                        drawable.draw(canvas);
+                        app.exteraless.appearance.NewYearHat.draw(canvas, drawable, left[0], right[0], left[1],
+                                (titlesContainer != null ? titlesContainer.getAlpha() : 1f) * titleView.getAlpha());
                         if (overlayTitleAnimationInProgress) {
                             child.invalidate();
                             invalidate();
@@ -1684,10 +1675,24 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return false;
     }
 
+    public boolean useSearchMotion() {
+        return !separateGlassButtons || app.exteraless.appearance.MaterialMotion.enabled();
+    }
+
+    void configureSearchAnimation(AnimatorSet animation) {
+        if (separateGlassButtons) {
+            animation.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+            animation.setDuration(useSearchMotion() ? app.exteraless.appearance.MaterialMotion.EMPHASIS : 0);
+        } else {
+            animation.setDuration(150);
+        }
+    }
+
     public void onSearchFieldVisibilityChanged(boolean visible) {
         isSearchFieldVisible = visible;
         checkMenuItemsWidth();
         if (searchVisibleAnimator != null) {
+            searchVisibleAnimator.removeAllListeners();
             searchVisibleAnimator.cancel();
         }
         searchVisibleAnimator = new AnimatorSet();
@@ -1701,7 +1706,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
             if (subtitleTextView != null && !TextUtils.isEmpty(subtitle)) {
                 viewsToHide.add(subtitleTextView);
-                subtitleTextView.setVisibility(visible ? INVISIBLE : VISIBLE);
+                if (!visible) subtitleTextView.setVisibility(VISIBLE);
             }
         }
 
@@ -1733,9 +1738,6 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             View view = viewsToHide.get(i);
             if (!visible) {
                 view.setVisibility(View.VISIBLE);
-                view.setAlpha(0);
-                view.setScaleX(0.95f);
-                view.setScaleY(0.95f);
             }
             searchVisibleAnimator.playTogether(ObjectAnimator.ofFloat(view, View.ALPHA, visible ? 0f : 1f));
             searchVisibleAnimator.playTogether(ObjectAnimator.ofFloat(view, View.SCALE_Y, visible ? 0.95f : 1f));
@@ -1777,7 +1779,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
         });
 
-        searchVisibleAnimator.setDuration(150).start();
+        configureSearchAnimation(searchVisibleAnimator);
+        searchVisibleAnimator.start();
 
         if (backButtonImageView != null) {
             Drawable drawable = backButtonImageView.getDrawable();
@@ -1889,15 +1892,17 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private int additionalTextLeft;
 
     public void setAdditionalTextLeft(int x) {
+        if (additionalTextLeft == x) return;
         additionalTextLeft = x;
+        requestLayout();
     }
 
     private int centerTitleLeft() {
         final boolean back = backButtonImageView != null && backButtonImageView.getVisibility() != GONE;
         if (glassMode) {
-            return dp(back ? 76 : 24);
+            return dp(back ? 76 : 24) + additionalTextLeft;
         }
-        return dp(back ? (AndroidUtilities.isTablet() ? 80 : 72) : (AndroidUtilities.isTablet() ? 26 : 18));
+        return dp(back ? (AndroidUtilities.isTablet() ? 80 : 72) : (AndroidUtilities.isTablet() ? 26 : 18)) + additionalTextLeft;
     }
 
     private int centerTitleRightBound(int width) {
@@ -1956,7 +1961,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         } else {
             textLeft = dp(AndroidUtilities.isTablet() ? 26 : 18);
         }
-        // textLeft += additionalTextLeft;
+        textLeft += additionalTextLeft;
 
         if (menu != null && menu.getVisibility() != GONE) {
             int menuWidth;
@@ -2320,7 +2325,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     .alpha(titleAlpha)
                     .translationY(0)
                     .setDuration(220).start();
-            ViewPropertyAnimator animator = titleTextView[1].animate()
+            final SimpleTextView outgoing = titleTextView[1];
+            ViewPropertyAnimator animator = outgoing.animate()
                     .alpha(0);
             if (subtitleTextView == null) {
                 animator.translationY(dp(20));
@@ -2343,7 +2349,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
 
                 private void completeAnimation() {
-                    if (completed) {
+                    if (completed || titleTextView[1] != outgoing) {
                         return;
                     }
                     completed = true;
@@ -2564,6 +2570,17 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         setTitleAnimated(title, fromBottom, duration, null);
     }
 
+    private void discardOutgoingTitle() {
+        SimpleTextView old = titleTextView[1];
+        if (old == null) return;
+        titleTextView[1] = null;
+        old.animate().setListener(null).cancel();
+        ellipsizeSpanAnimator.removeView(old);
+        if (old.getParent() instanceof ViewGroup parent) parent.removeView(old);
+        titleAnimationRunning = false;
+        overlayTitleAnimationInProgress = false;
+    }
+
     public void setTitleAnimated(CharSequence title, boolean fromBottom, long duration, Interpolator interpolator) {
         if (titleTextView[0] == null || title == null) {
             setTitle(title);
@@ -2577,13 +2594,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
             subtitleTextView.animate().alpha(fromBottom ? 0 : 1f).setDuration(220).start();
         }
-        if (titleTextView[1] != null) {
-            if (titleTextView[1].getParent() != null) {
-                ViewGroup viewGroup = (ViewGroup) titleTextView[1].getParent();
-                viewGroup.removeView(titleTextView[1]);
-            }
-            titleTextView[1] = null;
-        }
+        discardOutgoingTitle();
         titleTextView[1] = titleTextView[0];
         titleTextView[0] = null;
         setTitle(title);
@@ -2599,7 +2610,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         a1.start();
 
         titleAnimationRunning = true;
-        ViewPropertyAnimator a = titleTextView[1].animate().alpha(0);
+        final SimpleTextView outgoing = titleTextView[1];
+        ViewPropertyAnimator a = outgoing.animate().alpha(0);
         if (!crossfade) {
             a.translationY(fromBottom ? -dp(20) : dp(20));
         }
@@ -2609,6 +2621,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         a.setDuration(duration).setListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
+                if (titleTextView[1] != outgoing) return;
                 if (titleTextView[1] != null && titleTextView[1].getParent() != null) {
                     ViewGroup viewGroup = (ViewGroup) titleTextView[1].getParent();
                     viewGroup.removeView(titleTextView[1]);
@@ -2632,13 +2645,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             setTitle(title, rightDrawable);
             return;
         }
-        if (titleTextView[1] != null) {
-            if (titleTextView[1].getParent() != null) {
-                ViewGroup viewGroup = (ViewGroup) titleTextView[1].getParent();
-                viewGroup.removeView(titleTextView[1]);
-            }
-            titleTextView[1] = null;
-        }
+        discardOutgoingTitle();
         titleTextView[1] = titleTextView[0];
         titleTextView[0] = null;
         setTitle(title, rightDrawable);
@@ -2647,11 +2654,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         titleTextView[0].animate().alpha(1f).translationX(0).setDuration(duration).start();
 
         titleAnimationRunning = true;
-        ViewPropertyAnimator a = titleTextView[1].animate().alpha(0);
+        final SimpleTextView outgoing = titleTextView[1];
+        ViewPropertyAnimator a = outgoing.animate().alpha(0);
         a.translationX(forward ? -AndroidUtilities.dp(20) : AndroidUtilities.dp(20));
         a.setDuration(duration).setListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
+                if (titleTextView[1] != outgoing) return;
                 if (titleTextView[1] != null && titleTextView[1].getParent() != null) {
                     ViewGroup viewGroup = (ViewGroup) titleTextView[1].getParent();
                     viewGroup.removeView(titleTextView[1]);
@@ -2818,10 +2827,20 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private float searchFactor;
+    // Keep the last measured title width while the menu is replaced with the search field.
+    // An inset also survives a window resize during the transition.
+    private int titleEndInset = -1;
+
+    private int searchPlateRight(int restingRight, int expandedRight) {
+        if (!isSearchActive()) titleEndInset = expandedRight - restingRight;
+        if (titleEndInset < 0) return restingRight;
+        return expandedRight - Math.round(titleEndInset * (1f - searchFactor));
+    }
 
     public void setSearchFactor(float factor) {
         if (searchFactor != factor) {
             searchFactor = factor;
+            if (factor == 0f && separateGlassButtons) requestLayout();
             invalidate();
         }
     }
@@ -3013,7 +3032,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 final int rightDefault = getWidth() - rightOffset;
                 final int widthDefault = rightDefault - leftDefault;
                 int left, right;
-                if (!separate && chatAvatarContainer != null && chatAvatarContainer.isAvatarCentered()) {
+                if (!separateStyle && chatAvatarContainer != null && chatAvatarContainer.isAvatarCentered()) {
                     final int width = lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2 + Math.round(glassAvatarGap)), widthDefault, Math.max(searchFactor, actionModeFactor));
                     final float titleCenter = chatAvatarContainer.getTitleCenterX();
                     left = Math.max(leftDefault, Math.min(rightDefault - width, Math.round(chatAvatarContainer.getLeft() + titleCenter - width / 2f)));
@@ -3021,10 +3040,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     chatAvatarContainer.setTranslationX(0);
                     chatAvatarContainer.setPivotX(titleCenter);
                 } else if (chatAvatarContainer != null) {
-                    final int width = separate
+                    final int width = separateStyle
                             ? Math.max(0, stretchedRight - stretchedLeft)
                             : lerp(Math.min(widthDefault, (int) animatorAvatarContainerWidth.getFactor() + p * 2 + Math.round(glassAvatarGap)), widthDefault, Math.max(searchFactor, actionModeFactor));
-                    left = separate ? stretchedLeft : (rightDefault + leftDefault - width) / 2;
+                    left = separateStyle ? stretchedLeft : (rightDefault + leftDefault - width) / 2;
                     right = left + width;
 
                     final float translationX = left
@@ -3037,7 +3056,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     // обычные чаты: поле chatAvatarContainer пустое, контейнер находим среди детей
                     left = separate ? stretchedLeft : leftDefault;
                     right = separate ? stretchedRight : rightDefault;
-                    if (separate) {
+                    if (separateStyle) {
                         final ChatAvatarContainer glassAvatar = findGlassAvatarContainer();
                         if (glassAvatar != null) {
                             glassAvatar.setTranslationX(stretchedLeft - leftDefault);
@@ -3045,10 +3064,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     }
                 }
 
-                if (separateStyle && searchFactor > 0f) {
-                    // поиск: плашка от круга «назад» до правого отступа, как круг ⋮ в обычной шапке
+                if (separateStyle && menu != null) {
                     left = stretchedLeft;
-                    right = lerp(stretchedRight, getWidth() - edgeMargin + p, searchFactor);
+                    right = Math.max(left, searchPlateRight(stretchedRight, getWidth() - edgeMargin + p));
                 }
                 glassDrawable.setBounds(left, t, right, b);
                 if (!doNotDrawCenterGlass) {

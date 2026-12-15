@@ -21,10 +21,8 @@ import app.exteraless.utils.UtilsConfig;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
-import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
@@ -348,13 +346,6 @@ public class OpenExteraAppNavigationActivity extends BaseFragment {
             showChoice(getString(R.string.OEBackAnimation), backAnimations(),
                     NaConfig.INSTANCE.getBackAnimationStyle().Int(), which -> {
                         NaConfig.INSTANCE.getBackAnimationStyle().setConfigInt(which);
-                        // Пружинные переходы не работают с выключенными анимациями
-                        // интерфейса, поэтому их взводим принудительно.
-                        if (which == BACK_ANIMATION_SPRING) {
-                            MessagesController.getGlobalMainSettings().edit()
-                                    .putBoolean("view_animations", true).apply();
-                            SharedConfig.setAnimationsEnabled(true);
-                        }
                         update();
                     });
             return;
@@ -551,9 +542,6 @@ public class OpenExteraAppNavigationActivity extends BaseFragment {
                 getString(R.string.OEBottomNavigationModeFloating),
         };
     }
-
-    /** Значение NaConfig.backAnimationStyle, соответствующее пружинным переходам. */
-    private static final int BACK_ANIMATION_SPRING = 1;
 
     private CharSequence[] backAnimations() {
         if (android.os.Build.VERSION.SDK_INT < 34) {

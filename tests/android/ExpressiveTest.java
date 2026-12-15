@@ -54,11 +54,19 @@ public class ExpressiveTest extends Instrumentation {
         }
     }
 
+    private String latestRelease() throws IOException {
+        try (InputStream in = context.getAssets().open(FloatingDockConfig.tr("ru.md", "en.md"))) {
+            return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        }
+    }
+
     private void sheet(int width, int height, String id) throws Exception {
         String notes = FloatingDockConfig.tr("**Добавлено**\n- **Бейджи в групповых чатах** Справа от имени отправителя, до трёх. В личных чатах остаются в шапке.\n- **Выдача бейджей** Пункт «Выдать бейдж» в меню сообщения и в меню профиля. Только у владельца.\n- [Список изменений](https://example.org)\n**Исправлено**\n- Порядок бейджей: Бейджи больше не меняются местами после обновления.\n- Меню профиля: Пункты меню больше не обрезаются.",
                 "**Added**\n- **Group badges** Up to three badges next to the sender’s name.\n- **Give a badge** Available to the owner in the message and profile menus.\n- [Release notes](https://example.org)\n**Fixed**\n- Badge order: Badges keep their order.\n- Profile menu: All items fit.");
-        ChangelogActivity fragment = new ChangelogActivity(List.of("1.7.6", "1.7.5", "1.7.4", "1.7.3", "1.7.2"),
-                List.of(notes, "- Short", notes, notes, notes), 0);
+        String[] release = latestRelease().split("\n", 2);
+        String version = release[0].substring(3).trim();
+        ChangelogActivity fragment = new ChangelogActivity(List.of(version, "1.7.6", "1.7.5", "1.7.4", "1.7.3"),
+                List.of(release[1], "- Short", notes, notes, notes), 0);
         FrameLayout frame = (FrameLayout)fragment.createView(context);
         fragment.onInsets(dp(6),dp(30),dp(6),dp(24));
         layout(frame,width+dp(6)*2,height+dp(24));
@@ -94,7 +102,20 @@ public class ExpressiveTest extends Instrumentation {
         LinearLayout rows = (LinearLayout)sections.getChildAt(1);
         check(rows.getChildCount() == 3 && rows.getChildAt(2).performClick(), "missing expandable row");
         layout(sheet, width, height);
-        check(rows.getChildCount() == 4, "expand");
+        int expandedCount = rows.getChildCount();
+        check(expandedCount > 3, "expand");
+        LinearLayout fixes = (LinearLayout)sections.getChildAt(sections.getChildCount()-1);
+        check(fixes.getChildAt(2).performClick(), "expand last section");
+        layout(sheet,width,height);
+        checkText(sheet);
+        scroll.scrollTo(0,content.getHeight());
+        ViewGroup last=(ViewGroup)fixes.getChildAt(fixes.getChildCount()-2);
+        String body=((TextView)last.getChildAt(last.getChildCount()-1)).getText().toString();
+        check(release[1].trim().endsWith(body) && !body.isEmpty(), "last release note missing");
+        Rect bounds=new Rect(0,0,last.getWidth(),last.getHeight());
+        sheet.offsetDescendantRectToMyCoords(last,bounds);
+        check(bounds.bottom<=footer.getTop() && bounds.top>=0,"last card behind footer");
+        save(sheet,"changelog-last-"+id,height);
         scroll.scrollTo(0, dp(86));
         int offset = scroll.getScrollY();
         float y = sections.getTop() - offset + dp(6);
@@ -113,13 +134,13 @@ public class ExpressiveTest extends Instrumentation {
         tabs.getChildAt(0).performClick();
         layout(sheet, width, height);
         rows = (LinearLayout)sections.getChildAt(1);
-        check(rows.getChildCount() == 4 && scroll.getScrollY() == offset, "restore page and scroll");
-        rows.getChildAt(3).performClick();
+        check(rows.getChildCount() == expandedCount && scroll.getScrollY() == offset, "restore page and scroll");
+        rows.getChildAt(expandedCount-1).performClick();
         check(rows.getChildCount() == 3, "collapse");
         done.performClick();
         check(!done.isEnabled() && fragment.isFinished, "double acknowledgement");
         BuiltInFeatures.enabled=false;
-        ChangelogActivity plain=new ChangelogActivity(List.of("1.7.6"),List.of(notes),0);
+        ChangelogActivity plain=new ChangelogActivity(List.of(version),List.of(release[1]),0);
         layout(plain.createView(context),width,height);
         check(!plain.actionBar.material && plain.fragmentView.getHeight()==height,"regular theme full screen");
         plain.actionBar.click.onItemClick(-1);check(plain.isFinished,"header back action");
@@ -384,10 +405,7 @@ public class ExpressiveTest extends Instrumentation {
     }
 
     private void updates(int width,String id)throws Exception{
-        String raw;
-        try(InputStream in=context.getAssets().open(FloatingDockConfig.tr("ru.md","en.md"))){
-            raw=new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
-        }
+        String raw=latestRelease();
         ChangelogSections notes=new ChangelogSections(context);
         notes.setPadding(dp(12),dp(8),dp(12),dp(12));
         notes.update("one",raw,null);layout(notes,width,0);
@@ -702,6 +720,7 @@ public class ExpressiveTest extends Instrumentation {
         config.screenWidthDp = width;
         context = new ContextThemeWrapper(getTargetContext().createConfigurationContext(config), android.R.style.Theme_Material_Light_NoActionBar);
         AndroidUtilities.density = context.getResources().getDisplayMetrics().density;
+        passed+=new BackGestures(context).run();
         FloatingDockConfig.ru = russian;
         Theme.dark = dark;
         LocaleController.isRTL = rtl;

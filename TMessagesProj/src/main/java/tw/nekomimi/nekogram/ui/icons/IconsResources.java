@@ -15,7 +15,6 @@ import xyz.nextalone.nagram.NaConfig;
 public class IconsResources extends Resources {
 
     public static final int ICON_REPLACE_SOLAR = 1;
-    private int _iconsType = -1;
     private final LruCache<Long, Drawable.ConstantState> constantStates = new LruCache<>(300);
 
     public IconsResources(Resources resources) {
@@ -75,17 +74,7 @@ public class IconsResources extends Resources {
     }
 
     private int getConversion(int icon) {
-        return getConversion(icon, -1);
-    }
-
-    private int getConversion(int icon, int forcedIconsType) {
-        if (_iconsType == -1) {
-            _iconsType = NaConfig.INSTANCE.getIconReplacements().Int();
-        }
-
-        int consideredIconsType = forcedIconsType == -1 ? _iconsType : forcedIconsType;
-
-        if (consideredIconsType == ICON_REPLACE_SOLAR) {
+        if (NaConfig.INSTANCE.getIconReplacements().Int() == ICON_REPLACE_SOLAR) {
             return SolarIcons.Companion.getConversion(icon);
         }
 

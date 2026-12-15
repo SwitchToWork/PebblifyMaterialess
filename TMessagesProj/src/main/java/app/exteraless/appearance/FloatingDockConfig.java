@@ -337,7 +337,8 @@ public final class FloatingDockConfig {
 
     private static String limitLabel(String s) {
         String t = s.trim().replaceAll("\\s+", " ");
-        return t.length() > 32 ? t.substring(0, 32) : t;
+        if (t.length() <= 32) return t;
+        return t.substring(0, Character.isHighSurrogate(t.charAt(31)) ? 31 : 32);
     }
 
     public static int toInt(Object value, int def) {
@@ -372,10 +373,7 @@ public final class FloatingDockConfig {
 
     /** Подпись кнопки: своя, иначе стандартная на языке интерфейса. */
     public static String label(String key) {
-        String custom = str("label_" + key).trim().replaceAll("\\s+", " ");
-        if (custom.length() > 32) {
-            custom = custom.substring(0, 32);
-        }
+        String custom = limitLabel(str("label_" + key));
         if (!custom.isEmpty()) {
             return custom;
         }
@@ -446,10 +444,18 @@ public final class FloatingDockConfig {
     /** Сохраняет выбранные кнопки и их порядок. */
     public static List<String> saveButtons(List<String> keys) {
         List<String> norm = normalizeKeys(keys);
-        for (String k : DEFAULT_ORDER) {
-            setInternal("btn_" + k, norm.contains(k), false);
+        SharedPreferences preferences = prefs();
+        if (preferences != null) {
+            SharedPreferences.Editor editor = preferences.edit();
+            for (String k : DEFAULT_ORDER) {
+                editor.putBoolean(PREFIX + "btn_" + k, norm.contains(k));
+            }
+            // A preset explicitly containing search puts it in the dock. Otherwise
+            // preserve a hidden or separate button and move an inline one outside.
+            int placement = num("search_placement");
+            editor.putInt(PREFIX + "search_placement", norm.contains("search") ? 0 : placement == 0 ? 1 : placement);
+            editor.putString(PREFIX + "order", join(norm)).apply();
         }
-        setInternal("order", join(norm), false);
         notifyChanged();
         return norm;
     }

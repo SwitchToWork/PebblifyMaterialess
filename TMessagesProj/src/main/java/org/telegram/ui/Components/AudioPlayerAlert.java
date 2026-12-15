@@ -690,9 +690,10 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
 
         progressView = new LineProgressView(context);
         progressView.setVisibility(View.INVISIBLE);
-        ThemeBind.backgroundColor(progressView, Theme.key_player_progressBackground, resourcesProvider);
+        progressView.setBackColor(getThemedColor(Theme.key_player_progressBackground));
         progressView.setProgressColor(getThemedColor(Theme.key_player_progress));
-        playerLayout.addView(progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 2, Gravity.TOP | Gravity.LEFT, 21, 90, 21, 0));
+        int transferHeight = LineProgressView.transferHeightDp(2);
+        playerLayout.addView(progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, transferHeight, Gravity.TOP | Gravity.LEFT, 21, 91 - transferHeight / 2, 21, 0));
 
         timeTextView = new SimpleTextView(context);
         timeTextView.setTextSize(12);
@@ -3754,7 +3755,7 @@ public class AudioPlayerAlert extends BottomSheet implements NotificationCenter.
     private int lastRepeatIconColor, lastOptionsIconColor, lastSelectorColor;
 
     private void delegateThemeColors() {
-        // search field cursor and progressView background: ThemeBind bindings set at creation
+        progressView.setBackColor(getThemedColor(Theme.key_player_progressBackground));
         final int repeatColor = getThemedColor((Integer) repeatButton.getTag());
         final int optionsColor = getThemedColor(Theme.key_player_button);
         final int selectorColor = getThemedColor(Theme.key_listSelector);

@@ -4200,11 +4200,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         if (ChatActivityEnterViewStaticIconView.isStaticIconsEnabled()) {
             emojiButton = new ChatActivityEnterViewStaticIconView(context, this) {
                 @Override
-                protected void onDraw(Canvas canvas) {
+                protected void dispatchDraw(Canvas canvas) {
                     if (drawDictTrashInEmojiButton(this, canvas)) {
                         return;
                     }
-                    super.onDraw(canvas);
+                    super.dispatchDraw(canvas);
                     drawUnreadStickerSetsDot(this, canvas);
                 }
             };
@@ -9862,13 +9862,16 @@ public class ChatActivityEnterView extends FrameLayout implements
             }
             preferences.edit().putBoolean(isChannel ? "currentModeVideoChannel" : "currentModeVideo", visible).apply();
         }
-        if (!NekoConfig.useChatAttachMediaMenu.Bool() || isStories)
+        final boolean attachMenu = NekoConfig.useChatAttachMediaMenu.Bool() && !isStories;
+        if (!attachMenu)
             setAudioVideoSendButtonState(isInVideoMode() ? ChatActivityEnterViewAnimatedIconView.State.VIDEO : ChatActivityEnterViewAnimatedIconView.State.VOICE, animated);
         else
             setAudioVideoSendButtonState(ChatActivityEnterViewAnimatedIconView.State.MENU, animated);
         updateAudioVideoSendButtonColor();
-        audioVideoSendButton.setContentDescription(getString(isInVideoMode() ? R.string.AccDescrVideoMessage : R.string.AccDescrVoiceMessage));
-        audioVideoButtonContainer.setContentDescription(dictHold() ? getString(R.string.AccDescrHoldToDictate) : getString(isInVideoMode() ? R.string.AccDescrVideoMessage : R.string.AccDescrVoiceMessage)); // [DICT-HOLD]
+        String actionLabel = getString(attachMenu ? R.string.AccDescrOpenMenu2
+                : isInVideoMode() ? R.string.AccDescrVideoMessage : R.string.AccDescrVoiceMessage);
+        audioVideoSendButton.setContentDescription(actionLabel);
+        audioVideoButtonContainer.setContentDescription(dictHold() ? getString(R.string.AccDescrHoldToDictate) : actionLabel);
         dictPinRecordPanel(); // [DICT-HOLD] dictation ⇄ round video
         if (recordDot != null) recordDot.setDictBin(dictHold());
         audioVideoSendButton.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_FOCUSED);
@@ -18904,13 +18907,13 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private void setEmojiButtonFormatMode(boolean format, boolean animated) {
+        if (emojiButton == null || isEmojiButtonFormatMode() == format) return;
+        emojiButton.setContentDescription(getString(format ? R.string.PremiumPreviewRichEditor : R.string.AccDescrEmojiButton));
         if (emojiButton instanceof ChatActivityEnterViewAnimatedIconView) {
             ((ChatActivityEnterViewAnimatedIconView) emojiButton).setFormatMode(format, animated);
-        } else if (staticEmojiButtonFormatMode != format) {
+        } else if (emojiButton instanceof ChatActivityEnterViewStaticIconView icon) {
             staticEmojiButtonFormatMode = format;
-            if (emojiButton != null) {
-                emojiButton.invalidate();
-            }
+            icon.setFormatMode(format, animated);
         }
     }
 

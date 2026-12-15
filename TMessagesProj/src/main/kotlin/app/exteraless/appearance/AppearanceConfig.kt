@@ -758,6 +758,7 @@ object AppearanceConfig {
             configLoaded = true
         }
         migrateLegacyKeys()
+        invalidateDividerStyle()
     }
 
     private fun migrateLegacyKeys() {
@@ -846,6 +847,7 @@ object AppearanceConfig {
                 item.value = item.defaultValue
             }
             editor.apply()
+            invalidateDividerStyle()
         }
         GlassOutlineStyle.dispatchChange()
     }

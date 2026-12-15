@@ -2,18 +2,17 @@ package app.exteraless.components;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
-import android.animation.AnimatorSet;
-import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.ColorFilter;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 
+import app.exteraless.appearance.MaterialMotion;
 import app.exteraless.icons.BaseIconPacks;
 import app.exteraless.icons.IconPackManager;
 
@@ -54,8 +53,11 @@ public class ChatActivityEnterViewStaticIconView extends FrameLayout {
     }
 
     private final ImageView[] buttonViews = new ImageView[2];
-    private AnimatorSet buttonsAnimation;
+    private ValueAnimator buttonsAnimation;
+    private int selected;
+    private final int[] displayed = new int[2];
     private State currentState;
+    private boolean formatMode;
 
     public ChatActivityEnterViewStaticIconView(Context context, ChatActivityEnterView enterView) {
         this(context, enterView, 32);
@@ -70,10 +72,7 @@ public class ChatActivityEnterViewStaticIconView extends FrameLayout {
             buttonViews[i].setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             addView(buttonViews[i], LayoutHelper.createFrame(sizeDp, sizeDp, Gravity.CENTER));
         }
-        buttonViews[0].setVisibility(VISIBLE);
-        buttonViews[1].setVisibility(GONE);
-        buttonViews[1].setScaleX(HIDDEN_SCALE);
-        buttonViews[1].setScaleY(HIDDEN_SCALE);
+        settle();
     }
 
     /**
@@ -128,71 +127,83 @@ public class ChatActivityEnterViewStaticIconView extends FrameLayout {
         buttonViews[1].setColorFilter(colorFilter);
     }
 
-    public void setState(State state, boolean animate) {
-        if (animate && state == currentState) {
-            return;
+    private void stopTransition() {
+        if (buttonsAnimation != null) {
+            ValueAnimator previous = buttonsAnimation;
+            buttonsAnimation = null;
+            previous.cancel();
         }
-        State fromState = currentState;
-        currentState = state;
-        if (!animate || fromState == null) {
-            if (buttonsAnimation != null) {
-                buttonsAnimation.cancel();
-                buttonsAnimation = null;
-            }
-            buttonViews[0].setImageResource(currentState.resource);
-            buttonViews[0].setAlpha(1f);
-            buttonViews[0].setScaleX(1f);
-            buttonViews[0].setScaleY(1f);
-            buttonViews[0].setVisibility(VISIBLE);
-            buttonViews[1].setVisibility(GONE);
-        } else {
-            if (buttonsAnimation != null) {
-                buttonsAnimation.cancel();
-            }
-            buttonViews[1].setVisibility(VISIBLE);
-            buttonViews[1].setImageResource(currentState.resource);
-            buttonViews[0].setAlpha(1f);
-            buttonViews[0].setScaleX(1f);
-            buttonViews[0].setScaleY(1f);
-            buttonViews[1].setAlpha(0f);
-            buttonViews[1].setScaleX(HIDDEN_SCALE);
-            buttonViews[1].setScaleY(HIDDEN_SCALE);
+    }
 
-            buttonsAnimation = new AnimatorSet();
-            buttonsAnimation.playTogether(
-                    ObjectAnimator.ofFloat(buttonViews[0], View.SCALE_X, HIDDEN_SCALE),
-                    ObjectAnimator.ofFloat(buttonViews[0], View.SCALE_Y, HIDDEN_SCALE),
-                    ObjectAnimator.ofFloat(buttonViews[0], View.ALPHA, 0f),
-                    ObjectAnimator.ofFloat(buttonViews[1], View.SCALE_X, 1f),
-                    ObjectAnimator.ofFloat(buttonViews[1], View.SCALE_Y, 1f),
-                    ObjectAnimator.ofFloat(buttonViews[1], View.ALPHA, 1f)
-            );
+    private void blend(float fraction) {
+        for (int i = 0; i < buttonViews.length; i++) {
+            float alpha = i == selected ? fraction : 1f - fraction;
+            float scale = HIDDEN_SCALE + (1f - HIDDEN_SCALE) * alpha;
+            buttonViews[i].setAlpha(alpha);
+            buttonViews[i].setScaleX(scale);
+            buttonViews[i].setScaleY(scale);
+        }
+    }
+
+    private void settle() {
+        blend(1f);
+        buttonViews[selected].setVisibility(VISIBLE);
+        buttonViews[1 - selected].setVisibility(GONE);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        stopTransition();
+        settle();
+        super.onDetachedFromWindow();
+    }
+
+    public void setState(State state, boolean animate) {
+        if (state == null) return;
+        currentState = state;
+        if (!formatMode) showIcon(state.resource, animate);
+        if (state == State.VOICE || state == State.VIDEO || state == State.MENU) {
+            setContentDescription(LocaleController.getString(state == State.MENU ? R.string.AccDescrOpenMenu2
+                    : state == State.VOICE ? R.string.AccDescrVoiceMessage : R.string.AccDescrVideoMessage));
+        }
+    }
+
+    public void setFormatMode(boolean format, boolean animated) {
+        if (formatMode == format) return;
+        formatMode = format;
+        showIcon(format ? R.drawable.msg_edit : currentState == null ? State.SMILE.resource : currentState.resource, animated);
+    }
+
+    private void showIcon(int resource, boolean animate) {
+        animate = animate && displayed[selected] != 0 && isAttachedToWindow() && MaterialMotion.enabled();
+        if (animate && resource == displayed[selected]) return;
+        stopTransition();
+        // On reversal keep both layers exactly where the previous frame left them.
+        // For a third state replace the less visible layer.
+        if (animate && (displayed[1 - selected] == resource || buttonViews[selected].getAlpha() >= .5f)) {
+            selected = 1 - selected;
+        }
+        displayed[selected] = resource;
+        buttonViews[selected].setImageResource(resource);
+        float start = buttonViews[selected].getAlpha();
+        if (!animate || start >= 1f) {
+            settle();
+        } else {
+            buttonViews[selected].setVisibility(VISIBLE);
+            buttonsAnimation = ValueAnimator.ofFloat(start, 1f);
+            buttonsAnimation.addUpdateListener(a -> blend((float) a.getAnimatedValue()));
             buttonsAnimation.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {
-                    if (animation.equals(buttonsAnimation)) {
+                    if (animation == buttonsAnimation) {
                         buttonsAnimation = null;
-                        ImageView shown = buttonViews[1];
-                        buttonViews[1] = buttonViews[0];
-                        buttonViews[0] = shown;
-                        buttonViews[1].setVisibility(INVISIBLE);
-                        buttonViews[1].setAlpha(0f);
-                        buttonViews[1].setScaleX(HIDDEN_SCALE);
-                        buttonViews[1].setScaleY(HIDDEN_SCALE);
+                        settle();
                     }
                 }
             });
-            buttonsAnimation.setDuration(TRANSITION_DURATION);
+            buttonsAnimation.setDuration(Math.round(TRANSITION_DURATION * (1f - start)));
             buttonsAnimation.start();
         }
 
-        switch (state) {
-            case VOICE:
-                setContentDescription(LocaleController.getString(R.string.AccDescrVoiceMessage));
-                break;
-            case VIDEO:
-                setContentDescription(LocaleController.getString(R.string.AccDescrVideoMessage));
-                break;
-        }
     }
 }

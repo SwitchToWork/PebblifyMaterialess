@@ -791,7 +791,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
         }
         CharSequence text = layout.getText();
         int len = text == null ? 0 : text.length();
-        if (len < 2) {
+        if (len < 2 || layout.getEllipsisCount(0) != 0 || text.charAt(len - 1) != 's' || text.charAt(len - 2) != 's') {
             return null;
         }
         int textOffsetX = 0;
@@ -808,7 +808,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
             }
         }
         float start = layout.getPrimaryHorizontal(len - 2);
-        float advance = textPaint.measureText(text, len - 2, len);
+        float advance = layout.getPrimaryHorizontal(len) - start;
         android.graphics.Rect bounds = new android.graphics.Rect();
         textPaint.getTextBounds("s", 0, 1, bounds);
         float left = offsetX + textOffsetX + start - scrollingOffset;

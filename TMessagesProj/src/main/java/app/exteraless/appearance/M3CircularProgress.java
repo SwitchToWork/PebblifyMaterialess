@@ -59,6 +59,32 @@ public class M3CircularProgress {
         return style == STYLE_CIRCULAR || style == STYLE_WAVY;
     }
 
+    // One reusable path per drawing thread, shared by the full-size and mini transfer icons.
+    private static final ThreadLocal<M3CircularProgress> transfer = new ThreadLocal<>();
+
+    public static boolean animateTransfer() {
+        return !AppearanceConfig.newLoadingStyle() || MaterialMotion.enabled();
+    }
+
+    public static void drawTransfer(Canvas canvas, RectF oval, float start, float sweep, Paint paint) {
+        if (!AppearanceConfig.newLoadingStyle()) {
+            canvas.drawArc(oval, start, sweep, false, paint);
+            return;
+        }
+        if (sweep == 0 || !Float.isFinite(sweep)) return;
+        M3CircularProgress wave = transfer.get();
+        if (wave == null) {
+            wave = new M3CircularProgress();
+            transfer.set(wave);
+        }
+        final float density = AndroidUtilities.density;
+        final float diameter = Math.min(oval.width(), oval.height());
+        final float wavelength = Math.min(15 * density, diameter * .5f);
+        final float amplitude = Math.min(1.55f * density, diameter * .041f);
+        wave.setWavyValues(wavelength, amplitude, 5 * density);
+        wave.draw(canvas, oval, MaterialMotion.enabled() ? start : -90, sweep, paint);
+    }
+
     private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
 

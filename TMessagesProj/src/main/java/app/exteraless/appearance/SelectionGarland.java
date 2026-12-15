@@ -13,18 +13,18 @@ import org.telegram.ui.ActionBar.Theme;
 
 import app.exteraless.features.BuiltInFeatures;
 
-/** Small lights along the top seam of the selection bar, outside the action icons. */
+/** Lights below the selection header, outside the action icons. */
 public final class SelectionGarland {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path wire = new Path();
     private static final int[] COLORS = {0xffffae47, 0xffef686a, 0xffac8afa, 0xff54bbed, 0xff43c39b};
 
     public void draw(View bar, Canvas canvas, int top, float alpha) {
-        if (alpha <= 0 || !BuiltInFeatures.garland()
+        if (alpha <= 0 || top >= bar.getHeight() || bar.getWidth() <= 0 || !BuiltInFeatures.garland()
                 || bar.getWindowVisibility() != View.VISIBLE || !bar.isShown()) return;
         boolean animate = MaterialMotion.enabled() && bar.hasWindowFocus();
         render(canvas, bar.getWidth(), top, alpha, animate ? SystemClock.uptimeMillis() : 0);
-        if (animate) bar.postInvalidateOnAnimation();
+        if (animate) bar.postInvalidateDelayed(50);
     }
 
     void render(Canvas canvas, int width, int top, float alpha, long time) {

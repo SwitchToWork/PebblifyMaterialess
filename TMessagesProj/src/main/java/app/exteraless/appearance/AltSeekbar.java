@@ -59,7 +59,7 @@ public class AltSeekbar extends FrameLayout {
     protected float currentValue;
     protected int roundedValue;
 
-    private int vibro = -1;
+    private int vibro = Integer.MIN_VALUE;
 
     public AltSeekbar(Context context, OnDrag onDrag, int min, int max,
                       String title, String left, String right) {
@@ -134,7 +134,9 @@ public class AltSeekbar extends FrameLayout {
                 this.onDrag.run(value);
             }
             if (Math.round(value) != roundedValue) {
-                setProgress(value);
+                updateHeader(value);
+            } else {
+                checkEndpointHaptic(value, true);
             }
         });
         addView(seekBarView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44,
@@ -150,12 +152,13 @@ public class AltSeekbar extends FrameLayout {
      * @param value значение настройки в диапазоне [min..max]
      */
     public void setProgress(float value) {
+        value = Math.max(min, Math.min(max, value));
         currentValue = value;
         roundedValue = Math.round(value);
         seekBarView.setProgress(max == min ? 0f : (value - min) / (float) (max - min));
         headerValue.cancelAnimation();
-        headerValue.setText(getTextForHeader(), true);
-        checkEndpointHaptic(value);
+        headerValue.setText(getTextForHeader(), false);
+        checkEndpointHaptic(value, false);
         updateValues();
     }
 
@@ -165,9 +168,9 @@ public class AltSeekbar extends FrameLayout {
         roundedValue = Math.round(value);
         CharSequence text = getTextForHeader();
         if (!TextUtils.equals(headerValue.getText(), text)) {
-            headerValue.setText(text, true);
+            headerValue.setText(text, MaterialMotion.enabled());
         }
-        checkEndpointHaptic(value);
+        checkEndpointHaptic(value, true);
         updateValues();
     }
 
@@ -192,8 +195,8 @@ public class AltSeekbar extends FrameLayout {
         return text.toString().toUpperCase();
     }
 
-    private void checkEndpointHaptic(float value) {
-        int endpoint = -1;
+    private void checkEndpointHaptic(float value, boolean fromUser) {
+        int endpoint = Integer.MIN_VALUE;
         if (useExactEndpointHaptic()) {
             if (value <= min) {
                 endpoint = min;
@@ -203,20 +206,16 @@ public class AltSeekbar extends FrameLayout {
         } else if (roundedValue == min || roundedValue == max) {
             endpoint = roundedValue;
         }
-        if (endpoint == -1) {
-            vibro = -1;
-            return;
-        }
         if (endpoint != vibro) {
             vibro = endpoint;
-            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK,
-                    HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            if (fromUser && endpoint != Integer.MIN_VALUE) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
         }
     }
 
     /** Подпись края подсвечивается акцентом по мере приближения ползунка к ней. */
     protected void updateValues() {
-        int middle = (max - min) / 2 + min;
+        if (max <= min) return;
+        float middle = (max - min) / 2f + min;
         float rightThreshold = middle * 1.5f - min * 0.5f;
         float leftThreshold = (middle + min) * 0.5f;
         if (currentValue >= rightThreshold) {

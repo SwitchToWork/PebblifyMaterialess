@@ -44,6 +44,7 @@ import java.util.Locale;
 import app.exteraless.backup.AyuDatabaseImport;
 import app.exteraless.drawer.MainMenuItem;
 import app.exteraless.drawer.MainMenuLayout;
+import app.exteraless.features.BuiltInFeatures;
 import app.exteraless.pillstack.PillStackConfig;
 import app.exteraless.pillstack.PillType;
 import tw.nekomimi.nekogram.NekoConfig;
@@ -354,6 +355,7 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
      * её кастомной и заморозила текущий состав.
      */
     private void removeGhostShortcuts() {
+        BuiltInFeatures.setBool(BuiltInFeatures.GHOST_BUTTON, false);
         PillStackConfig.setPillActive(PillType.GHOST.id, false);
         PillStackConfig.savePillsLayout();
 

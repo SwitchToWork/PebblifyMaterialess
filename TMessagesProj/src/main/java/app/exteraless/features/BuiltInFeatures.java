@@ -52,6 +52,8 @@ public final class BuiltInFeatures {
     public static final String MATERIAL_MOTION = "material_motion";
     public static final String LARGE_CARDS = "large_settings_cards";
     public static final String GARLAND = "selection_garland";
+    public static final String SEARCH_LEFT = "dialogs_search_left";
+    public static final String GHOST_BUTTON = "dialogs_ghost_button";
     public static final String PLATE_STYLE = "plate_style";
 
     public static int plateStyle() {
@@ -62,6 +64,10 @@ public final class BuiltInFeatures {
     public static boolean largeCards() { return bool(LARGE_CARDS, false); }
 
     public static boolean garland() { return bool(GARLAND, true); }
+
+    public static boolean searchLeft() { return bool(SEARCH_LEFT, true); }
+
+    public static boolean ghostButton() { return bool(GHOST_BUTTON, false); }
 
     public static boolean materialMotion() { return bool(MATERIAL_MOTION, true); }
 

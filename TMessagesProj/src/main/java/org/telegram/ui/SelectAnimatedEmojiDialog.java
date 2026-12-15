@@ -681,19 +681,16 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                             layoutManager.scrollToPositionWithOffset(0, 0);
                             return true;
                         }
-//                        index--;
                     }
                     int position = 0;
-                    int f = 1 + (giftsTab != null ? 1 : 0);
+                    int f = 1 + (isGiftsVisible() ? 1 : 0);
                     if (isGiftsVisible() && index == 1) {
                         position = giftsSectionRow;
-                    } else if (type == TYPE_AVATAR_CONSTRUCTOR && index == 0) {
-                        position = 0;
                     } else if (index > 0 && sectionToPosition.indexOfKey(index - f) >= 0) {
                         position = sectionToPosition.get(index - f);
                     }
                     scrollToPosition(position, AndroidUtilities.dp(-2 + (type == TYPE_CHAT_REACTIONS ? 7 : 0)));
-                    SelectAnimatedEmojiDialog.this.emojiTabs.select(index);
+                    SelectAnimatedEmojiDialog.this.emojiTabs.select(type == TYPE_AVATAR_CONSTRUCTOR ? index - 1 : index);
                     emojiGridView.scrolledByUserOnce = true;
                     search(null);
                     if (searchBox != null && searchBox.categoriesListView != null) {
@@ -704,7 +701,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
 
                 @Override
                 protected void onTabCreate(EmojiTabsStrip.EmojiTabButton button) {
-                    if (showAnimator == null || showAnimator.isRunning()) {
+                    if (drawBackground && isAnimatedShow() && (showAnimator == null || showAnimator.isRunning()) && app.exteraless.appearance.MaterialMotion.enabled()) {
                         button.setScaleX(0);
                         button.setScaleY(0);
                     }
@@ -1285,7 +1282,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
                     }
                     final int count = pack.expanded ? pack.documents.size() : Math.min(maxlen, pack.documents.size());
                     if (type == TYPE_CHAT_REACTIONS ? position >= startPosition && position < startPosition + 1 + count : position > startPosition && position <= startPosition + 1 + count) {
-                        emojiTabs.select((emojiTabs.recentTab != null ? 1 : 0) + (emojiTabs.giftsTab != null ? 1 : 0) + index);
+                        emojiTabs.select((emojiTabs.recentTab != null ? 1 : 0) + (emojiTabs.isGiftsVisible() ? 1 : 0) + index);
                         return;
                     }
                 }

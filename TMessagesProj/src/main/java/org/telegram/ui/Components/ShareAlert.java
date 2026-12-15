@@ -978,11 +978,23 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
                 previousTopOffset = topOffset;
             }
 
+            private final app.exteraless.appearance.SelectionGarland lights = new app.exteraless.appearance.SelectionGarland();
+
+            @Override
+            public void onWindowFocusChanged(boolean focused) {
+                super.onWindowFocusChanged(focused);
+                if (focused) invalidate();
+            }
+
             @Override
             protected void dispatchDraw(Canvas canvas) {
                 canvas.save();
                 canvas.clipRect(0, getPaddingTop() + currentPanTranslationY, getMeasuredWidth(), getMeasuredHeight() + currentPanTranslationY + dp(50));
                 super.dispatchDraw(canvas);
+                if (frameLayout != null && frameLayout.getVisibility() == VISIBLE && frameLayout.getHeight() > 0) {
+                    int seam = Math.round(Math.max(sheetBackgroundTop, frameLayout.getY() + frameLayout.getHeight() - dp(7)));
+                    lights.draw(this, canvas, seam, frameLayout.getAlpha());
+                }
                 canvas.restore();
             }
 
@@ -2460,11 +2472,23 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
     }
 
     protected void sendInternal(boolean withSound) {
+        if (selectedDialogs.isEmpty()) return;
+        final boolean hasComment = frameLayout2.getTag() != null && commentTextView.length() > 0;
+        final boolean commentAfter = NekoConfig.sendCommentAfterForward.Bool();
+        final int num = switchView != null ? switchView.currentTab : 0;
+        final int itemCount = sendingMessageObjects == null ? 1 : sendingMessageObjects.size();
+        final int messagesCount = itemCount + (hasComment ? 1 : 0);
+        ArrayList<Long> paidDialogIds = new ArrayList<>();
         for (int a = 0; a < selectedDialogs.size(); a++) {
             long key = selectedDialogs.keyAt(a);
-            if (AlertsCreator.checkSlowMode(getContext(), currentAccount, key, frameLayout2.getTag() != null && commentTextView.length() > 0)) {
+            if (AlertsCreator.checkSlowMode(getContext(), currentAccount, key, hasComment)) {
                 return;
             }
+            long price = MessagesController.getInstance(currentAccount).getSendPaidMessagesStars(key);
+            if (price <= 0) {
+                price = DialogObject.getMessagesStarsPrice(MessagesController.getInstance(currentAccount).isUserContactBlocked(key));
+            }
+            if (price > 0) paidDialogIds.add(key);
         }
 
         CharSequence[] text = new CharSequence[] { commentTextView.getText() };
@@ -2476,192 +2500,54 @@ public class ShareAlert extends BottomSheet implements NotificationCenter.Notifi
             video_timestamp = -1;
         }
 
-        long totalPrice = 0;
-        int messagesCount = 0;
-        ArrayList<Long> paidDialogIds = new ArrayList<>();
-        if (sendingMessageObjects != null) {
-            for (int a = 0; a < selectedDialogs.size(); a++) {
-                final long did = selectedDialogs.keyAt(a);
-                long thisPrice = MessagesController.getInstance(currentAccount).getSendPaidMessagesStars(did);
-                if (thisPrice <= 0) {
-                    thisPrice = DialogObject.getMessagesStarsPrice(MessagesController.getInstance(currentAccount).isUserContactBlocked(did));
-                }
-                if (frameLayout2.getTag() != null && commentTextView.length() > 0) {
-                    if (thisPrice > 0) messagesCount++;
-                    totalPrice += thisPrice;
-                }
-                if (thisPrice > 0) messagesCount++;
-                totalPrice += thisPrice;
-                if (thisPrice > 0 && !paidDialogIds.contains(did)) {
-                    paidDialogIds.add(did);
-                }
-            }
-        } else {
-            int num;
-            if (switchView != null) {
-                num = switchView.currentTab;
-            } else {
-                num = 0;
-            }
-            if (storyItem != null) {
-                for (int a = 0; a < selectedDialogs.size(); a++) {
-                    final long did = selectedDialogs.keyAt(a);
-                    long thisPrice = MessagesController.getInstance(currentAccount).getSendPaidMessagesStars(did);
-                    if (thisPrice <= 0) {
-                        thisPrice = DialogObject.getMessagesStarsPrice(MessagesController.getInstance(currentAccount).isUserContactBlocked(did));
-                    }
-                    if (storyItem != null) {
-                        if (frameLayout2.getTag() != null && commentTextView.length() > 0 && text[0] != null) {
-                            if (thisPrice > 0) messagesCount++;
-                            totalPrice += thisPrice;
-                        }
-                    }
-                    if (thisPrice > 0) messagesCount++;
-                    totalPrice += thisPrice;
-                    if (thisPrice > 0 && !paidDialogIds.contains(did)) {
-                        paidDialogIds.add(did);
-                    }
-                }
-            } else if (sendingText[num] != null) {
-                for (int a = 0; a < selectedDialogs.size(); a++) {
-                    final long did = selectedDialogs.keyAt(a);
-                    long thisPrice = MessagesController.getInstance(currentAccount).getSendPaidMessagesStars(did);
-                    if (thisPrice <= 0) {
-                        thisPrice = DialogObject.getMessagesStarsPrice(MessagesController.getInstance(currentAccount).isUserContactBlocked(did));
-                    }
-                    if (frameLayout2.getTag() != null && commentTextView.length() > 0) {
-                        if (thisPrice > 0) messagesCount++;
-                        totalPrice += thisPrice;
-                    }
-                    if (thisPrice > 0) messagesCount++;
-                    totalPrice += thisPrice;
-                    if (thisPrice > 0 && !paidDialogIds.contains(did)) {
-                        paidDialogIds.add(did);
-                    }
-                }
-            }
-        }
-
+        // The confirmation multiplies the number of messages per chat by the sum of recipients' prices.
         AlertsCreator.ensurePaidMessagesMultiConfirmation(currentAccount, paidDialogIds, messagesCount, prices -> {
             boolean hadPaid = false;
-            if (sendingMessageObjects != null) {
-                List<Long> removeKeys = new ArrayList<>();
-                for (int a = 0; a < selectedDialogs.size(); a++) {
-                    long key = selectedDialogs.keyAt(a);
-                    boolean isMonoForum = MessagesController.getInstance(currentAccount).isMonoForum(key);
-                    final Long price = prices == null ? (Long) 0L : prices.get(key);
-                    if (price != null && price > 0) hadPaid = true;
-                    TLRPC.TL_forumTopic topic = selectedDialogTopics.get(selectedDialogs.get(key));
-                    long monoForumPeerId = topic != null && isMonoForum ? DialogObject.getPeerDialogId(topic.from_id) : 0;
+            List<Long> removeKeys = new ArrayList<>();
+            SendMessagesHelper sender = SendMessagesHelper.getInstance(currentAccount);
+            for (int a = 0; a < selectedDialogs.size(); a++) {
+                long key = selectedDialogs.keyAt(a);
+                Long confirmedPrice = prices == null ? null : prices.get(key);
+                long price = confirmedPrice == null ? 0 : confirmedPrice;
+                hadPaid |= price > 0;
+                boolean direct = MessagesController.getInstance(currentAccount).isMonoForum(key);
+                TLRPC.TL_forumTopic topic = selectedDialogTopics.get(selectedDialogs.get(key));
+                long peer = topic != null && direct ? DialogObject.getPeerDialogId(topic.from_id) : 0;
+                MessageObject reply = topic != null && !direct ? new MessageObject(currentAccount, topic.topicStartMessage, false, false) : null;
+                if (reply != null) reply.isTopicMainMessage = true;
 
-                    MessageObject replyTopMsg = topic != null && !isMonoForum ? new MessageObject(currentAccount, topic.topicStartMessage, false, false) : null;
-                    if (replyTopMsg != null) {
-                        replyTopMsg.isTopicMainMessage = true;
-                    }
-                    int result = 0;
-                    if (NekoConfig.sendCommentAfterForward.Bool()) {
-                        // send fwd message before comment.
-                        result = SendMessagesHelper.getInstance(currentAccount).sendMessage(sendingMessageObjects, key, !showSendersName,false, withSound, 0, replyTopMsg, video_timestamp, price == null ? 0 : price);
-                    }
-                    // send comment message
-                    if (frameLayout2.getTag() != null && commentTextView.length() > 0) {
-                        SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text[0] == null ? null : text[0].toString(), key, replyTopMsg, replyTopMsg, null, true, entities, null, null, withSound, 0, 0, null, false);
-                        params.payStars = price == null ? 0 : price;
-                        params.monoForumPeer = monoForumPeerId;
-                        SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
-                    }
-                    if (!NekoConfig.sendCommentAfterForward.Bool()) {
-                        // send fwd message after comment.
-                        result = SendMessagesHelper.getInstance(currentAccount).sendMessage(sendingMessageObjects, key, !showSendersName,false, withSound, 0, 0, replyTopMsg, video_timestamp, price == null ? 0 : price, monoForumPeerId, null);
-                    }
+                SendMessagesHelper.SendMessageParams comment = null;
+                if (hasComment && text[0] != null) {
+                    comment = SendMessagesHelper.SendMessageParams.of(text[0].toString(), key, reply, reply, null, true, entities, null, null, withSound, 0, 0, null, false);
+                    comment.payStars = price;
+                    comment.monoForumPeer = peer;
+                }
+                if (!commentAfter && comment != null) sender.sendMessage(comment);
+                if (sendingMessageObjects != null) {
+                    int result = sender.sendMessage(sendingMessageObjects, key, !showSendersName, false, withSound,
+                            0, 0, reply, video_timestamp, price, peer, null);
+                    if (selectedDialogs.size() == 1) AlertsCreator.showSendMediaAlert(result, parentFragment, null);
                     if (result != 0) {
                         removeKeys.add(key);
+                        continue;
                     }
-                    if (selectedDialogs.size() == 1) {
-                        AlertsCreator.showSendMediaAlert(result, parentFragment, null);
-
-                        if (result != 0) {
-                            break;
-                        }
-                    }
+                } else if (storyItem != null || sendingText[num] != null) {
+                    SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(
+                            storyItem == null ? sendingText[num] : null, key, reply, reply, null, true, null, null, null, withSound, 0, 0, null, false);
+                    params.sendingStory = storyItem;
+                    params.payStars = price;
+                    params.monoForumPeer = peer;
+                    sender.sendMessage(params);
                 }
-                for (long key : removeKeys) {
-                    TLRPC.Dialog dialog = selectedDialogs.get(key);
-                    selectedDialogs.remove(key);
-                    if (dialog != null) {
-                        selectedDialogTopics.remove(dialog);
-                    }
-                }
-                if (!selectedDialogs.isEmpty()) {
-                    onSend(selectedDialogs, sendingMessageObjects.size(), selectedDialogs.size() == 1 ? selectedDialogTopics.get(selectedDialogs.valueAt(0)) : null, !hadPaid);
-                }
-            } else {
-                int num;
-                if (switchView != null) {
-                    num = switchView.currentTab;
-                } else {
-                    num = 0;
-                }
-                if (storyItem != null) {
-                    for (int a = 0; a < selectedDialogs.size(); a++) {
-                        long key = selectedDialogs.keyAt(a);
-                        boolean isMonoForum = MessagesController.getInstance(currentAccount).isMonoForum(key);
-                        final Long price = prices == null ? (Long) 0L : prices.get(key);
-                        if (price != null && price > 0) hadPaid = true;
-                        TLRPC.TL_forumTopic topic = selectedDialogTopics.get(selectedDialogs.get(key));
-                        long monoForumPeerId = topic != null && isMonoForum ? DialogObject.getPeerDialogId(topic.from_id) : 0;
-                        MessageObject replyTopMsg = topic != null && !isMonoForum ? new MessageObject(currentAccount, topic.topicStartMessage, false, false) : null;
-
-                        SendMessagesHelper.SendMessageParams params;
-                        if (storyItem == null) {
-                            if (frameLayout2.getTag() != null && commentTextView.length() > 0) {
-                                params = SendMessagesHelper.SendMessageParams.of(text[0] == null ? null : text[0].toString(), key, replyTopMsg, replyTopMsg, null, true, entities, null, null, withSound, 0, 0, null, false);
-                            } else {
-                                params = SendMessagesHelper.SendMessageParams.of(sendingText[num], key, replyTopMsg, replyTopMsg, null, true, null, null, null, withSound, 0, 0, null, false);
-                            }
-                        } else {
-                            if (frameLayout2.getTag() != null && commentTextView.length() > 0 && text[0] != null) {
-                                SendMessagesHelper.getInstance(currentAccount).sendMessage(SendMessagesHelper.SendMessageParams.of(text[0].toString(), key, null, replyTopMsg, null, true, null, null, null, withSound, 0, 0, null, false));
-                            }
-                            params = SendMessagesHelper.SendMessageParams.of(null, key, replyTopMsg, replyTopMsg, null, true, null, null, null, withSound, 0, 0, null, false);
-                            params.sendingStory = storyItem;
-                        }
-                        params.payStars = price == null ? 0 : price;
-                        params.monoForumPeer = monoForumPeerId;
-                        SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
-                    }
-                } else if (sendingText[num] != null) {
-                    for (int a = 0; a < selectedDialogs.size(); a++) {
-                        long key = selectedDialogs.keyAt(a);
-                        boolean isMonoForum = MessagesController.getInstance(currentAccount).isMonoForum(key);
-                        final Long price = prices == null ? (Long) 0L : prices.get(key);
-                        if (price != null && price > 0) hadPaid = true;
-                        TLRPC.TL_forumTopic topic = selectedDialogTopics.get(selectedDialogs.get(key));
-                        long monoForumPeerId = topic != null && isMonoForum ? DialogObject.getPeerDialogId(topic.from_id) : 0;
-                        MessageObject replyTopMsg = topic != null && !isMonoForum ? new MessageObject(currentAccount, topic.topicStartMessage, false, false) : null;
-                        // send fwd message before comment.
-                        if (NekoConfig.sendCommentAfterForward.Bool()) {
-                            SendMessagesHelper.SendMessageParams params2 = SendMessagesHelper.SendMessageParams.of(sendingText[num], key, replyTopMsg, replyTopMsg, null, true, null, null, null, withSound, 0, 0, null, false);
-                            params2.payStars = price == null ? 0 : price;
-                            SendMessagesHelper.getInstance(currentAccount).sendMessage(params2);
-                        }
-                        // send comment message
-                        if (frameLayout2.getTag() != null && commentTextView.length() > 0) {
-                            SendMessagesHelper.SendMessageParams params = SendMessagesHelper.SendMessageParams.of(text[0] == null ? null : text[0].toString(), key, replyTopMsg, replyTopMsg, null, true, entities, null, null, withSound, 0, 0, null, false);
-                            params.payStars = price == null ? 0 : price;
-                            params.monoForumPeer = monoForumPeerId;
-                            SendMessagesHelper.getInstance(currentAccount).sendMessage(params);
-                        }
-                        // send fwd message after comment.
-                        if (!NekoConfig.sendCommentAfterForward.Bool()) {
-                            SendMessagesHelper.SendMessageParams params2 = SendMessagesHelper.SendMessageParams.of(sendingText[num], key, replyTopMsg, replyTopMsg, null, true, null, null, null, withSound, 0, 0, null, false);
-                            params2.payStars = price == null ? 0 : price;
-                            params2.monoForumPeer = monoForumPeerId;SendMessagesHelper.getInstance(currentAccount).sendMessage(params2);
-                        }
-                    }
-                }
-
-                onSend(selectedDialogs, 1, selectedDialogTopics.get(selectedDialogs.valueAt(0)), !hadPaid);
+                if (commentAfter && comment != null) sender.sendMessage(comment);
+            }
+            for (long key : removeKeys) {
+                TLRPC.Dialog dialog = selectedDialogs.get(key);
+                selectedDialogs.remove(key);
+                if (dialog != null) selectedDialogTopics.remove(dialog);
+            }
+            if (!selectedDialogs.isEmpty()) {
+                onSend(selectedDialogs, itemCount, selectedDialogs.size() == 1 ? selectedDialogTopics.get(selectedDialogs.valueAt(0)) : null, !hadPaid);
             }
             if (delegate != null) {
                 delegate.didShare();

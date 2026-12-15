@@ -18,6 +18,7 @@ import android.view.animation.DecelerateInterpolator;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.MessageDrawable;
 import org.telegram.ui.ActionBar.Theme;
+import app.exteraless.appearance.M3CircularProgress;
 
 public class MediaActionDrawable extends Drawable {
 
@@ -208,7 +209,9 @@ public class MediaActionDrawable extends Drawable {
     }
 
     public void setProgress(float value, boolean animated) {
-        if (downloadProgress == value) {
+        value = Float.isNaN(value) ? 0f : Math.max(0f, Math.min(1f, value));
+        animated &= M3CircularProgress.animateTransfer();
+        if (downloadProgress == value && (animated || animatedDownloadProgress == value)) {
             return;
         }
         if (!animated) {
@@ -261,9 +264,7 @@ public class MediaActionDrawable extends Drawable {
     public void setBounds(int left, int top, int right, int bottom) {
         super.setBounds(left, top, right, bottom);
         scale = (right - left) / (float) getIntrinsicWidth();
-        if (scale < 0.7f) {
-            paint.setStrokeWidth(AndroidUtilities.dp(2));
-        }
+        paint.setStrokeWidth(AndroidUtilities.dp(isMini || scale < .7f ? 2 : 3));
     }
 
     @Override
@@ -563,9 +564,9 @@ public class MediaActionDrawable extends Drawable {
                 if (currentIcon == ICON_CANCEL_FILL || currentIcon == ICON_NONE && nextIcon == ICON_CANCEL_FILL) {
                     paint.setAlpha((int) (alpha * 0.15f * overrideAlpha));
                     canvas.drawArc(rect, 0, 360, false, paint);
-                    paint.setAlpha(alpha);
+                    paint.setAlpha((int) (alpha * overrideAlpha));
                 }
-                canvas.drawArc(rect, downloadRadOffset, rad, false, paint);
+                M3CircularProgress.drawTransfer(canvas, rect, downloadRadOffset, rad, paint);
             }
             if (progressScale != 1.0f) {
                 canvas.restore();
@@ -586,7 +587,7 @@ public class MediaActionDrawable extends Drawable {
                 float rad = Math.max(4, 360 * animatedDownloadProgress);
                 int diff = AndroidUtilities.dp(isMini ? 2 : 4);
                 rect.set(bounds.left + diff, bounds.top + diff, bounds.right - diff, bounds.bottom - diff);
-                canvas.drawArc(rect, downloadRadOffset, rad, false, paint);
+                M3CircularProgress.drawTransfer(canvas, rect, downloadRadOffset, rad, paint);
             }
         }
 
@@ -682,23 +683,19 @@ public class MediaActionDrawable extends Drawable {
                 transition = 1.0f - transitionProgress;
             }
 
-            textPaint.setAlpha((int) (transition * 255));
-            int y = cy + AndroidUtilities.dp(5);
-            int x = cx - percentStringWidth / 2;
-            if (currentIcon != nextIcon) {
-                canvas.save();
-                canvas.scale(transition, transition, cx, cy);
-            }
+            textPaint.setAlpha((int) (transition * 255 * overrideAlpha));
             int newPercent = (int) (animatedDownloadProgress * 100);
             if (percentString == null || newPercent != lastPercent) {
                 lastPercent = newPercent;
                 percentString = String.format("%d%%", lastPercent);
                 percentStringWidth = (int) Math.ceil(textPaint.measureText(percentString));
             }
-            canvas.drawText(percentString, x, y, textPaint);
-            if (currentIcon != nextIcon) {
-                canvas.restore();
-            }
+            float room = Math.min(bounds.width(), bounds.height()) - AndroidUtilities.dp(isMini ? 9 : 16);
+            float fit = Math.max(0f, Math.min(1f, room / Math.max(1, percentStringWidth))) * transition;
+            int save = canvas.save();
+            canvas.scale(fit, fit, cx, cy);
+            canvas.drawText(percentString, cx - percentStringWidth / 2f, cy - (textPaint.ascent() + textPaint.descent()) / 2f, textPaint);
+            canvas.restoreToCount(save);
         }
         if (currentIcon == ICON_PLAY || currentIcon == ICON_PAUSE || nextIcon == ICON_PLAY || nextIcon == ICON_PAUSE) {
             float p;
@@ -864,8 +861,10 @@ public class MediaActionDrawable extends Drawable {
         lastAnimationTime = newTime;
 
         if (currentIcon == ICON_CANCEL || currentIcon == ICON_CANCEL_FILL || currentIcon == ICON_NONE && nextIcon == ICON_CANCEL_FILL || currentIcon == ICON_EMPTY || currentIcon == ICON_CANCEL_PERCENT) {
-            downloadRadOffset += 360 * dt / 2500.0f;
-            downloadRadOffset = getCircleValue(downloadRadOffset);
+            boolean rotate = M3CircularProgress.animateTransfer();
+            if (rotate) {
+                downloadRadOffset = getCircleValue(downloadRadOffset + 360 * dt / 2500.0f);
+            }
 
             if (nextIcon != ICON_DOWNLOAD) {
                 float progressDiff = downloadProgress - downloadProgressAnimationStart;
@@ -880,7 +879,7 @@ public class MediaActionDrawable extends Drawable {
                     }
                 }
             }
-            invalidateSelf();
+            if ((rotate && animatedDownloadProgress < 1f) || nextIcon != ICON_DOWNLOAD && animatedDownloadProgress != downloadProgress) invalidateSelf();
         }
 
         if (animatingTransition) {

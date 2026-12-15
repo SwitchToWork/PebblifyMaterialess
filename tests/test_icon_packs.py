@@ -54,6 +54,25 @@ public class FileLog { public static void e(Object... args) {} }''',
     (out / 'IconPackStorageError.java').write_text('package app.exteraless.icons;\n' +
         errors[errors.index('public enum'):errors.index('    public String getLocalizedMessage')] + '}', encoding='utf-8')
     manager = (ICONS / 'IconPackManager.java').read_text(encoding='utf-8')
+    cache_logic = manager[manager.index('    private volatile boolean initialized;'):manager.index('    private IconPackManager()')]
+    cache_logic += manager[manager.index('    public void ensureInitialized('):manager.index('    public List<IconPack> getActivePacks(')]
+    cache_logic += manager[manager.index('    private Drawable getUserPackDrawable('):manager.index('    /** Предпросмотр иконки')]
+    cache_logic += java_block(manager, 'private static long cacheKey(') + '\n' + java_block(manager, 'public void invalidateIconCaches(')
+    cache_logic += manager[manager.index('    // ---- Прогрев кэша'):manager.index('    // ---- Иконка уведомлений')]
+    template = (ROOT / 'tests/android/IconReloadTest.java').read_text(encoding='utf-8')
+    (out / 'IconReloadTest.java').write_text(template.replace('// CACHE', cache_logic.replace('@Nullable ', '')), encoding='utf-8')
+    controller = (ICONS / 'picker/IconPickerController.java').read_text(encoding='utf-8')
+    owner = (ROOT / 'TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java').read_text(encoding='utf-8')
+    destroy = next(line.strip() for line in owner.splitlines() if 'IconPickerController.onDestroy(' in line)
+    template = (ROOT / 'tests/android/IconPickerTest.java').read_text(encoding='utf-8')
+    controller = 'static ' + controller[controller.index('public class IconPickerController'):].replace('@Nullable', '')
+    (out / 'IconPickerTest.java').write_text(template.replace('// CONTROLLER', controller).replace(
+        '// DESTROY', destroy.replace('app.exteraless.icons.picker.', '').replace('(this)', '(a)')), encoding='utf-8')
+    sheet = (ICONS / 'picker/ReplaceIconBottomSheet.java').read_text(encoding='utf-8')
+    paste = java_block(sheet, 'private Drawable currentDrawable(') + '\n'
+    paste += sheet[sheet.index('    private void pasteFromClipboard('):sheet.index('    private void resetIcon(')]
+    template = (ROOT / 'tests/android/IconPasteTest.java').read_text(encoding='utf-8')
+    (out / 'IconPasteTest.java').write_text(template.replace('// SHEET', paste), encoding='utf-8')
     edits = manager[manager.index('    public boolean saveCustomIcon('):manager.index('    public void invalidateIconCaches(')]
     edits += java_block(manager, 'private static String extensionOf(') + '\n' + java_block(manager, 'private static void copy(')
     sheet = (ICONS / 'ui/NewIconPackBottomSheet.java').read_text(encoding='utf-8')
@@ -93,3 +112,18 @@ def test_icon_pack_files(icon_classes, tmp_path, scenario):
 @pytest.mark.parametrize('scenario', ['shared', 'closed', 'reopen', 'failure', 'late', 'cached'])
 def test_icon_pack_editor(icon_classes, scenario):
     subprocess.run(['java', '-ea', '-cp', icon_classes, 'IconEditorTest', scenario], check=True, timeout=10)
+
+
+@pytest.mark.parametrize('scenario', ['prewarm', 'decode', 'miss', 'disable', 'repeated', 'settings', 'metadata'])
+def test_reload_during_decode(icon_classes, scenario):
+    subprocess.run(['java', '-ea', '-cp', icon_classes, 'IconReloadTest', scenario], check=True, timeout=10)
+
+
+@pytest.mark.parametrize('scenario', ['recreate', 'destroy', 'late-update', 'late-show', 'failed-show', 'finish'])
+def test_picker_owner(icon_classes, scenario):
+    subprocess.run(['java', '-ea', '-cp', icon_classes, 'IconPickerTest', scenario], check=True, timeout=10)
+
+
+@pytest.mark.parametrize('scenario', ['preview', 'double', 'svg', 'worker', 'broken', 'oversize', 'null', 'empty'])
+def test_picker_paste(icon_classes, tmp_path, scenario):
+    subprocess.run(['java', '-ea', '-cp', icon_classes, 'IconPasteTest', scenario], cwd=tmp_path, check=True, timeout=10)

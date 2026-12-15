@@ -36,8 +36,9 @@ public class BlurredRecyclerView extends RecyclerListView {
         updateTopPadding();
     }
 
-    private void updateTopPadding() {
-        if (getLayoutParams() == null) {
+    /** Call before measuring a match-parent list so its negative margin counts towards its height. */
+    public void updateTopPadding() {
+        if (getLayoutParams() == null || usesGlassInsets()) {
             return;
         }
         if (SharedConfig.chatBlurEnabled()) {
@@ -47,6 +48,11 @@ public class BlurredRecyclerView extends RecyclerListView {
             blurTopPadding = 0;
             ((MarginLayoutParams) getLayoutParams()).topMargin = 0;
         }
+    }
+
+    /** SimpleGlass owns both the overscan margin and the matching content padding. */
+    protected boolean usesGlassInsets() {
+        return false;
     }
 
     protected int measureBlurTopPadding() {

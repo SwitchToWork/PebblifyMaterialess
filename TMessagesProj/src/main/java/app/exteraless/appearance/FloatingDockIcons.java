@@ -9,8 +9,10 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.ShapeDrawable;
 import android.graphics.drawable.shapes.PathShape;
 
-import org.telegram.messenger.ApplicationLoader;
 import org.telegram.ui.LaunchActivity;
+
+import app.exteraless.icons.IconPackManager;
+import tw.nekomimi.nekogram.ui.icons.IconsResources;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -344,10 +346,6 @@ public final class FloatingDockIcons {
     }
 
     // ---------------------------------------------------------------- иконки пака / стока
-    private static String sig(Drawable d) {
-        return d.getClass().getName() + ":" + d.getIntrinsicWidth() + "x" + d.getIntrinsicHeight();
-    }
-
     /**
      * Иконка из ресурсов приложения: пак exteraGram (если подменяет) или стоковая.
      * null — не нашли (или в настройках выбраны встроенные Material).
@@ -361,8 +359,6 @@ public final class FloatingDockIcons {
             Resources.Theme theme = ctx.getTheme();
             // у LaunchActivity Resources обёрнуты — именно они подменяют иконки паком
             Resources resW = act != null ? act.getResources() : ctx.getResources();
-            // «чистые» ресурсы приложения — эталон стоковой иконки
-            Resources resP = ApplicationLoader.applicationContext.getResources();
             String pkg = ctx.getPackageName();
 
             List<String> names = new ArrayList<>();
@@ -372,55 +368,20 @@ public final class FloatingDockIcons {
             if (ICON_RES.containsKey(key)) {
                 names.addAll(Arrays.asList(ICON_RES.get(key)));
             }
-            Drawable found = null;
-            Drawable fallback = null;
+            Drawable chosen = null;
+            int fallback = 0;
             for (String name : names) {
                 int rid = resW.getIdentifier(name, "drawable", pkg);
                 if (rid == 0) {
                     continue;
                 }
-                Drawable ref = null;
-                try {
-                    ref = resP.getDrawable(rid, theme);
-                } catch (Throwable ignore) {
-                }
-                ArrayList<Drawable> outs = new ArrayList<>();
-                // exteraGram подменяет иконки в одном из этих методов Resources — пробуем оба
-                try {
-                    Drawable d0 = resW.getDrawable(rid, theme);
-                    if (d0 != null) {
-                        outs.add(d0);
-                    }
-                } catch (Throwable ignore) {
-                }
-                try {
-                    Drawable d1 = resW.getDrawableForDensity(rid, 0, theme);
-                    if (d1 != null) {
-                        outs.add(d1);
-                    }
-                } catch (Throwable ignore) {
-                }
-                if (outs.isEmpty()) {
-                    continue;
-                }
-                Drawable hit = null;
-                if (ref != null) {
-                    for (Drawable d0 : outs) {
-                        if (!sig(d0).equals(sig(ref))) {
-                            hit = d0;
-                            break;
-                        }
-                    }
-                }
-                if (hit != null) {
-                    found = hit; // пак подменил эту иконку — берём её
-                    break;
-                }
-                if (fallback == null) {
-                    fallback = outs.get(outs.size() - 1); // первая найденная стоковая
-                }
+                if (fallback == 0) fallback = rid;
+                if (!(resW instanceof IconsResources icons)) break;
+                // Replacements are deliberately scaled to match the original drawable.
+                chosen = IconPackManager.getInstance().getDrawable(icons, rid, 0, theme);
+                if (chosen != null) break;
             }
-            Drawable chosen = found != null ? found : fallback;
+            if (chosen == null && fallback != 0) chosen = resW.getDrawable(fallback, theme);
             if (chosen != null) {
                 Drawable d = chosen.mutate();
                 d.setColorFilter(new PorterDuffColorFilter(color | 0xFF000000, PorterDuff.Mode.SRC_IN));

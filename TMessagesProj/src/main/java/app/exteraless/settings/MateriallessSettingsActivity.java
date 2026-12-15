@@ -135,6 +135,10 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     BuiltInFeatures::headerPlate, () -> changePlate(BuiltInFeatures.HEADER_PLATE, !BuiltInFeatures.headerPlate()));
 
             header("Навигация и настройки", "Navigation and settings");
+            toggle("dialogsSearchLeft", tr("Лупа слева при прокрутке", "Collapse search to the left"), R.drawable.outline_header_search,
+                    BuiltInFeatures::searchLeft, () -> BuiltInFeatures.setBool(BuiltInFeatures.SEARCH_LEFT, !BuiltInFeatures.searchLeft()));
+            toggle("dialogsGhostButton", tr("Кнопка «Призрак» в свободном углу", "Ghost button in the free corner"), R.drawable.ayu_ghost,
+                    BuiltInFeatures::ghostButton, () -> BuiltInFeatures.setBool(BuiltInFeatures.GHOST_BUTTON, !BuiltInFeatures.ghostButton()));
             toggle("floatingDock", tr("Плавающая панель навигации", "Floating navigation dock"), R.drawable.msg_home,
                     () -> AppearanceConfig.floatingDock.Bool(), () -> {
                         AppearanceConfig.floatingDock.toggleConfigBool();
@@ -163,6 +167,8 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     R.drawable.msg_autodelete, this::chooseSplashSpeed);
             toggle("newYearHat", tr("Новогодняя шапочка", "New Year hat"), R.drawable.msg_emoji_smiles,
                     NewYearHat::enabled, () -> NewYearHat.setEnabled(!NewYearHat.enabled()));
+            toggle("hatTilt", tr("Наклонить шапочку вправо", "Tilt the hat to the right"), R.drawable.msg_emoji_smiles,
+                    NewYearHat::tilted, () -> NewYearHat.setTilted(!NewYearHat.tilted()));
             toggle("selectionGarland", tr("Гирлянда при выборе чатов", "Lights when selecting chats"), R.drawable.deproko_baseline_lamp_filled_24,
                     BuiltInFeatures::garland, () -> BuiltInFeatures.setBool(BuiltInFeatures.GARLAND, !BuiltInFeatures.garland()));
         } else if (page == PAGE_CHATS) {
@@ -330,12 +336,8 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
         return view;
     }
 
-    @Override public void onInsets(int left, int top, int right, int bottom) {
-        super.onInsets(left, top, right, bottom);
-        if (material) {
-            int edge = AndroidUtilities.dp(14);
-            listView.setPadding(left + edge, listView.getPaddingTop(), right + edge, listView.getPaddingBottom());
-        }
+    @Override protected int getSettingsSideInset() {
+        return material ? AndroidUtilities.dp(14) : 0;
     }
 
     @Override

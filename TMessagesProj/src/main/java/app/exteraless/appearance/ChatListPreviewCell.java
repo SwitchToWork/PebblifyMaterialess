@@ -1,16 +1,12 @@
 package app.exteraless.appearance;
 
-import android.animation.AnimatorSet;
-import android.animation.ObjectAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.drawable.Drawable;
-import android.util.Property;
 import android.view.Gravity;
-import android.view.View;
 import android.view.ViewTreeObserver;
 import android.widget.FrameLayout;
 
@@ -30,7 +26,6 @@ import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.LayoutHelper;
 
-import java.util.ArrayList;
 
 import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 
@@ -52,6 +47,8 @@ public class ChatListPreviewCell extends FrameLayout {
     private Drawable premiumStar;
 
     private boolean needDivider = true;
+    private ViewTreeObserver.OnPreDrawListener pendingPosition;
+    private SimpleTextView movingTitle;
 
     public ChatListPreviewCell(Context context) {
         super(context);
@@ -98,6 +95,7 @@ public class ChatListPreviewCell extends FrameLayout {
      * премиум-звезда, иначе ничего.
      */
     public void updateStatus(boolean animated) {
+        cancelTitleMove();
         final int account = UserConfig.selectedAccount;
         final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
 
@@ -129,20 +127,14 @@ public class ChatListPreviewCell extends FrameLayout {
         }
 
         CharSequence title = TypefaceHelper.getTitleText(account);
-        if (animated) {
+        if (animated && MaterialMotion.enabled()) {
             actionBar.setTitleAnimatedX(title, rightDrawable, true, 250);
         } else {
             actionBar.setTitle(title, rightDrawable);
         }
     }
 
-    /**
-     * Переставить заголовок под текущее значение {@code AppearanceConfig.centerTitle}.
-     * Метода вроде {@code ActionBar.refreshTitlePosition} у нас нет, поэтому логика
-     * собрана снаружи из публичного API: гравитация текстовым вьюхам, requestLayout,
-     * а анимация —
-     * доводкой translationX/Y от старой позиции к новой в OnPreDrawListener.
-     */
+    /** После переразметки переместить заголовок из видимой позиции в выбранную. */
     public void updateCentered(boolean animated) {
         refreshTitlePosition(animated);
     }
@@ -151,66 +143,46 @@ public class ChatListPreviewCell extends FrameLayout {
         final int gravity = AppearanceConfig.centerTitle()
                 ? Gravity.CENTER : (Gravity.LEFT | Gravity.CENTER_VERTICAL);
 
-        final ArrayList<SimpleTextView> views = new ArrayList<>();
         final SimpleTextView title = actionBar.getTitleTextView();
         final SimpleTextView title2 = actionBar.getTitleTextView2();
-
-        if (!animated) {
-            if (title != null) title.setGravity(gravity);
-            if (title2 != null) title2.setGravity(gravity);
-            actionBar.requestLayout();
-            return;
-        }
-
-        if (title != null && title.getVisibility() == VISIBLE) views.add(title);
-        if (title2 != null && title2.getVisibility() == VISIBLE) views.add(title2);
-
-        final ArrayList<Float> fromX = new ArrayList<>();
-        final ArrayList<Float> fromY = new ArrayList<>();
-        for (int i = 0; i < views.size(); i++) {
-            SimpleTextView view = views.get(i);
-            view.animate().cancel();
-            fromX.add(view.getTextStartX() + view.getTranslationX());
-            fromY.add(view.getTextStartY() + view.getTranslationY());
-        }
+        final int fromX = title != null ? title.getTextStartX() : 0;
+        cancelTitleMove();
 
         if (title != null) title.setGravity(gravity);
         if (title2 != null) title2.setGravity(gravity);
         actionBar.requestLayout();
 
-        if (views.isEmpty()) {
+        if (!animated || title == null || title2 != null || title.getVisibility() != VISIBLE
+                || !isAttachedToWindow() || !MaterialMotion.enabled()) {
             return;
         }
-        final ViewTreeObserver.OnPreDrawListener listener = new ViewTreeObserver.OnPreDrawListener() {
+        pendingPosition = new ViewTreeObserver.OnPreDrawListener() {
             @Override
             public boolean onPreDraw() {
                 getViewTreeObserver().removeOnPreDrawListener(this);
-                for (int i = 0; i < views.size(); i++) {
-                    SimpleTextView view = views.get(i);
-                    AnimatorSet set = new AnimatorSet();
-                    set.playTogether(
-                            ObjectAnimator.ofFloat(view, (Property<View, Float>) View.TRANSLATION_X, fromX.get(i) - view.getTextStartX(), 0f),
-                            ObjectAnimator.ofFloat(view, (Property<View, Float>) View.TRANSLATION_Y, fromY.get(i) - view.getTextStartY(), 0f)
-                    );
-                    set.setDuration(300);
-                    set.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
-                    set.start();
-                }
+                if (pendingPosition != this) return true;
+                pendingPosition = null;
+                if (title != actionBar.getTitleTextView()) return true;
+                movingTitle = title;
+                title.setTranslationX(fromX - title.getTextStartX());
+                title.animate().translationX(0f).setDuration(MaterialMotion.ENTER)
+                        .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).withEndAction(() -> movingTitle = null).start();
                 return true;
             }
         };
-        getViewTreeObserver().addOnPreDrawListener(listener);
-        addOnAttachStateChangeListener(new OnAttachStateChangeListener() {
-            @Override
-            public void onViewAttachedToWindow(@NonNull View v) {
-            }
+        getViewTreeObserver().addOnPreDrawListener(pendingPosition);
+    }
 
-            @Override
-            public void onViewDetachedFromWindow(@NonNull View v) {
-                getViewTreeObserver().removeOnPreDrawListener(listener);
-                removeOnAttachStateChangeListener(this);
-            }
-        });
+    private void cancelTitleMove() {
+        if (pendingPosition != null) {
+            getViewTreeObserver().removeOnPreDrawListener(pendingPosition);
+            pendingPosition = null;
+        }
+        if (movingTitle != null) {
+            movingTitle.animate().cancel();
+            movingTitle.setTranslationX(0f);
+            movingTitle = null;
+        }
     }
 
     @Override
@@ -234,6 +206,7 @@ public class ChatListPreviewCell extends FrameLayout {
 
     @Override
     protected void onDetachedFromWindow() {
+        cancelTitleMove();
         super.onDetachedFromWindow();
         statusDrawable.detach();
     }

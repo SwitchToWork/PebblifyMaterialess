@@ -42,7 +42,6 @@ public class AvatarCornersSeekBar extends FrameLayout {
     private final int min, max;
     private float currentValue;
     private int roundedValue;
-    private int vibro = -1;
 
     public AvatarCornersSeekBar(Context context, OnDrag onDrag, int min, int max,
                                 String title, String left, String right) {
@@ -91,8 +90,9 @@ public class AvatarCornersSeekBar extends FrameLayout {
             public void onSeekBarDrag(boolean stop, float progress) {
                 float newValue = min + (max - min) * progress;
                 if (Math.round(newValue) != roundedValue) {
-                    setProgress(progress);
-                    onDrag.run(roundedValue);
+                    applyProgress(progress, true);
+                    if (roundedValue == min || roundedValue == max) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                    if (onDrag != null) onDrag.run(roundedValue);
                 }
             }
 
@@ -122,7 +122,8 @@ public class AvatarCornersSeekBar extends FrameLayout {
     }
 
     private void updateValues() {
-        int middle = (max - min) / 2 + min;
+        if (max <= min) return;
+        float middle = (max - min) / 2f + min;
         if (currentValue >= middle * 1.5f - min * 0.5f) {
             rightTextView.setTextColor(ColorUtils.blendARGB(
                     Theme.getColor(Theme.key_windowBackgroundWhiteGrayText),
@@ -148,17 +149,16 @@ public class AvatarCornersSeekBar extends FrameLayout {
     }
 
     public void setProgress(float progress) {
+        applyProgress(progress, false);
+    }
+
+    private void applyProgress(float progress, boolean fromUser) {
+        progress = Math.max(0f, Math.min(1f, progress));
         currentValue = min + (max - min) * progress;
         roundedValue = Math.round(currentValue);
         seekBarView.setProgress(progress);
         headerValue.cancelAnimation();
-        headerValue.setText(getTextForHeader(), true);
-        if ((roundedValue == min || roundedValue == max) && roundedValue != vibro) {
-            vibro = (int) currentValue;
-            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
-        } else if (roundedValue > min && roundedValue < max) {
-            vibro = -1;
-        }
+        headerValue.setText(getTextForHeader(), fromUser && MaterialMotion.enabled());
         updateValues();
     }
 

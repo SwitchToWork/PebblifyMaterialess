@@ -1166,7 +1166,7 @@ public class ActionBarMenuItem extends FrameLayout {
 
     public void openSearch(boolean openKeyboard) {
         checkCreateSearchField();
-        if (searchContainer == null || searchContainer.getVisibility() == VISIBLE || parentMenu == null) {
+        if (searchContainer == null || isSearchFieldVisible2() || parentMenu == null || parentMenu.parentActionBar == null) {
             return;
         }
         parentMenu.parentActionBar.onSearchFieldVisibilityChanged(toggleSearch(openKeyboard));
@@ -1221,10 +1221,10 @@ public class ActionBarMenuItem extends FrameLayout {
             searchContainerAnimator = new AnimatorSet();
             searchContainerAnimator.playTogether(ObjectAnimator.ofFloat(searchContainer, View.ALPHA, searchContainer.getAlpha(), 0f));
             for (int i = 0; i < menuIcons.size(); i++) {
-                menuIcons.get(i).setAlpha(0f);
                 searchContainerAnimator.playTogether(ObjectAnimator.ofFloat(menuIcons.get(i), View.ALPHA, menuIcons.get(i).getAlpha(), 1f));
             }
-            searchContainerAnimator.setDuration(150);
+            if (parentMenu.parentActionBar != null) parentMenu.parentActionBar.configureSearchAnimation(searchContainerAnimator);
+            else searchContainerAnimator.setDuration(150);
             searchContainerAnimator.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {
@@ -1259,8 +1259,8 @@ public class ActionBarMenuItem extends FrameLayout {
             requestLayout();
             return false;
         } else {
+            if (searchContainer.getVisibility() != VISIBLE) searchContainer.setAlpha(0f);
             searchContainer.setVisibility(VISIBLE);
-            searchContainer.setAlpha(0);
             if (searchContainerAnimator != null) {
                 searchContainerAnimator.removeAllListeners();
                 searchContainerAnimator.cancel();
@@ -1270,7 +1270,8 @@ public class ActionBarMenuItem extends FrameLayout {
             for (int i = 0; i < menuIcons.size(); i++) {
                 searchContainerAnimator.playTogether(ObjectAnimator.ofFloat(menuIcons.get(i), View.ALPHA, menuIcons.get(i).getAlpha(), 0f));
             }
-            searchContainerAnimator.setDuration(150);
+            if (parentMenu.parentActionBar != null) parentMenu.parentActionBar.configureSearchAnimation(searchContainerAnimator);
+            else searchContainerAnimator.setDuration(150);
             searchContainerAnimator.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {

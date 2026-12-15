@@ -2620,7 +2620,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
             if (withProgressAnimation) {
                 if (animatedProgressValue != 1 || currentProgress != 1) {
-                    radOffset += 360 * dt / 3000.0f;
+                    boolean rotate = app.exteraless.appearance.M3CircularProgress.animateTransfer();
+                    if (rotate) radOffset += 360 * dt / 3000.0f;
                     float progressDiff = currentProgress - animationProgressStart;
                     if (Math.abs(progressDiff) > 0) {
                         currentProgressTime += dt;
@@ -2632,7 +2633,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                             animatedProgressValue = animationProgressStart + progressDiff * decelerateInterpolator.getInterpolation(currentProgressTime / 300.0f);
                         }
                     }
-                    postInvalidate = true;
+                    postInvalidate = rotate || progressDiff != 0;
                 }
 
                 if (animatedAlphaValue > 0 && previousBackgroundState != -2) {
@@ -2819,7 +2820,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     progressPaint.setAlpha((int) (255 * alpha));
                 }
                 progressRect.set(x + diff, y + diff, x + sizeScaled - diff, y + sizeScaled - diff);
-                canvas.drawArc(progressRect, -90 + radOffset, Math.max(4, 360 * animatedProgressValue), false, progressPaint);
+                app.exteraless.appearance.M3CircularProgress.drawTransfer(canvas, progressRect, -90 + radOffset, Math.max(4, 360 * animatedProgressValue), progressPaint);
                 updateAnimation(true);
             } else {
                 updateAnimation(false);

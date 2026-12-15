@@ -194,6 +194,7 @@ public class DrawerContainer extends FrameLayout implements NotificationCenter.N
         if (animated) {
             animateProgress(1.0f);
         } else {
+            cancelAnimations();
             setProgress(1.0f);
         }
     }
@@ -208,7 +209,7 @@ public class DrawerContainer extends FrameLayout implements NotificationCenter.N
         if (animated) {
             animateProgress(0.0f);
         } else {
-            setProgress(0.0f);
+            cancelAnimations();
             onCloseComplete();
         }
     }
@@ -351,7 +352,7 @@ public class DrawerContainer extends FrameLayout implements NotificationCenter.N
             return true;
         }
         if (tracking) {
-            finishTracking();
+            finishTracking(action == MotionEvent.ACTION_CANCEL);
         }
         startedEdgeSwipe = false;
         return true;
@@ -428,7 +429,7 @@ public class DrawerContainer extends FrameLayout implements NotificationCenter.N
         }
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             if (tracking) {
-                finishTracking();
+                finishTracking(action == MotionEvent.ACTION_CANCEL);
                 return true;
             }
             if (action == MotionEvent.ACTION_UP && tapClosePending) {
@@ -557,6 +558,12 @@ public class DrawerContainer extends FrameLayout implements NotificationCenter.N
 
     private void animateProgress(float target, boolean fast, float startVelocity) {
         cancelAnimations();
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                ? !app.exteraless.appearance.MaterialMotion.enabled() : !org.telegram.messenger.SharedConfig.animationsEnabled()) {
+            if (target == 0f) onCloseComplete();
+            else setProgress(target);
+            return;
+        }
         isAnimating = true;
         final float targetOffset = drawerWidth * target;
         if (useSpringAnimations()) {
@@ -858,7 +865,13 @@ public class DrawerContainer extends FrameLayout implements NotificationCenter.N
     }
 
     /** Порог 1/5 при открытии и 1/1.25 при закрытии. */
-    private void finishTracking() {
+    private void finishTracking(boolean cancelled) {
+        if (cancelled) {
+            tracking = startedEdgeSwipe = tapClosePending = false;
+            recycleVelocityTracker();
+            animateProgress(isOpen ? 1f : 0f, true, 0f);
+            return;
+        }
         float xVelocity = 0.0f;
         float yVelocity = 0.0f;
         if (velocityTracker != null) {

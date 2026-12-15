@@ -171,7 +171,7 @@ public class IconPacksActivity extends BaseNekoSettingsActivity {
                 listAdapter.notifyItemRangeChanged(baseDefaultRow, 3);
             }
             IconPackManager.getInstance().reload();
-            // IconsResources кэширует выбранный набор до перезапуска процесса
+            // Уже открытые экраны могут по-прежнему держать загруженные Drawable.
             showRestartHint();
         } else if (position == enableRow) {
             boolean value = IconPacksConfig.enabled.toggleConfigBool();

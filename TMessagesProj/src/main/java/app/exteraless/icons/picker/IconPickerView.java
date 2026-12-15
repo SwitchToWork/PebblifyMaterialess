@@ -43,6 +43,7 @@ import org.telegram.ui.Components.ScaleStateListAnimator;
 import java.util.ArrayList;
 import java.util.List;
 
+import app.exteraless.appearance.MaterialMotion;
 import app.exteraless.icons.IconPack;
 import app.exteraless.icons.IconPackManager;
 import app.exteraless.icons.IconPackStorage;
@@ -84,6 +85,8 @@ public class IconPickerView extends FrameLayout {
 
     private boolean expanded;
     private boolean dismissing;
+    private boolean positioned;
+    private float collapsedY;
 
     public IconPickerView(@NonNull Context context) {
         super(context);
@@ -143,9 +146,9 @@ public class IconPickerView extends FrameLayout {
                 Theme.getColor(Theme.key_featuredStickers_addButton),
                 Theme.getColor(Theme.key_featuredStickers_addButtonPressed)));
         doneButton.setOnClickListener(v -> IconPickerController.finishEditing());
-        ScaleStateListAnimator.apply(doneButton);
-        panel.addView(doneButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 28,
-                Gravity.TOP | Gravity.RIGHT, 0, 16, 12, 0));
+        if (MaterialMotion.enabled()) ScaleStateListAnimator.apply(doneButton);
+        panel.addView(doneButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 44,
+                Gravity.TOP | Gravity.RIGHT, 0, 7, 12, 0));
 
         listView = new RecyclerListView(context);
         listView.setLayoutManager(new GridLayoutManager(context, 4));
@@ -181,6 +184,8 @@ public class IconPickerView extends FrameLayout {
         fab.setAlpha(0f);
         fab.setScaleX(0.6f);
         fab.setScaleY(0.6f);
+        fab.setContentDescription(getString(R.string.IconPacks));
+        fab.setOnClickListener(v -> showIconList(!expanded));
         fab.setOnTouchListener(new DragTouchListener());
         addView(fab, LayoutHelper.createFrame(52, 52, Gravity.TOP | Gravity.LEFT));
     }
@@ -194,11 +199,29 @@ public class IconPickerView extends FrameLayout {
     }
 
     @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        // Leave room above the sheet for the floating close button in landscape.
+        int available = MeasureSpec.getSize(heightMeasureSpec);
+        panel.getLayoutParams().height = MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED
+                ? dp(320) : Math.max(0, Math.min(dp(320), available - dp(76)));
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+    }
+
+    private int maxFabY() {
+        int bottom = expanded ? panel.getTop() - dp(8) : getHeight();
+        return Math.max(0, bottom - fab.getHeight());
+    }
+
+    @Override
     protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
         super.onLayout(changed, left, top, right, bottom);
-        if (fab.getTranslationX() == 0 && fab.getTranslationY() == 0) {
+        if (!positioned && getWidth() > 0 && getHeight() > 0) {
             restoreFabPosition();
+            positioned = true;
+            collapsedY = fab.getTranslationY();
         }
+        fab.setTranslationX(Math.max(0, Math.min(getWidth() - fab.getWidth(), fab.getTranslationX())));
+        fab.setTranslationY(Math.min(maxFabY(), collapsedY));
     }
 
     private void restoreFabPosition() {
@@ -215,10 +238,11 @@ public class IconPickerView extends FrameLayout {
     }
 
     public void saveConfig() {
+        if (!positioned) return;
         try {
             prefs.edit()
                     .putFloat(KEY_FAB_X, fab.getTranslationX())
-                    .putFloat(KEY_FAB_Y, fab.getTranslationY())
+                    .putFloat(KEY_FAB_Y, collapsedY)
                     .apply();
         } catch (Exception e) {
             FileLog.e(e);
@@ -229,8 +253,14 @@ public class IconPickerView extends FrameLayout {
 
     public void showFab() {
         fab.animate().cancel();
-        fab.animate().alpha(1f).scaleX(1f).scaleY(1f)
-                .setInterpolator(CubicBezierInterpolator.EASE_OUT_BACK).setDuration(220).start();
+        if (MaterialMotion.enabled() && isAttachedToWindow()) {
+            fab.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                    .setInterpolator(CubicBezierInterpolator.EASE_OUT_BACK).setDuration(220).start();
+        } else {
+            fab.setAlpha(1f);
+            fab.setScaleX(1f);
+            fab.setScaleY(1f);
+        }
         updateItems();
     }
 
@@ -240,7 +270,12 @@ public class IconPickerView extends FrameLayout {
         }
         dismissing = true;
         saveConfig();
+        fab.setEnabled(false);
         showIconList(false);
+        if (!isAttachedToWindow() || !MaterialMotion.enabled()) {
+            if (after != null) after.run();
+            return;
+        }
         animate().alpha(0f).setDuration(180).withEndAction(() -> {
             if (after != null) {
                 after.run();
@@ -259,24 +294,37 @@ public class IconPickerView extends FrameLayout {
     }
 
     public void showIconList(boolean show) {
-        if (expanded == show) {
+        if (expanded == show || (show && dismissing)) {
             return;
         }
         expanded = show;
+        panel.animate().cancel();
+        boolean animate = isAttachedToWindow() && MaterialMotion.enabled();
         if (show) {
             updateItems();
-            panel.setVisibility(VISIBLE);
-            panel.setAlpha(0f);
-            panel.setTranslationY(dp(24));
-            panel.animate().alpha(1f).translationY(0)
-                    .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).setDuration(220).start();
-            fabIcon.setImageResource(R.drawable.msg_close);
-        } else {
-            panel.animate().alpha(0f).translationY(dp(24))
-                    .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).setDuration(180)
-                    .withEndAction(() -> panel.setVisibility(GONE)).start();
-            fabIcon.setImageResource(R.drawable.msg_photoeditor);
+            if (panel.getVisibility() != VISIBLE) {
+                panel.setAlpha(0f);
+                panel.setTranslationY(dp(24));
+                panel.setVisibility(VISIBLE);
+            }
         }
+        if (animate) {
+            panel.animate().alpha(show ? 1f : 0f).translationY(show ? 0 : dp(24))
+                    .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).setDuration(show ? 220 : 180)
+                    .withEndAction(() -> { if (!expanded) panel.setVisibility(GONE); }).start();
+        } else {
+            panel.setVisibility(show ? VISIBLE : GONE);
+            panel.setAlpha(show ? 1f : 0f);
+            panel.setTranslationY(0);
+        }
+        fab.setContentDescription(getString(show ? R.string.AccDescrCloseMenu : R.string.IconPacks));
+        IconObserver.setSuspended(true);
+        try {
+            fabIcon.setImageResource(show ? R.drawable.msg_close : R.drawable.msg_photoeditor);
+        } finally {
+            IconObserver.setSuspended(false);
+        }
+        requestLayout();
     }
 
     // ---- содержимое ----
@@ -313,7 +361,9 @@ public class IconPickerView extends FrameLayout {
             return;
         }
         try {
-            ReplaceIconBottomSheet sheet = new ReplaceIconBottomSheet(getContext(), packId, resId, this::updateItems);
+            ReplaceIconBottomSheet sheet = new ReplaceIconBottomSheet(getContext(), packId, resId, () -> {
+                if (isAttachedToWindow() && !dismissing) updateItems();
+            });
             sheet.show();
         } catch (Throwable t) {
             FileLog.e("openExtera: failed to open replace icon sheet", t);
@@ -345,17 +395,22 @@ public class IconPickerView extends FrameLayout {
                     }
                     if (dragging) {
                         int maxX = Math.max(0, getWidth() - fab.getWidth());
-                        int maxY = Math.max(0, getHeight() - fab.getHeight());
+                        int maxY = maxFabY();
                         fab.setTranslationX(Math.max(0, Math.min(maxX, startTranslationX + dx)));
                         fab.setTranslationY(Math.max(0, Math.min(maxY, startTranslationY + dy)));
                     }
                     return true;
                 }
-                case MotionEvent.ACTION_UP:
                 case MotionEvent.ACTION_CANCEL:
-                    if (!dragging && event.getActionMasked() == MotionEvent.ACTION_UP) {
-                        showIconList(!expanded);
+                    fab.setTranslationX(startTranslationX);
+                    fab.setTranslationY(startTranslationY);
+                    dragging = false;
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    if (!dragging) {
+                        v.performClick();
                     } else {
+                        collapsedY = fab.getTranslationY();
                         saveConfig();
                     }
                     dragging = false;

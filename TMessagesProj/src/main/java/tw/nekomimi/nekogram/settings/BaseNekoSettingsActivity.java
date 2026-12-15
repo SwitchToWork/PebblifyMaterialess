@@ -131,14 +131,14 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
             actionBar.setDrawBlurBackground(frameLayout);
         }
 
-        listView = new app.exteraless.appearance.SectionCardRecyclerView(context);
+        listView = new app.exteraless.appearance.SectionCardRecyclerView(context, materialHeader);
         listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
                 if (!materialHeader) frameLayout.invalidateBlur();
             }
         });
-        listView.additionalClipBottom = dp(200);
+        listView.additionalClipBottom = materialHeader ? 0 : dp(200);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
 
@@ -440,11 +440,16 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         if (materialHeader) {
             org.telegram.utils.glass.BaseFragmentSimpleGlass.setListViewParams(listView,
                     actionBar.getOccupyStatusBar() ? top : 0, bottom, ActionBar.getCurrentActionBarHeight() + dp(8), 0);
-            listView.setPadding(left, listView.getPaddingTop(), right, listView.getPaddingBottom());
+            int edge = getSettingsSideInset();
+            listView.setPadding(left + edge, listView.topPadding, right + edge, listView.bottomPadding);
             return;
         }
         listView.setPadding(0, 0, 0, bottom);
         listView.setClipToPadding(false);
+    }
+
+    protected int getSettingsSideInset() {
+        return 0;
     }
 
     private class BlurContentView extends SizeNotifierFrameLayout {
@@ -456,6 +461,12 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
             super(context);
             needBlur = !materialHeader && hasWhiteActionBar();
             blurBehindViews.add(this);
+        }
+
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            if (listView != null) listView.updateTopPadding();
+            super.onMeasure(widthSpec, heightSpec);
         }
 
         @Override

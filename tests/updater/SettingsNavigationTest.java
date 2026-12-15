@@ -28,10 +28,12 @@ public class SettingsNavigationTest {
     static class AppearanceConfig { static Flag floatingDock=new Flag(); }
     static class ChatsConfig { static Flag textAnimation=new Flag(); }
     static class NekoConfig { static Flag unlimitedFavedStickers=new Flag(); }
-    static class NewYearHat { static boolean value; static boolean enabled(){return value;} static void setEnabled(boolean v){value=v;} }
+    static class NewYearHat { static boolean value,tilt; static boolean enabled(){return value;} static void setEnabled(boolean v){value=v;} static boolean tilted(){return tilt;} static void setTilted(boolean v){tilt=v;} }
     static class MslConfig { static final String KEY_ENABLED="list"; static boolean value; static boolean enabled(){return value;} static void setBool(String k,boolean v){value=v;} }
     static class BuiltInFeatures {
         static final String MATERIAL_MOTION="material_motion",GARLAND="garland";
+        static final String SEARCH_LEFT="dialogs_search_left", GHOST_BUTTON="dialogs_ghost_button";
+        static boolean searchLeft(){return bool(SEARCH_LEFT);} static boolean ghostButton(){return bool(GHOST_BUTTON);}
         static boolean largeCards(){return large;} static boolean large;
         static int plateStyle(){return style;} static int style;
         static boolean garland(){return bool(GARLAND);} static boolean materialMotion(){return bool(MATERIAL_MOTION);}
@@ -90,7 +92,7 @@ public class SettingsNavigationTest {
             expect(appearance.find("cardSize").subtitle.equals("Large"),"restored card size");
             BuiltInFeatures.style = (BuiltInFeatures.style + 1) % 3;
         }
-        for(String key:new String[]{"materialMotion","selectionGarland"}) {
+        for(String key:new String[]{"materialMotion","selectionGarland","newYearHat","hatTilt","dialogsSearchLeft","dialogsGhostButton"}) {
             appearance.open(key); appearance.updateRows();
             expect(appearance.find(key).checked.getAsBoolean(),key+" enabled");
             appearance.open(key); expect(!appearance.find(key).checked.getAsBoolean(),key+" disabled");

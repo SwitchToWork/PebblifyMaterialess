@@ -31,7 +31,6 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Comparator;
 
 import app.exteraless.appearance.AppearanceConfig;
@@ -212,7 +211,8 @@ public class DrawerAccountPickerView extends FrameLayout {
         itemTouchHelper = new ItemTouchHelper(new ItemTouchHelper.Callback() {
             @Override
             public int getMovementFlags(RecyclerView rv, RecyclerView.ViewHolder holder) {
-                if (holder.getAdapterPosition() >= accounts.size()) {
+                final int position = holder.getAdapterPosition();
+                if (position < 0 || position >= accounts.size()) {
                     return 0;
                 }
                 return makeMovementFlags(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0);
@@ -227,7 +227,7 @@ public class DrawerAccountPickerView extends FrameLayout {
             public boolean onMove(RecyclerView rv, RecyclerView.ViewHolder from, RecyclerView.ViewHolder to) {
                 final int fromPosition = from.getAdapterPosition();
                 final int toPosition = to.getAdapterPosition();
-                if (fromPosition >= accounts.size() || toPosition >= accounts.size()) {
+                if (fromPosition < 0 || toPosition < 0 || fromPosition >= accounts.size() || toPosition >= accounts.size() || fromPosition == toPosition) {
                     return false;
                 }
                 adapter.swapElements(fromPosition, toPosition);
@@ -329,8 +329,6 @@ public class DrawerAccountPickerView extends FrameLayout {
                 accounts.add(a);
             }
         }
-        // Компаратор восстановлен по поведению:
-        // но swapElements меняет местами именно loginTime — сортировка по нему.
         accounts.sort(Comparator.comparingLong(account -> UserConfig.getInstance(account).loginTime));
         adapter.notifyDataSetChanged();
     }
@@ -754,17 +752,23 @@ public class DrawerAccountPickerView extends FrameLayout {
 
         /** Порядок хранится в {@code loginTime}. */
         void swapElements(int from, int to) {
-            if (from < 0 || to < 0 || from >= accounts.size() || to >= accounts.size()) {
+            if (from < 0 || to < 0 || from == to || from >= accounts.size() || to >= accounts.size()) {
                 return;
             }
-            final UserConfig first = UserConfig.getInstance(accounts.get(from));
-            final UserConfig second = UserConfig.getInstance(accounts.get(to));
-            final int loginTime = first.loginTime;
-            first.loginTime = second.loginTime;
-            second.loginTime = loginTime;
-            first.saveConfig(false);
-            second.saveConfig(false);
-            Collections.swap(accounts, from, to);
+            // Preserve each visible position's sort key. A move shifts every row in between.
+            int step = from < to ? 1 : -1;
+            int time = UserConfig.getInstance(accounts.get(from)).loginTime;
+            for (int i = from; i != to; i += step) {
+                UserConfig shifted = UserConfig.getInstance(accounts.get(i + step));
+                int next = shifted.loginTime;
+                shifted.loginTime = time;
+                shifted.saveConfig(false);
+                time = next;
+            }
+            UserConfig moved = UserConfig.getInstance(accounts.get(from));
+            moved.loginTime = time;
+            moved.saveConfig(false);
+            accounts.add(to, accounts.remove(from));
             notifyItemMoved(from, to);
         }
     }

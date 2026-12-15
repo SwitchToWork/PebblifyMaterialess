@@ -18,7 +18,7 @@ def generate(out):
         code = re.sub(r'R\.string\.(\w+)', r'"\1"', code)
         (out / (name + '.java')).write_text('package ' + PACKAGE + ';\n' + code, encoding='utf-8')
 
-    for name in ('ComposerActionState', 'ComposerActionButton'):
+    for name in ('ComposerActionState', 'ComposerActionButton', 'ChatActivityEnterViewStaticIconView', 'VerticalImageSpan'):
         write(name, source('app/exteraless/components/' + name + '.java'))
     plate = source('app/exteraless/appearance/InputPlate.java')
     plate = plate.replace(java_block(plate, 'private static void setSystemBarHidden('),
@@ -26,6 +26,9 @@ def generate(out):
     write('InputPlate', plate)
     enter = source('org/telegram/ui/Components/ChatActivityEnterView.java')
     test = (ROOT / 'tests/android/ComposerLayoutTest.java').read_text(encoding='utf-8')
+    animated = source('org/telegram/ui/Components/ChatActivityEnterViewAnimatedIconView.java')
+    test = test.replace('// ICON STATES', java_block(animated, 'public enum State'))
+    test = test.replace('// FORMAT MODE', between(enter, '    private boolean staticEmojiButtonFormatMode;', '    private boolean drawDictTrashInEmojiButton('))
     methods = [java_block(enter, sig) for sig in ('public enum BotMenuButtonType', 'public boolean hasBotWebView()',
                'private void updateBotButton(', 'private void beginDelayedTransition()',
                'public app.exteraless.components.ComposerActionButton updatePlateComposerAction(')]
@@ -38,7 +41,8 @@ def generate(out):
     write('ComposerLayoutTest', test)
     dest = out / 'res/drawable-xhdpi'
     dest.mkdir(parents=True)
-    for name in ('input_notify_on', 'input_smile', 'input_bot1', 'input_bot2', 'msg_input_attach2', 'msg_input_gift', 'msg_send'):
+    for name in ('input_notify_on', 'input_smile', 'input_bot1', 'input_bot2', 'msg_input_attach2', 'msg_input_gift', 'msg_send',
+                 'input_mic_pressed', 'input_video_pressed', 'msg_sticker', 'input_keyboard', 'msg_gif', 'ic_ab_other', 'search_arrow', 'msg_edit'):
         file = next((JAVA.parent / 'res/drawable-xhdpi').glob(name + '.*'))
         shutil.copyfile(file, dest / file.name)
 

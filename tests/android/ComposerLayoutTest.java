@@ -9,6 +9,7 @@ import java.io.OutputStream;
 import java.util.*;
 import static app.materialless.composertest.AndroidUtilities.dp;
 import static app.materialless.composertest.ChatActivityEnterView.BotMenuButtonType.*;
+import static app.materialless.composertest.ChatActivityEnterViewStaticIconView.State.*;
 
 class AndroidUtilities {
     static int navigationBarHeight;
@@ -36,12 +37,21 @@ class PlateStyle {
     PlateStyle(View view,BlurredBackgroundDrawableViewFactory factory){} void updateColors(){}
     void draw(Canvas canvas,int l,int t,int r,int b,float top,float bottom,int color,int alpha,boolean blur){}
 }
-class ChatActivityEnterViewStaticIconView extends FrameLayout {
-    ChatActivityEnterViewStaticIconView(Context c){super(c);} void setColorFilter(ColorFilter filter){}
+class BaseIconPacks {static final int BASE_DEFAULT=0;static int getSelected(){return BASE_DEFAULT;}}
+class IconPackManager {static IconPackManager getInstance(){return new IconPackManager();}boolean hasReplacements(){return true;}}
+class ChatActivityEnterViewAnimatedIconView extends ImageView {
+    ChatActivityEnterViewAnimatedIconView(Context c){super(c);}
+    boolean isFormatMode(){return false;}
+    void setFormatMode(boolean format,boolean animated){}
+    // ICON STATES
+}
+class LayoutHelper {
+    static FrameLayout.LayoutParams createFrame(int w,int h,int gravity){return new FrameLayout.LayoutParams(dp(w),dp(h),gravity);}
 }
 class Theme {
     interface ResourcesProvider {}
-    static final int key_chat_messagePanelBackground=0,key_chat_messagePanelSend=1;
+    static final int key_chat_messagePanelBackground=0,key_chat_messagePanelSend=1,key_chat_messagePanelIcons=2;
+    static int getColor(int key,ResourcesProvider p){return getColor(key);}
     static int getColor(int key){return key==0?0xff221a15:0xffffc69f;}
 }
 class NekoConfig {static NekoConfig disableVibration=new NekoConfig();boolean Bool(){return true;}}
@@ -49,10 +59,11 @@ class NaConfig {
     static final NaConfig INSTANCE=new NaConfig(); boolean hide;
     NaConfig getHideBotButtonInInputField(){return this;} boolean Bool(){return hide;}
 }
-class LocaleController {static String getString(String id){return "Attach";}}
+class LocaleController {static boolean isRTL;static String getString(String id){return id.equals("AccDescrAttachButton")?"Attach":id;}}
 class FloatingDockConfig {static String tr(String a,String b){return a;}}
 class DialogObject {static boolean isChatDialog(long id){return id<0;}}
 class ChatActivityEnterView extends FrameLayout {
+    int getThemedColor(int key){return Theme.getColor(key);}
     Theme.ResourcesProvider resourcesProvider;
     Theme.ResourcesProvider getPlateResourcesProvider(){return resourcesProvider;}
     boolean hasForwardPlateInParent(){return false;}
@@ -156,6 +167,20 @@ class ChatActivityEnterView extends FrameLayout {
     void keyboard(boolean show,boolean persistent){botReplyMarkup=show?new Keyboard():null;if(show)botReplyMarkup.is_persistent=persistent;updateBotButton(false);}
 }
 public class ComposerLayoutTest extends Instrumentation {
+    static class Selection {
+        View emojiButton;
+        String getString(String id){return id;}
+        // FORMAT MODE
+    }
+    boolean showing(ViewGroup group, int resource){
+        Bitmap expected=((android.graphics.drawable.BitmapDrawable)group.getContext().getDrawable(resource)).getBitmap();
+        for(int i=0;i<group.getChildCount();i++){
+            ImageView child=(ImageView)group.getChildAt(i);
+            if(child.getVisibility()==View.VISIBLE&&child.getDrawable() instanceof android.graphics.drawable.BitmapDrawable bitmap
+                &&bitmap.getBitmap().sameAs(expected))return true;
+        }
+        return false;
+    }
     public static class Host extends android.app.Activity {}
     int passed;
     String error;
@@ -232,6 +257,48 @@ public class ComposerLayoutTest extends Instrumentation {
         MotionEvent e=MotionEvent.obtain(2,4,action,xy[0]+button.getWidth()/2f,xy[1]+button.getHeight()/2f+dy,0);
         e.offsetLocation(-xy[0],-xy[1]);button.dispatchTouchEvent(e);e.recycle();
     }
+    int visibleIcons(ViewGroup parent){
+        int count=0;
+        for(int i=0;i<parent.getChildCount();i++)if(parent.getChildAt(i).getVisibility()==View.VISIBLE)count++;
+        return count;
+    }
+    void iconTransitions(ChatActivityEnterView v){
+        Context context=v.getContext();
+        FrameLayout parent=(FrameLayout)v.getParent();
+        var icon=new ChatActivityEnterViewStaticIconView(context,v,24);
+        parent.addView(icon,dp(48),dp(48));
+        for(var state:ChatActivityEnterViewAnimatedIconView.State.values()){
+            var converted=ChatActivityEnterViewStaticIconView.fromAnimatedState(state);
+            check(ChatActivityEnterViewStaticIconView.toAnimatedState(converted)==state,"icon conversion "+state);
+        }
+        MaterialMotion.animate=false;
+        icon.setState(VOICE,false);icon.setState(VIDEO,true);
+        check(visibleIcons(icon)==1&&icon.getCurrentState()==VIDEO,"two icons visible with motion disabled");
+        check("AccDescrVideoMessage".contentEquals(icon.getContentDescription()),"stale recording label");
+        Selection selection=new Selection();selection.emojiButton=icon;
+        icon.setState(SMILE,false);selection.setEmojiButtonFormatMode(true,true);
+        check(selection.isEmojiButtonFormatMode()&&showing(icon,R.drawable.msg_edit),"format action invisible");
+        icon.setState(GIF,false);
+        check(showing(icon,R.drawable.msg_edit),"emoji page replaced format icon during selection");
+        selection.setEmojiButtonFormatMode(false,false);
+        check(!selection.isEmojiButtonFormatMode()&&showing(icon,R.drawable.msg_gif),"wrong icon restored after format mode");
+        MaterialMotion.animate=true;
+        icon.setState(VOICE,false);icon.setState(VIDEO,true);
+        check(visibleIcons(icon)==2,"missing icon transition");
+        View initial=icon.getChildAt(0);
+        float before=initial.getAlpha();
+        icon.setState(VOICE,true);
+        check(Math.abs(initial.getAlpha()-before)<0.02f,"direction reversal flashed");
+        icon.setState(MENU,true);parent.removeView(icon);
+        check(visibleIcons(icon)==1&&icon.getCurrentState()==MENU,"detached icon left mid-transition");
+        try{icon.setState(null,false);check(icon.getCurrentState()==MENU,"null changed icon");}
+        catch(NullPointerException e){check(false,"null state crashed");}
+        var spans=VerticalImageSpan.createSpan(context,R.drawable.search_arrow,"aaaa","aa",1,null);
+        check(spans.getSpans(0,4,VerticalImageSpan.class).length==2,"overlapping icon spans");
+        var empty=VerticalImageSpan.createSpan(context,R.drawable.search_arrow,"text","",1,null);
+        check("text".contentEquals(empty)&&empty.getSpans(0,4,VerticalImageSpan.class).length==0,"empty marker");
+        MaterialMotion.animate=false;
+    }
     void window() throws Exception {
         Host host=(Host)startActivitySync(new android.content.Intent(getTargetContext(),Host.class).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
         ChatActivityEnterView[] holder=new ChatActivityEnterView[1];
@@ -244,6 +311,7 @@ public class ComposerLayoutTest extends Instrumentation {
         });
         waitForIdleSync();
         ChatActivityEnterView v=holder[0];
+        runOnMainSync(()->iconTransitions(v));
         runOnMainSync(()->InputPlate.place(v));waitForIdleSync();
         ComposerActionButton button=v.plateComposerAction;
         int wide=button.getWidth();float before=v.messageEditText.getX();

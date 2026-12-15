@@ -815,12 +815,6 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             scrimPaint = new Paint();
         }
 
-        if (USE_ACTIONBAR_CROSSFADE) {
-            setWillNotDraw(false);
-            menuDrawable = new MenuDrawable(MenuDrawable.TYPE_DEFAULT);
-            menuDrawable.setRoundCap();
-        }
-
         ViewCompat.setOnApplyWindowInsetsListener(this, this::onApplyWindowInsets);
     }
 
@@ -1288,12 +1282,12 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                     (int) (predictiveBackAnimation.getScrimAlpha(Theme.isCurrentThemeDark()) * k), 0, 0, 0));
             canvas.drawRect(0, 0, getWidth(), getHeight(), scrimPaint);
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isSheet && (!USE_SPRING_ANIMATION || !isTransitionAnimationInProgress() && !animationInProgress) && (translationX != 0 || overrideWidthOffset != -1)) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isSheet && (!useSpringAnimation || !isTransitionAnimationInProgress() && !animationInProgress) && (translationX != 0 || overrideWidthOffset != -1)) {
             if (child == containerView) {
                 final WindowInsets insets = getRootWindowInsets();
                 if (insets != null) {
                     AndroidUtilities.rectTmp.set(translationX, 0, translationX + getWidth(), getHeight());
-                    if (newBackTransitions() && NaConfig.INSTANCE.getBackAnimationStyle().Int() != BACK_ANIMATION_SLIDE) {
+                    if (newBackTransitions() && backAnimationStyle != BACK_ANIMATION_SLIDE) {
                         final float scale;
                         if (predictiveBackInProgress) {
                             scale = lerp(1.00f, lerp(0.90f, 0.85f, 1.0f - containerView.getAlpha()), clamp01(translationX / dpf2(56)));
@@ -1361,7 +1355,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             int widthOffset = overrideWidthOffset != -1 ? overrideWidthOffset : width - translationX;
             int top = getTop(widthOffset, (float) width);
             if (child == containerView) {
-                final int alpha = USE_SPRING_ANIMATION ? MathUtils.clamp(255 * widthOffset / width, 0, 255) : MathUtils.clamp(255 * widthOffset / dp(20), 0, 255);
+                final int alpha = useSpringAnimation ? MathUtils.clamp(255 * widthOffset / width, 0, 255) : MathUtils.clamp(255 * widthOffset / dp(20), 0, 255);
                 if (alpha > 0) {
                     final int tabsHeight = getBottomTabsHeight(false);
                     final int additionalHeight;
@@ -1387,7 +1381,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 // exteraGram 12.9.0, drawChild: (springAnimations ? 102 : 120) * opacity.
                 // У нас при пружинах было 0x7a=122 — нижний экран затемнялся заметно сильнее.
                 // Режим crossfade — специфика NagramX, у exteraGram его нет, значение оставлено.
-                scrimPaint.setColor(Color.argb((int) ((USE_SPRING_ANIMATION ? USE_ACTIONBAR_CROSSFADE ? 0x29 : 102 : 120) * opacity), 0x00, 0x00, 0x00));
+                scrimPaint.setColor(Color.argb((int) ((useSpringAnimation ? useActionBarCrossfade ? 0x29 : 102 : 120) * opacity), 0x00, 0x00, 0x00));
                 if (overrideWidthOffset != -1) {
                     canvas.drawRect(0, top, getWidth(), getHeight() * 1.5f, scrimPaint);
                 } else {
@@ -1555,13 +1549,14 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         containerViewBack.setTranslationX(0);
         containerView.setLayerType(LAYER_TYPE_NONE, null);
         setInnerTranslationX(0);
-        if (USE_ACTIONBAR_CROSSFADE) {
+        if (useActionBarCrossfade) {
             invalidateActionBars();
         }
     }
 
     private void prepareForMoving() {
         endPreviewExpandAnimation();
+        captureNavigationStyle();
         maybeStartTracking = false;
         startedTracking = true;
         layoutToIgnore = containerViewBack;
@@ -1622,7 +1617,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         currentFragment.prepareFragmentToSlide(true, true);
         lastFragment.prepareFragmentToSlide(false, true);
 
-        if (USE_ACTIONBAR_CROSSFADE) {
+        if (useActionBarCrossfade) {
             swipeProgress = 0f;
             invalidateActionBars();
         }
@@ -1678,9 +1673,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                             setInnerTranslationX(dx / (float) getWidth() * (5 * dp(56)));
                         } else {
                             containerView.setTranslationX(dx);
-                            if (USE_SPRING_ANIMATION) {
+                            if (useSpringAnimation) {
                                 containerViewBack.setTranslationX(-(containerView.getMeasuredWidth() - dx) * 0.35f);
-                                if (USE_ACTIONBAR_CROSSFADE) {
+                                if (useActionBarCrossfade) {
                                     swipeProgress = MathUtils.clamp((float) dx / containerView.getMeasuredWidth(), 0f, 1f);
                                 }
                                 if (containerView.getMeasuredWidth() > 0) {
@@ -1693,7 +1688,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                                             (containerView.getMeasuredHeight() * (1f - m3s)) / 2f - dp(8));
                                     springRouteYRatio = MathUtils.clamp(
                                             (ev.getY() - startedTrackingY)
-                                                    / (containerView.getMeasuredHeight() / 2f), 1f, -1f);
+                                                    / Math.max(1f, containerView.getMeasuredHeight() / 2f), -1f, 1f);
                                     containerView.setTranslationY(springRouteYRatio * maxY);
                                 }
                             }
@@ -1707,7 +1702,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                     velocityTracker.addMovement(ev);
                     velocityTracker.computeCurrentVelocity(1000);
                     BaseFragment currentFragment = fragmentsStack.get(fragmentsStack.size() - 1);
-                    if (!inPreviewMode && !transitionAnimationPreviewMode && !startedTracking && currentFragment.isSwipeBackEnabled(ev)) {
+                    if (ev.getActionMasked() != MotionEvent.ACTION_CANCEL && !inPreviewMode && !transitionAnimationPreviewMode && !startedTracking && currentFragment.isSwipeBackEnabled(ev)) {
                         float velX = velocityTracker.getXVelocity();
                         float velY = velocityTracker.getYVelocity();
                         // Флик засчитывается только после реального сдвига пальца:
@@ -1729,8 +1724,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         float x = containerView.getX();
                         float velX = velocityTracker.getXVelocity();
                         float velY = velocityTracker.getYVelocity();
-                        final boolean backAnimation = (newBackTransitions() ? x < dp(56) / 2 || velX < -1000 : x < containerView.getMeasuredWidth() / 4.0f) && (velX < AppUtils.getSwipeVelocity() || Math.abs(velX) < Math.abs(velY));
-                        animateBackEndAnimation(backAnimation, velX);
+                        final boolean cancelled = ev.getActionMasked() == MotionEvent.ACTION_CANCEL;
+                        final boolean backAnimation = cancelled || (newBackTransitions() ? x < dp(56) / 2 || velX < -1000 : x < containerView.getMeasuredWidth() / 4.0f)
+                                && (velX < AppUtils.getSwipeVelocity() || Math.abs(velX) < Math.abs(velY));
+                        animateBackEndAnimation(backAnimation, cancelled ? 0f : velX);
                     } else {
                         maybeStartTracking = false;
                         startedTracking = false;
@@ -1935,7 +1932,13 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         predictiveInput = true;
         predictiveBackLeft = touchX < AndroidUtilities.displaySize.x / 2f;
         predictiveBackY = touchY;
-        m3PredictiveBack = !isSheet && NaConfig.INSTANCE.getBackAnimationStyle().Int() == BACK_ANIMATION_PREDICTIVE;
+        prepareForMoving();
+        if (!startedTracking) {
+            predictiveInput = false;
+            resetPredictiveBackState();
+            return false;
+        }
+        m3PredictiveBack = !isSheet && backAnimationStyle == BACK_ANIMATION_PREDICTIVE;
         if (m3PredictiveBack) {
             predictiveBackAnimation.start(
                     containerView.getMeasuredWidth(),
@@ -1944,9 +1947,6 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                     predictiveBackLeft,
                     getPredictiveBackStartCornerRadius()
             );
-        }
-        prepareForMoving();
-        if (m3PredictiveBack) {
             predictiveBackBackgroundDrawable = app.exteraless.utils.PredictiveBackAnimationHelper
                     .getTransitionBackground(fragmentsStack, getLastFragment());
         }
@@ -1966,7 +1966,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         // Чувствительность применяется только к живому жесту; докат и откат зовут
         // applyPredictiveBackProgress напрямую, иначе множитель наложился бы дважды
         t = app.exteraless.utils.UtilsConfig.adjustPredictiveBackProgress(t);
-        if (NaConfig.INSTANCE.getBackAnimationStyle().Int() == BACK_ANIMATION_SLIDE) {
+        if (backAnimationStyle == BACK_ANIMATION_SLIDE) {
             final float dx = dp(180) * CubicBezierInterpolator.StandardDecelerate.getInterpolation(t);
             predictiveBackHasProgress = t > 0;
             containerView.setTranslationX(dx);
@@ -2007,6 +2007,12 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     private void animateBackEndAnimation(boolean backAnimation, float velX) {
         final BaseFragment currentFragment = !fragmentsStack.isEmpty() ? fragmentsStack.get(fragmentsStack.size() - 1) : null;
         if (currentFragment == null) return;
+        if (!routeMotionEnabled || containerView.getMeasuredWidth() == 0) {
+            resetPredictiveBackState();
+            containerView.setAlpha(1f);
+            onSlideAnimationEnd(backAnimation);
+            return;
+        }
 
         if (m3PredictiveBack) {
             if (m3BackTransition()) {
@@ -2024,7 +2030,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         float distToMove;
         boolean overrideTransition = currentFragment.shouldOverrideSlideTransition(false, backAnimation);
 
-        if (USE_SPRING_ANIMATION) {
+        if (useSpringAnimation) {
             FloatValueHolder valueHolder = new FloatValueHolder((x / containerView.getMeasuredWidth()) * SPRING_MULTIPLIER);
             currentSpringAnimation = new SpringAnimation(valueHolder)
                     .setSpring(new SpringForce(backAnimation ? 0f : SPRING_MULTIPLIER)
@@ -2042,7 +2048,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 containerView.setTranslationX(progress * containerView.getMeasuredWidth());
                 containerViewBack.setTranslationX(-(containerView.getMeasuredWidth() - progress * containerView.getMeasuredWidth()) * 0.35f);
                 setInnerTranslationX(progress * containerView.getMeasuredWidth());
-                if (USE_ACTIONBAR_CROSSFADE) {
+                if (useActionBarCrossfade) {
                     swipeProgress = progress;
                 }
                 if (!m3PredictiveBack && !predictiveBackInProgress) {
@@ -2072,10 +2078,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 m3PredictiveBack = false;
                 onSlideAnimationEnd(backAnimation);
             });
-            currentSpringAnimation.start();
-
             animationInProgress = true;
             layoutToIgnore = containerViewBack;
+            currentSpringAnimation.start();
 
             if (velocityTracker != null) {
                 velocityTracker.recycle();
@@ -2146,9 +2151,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         });
         backAnimator = animatorSet;
         backAnimatorIsBack = backAnimation;
-        animatorSet.start();
         animationInProgress = true;
         layoutToIgnore = containerViewBack;
+        animatorSet.start();
     }
 
     @Override
@@ -2228,7 +2233,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         containerViewBack.setScaleY(1.0f);
         containerViewBack.setTranslationX(0);
         containerViewBack.setTranslationY(0);
-        if (USE_ACTIONBAR_CROSSFADE) {
+        if (useActionBarCrossfade) {
             invalidateActionBars();
         }
     }
@@ -2319,8 +2324,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             animationProgress = 0.0f;
             lastFrameTime = System.nanoTime() / 1000000;
         }
-        if (USE_SPRING_ANIMATION) {
-            if (USE_ACTIONBAR_CROSSFADE) {
+        if (useSpringAnimation) {
+            if (useActionBarCrossfade) {
                 swipeProgress = open ? 1f : 0f;
                 invalidateActionBars();
             }
@@ -2339,7 +2344,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                             .setDampingRatio(preview ? 0.6f : 1f));
             currentSpringAnimation.addUpdateListener((animation, value, velocity) -> {
                 animationProgress = value / SPRING_MULTIPLIER;
-                if (USE_ACTIONBAR_CROSSFADE) {
+                if (useActionBarCrossfade) {
                     swipeProgress = MathUtils.clamp(open ? (1f - animationProgress) : animationProgress, 0f, 1f);
                 }
                 if (newFragment != null) {
@@ -2616,8 +2621,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         if (parentActivity.getCurrentFocus() != null && fragment.hideKeyboardOnShow() && !preview) {
             AndroidUtilities.hideKeyboard(parentActivity.getCurrentFocus());
         }
-        boolean needAnimation = preview || !forceWithoutAnimation && MessagesController.getGlobalMainSettings().getBoolean("view_animations", true);
-        if (!preview && app.exteraless.features.BuiltInFeatures.expressiveSettings() && !app.exteraless.appearance.MaterialMotion.enabled()) needAnimation = false;
+        captureNavigationStyle();
+        boolean needAnimation = preview || !forceWithoutAnimation && routeMotionEnabled;
 
         final BaseFragment currentFragment = !fragmentsStack.isEmpty() ? fragmentsStack.get(fragmentsStack.size() - 1) : null;
 
@@ -2703,7 +2708,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         containerView = containerViewBack;
         containerViewBack = temp;
         containerView.setVisibility(View.VISIBLE);
-        if (USE_ACTIONBAR_CROSSFADE) {
+        if (useActionBarCrossfade) {
             swipeProgress = 1f;
         }
         setInnerTranslationX(0);
@@ -2841,7 +2846,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                     animation = fragment.onCustomTransitionAnimation(true, () -> onAnimationEndCheck(false));
                 }
                 if (animation == null) {
-                    if (USE_SPRING_ANIMATION) {
+                    if (useSpringAnimation) {
                         if (preview) {
                             containerView.setAlpha(0.0f);
                             containerView.setTranslationX(0.0f);
@@ -3108,7 +3113,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             AndroidUtilities.setLightStatusBar(parentActivity, fragment.isLightStatusBar());
         } catch (Exception ignore) {}
 
-        if (USE_SPRING_ANIMATION) {
+        if (useSpringAnimation) {
             var view = fragment.fragmentView;
             rect.set(view.getLeft(), view.getTop(), view.getRight(), view.getBottom());
             float fromMenuY;
@@ -3232,9 +3237,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             AndroidUtilities.hideKeyboard(parentActivity.getCurrentFocus());
         }
         setInnerTranslationX(0);
-        boolean needAnimation = !forceNoAnimation && (inPreviewMode || transitionAnimationPreviewMode || animated && MessagesController.getGlobalMainSettings().getBoolean("view_animations", true));
-        if (!inPreviewMode && !transitionAnimationPreviewMode && app.exteraless.features.BuiltInFeatures.expressiveSettings()
-                && !app.exteraless.appearance.MaterialMotion.enabled()) needAnimation = false;
+        captureNavigationStyle();
+        boolean needAnimation = !forceNoAnimation && (inPreviewMode || transitionAnimationPreviewMode || animated && routeMotionEnabled);
         final BaseFragment currentFragment = fragmentsStack.get(fragmentsStack.size() - 1);
         BaseFragment previousFragment = null;
         if (fragmentsStack.size() > 1) {
@@ -4291,8 +4295,24 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     public static final int BACK_ANIMATION_SPRING = 1;
     public static final int BACK_ANIMATION_PREDICTIVE = 2;
     public static final int BACK_ANIMATION_SLIDE = 3;
-    private static final boolean USE_SPRING_ANIMATION = NaConfig.INSTANCE.getBackAnimationStyle().Int() == BACK_ANIMATION_SPRING;
-    private static final boolean USE_ACTIONBAR_CROSSFADE = USE_SPRING_ANIMATION && NaConfig.INSTANCE.getSpringAnimationCrossfade().Bool();
+    private int backAnimationStyle;
+    private boolean routeMotionEnabled, useSpringAnimation, useActionBarCrossfade;
+
+    // Freeze the choice for one transition, including delayed starts and gesture cancellation.
+    private void captureNavigationStyle() {
+        routeMotionEnabled = app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                ? app.exteraless.appearance.MaterialMotion.enabled()
+                : MessagesController.getGlobalMainSettings().getBoolean("view_animations", true);
+        backAnimationStyle = routeMotionEnabled ? NaConfig.INSTANCE.getBackAnimationStyle().Int() : 0;
+        useSpringAnimation = backAnimationStyle == BACK_ANIMATION_SPRING;
+        useActionBarCrossfade = useSpringAnimation && NaConfig.INSTANCE.getSpringAnimationCrossfade().Bool();
+        if (useActionBarCrossfade && menuDrawable == null) {
+            setWillNotDraw(false);
+            menuDrawable = new MenuDrawable(MenuDrawable.TYPE_DEFAULT);
+            menuDrawable.setRoundCap();
+        }
+    }
+
     private static final float SPRING_STIFFNESS = 900f;
     private static final float SPRING_STIFFNESS_PREVIEW = 650f;
     private static final float SPRING_STIFFNESS_PREVIEW_OUT = 800f;
@@ -4314,7 +4334,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     }
 
     public boolean isActionBarInCrossfade() {
-        if (!USE_ACTIONBAR_CROSSFADE) {
+        if (!useActionBarCrossfade) {
             return false;
         }
         // Во время M3-жеста заголовок обязан ехать вместе с карточкой.

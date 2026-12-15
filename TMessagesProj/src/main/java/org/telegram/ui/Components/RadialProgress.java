@@ -8,6 +8,8 @@
 
 package org.telegram.ui.Components;
 
+import app.exteraless.appearance.M3CircularProgress;
+
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
@@ -217,7 +219,8 @@ public class RadialProgress {
 
         if (progress) {
             if (animatedProgressValue != 1) {
-                radOffset += 360 * dt / rotationSpeed;
+                boolean rotate = M3CircularProgress.animateTransfer();
+                if (rotate) radOffset += 360 * dt / rotationSpeed;
                 float progressDiff = currentProgress - animationProgressStart;
                 if (progressDiff > 0) {
                     currentProgressTime += dt;
@@ -229,7 +232,7 @@ public class RadialProgress {
                         animatedProgressValue = animationProgressStart + progressDiff * decelerateInterpolator.getInterpolation(currentProgressTime / 300.0f);
                     }
                 }
-                invalidateParent();
+                if (rotate || progressDiff > 0) invalidateParent();
             }
             if (drawMiniProgress) {
                 if (animatedProgressValue >= 1 && previousMiniDrawable != null) {
@@ -496,7 +499,7 @@ public class RadialProgress {
                     miniProgressPaint.setAlpha((int) (255 * overrideAlpha));
                 }
                 cicleRect.set(cx - AndroidUtilities.dp(halfSize - 2) * alpha, cy - AndroidUtilities.dp(halfSize - 2) * alpha, cx + AndroidUtilities.dp(halfSize - 2) * alpha, cy + AndroidUtilities.dp(halfSize - 2) * alpha);
-                canvas.drawArc(cicleRect, -90 + radOffset, Math.max(4, 360 * animatedProgressValue), false, miniProgressPaint);
+                M3CircularProgress.drawTransfer(canvas, cicleRect, -90 + radOffset, Math.max(4, 360 * animatedProgressValue), miniProgressPaint);
                 updateAnimation(true);
             } else {
                 updateAnimation(false);
@@ -580,7 +583,7 @@ public class RadialProgress {
                 drawArc(canvas, oval, startAngle + 90, sweepAngle - 90, useCenter, paint);
             }
         } else {
-            canvas.drawArc(oval, startAngle, sweepAngle, useCenter, paint);
+            M3CircularProgress.drawTransfer(canvas, oval, startAngle, sweepAngle, paint);
         }
     }
 

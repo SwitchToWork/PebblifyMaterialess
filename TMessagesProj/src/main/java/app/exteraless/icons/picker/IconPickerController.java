@@ -23,7 +23,7 @@ import app.exteraless.icons.IconPacksConfig;
 public class IconPickerController {
 
     @Nullable
-    private static IconPickerView pickerView;
+    private static volatile IconPickerView pickerView;
     private static boolean initializing;
 
     private IconPickerController() {
@@ -39,29 +39,26 @@ public class IconPickerController {
             AndroidUtilities.runOnUIThread(() -> setActive(activity, active));
             return;
         }
-        if (activity == null || activity.isFinishing() || activity.isDestroyed()) {
+        if (!active) {
+            if (pickerView != null && pickerView.getContext() == activity) hide();
             return;
         }
-        if (active == (pickerView != null)) {
-            return;
-        }
-        if (active) {
-            show(activity);
-        } else {
-            hide(activity);
-        }
+        if (initializing || activity == null || activity != LaunchActivity.instance
+                || activity.isFinishing() || activity.isDestroyed() || !IconPacksConfig.isEditing()) return;
+        if (pickerView != null && pickerView.getContext() == activity
+                && pickerView.getParent() == activity.getMainContainerFrameLayout()) return;
+        show(activity);
     }
 
     private static void show(LaunchActivity activity) {
-        if (!IconPacksConfig.isEditing() || pickerView != null || initializing) {
-            return;
-        }
         initializing = true;
         try {
             FrameLayout container = activity.getMainContainerFrameLayout();
             if (container == null) {
                 return;
             }
+            onDestroy();
+            IconObserver.setSuspended(true);
             IconPickerView view = new IconPickerView(activity);
             pickerView = view;
             container.addView(view, new FrameLayout.LayoutParams(
@@ -69,19 +66,20 @@ public class IconPickerController {
             view.showFab();
         } catch (Throwable t) {
             FileLog.e("openExtera: failed to show icon picker", t);
-            pickerView = null;
+            onDestroy(activity);
         } finally {
+            IconObserver.setSuspended(false);
             initializing = false;
         }
     }
 
-    private static void hide(LaunchActivity activity) {
+    private static void hide() {
         IconPickerView view = pickerView;
+        IconObserver.clear();
         if (view == null) {
             return;
         }
         pickerView = null;
-        IconObserver.clear();
         view.dismiss(() -> removeFromParent(view));
     }
 
@@ -95,7 +93,9 @@ public class IconPickerController {
     public static void invalidateIcons() {
         IconPickerView view = pickerView;
         if (view != null) {
-            AndroidUtilities.runOnUIThread(view::updateItems);
+            AndroidUtilities.runOnUIThread(() -> {
+                if (view == pickerView) view.updateItems();
+            });
         }
     }
 
@@ -108,7 +108,12 @@ public class IconPickerController {
         return view != null && view.onBackPressed(invoked);
     }
 
-    /** Точка для {@code LaunchActivity.onDestroy}. */
+    public static void onDestroy(LaunchActivity owner) {
+        IconPickerView view = pickerView;
+        if (view != null && view.getContext() == owner) onDestroy();
+    }
+
+    /** Оставляем вызов без аргументов для плагинов. */
     public static void onDestroy() {
         IconPickerView view = pickerView;
         pickerView = null;
@@ -121,6 +126,12 @@ public class IconPickerController {
     /** Завершает сессию редактирования и убирает пикер. */
     public static void finishEditing() {
         IconPacksConfig.setEditingPackId(null);
-        setActive(LaunchActivity.instance, false);
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            hide();
+        } else {
+            AndroidUtilities.runOnUIThread(() -> {
+                if (!IconPacksConfig.isEditing()) hide();
+            });
+        }
     }
 }

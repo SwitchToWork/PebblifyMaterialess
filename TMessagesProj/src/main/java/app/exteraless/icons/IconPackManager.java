@@ -64,13 +64,17 @@ public class IconPackManager {
 
     private volatile boolean initialized;
     private volatile boolean hasReplacements;
+    // Loading metadata and decoding bitmaps can both finish after a newer selection.
+    // These counters and the cache writes are guarded by the same monitor.
+    private long reloadRequest;
+    private long cacheGeneration;
 
     private IconPackManager() {
         int maxMemory = (int) (Runtime.getRuntime().maxMemory() / 1024);
         resolvedCache = new LruCache<Long, Bitmap>(Math.max(2048, maxMemory / 16)) {
             @Override
             protected int sizeOf(Long key, Bitmap value) {
-                return value.getByteCount() / 1024;
+                return Math.max(1, (value.getByteCount() + 1023) / 1024);
             }
         };
     }
@@ -82,23 +86,40 @@ public class IconPackManager {
         if (initialized) {
             return;
         }
+        final long request;
         synchronized (this) {
             if (initialized) {
                 return;
             }
             initialized = true;
+            request = ++reloadRequest;
         }
-        reloadInternal();
+        loadPacks(request);
     }
 
     /** Перечитывает список активных паков (в фоне) и сбрасывает кэши. */
     public void reload() {
-        initialized = true;
-        Utilities.globalQueue.postRunnable(this::reloadInternal);
+        final long request;
+        synchronized (this) {
+            initialized = true;
+            request = ++reloadRequest;
+            cacheGeneration++;
+            if (!IconPacksConfig.enabled()) hasReplacements = false;
+        }
+        Utilities.globalQueue.postRunnable(() -> loadPacks(request));
     }
 
     /** Синхронная перезагрузка. */
     public void reloadInternal() {
+        final long request;
+        synchronized (this) {
+            initialized = true;
+            request = ++reloadRequest;
+        }
+        loadPacks(request);
+    }
+
+    private void loadPacks(long request) {
         try {
             IconPacksConfig.loadConfig(false);
             List<IconPack> packs = new ArrayList<>();
@@ -111,6 +132,8 @@ public class IconPackManager {
                 }
             }
             synchronized (this) {
+                if (request != reloadRequest) return;
+                cacheGeneration++;
                 activePacks.clear();
                 activePacks.addAll(packs);
                 rebuildOwnerMap();
@@ -202,16 +225,16 @@ public class IconPackManager {
         if (!hasReplacements || resId == 0) {
             return null;
         }
-        if (missing.contains(resId)) {
-            return null;
-        }
         try {
             if (density == 0) {
                 density = AndroidUtilities.displayMetrics.densityDpi;
             }
             long cacheKey = cacheKey(resId, density);
-            Bitmap cached;
+            final long generation;
+            final Bitmap cached;
             synchronized (this) {
+                if (!hasReplacements || missing.contains(resId)) return null;
+                generation = cacheGeneration;
                 cached = resolvedCache.get(cacheKey);
             }
             if (cached != null && !cached.isRecycled()) {
@@ -219,31 +242,17 @@ public class IconPackManager {
             }
 
             String name = getResourceName(resources, resId);
-            if (name == null) {
-                missing.add(resId);
-                return null;
-            }
-            IconPack pack = iconOwnerMap.get(name);
-            if (pack == null) {
-                missing.add(resId);
-                return null;
-            }
-            String relative = pack.getIcons().get(name);
-            if (relative == null) {
-                missing.add(resId);
-                return null;
-            }
-            File file = IconPackStorage.resolveIconFile(pack, relative);
-            if (file == null) {
-                missing.add(resId);
-                return null;
-            }
-            Bitmap bitmap = createBitmapFromFile(resources, file.getAbsolutePath(), resId, density, theme);
-            if (bitmap == null) {
-                missing.add(resId);
-                return null;
-            }
+            IconPack pack = name == null ? null : iconOwnerMap.get(name);
+            String relative = pack == null ? null : pack.getIcons().get(name);
+            File file = relative == null ? null : IconPackStorage.resolveIconFile(pack, relative);
+            Bitmap bitmap = file == null ? null : createBitmapFromFile(resources, file.getAbsolutePath(), resId, density, theme);
             synchronized (this) {
+                if (generation != cacheGeneration) return null;
+                if (bitmap == null) {
+                    if (resolvedCache.get(cacheKey) == null) missing.add(resId);
+                    return null;
+                }
+                missing.remove(resId);
                 resolvedCache.put(cacheKey, bitmap);
             }
             return new BitmapDrawable(ApplicationLoader.applicationContext.getResources(), bitmap);
@@ -605,8 +614,9 @@ public class IconPackManager {
 
     /** Сбрасывает кэши, относящиеся к одному ресурсу (все плотности). */
     public void invalidateIconCaches(int resId) {
-        missing.remove(resId);
         synchronized (this) {
+            cacheGeneration++;
+            missing.remove(resId);
             // ключ кэша — (resId, density); плотностей единицы, дешевле почистить всё
             resolvedCache.evictAll();
         }
@@ -648,7 +658,7 @@ public class IconPackManager {
 
     // ---- Прогрев кэша ----
 
-    private volatile boolean prewarmScheduled;
+    private long prewarmGeneration = -1;
 
     /**
      * Прогрев кэша: заранее декодирует иконки активных паков в фоне, чтобы первое открытие
@@ -656,13 +666,17 @@ public class IconPackManager {
      * Порт {@code IconManager.launchPrewarm} / {@code prefetchCustomPacks}.
      */
     public void launchPrewarm() {
-        if (prewarmScheduled || !IconPacksConfig.enabled()) {
-            return;
+        final long generation;
+        synchronized (this) {
+            if (!IconPacksConfig.enabled() || prewarmGeneration == cacheGeneration) return;
+            prewarmGeneration = generation = cacheGeneration;
         }
-        prewarmScheduled = true;
         Utilities.globalQueue.postRunnable(() -> {
             try {
                 ensureInitialized();
+                synchronized (this) {
+                    if (generation != cacheGeneration || !hasReplacements) return;
+                }
                 Resources res = ApplicationLoader.applicationContext.getResources();
                 IconsResources iconsResources = res instanceof IconsResources ? (IconsResources) res : null;
                 int density = AndroidUtilities.displayMetrics.densityDpi;
@@ -674,6 +688,7 @@ public class IconPackManager {
                     }
                     long key = cacheKey(resId, density);
                     synchronized (this) {
+                        if (generation != cacheGeneration) return;
                         if (resolvedCache.get(key) != null) {
                             continue;
                         }
@@ -692,6 +707,8 @@ public class IconPackManager {
                         continue;
                     }
                     synchronized (this) {
+                        if (generation != cacheGeneration) return;
+                        missing.remove(resId);
                         resolvedCache.put(key, bitmap);
                     }
                     warmed++;
@@ -708,7 +725,9 @@ public class IconPackManager {
             } catch (Throwable t) {
                 FileLog.e("openExtera: icon prewarm failed", t);
             } finally {
-                prewarmScheduled = false;
+                synchronized (this) {
+                    if (prewarmGeneration == generation) prewarmGeneration = -1;
+                }
             }
         });
     }

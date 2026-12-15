@@ -39,9 +39,20 @@ public class SectionCardRecyclerView extends BlurredRecyclerView {
 
     // Тень-elevation включена всегда — именно она даёт «экстеровский» вид карточки.
     private boolean forceShadows = true;
+    private final boolean glassInsets;
 
     public SectionCardRecyclerView(Context context) {
+        this(context, false);
+    }
+
+    public SectionCardRecyclerView(Context context, boolean glassInsets) {
         super(context);
+        this.glassInsets = glassInsets;
+    }
+
+    @Override
+    protected boolean usesGlassInsets() {
+        return glassInsets;
     }
 
     public void setForceShadows(boolean value) {
