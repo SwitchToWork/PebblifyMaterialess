@@ -28,6 +28,7 @@ import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import java.util.ArrayList;
 import java.util.List;
 
+import app.exteraless.appearance.MaterialMotion;
 import app.exteraless.chats.ChatsConfig;
 
 /**
@@ -89,6 +90,7 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
     private float defaultZoom = 1f;
     private float wideZoom = 1f;
     private float displayOneZoom = 1f;
+    private float pendingLockedZoom = Float.NaN;
 
     private OnCameraZoomChangeListener cameraZoomChangeListener;
     private BlurredBackgroundDrawable blurBackground;
@@ -267,6 +269,9 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
      * и зум отстаёт от пальца.
      */
     private void applyZoom(float value) {
+        if (!isEnabled() || backend == Backend.NONE || !Float.isFinite(value)) {
+            return;
+        }
         pendingZoom = value;
         scheduleZoomFlush();
     }
@@ -389,15 +394,16 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
     }
 
     public void scaleCameraXZoom(float factor) {
-        if (backend == Backend.CAMERA_X && cameraXSession != null && Float.isFinite(factor)) {
+        if (Float.isFinite(factor) && factor > 0f) {
             setCameraXZoomRatio(getZoom() * factor);
         }
     }
 
     public void setCameraXZoomRatio(float ratio) {
-        if (backend != Backend.CAMERA_X || cameraXSession == null) {
+        if (!isEnabled() || backend != Backend.CAMERA_X || cameraXSession == null || !Float.isFinite(ratio)) {
             return;
         }
+        resetZoomThrottle();
         final float clamped = clamp(ratio, getMinimumZoom(), getMaximumZoom());
         setZoom(clamped);
         cameraXSession.setZoomRatio(clamped);
@@ -435,6 +441,9 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
     }
 
     public void syncZoom(float value) {
+        if (!Float.isFinite(value)) {
+            return;
+        }
         if (backend == Backend.CAMERA_1) {
             camera1LinearZoom = clamp(value, 0f, 1f);
             camera1ZoomIndex = -1;
@@ -451,6 +460,10 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
     // ---------- привязка к сессии ----------
 
     public void bindSession(CameraXSession session) {
+        bindSession(session, Float.NaN);
+    }
+
+    public void bindSession(CameraXSession session, float lockedZoom) {
         final boolean morph = session != null && getVisibility() == VISIBLE && isLaidOut()
             && (switchingCamera || (backend == Backend.CAMERA_X && cameraXSession == session));
         switchingCamera = false;
@@ -463,6 +476,7 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
         }
         backend = Backend.CAMERA_X;
         cameraXSession = session;
+        pendingLockedZoom = lockedZoom;
         animateNextConfiguration = morph;
         if (morph) {
             setEnabled(false);
@@ -493,7 +507,7 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
         }
         backend = Backend.CAMERA_1;
         camera1Session = session;
-        camera1LinearZoom = clamp(linearZoom, 0f, 1f);
+        camera1LinearZoom = Float.isFinite(linearZoom) ? clamp(linearZoom, 0f, 1f) : 0f;
         animateNextConfiguration = morph;
         tryBind();
     }
@@ -504,6 +518,8 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
     }
 
     public void beginCameraSwitch() {
+        resetZoomThrottle();
+        cancelZoomInput();
         if (backend != Backend.NONE && getVisibility() == VISIBLE && isLaidOut()) {
             switchingCamera = true;
             prepareZoomConfigurationTransition();
@@ -513,11 +529,11 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
     }
 
     private void resetBinding(boolean hide) {
-        setExternalZoomGestureActive(false);
+        cancelZoomInput();
         resetZoomThrottle();
         backend = Backend.NONE;
         detachCameraXZoomObserver();
-        setZoom(getZoom());
+        pendingLockedZoom = Float.NaN;
         cameraXSession = null;
         camera2Session = null;
         camera1Session = null;
@@ -602,6 +618,7 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
                 }
                 minRatio = camera1ZoomRatios.length == 0 ? 1f : camera1ZoomRatios[0];
                 maxRatio = camera1ZoomRatios.length == 0 ? 1f : camera1ZoomRatios[camera1ZoomRatios.length - 1];
+                frontFace = camera1Session.cameraInfo != null && camera1Session.cameraInfo.isFrontface();
                 break;
             }
             default:
@@ -627,11 +644,15 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
             CameraLensStops.opticalZoomRatios(getContext(), activeCameraId(), minRatio));
         final float[] toggles = opticalToggles != null ? opticalToggles : buildToggleStops(frontFace, minRatio, maxRatio, displayOneZoom);
         final float[] ruler = opticalToggles != null ? CameraLensStops.buildRulerStops(minRatio, maxRatio, opticalToggles) : buildRulerStops(minRatio, maxRatio, displayOneZoom);
-        final float current = clamp(
-            backend == Backend.CAMERA_X ? getCameraXResetZoom()
-                : backend == Backend.CAMERA_2 ? camera2Session.getZoom()
-                    : camera1RatioForLinearZoom(camera1LinearZoom),
-            minRatio, maxRatio);
+        final float initial;
+        if (backend == Backend.CAMERA_X) {
+            initial = Float.isFinite(pendingLockedZoom)
+                ? minRatio + pendingLockedZoom * (maxRatio - minRatio) : getCameraXResetZoom();
+            pendingLockedZoom = Float.NaN;
+        } else {
+            initial = backend == Backend.CAMERA_2 ? camera2Session.getZoom() : camera1RatioForLinearZoom(camera1LinearZoom);
+        }
+        final float current = Float.isFinite(initial) ? clamp(initial, minRatio, maxRatio) : defaultZoom;
 
         final boolean morph = animateNextConfiguration;
         animateNextConfiguration = false;
@@ -649,11 +670,8 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
     // ---------- жесты снаружи ----------
 
     public void beginExternalZoomGesture() {
-        if (backend != Backend.CAMERA_X) {
-            return;
-        }
-        discardPendingZoom();
-        setZoom(getZoom());
+        resetZoomThrottle();
+        cancelZoomInput();
     }
 
     public void beginPinchZoomGesture() {
@@ -708,6 +726,11 @@ public class InstantCameraZoomSlider extends CameraZoomSliderView {
         }
         if (getVisibility() != VISIBLE) {
             setVisibility(VISIBLE);
+        }
+        if (!MaterialMotion.enabled()) {
+            cancelAppearAnimation();
+            setAppearProgress(1f);
+            return;
         }
         if (appearAnimator != null || appearProgress >= 1f) {
             return;

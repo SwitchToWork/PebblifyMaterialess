@@ -37,6 +37,8 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import java.util.Arrays;
 import java.util.Locale;
 
+import app.exteraless.appearance.MaterialMotion;
+
 /**
  * Ползунок зума камеры в духе системной камеры Pixel: перенос
  * {@code com.exteragram.messenger.camera.CameraZoomSliderView} из exteraGram 12.9.0.
@@ -85,16 +87,16 @@ public abstract class CameraZoomSliderView extends View {
             }
         };
 
-    private static final FloatPropertyCompat<CameraZoomSliderView> SELECTOR_OFFSET =
-        new FloatPropertyCompat<CameraZoomSliderView>("selectorOffset") {
+    private static final FloatPropertyCompat<CameraZoomSliderView> SELECTOR_POSITION =
+        new FloatPropertyCompat<CameraZoomSliderView>("selectorPosition") {
             @Override
             public float getValue(CameraZoomSliderView view) {
-                return view.animatedSelectorOffset;
+                return view.animatedSelectorPosition;
             }
 
             @Override
             public void setValue(CameraZoomSliderView view, float value) {
-                view.animatedSelectorOffset = value;
+                view.animatedSelectorPosition = value;
                 view.invalidate();
             }
         };
@@ -183,7 +185,8 @@ public abstract class CameraZoomSliderView extends View {
     private int unselectedToggleColor = 0xffffffff;
 
     private float animatedControlWidth;
-    private float animatedSelectorOffset;
+    // Fractional stop index, so resizing the row also repositions a moving selector.
+    private float animatedSelectorPosition;
     private float expandedProgress;
     private ValueAnimator expandedAnimator;
     private ValueAnimator zoomAnimator;
@@ -214,7 +217,7 @@ public abstract class CameraZoomSliderView extends View {
     private final Runnable longPressRunnable = new Runnable() {
         @Override
         public void run() {
-            if (!compactGestureDown || movedPastSlop || expanded) {
+            if (!isEnabled() || !compactGestureDown || movedPastSlop || expanded) {
                 return;
             }
             dragStartedFromCompact = true;
@@ -246,11 +249,11 @@ public abstract class CameraZoomSliderView extends View {
         touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         tickSpacing = Math.max(1f, Math.round(AndroidUtilities.dp(8f)));
         widthSpring = createSpring(CONTROL_WIDTH, 1f, 3800f, AndroidUtilities.dp(0.1f));
-        selectorSpring = createSpring(SELECTOR_OFFSET, 0.8f, 800f, 1f);
+        selectorSpring = createSpring(SELECTOR_POSITION, 0.8f, 800f, 1f / AndroidUtilities.dp(TOGGLE_SIZE_DP));
         configurePaints();
         rebuildScale();
         selectedToggleIndex = findToggleSegment(zoom);
-        animatedSelectorOffset = getSelectorOffset(selectedToggleIndex);
+        animatedSelectorPosition = selectedToggleIndex;
         animatedControlWidth = getCompactWidth();
         setClickable(true);
         setFocusable(true);
@@ -385,10 +388,10 @@ public abstract class CameraZoomSliderView extends View {
     }
 
     private int findToggleIndexAt(float x) {
-        if (x < compactBounds.left || x > compactBounds.right || toggleStops.length == 0) {
+        if (compactBounds.isEmpty() || x < compactBounds.left || x >= compactBounds.right || toggleStops.length == 0) {
             return -1;
         }
-        final int index = (int) ((x - compactBounds.left) / AndroidUtilities.dp(TOGGLE_SIZE_DP));
+        final int index = (int) ((x - compactBounds.left) / toggleWidth());
         return Math.max(0, Math.min(toggleStops.length - 1, index));
     }
 
@@ -480,8 +483,12 @@ public abstract class CameraZoomSliderView extends View {
         return AndroidUtilities.dp(EXPANDED_RULER_WIDTH_DP);
     }
 
-    private float getSelectorOffset(int index) {
-        return AndroidUtilities.dp(TOGGLE_SIZE_DP) * Math.max(0, index);
+    private float toggleWidth() {
+        return compactBounds.width() / Math.max(1, toggleStops.length);
+    }
+
+    private float toggleCenterX(float position) {
+        return compactBounds.left + (clamp(position, 0f, toggleStops.length - 1) + 0.5f) * toggleWidth();
     }
 
     private float getBubbleHeight() {
@@ -501,7 +508,7 @@ public abstract class CameraZoomSliderView extends View {
         final float controlBottom = top + AndroidUtilities.dp(TOGGLE_SIZE_DP);
 
         final float expandedWidth = Math.min(usable, Math.round(getExpandedBackgroundWidth()));
-        final float compactWidth = Math.min(usable, Math.round(getCompactWidth()));
+        final float compactWidth = Math.min(usable, getCompactWidth());
         if (animatedControlWidth <= 0f) {
             animatedControlWidth = expanded ? expandedWidth : compactWidth;
         }
@@ -510,8 +517,9 @@ public abstract class CameraZoomSliderView extends View {
         final float currentLeft = centeredChildLeft(available, currentWidth);
         controlBounds.set(currentLeft, top, currentLeft + currentWidth, controlBottom);
 
-        final float compactLeft = centeredChildLeft(available, compactWidth);
-        compactBounds.set(compactLeft, top, compactLeft + compactWidth, controlBottom);
+        final float rowWidth = Math.min(compactWidth, currentWidth);
+        final float compactLeft = centeredChildLeft(available, rowWidth);
+        compactBounds.set(compactLeft, top, compactLeft + rowWidth, controlBottom);
 
         final float rulerWidth = Math.min(usable, getExpandedRulerWidth());
         final float rulerLeft = centeredChildLeft(available, rulerWidth);
@@ -602,10 +610,10 @@ public abstract class CameraZoomSliderView extends View {
         if (toggleStops.length == 0 || compactBounds.isEmpty()) {
             return;
         }
-        final float inset = AndroidUtilities.dp(2f);
-        final float size = AndroidUtilities.dp(44f);
-        final float left = compactBounds.left + Math.round(animatedSelectorOffset) + inset;
-        selectorBounds.set(left, compactBounds.top + inset, left + size, compactBounds.top + inset + size);
+        final float radius = Math.max(0f, Math.min(toggleWidth(), compactBounds.height()) * 0.5f - AndroidUtilities.dp(2f));
+        final float cx = toggleCenterX(animatedSelectorPosition);
+        final float cy = compactBounds.centerY();
+        selectorBounds.set(cx - radius, cy - radius, cx + radius, cy + radius);
         drawToggleLabels(canvas, alpha, unselectedToggleColor);
         if (expanded) {
             return;
@@ -623,11 +631,20 @@ public abstract class CameraZoomSliderView extends View {
         for (int i = 0; i < toggleStops.length; i++) {
             final Paint paint = i == selectedToggleIndex ? selectedToggleTextPaint : toggleTextPaint;
             paint.setColor(Theme.multAlpha(color, alpha));
-            final float cx = compactBounds.left + (i + 0.5f) * AndroidUtilities.dp(TOGGLE_SIZE_DP);
+            final float cx = toggleCenterX(i);
+            final String label = getToggleLabel(i);
+            final float maxWidth = Math.max(0f, (i == selectedToggleIndex ? selectorBounds.width() : toggleWidth())
+                - AndroidUtilities.dp(6f));
+            final float originalSize = paint.getTextSize();
+            final float measured = paint.measureText(label);
+            if (measured > maxWidth) {
+                paint.setTextSize(originalSize * maxWidth / measured);
+            }
             final Paint.FontMetricsInt metrics = paint.getFontMetricsInt();
             final int textHeight = metrics.descent - metrics.ascent;
             final float baseline = compactBounds.top + (int) ((compactBounds.height() - textHeight) / 2f) - metrics.ascent;
-            canvas.drawText(getToggleLabel(i), cx, baseline, paint);
+            canvas.drawText(label, cx, baseline, paint);
+            paint.setTextSize(originalSize);
         }
     }
 
@@ -743,13 +760,13 @@ public abstract class CameraZoomSliderView extends View {
     }
 
     private void animateSelectorTo(int index, boolean animated) {
-        final float offset = getSelectorOffset(index);
-        if (animated && isLaidOut()) {
-            selectorSpring.animateToFinalPosition(offset);
+        final float position = Math.max(0, index);
+        if (animated && isLaidOut() && MaterialMotion.enabled()) {
+            selectorSpring.animateToFinalPosition(position);
             return;
         }
         selectorSpring.cancel();
-        animatedSelectorOffset = offset;
+        animatedSelectorPosition = position;
         invalidate();
     }
 
@@ -770,7 +787,7 @@ public abstract class CameraZoomSliderView extends View {
             selectedShowsStopValue = true;
             animateSelectorTo(toggleIndex, true);
         }
-        if (Math.abs(clamped - zoom) < 1.0E-4f) {
+        if (!isLaidOut() || !MaterialMotion.enabled() || Math.abs(clamped - zoom) < 1.0E-4f) {
             setZoomInternal(clamped, notify, !fromToggle);
             return;
         }
@@ -836,7 +853,7 @@ public abstract class CameraZoomSliderView extends View {
     private void settleTransientAnimationValues() {
         expandedProgress = expanded ? 1f : 0f;
         animatedControlWidth = expanded ? getExpandedBackgroundWidth() : getCompactWidth();
-        animatedSelectorOffset = getSelectorOffset(selectedToggleIndex);
+        animatedSelectorPosition = Math.max(0, selectedToggleIndex);
     }
 
     private void updateTargetControlWidth(boolean animated) {
@@ -867,13 +884,14 @@ public abstract class CameraZoomSliderView extends View {
         final int segment = findToggleSegment(zoom);
         if (segment < 0) {
             selectedToggleIndex = -1;
-            animatedSelectorOffset = 0f;
+            selectorSpring.cancel();
+            animatedSelectorPosition = 0f;
         } else if (selectedToggleIndex != segment) {
             selectedToggleIndex = segment;
             animateSelectorTo(segment, animated);
         } else if (!animated) {
             selectorSpring.cancel();
-            animatedSelectorOffset = getSelectorOffset(segment);
+            animatedSelectorPosition = segment;
         }
     }
 
@@ -1000,16 +1018,7 @@ public abstract class CameraZoomSliderView extends View {
     }
 
     private void finishDrag(boolean click) {
-        dragging = false;
-        compactGestureDown = false;
-        dragStartedFromCompact = false;
-        stickyTick = -1;
-        stickyDistance = 0f;
-        stickyFactor = 0f;
-        dragPrimarySegment = Integer.MIN_VALUE;
-        pressedToggleIndex = -1;
-        setPressed(false);
-        requestParentIntercept(true);
+        clearTouchState();
         resetAutoCollapseTimeout();
         if (click) {
             performClick();
@@ -1017,6 +1026,11 @@ public abstract class CameraZoomSliderView extends View {
     }
 
     private void clearTouchState() {
+        removeCallbacks(longPressRunnable);
+        recycleVelocityTracker();
+        if (dragging || compactGestureDown) {
+            requestParentIntercept(true);
+        }
         dragging = false;
         compactGestureDown = false;
         dragStartedFromCompact = false;
@@ -1027,7 +1041,21 @@ public abstract class CameraZoomSliderView extends View {
         stickyFactor = 0f;
         dragPrimarySegment = Integer.MIN_VALUE;
         setPressed(false);
-        requestParentIntercept(true);
+    }
+
+    protected final void cancelZoomInput() {
+        clearTouchState();
+        externalZoomGesture = false;
+        removeCallbacks(autoCollapseRunnable);
+        cancelZoomAnimator();
+    }
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        if (!enabled && isEnabled()) {
+            cancelZoomInput();
+        }
+        super.setEnabled(enabled);
     }
 
     private void requestParentIntercept(boolean allow) {
@@ -1089,67 +1117,55 @@ public abstract class CameraZoomSliderView extends View {
             return true;
         }
 
+        if (!dragging && !compactGestureDown) {
+            return false;
+        }
         if (velocityTracker != null) {
             velocityTracker.addMovement(event);
         }
-
-        if (action == MotionEvent.ACTION_MOVE) {
-            if (dragging) {
-                if (!movedPastSlop
-                    && Math.hypot(event.getX() - downX, event.getY() - downY) > touchSlop) {
-                    movedPastSlop = true;
-                }
-                moveDrag(event.getX());
-                return true;
-            }
-            if (!compactGestureDown) {
-                return true;
-            }
+        if (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP) {
             final float dx = event.getX() - downX;
             final float dy = event.getY() - downY;
             if (!movedPastSlop && Math.hypot(dx, dy) > touchSlop) {
                 movedPastSlop = true;
                 removeCallbacks(longPressRunnable);
-                if (Math.abs(dx) >= Math.abs(dy)) {
+                if (!dragging && Math.abs(dx) >= Math.abs(dy)) {
                     dragStartedFromCompact = true;
                     beginDrag(downX);
                     setExpanded(true, true);
-                    moveDrag(event.getX());
                 }
             }
-            return true;
-        }
-
-        if (action == MotionEvent.ACTION_UP) {
-            removeCallbacks(longPressRunnable);
+            if (dragging && (movedPastSlop || dragStartedFromCompact)) {
+                moveDrag(event.getX());
+            }
+            if (action == MotionEvent.ACTION_MOVE) {
+                return true;
+            }
             if (dragging) {
                 final boolean tap = !movedPastSlop && !dragStartedFromCompact;
                 if (tap) {
                     setZoomFromRulerTap(event.getX());
                 }
-                finishDrag(true);
+                finishDrag(tap);
             } else if (movedPastSlop || pressedToggleIndex < 0) {
                 clearTouchState();
             } else {
                 final int index = findToggleIndexAt(event.getX());
                 if (compactBounds.contains(event.getX(), event.getY()) && index == pressedToggleIndex) {
                     selectToggle(index);
+                    performClick();
                 }
                 clearTouchState();
-                performClick();
             }
-            recycleVelocityTracker();
             return true;
         }
 
         if (action == MotionEvent.ACTION_CANCEL) {
-            removeCallbacks(longPressRunnable);
             if (dragging) {
                 finishDrag(false);
             } else {
                 clearTouchState();
             }
-            recycleVelocityTracker();
             return true;
         }
 
@@ -1178,14 +1194,10 @@ public abstract class CameraZoomSliderView extends View {
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         cancelZoomConfigurationTransition();
-        removeCallbacks(longPressRunnable);
-        removeCallbacks(autoCollapseRunnable);
+        cancelZoomInput();
         animate().cancel();
-        cancelZoomAnimator();
         cancelTransientSprings();
         settleTransientAnimationValues();
-        clearTouchState();
-        recycleVelocityTracker();
     }
 
     @Override
@@ -1212,6 +1224,9 @@ public abstract class CameraZoomSliderView extends View {
         super.onInitializeAccessibilityNodeInfo(info);
         info.setClassName(getAccessibilityClassName());
         info.setContentDescription(formatBubble(zoom));
+        if (!isEnabled() || toggleStops.length == 0) {
+            return;
+        }
         if (!expanded) {
             info.addAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_CLICK);
             return;
@@ -1226,6 +1241,11 @@ public abstract class CameraZoomSliderView extends View {
 
     @Override
     public boolean performAccessibilityAction(int action, Bundle arguments) {
+        if ((!isEnabled() || toggleStops.length == 0) && (action == AccessibilityNodeInfo.ACTION_CLICK
+            || action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD || action == AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+            || action == AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId())) {
+            return false;
+        }
         if (action == AccessibilityNodeInfo.ACTION_CLICK) {
             setExpanded(!expanded, true);
             return true;
@@ -1245,8 +1265,12 @@ public abstract class CameraZoomSliderView extends View {
         if (action == AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS.getId()
             && arguments != null
             && arguments.containsKey(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE)) {
+            final float progress = arguments.getFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, Float.NaN);
+            if (!Float.isFinite(progress)) {
+                return false;
+            }
             cancelZoomAnimator();
-            setZoomInternal(arguments.getFloat(AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE), true, true);
+            setZoomInternal(progress, true, true);
             resetAutoCollapseTimeout();
             return true;
         }
@@ -1314,14 +1338,9 @@ public abstract class CameraZoomSliderView extends View {
         expanded = value;
         removeCallbacks(longPressRunnable);
         removeCallbacks(autoCollapseRunnable);
-        animateExpandedProgress(progress, animated);
-        if (animated && isLaidOut()) {
-            widthSpring.animateToFinalPosition(width);
-        } else {
-            widthSpring.cancel();
-            animatedControlWidth = width;
-            invalidate();
-        }
+        final boolean animateChange = animated && MaterialMotion.enabled();
+        animateExpandedProgress(progress, animateChange);
+        updateTargetControlWidth(animateChange);
         if (value && !dragging) {
             resetAutoCollapseTimeout();
         }
@@ -1346,6 +1365,9 @@ public abstract class CameraZoomSliderView extends View {
     }
 
     public void setZoom(float value, boolean animated) {
+        if (!Float.isFinite(value)) {
+            return;
+        }
         final float clamped = clamp(value, minZoom, maxZoom);
         cancelZoomAnimator();
         if (animated && isLaidOut()) {
@@ -1364,7 +1386,7 @@ public abstract class CameraZoomSliderView extends View {
         if (compactBounds.isEmpty()) {
             return;
         }
-        pendingConfigurationSelectorX = compactBounds.left + animatedSelectorOffset;
+        pendingConfigurationSelectorX = toggleCenterX(animatedSelectorPosition);
     }
 
     public void cancelZoomConfigurationTransition() {
@@ -1373,32 +1395,36 @@ public abstract class CameraZoomSliderView extends View {
 
     public void setZoomConfiguration(float min, float max, float[] toggles, float[] ruler,
                                      float current, boolean animated) {
-        if (!Float.isFinite(min) || !Float.isFinite(max) || min <= 0f || max <= min) {
+        if (!Float.isFinite(min) || !Float.isFinite(max) || !Float.isFinite(current) || min <= 0f || max <= min) {
             return;
         }
+        cancelZoomInput();
         final float selectorX = pendingConfigurationSelectorX;
         pendingConfigurationSelectorX = Float.NaN;
-        final boolean morph = animated && isLaidOut() && Float.isFinite(selectorX);
+        final boolean morph = animated && isLaidOut() && Float.isFinite(selectorX) && MaterialMotion.enabled();
 
         minZoom = min;
         maxZoom = max;
         toggleStops = sanitizeStops(toggles, min, max);
         rulerStops = sanitizeStops(ruler, min, max);
         zoom = clamp(current, min, max);
+        selectedShowsStopValue = false;
         rebuildScale();
 
         if (morph) {
             selectedToggleIndex = findToggleSegment(zoom);
-            final float available = Math.max(0f, getWidth() - getPaddingLeft() - getPaddingRight());
-            final float usable = Math.max(0f, available - AndroidUtilities.dp(8f) * 2f);
-            final float compactLeft = centeredChildLeft(available, Math.min(usable, Math.round(getCompactWidth())));
+            updateLayoutBounds();
             selectorSpring.cancel();
-            animatedSelectorOffset = selectorX - compactLeft;
+            animatedSelectorPosition = toggleWidth() > 0f ? (selectorX - compactBounds.left) / toggleWidth() - 0.5f : 0f;
             animateSelectorTo(selectedToggleIndex, true);
             updateTargetControlWidth(true);
         } else {
+            cancelTransientSprings();
             syncSelectedToggle(false);
-            updateTargetControlWidth(false);
+            settleTransientAnimationValues();
+        }
+        if (expanded) {
+            resetAutoCollapseTimeout();
         }
         updateAccessibilityDescription();
         requestLayout();

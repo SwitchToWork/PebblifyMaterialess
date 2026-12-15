@@ -52,7 +52,7 @@ public class Camera2Session {
 
     private boolean isError;
     private boolean isSuccess;
-    private boolean isClosed;
+    private volatile boolean isClosed;
 
     private final CameraManager cameraManager;
     private final boolean isFront;
@@ -69,11 +69,10 @@ public class Camera2Session {
 
     private final CameraDevice.StateCallback cameraStateCallback;
     private final CameraCaptureSession.StateCallback captureStateCallback;
-    private CaptureRequest.Builder captureRequestBuilder;
     private Rect sensorSize;
     private float minZoom = 1f;
     private float maxZoom = 1f;
-    private float currentZoom = 1f;
+    private volatile float currentZoom = 1f;
     private Range<Float> zoomRatioRange;
 
     private final Size previewSize;
@@ -135,6 +134,10 @@ public class Camera2Session {
         cameraStateCallback = new CameraDevice.StateCallback() {
             @Override
             public void onOpened(@NonNull CameraDevice camera) {
+                if (isClosed) {
+                    camera.close();
+                    return;
+                }
                 Camera2Session.this.cameraDevice = camera;
                 Camera2Session.this.lastTime = System.currentTimeMillis();
                 FileLog.d("Camera2Session camera #" + cameraId + " opened");
@@ -160,12 +163,17 @@ public class Camera2Session {
         captureStateCallback = new CameraCaptureSession.StateCallback() {
             @Override
             public void onConfigured(@NonNull CameraCaptureSession session) {
+                if (isClosed) {
+                    session.close();
+                    return;
+                }
                 captureSession = session;
                 FileLog.e("Camera2Session camera #" + cameraId + " capture session configured");
                 Camera2Session.this.lastTime = System.currentTimeMillis();
                 try {
                     updateCaptureRequest();
                     AndroidUtilities.runOnUIThread(() -> {
+                        if (isClosed) return;
                         isSuccess = true;
                         if (doneCallback != null) {
                             doneCallback.run();
@@ -228,6 +236,7 @@ public class Camera2Session {
 
     public void open(SurfaceTexture surfaceTexture) {
         handler.post(() -> {
+            if (isClosed) return;
             this.surfaceTexture = surfaceTexture;
             if (surfaceTexture != null) {
                 surfaceTexture.setDefaultBufferSize(getPreviewWidth(), getPreviewHeight());
@@ -238,7 +247,7 @@ public class Camera2Session {
 
     private boolean opened = false;
     private void checkOpen() {
-        if (opened) return;
+        if (opened || isClosed) return;
         if (surfaceTexture == null || cameraDevice == null) return;
         opened = true;
 
@@ -380,19 +389,24 @@ public class Camera2Session {
         return getJpegOrientation();
     }
 
-    private final Rect cropRegion = new Rect();
     public void setZoom(float value) {
+        if (isClosed || !Float.isFinite(value)) return;
         // Запоминаем и до открытия: стартовый запрос возьмёт это значение сам.
         currentZoom = Utilities.clamp(value, maxZoom, minZoom);
         if (!isInitiated()) return;
-        if (captureRequestBuilder == null || cameraDevice == null || sensorSize == null) return;
-
         updateCaptureRequest();
+    }
 
-        try {
-            captureSession.setRepeatingRequest(captureRequestBuilder.build(), null, handler);
-        } catch (Exception e) {
-            FileLog.e(e);
+    private void applyZoom(CaptureRequest.Builder builder) {
+        final float zoom = currentZoom;
+        if (zoomRatioRange != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            builder.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoom);
+        } else if (sensorSize != null && Math.abs(zoom - 1f) >= 0.01f) {
+            final int cx = sensorSize.centerX();
+            final int cy = sensorSize.centerY();
+            final int dx = Math.max(1, (int) (0.5f * sensorSize.width() / zoom));
+            final int dy = Math.max(1, (int) (0.5f * sensorSize.height() / zoom));
+            builder.set(CaptureRequest.SCALER_CROP_REGION, new Rect(cx - dx, cy - dy, cx + dx, cy + dy));
         }
     }
 
@@ -437,21 +451,10 @@ public class Camera2Session {
 
     public void destroy(boolean async, Runnable afterCallback) {
         isClosed = true;
+        doneCallback = null;
         if (async) {
             handler.post(() -> {
-                if (captureSession != null) {
-                    captureSession.close();
-                    captureSession = null;
-                }
-                if (cameraDevice != null) {
-                    cameraDevice.close();
-                    cameraDevice = null;
-                }
-                if (imageReader != null) {
-                    imageReader.close();
-                    imageReader = null;
-                }
-                thread.quitSafely();
+                closeResources();
                 AndroidUtilities.runOnUIThread(() -> {
                     try {
                         thread.join();
@@ -464,19 +467,7 @@ public class Camera2Session {
                 });
             });
         } else {
-            if (captureSession != null) {
-                captureSession.close();
-                captureSession = null;
-            }
-            if (cameraDevice != null) {
-                cameraDevice.close();
-                cameraDevice = null;
-            }
-            if (imageReader != null) {
-                imageReader.close();
-                imageReader = null;
-            }
-            thread.quitSafely();
+            closeResources();
             try {
                 thread.join();
             } catch (Exception e) {
@@ -486,6 +477,27 @@ public class Camera2Session {
                 AndroidUtilities.runOnUIThread(afterCallback);
             }
         }
+    }
+
+    private void closeResources() {
+        if (captureSession != null) {
+            captureSession.close();
+            captureSession = null;
+        }
+        if (cameraDevice != null) {
+            cameraDevice.close();
+            cameraDevice = null;
+        }
+        if (imageReader != null) {
+            imageReader.close();
+            imageReader = null;
+        }
+        if (surface != null) {
+            surface.release();
+            surface = null;
+        }
+        surfaceTexture = null;
+        thread.quitSafely();
     }
 
     private boolean recordingVideo;
@@ -513,7 +525,7 @@ public class Camera2Session {
     }
 
     private void updateCaptureRequest() {
-        if (cameraDevice == null || surface == null || captureSession == null) return;
+        if (isClosed || cameraDevice == null || surface == null || captureSession == null) return;
         try {
             int template;
             if (recordingVideo) {
@@ -523,7 +535,7 @@ public class Camera2Session {
             } else {
                 template = CameraDevice.TEMPLATE_PREVIEW;
             }
-            captureRequestBuilder = cameraDevice.createCaptureRequest(template);
+            final CaptureRequest.Builder captureRequestBuilder = cameraDevice.createCaptureRequest(template);
 
             if (scanningBarcode) {
                 captureRequestBuilder.set(CaptureRequest.CONTROL_SCENE_MODE, CameraMetadata.CONTROL_SCENE_MODE_BARCODE);
@@ -554,22 +566,7 @@ public class Camera2Session {
                 chooseFocusMode(captureRequestBuilder);   // без настройки, как в exteraGram
             }
 
-            if (zoomRatioRange != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                captureRequestBuilder.set(CaptureRequest.CONTROL_ZOOM_RATIO, currentZoom);
-            } else if (sensorSize != null && Math.abs(currentZoom - 1f) >= 0.01f) {
-                final int centerX = sensorSize.width() / 2;
-                final int centerY = sensorSize.height() / 2;
-                final int deltaX = (int) ((0.5f * sensorSize.width()) / currentZoom);
-                final int deltaY = (int) ((0.5f * sensorSize.height()) / currentZoom);
-                cropRegion.set(
-                        centerX - deltaX,
-                        centerY - deltaY,
-                        centerX + deltaX,
-                        centerY + deltaY
-                );
-                captureRequestBuilder.set(CaptureRequest.SCALER_CROP_REGION, cropRegion);
-            }
-
+            applyZoom(captureRequestBuilder);
             captureRequestBuilder.addTarget(surface);
             captureSession.setRepeatingRequest(captureRequestBuilder.build(), null, handler);
         } catch (Exception e) {
@@ -646,11 +643,12 @@ public class Camera2Session {
     }
 
     public boolean takePicture(final File file, Utilities.Callback<Integer> whenDone) {
-        if (cameraDevice == null || captureSession == null) return false;
+        if (isClosed || cameraDevice == null || captureSession == null) return false;
         try {
             CaptureRequest.Builder captureRequestBuilder = cameraDevice.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE);
             final int orientation = getJpegOrientation();
             captureRequestBuilder.set(CaptureRequest.JPEG_ORIENTATION, orientation);
+            applyZoom(captureRequestBuilder);
             imageReader.setOnImageAvailableListener(new ImageReader.OnImageAvailableListener() {
                 @Override
                 public void onImageAvailable(ImageReader reader) {

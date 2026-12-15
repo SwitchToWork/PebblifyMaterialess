@@ -790,7 +790,7 @@ public class CameraXSession {
     }
 
     public void setZoomRatio(float ratio) {
-        if (cameraControl == null) {
+        if (cameraControl == null || !Float.isFinite(ratio) || ratio <= 0f) {
             return;
         }
         cameraControl.setZoomRatio(ratio);

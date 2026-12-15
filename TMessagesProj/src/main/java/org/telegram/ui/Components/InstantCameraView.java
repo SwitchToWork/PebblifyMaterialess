@@ -268,6 +268,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     private Size oldTexturePreviewSize;
 
     private boolean flipAnimationInProgress;
+    private ValueAnimator cameraFlipAnimator;
 
     private View parentView;
     public boolean opened;
@@ -299,6 +300,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     private final ZoomControlView zoomControlView;
     private final app.exteraless.camera.InstantCameraZoomSlider zoomSlider;
     private float lockedZoom;
+    // Zero is also a deliberate selection of the widest available lens.
+    private boolean hasLockedZoom;
 
 
     @SuppressLint("ClickableViewAccessibility")
@@ -385,10 +388,16 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         switchCameraButton.setContentDescription(LocaleController.getString(R.string.AccDescrSwitchCamera));
         buttonsLayout.addView(switchCameraButton, LayoutHelper.createLinear(44, 44));
         switchCameraButton.setOnClickListener(v -> {
-            if (!cameraReady || !isCameraSessionInitiated() || cameraThread == null) {
+            if (flipAnimationInProgress || !cameraReady || !isCameraSessionInitiated() || cameraThread == null) {
                 return;
             }
-            if (!bothCameras) {
+            if (!app.exteraless.appearance.MaterialMotion.enabled()) {
+                switchCamera();
+                return;
+            }
+            final boolean deferSwitch = bothCameras;
+            final var sourceThread = cameraThread;
+            if (!deferSwitch) {
                 switchCamera();
             }
             if (switchCameraDrawable != null) {
@@ -397,11 +406,12 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             }
             flipAnimationInProgress = true;
             ValueAnimator valueAnimator = ValueAnimator.ofFloat(0, 1f);
+            cameraFlipAnimator = valueAnimator;
             valueAnimator.setDuration(580);
             valueAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
             final boolean[] didSwap = new boolean[1];
             Runnable doSwap = () -> {
-                if (bothCameras) {
+                if (deferSwitch && sourceThread == cameraThread && cameraReady && isCameraSessionInitiated()) {
                     switchCamera();
                 }
             };
@@ -424,7 +434,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             valueAnimator.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {
-                    super.onAnimationEnd(animation);
+                    if (cameraFlipAnimator != animation) return;
+                    cameraFlipAnimator = null;
                     if (!didSwap[0]) {
                         didSwap[0] = true;
                         doSwap.run();
@@ -779,16 +790,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     }
 
     private boolean checkPointerIds(MotionEvent ev) {
-        if (ev.getPointerCount() < 2) {
-            return false;
-        }
-        if (pointerId1 == ev.getPointerId(0) && pointerId2 == ev.getPointerId(1)) {
-            return true;
-        }
-        if (pointerId1 == ev.getPointerId(1) && pointerId2 == ev.getPointerId(0)) {
-            return true;
-        }
-        return false;
+        final int released = ev.getPointerId(ev.getActionIndex());
+        return released == pointerId1 || released == pointerId2;
     }
 
     @Override
@@ -827,6 +830,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        cancelCameraFlip();
+        cancelZoomGestures();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.fileUploaded);
         if (plateLiftListener != null) {
             getViewTreeObserver().removeOnPreDrawListener(plateLiftListener);
@@ -853,7 +858,11 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     }
 
     public void destroy(boolean async) {
-        AndroidUtilities.runOnUIThread(zoomSlider::unbindSession);
+        AndroidUtilities.runOnUIThread(() -> {
+            cancelCameraFlip();
+            cancelZoomGestures();
+            zoomSlider.unbindSession();
+        });
         if (useCameraX) {
             releaseCameraXSession();
             if (camLifecycle != null) {
@@ -934,6 +943,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
 
     public void togglePause() {
         if (recording) {
+            cancelCameraFlip();
+            cancelZoomGestures();
             cancelled = recordedTime < 800;
             recording = false;
             updateFlash();
@@ -1012,7 +1023,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 initialCameraFront = isFrontface;
             }
             surfaceIndex = 0;
-            setLockedZoom(0.0f);
+            resetZoomOnCameraSwitch();
             updateFlash();
             recordedTime = 0;
             progress = 0;
@@ -1279,6 +1290,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         if (textureView == null) {
             return;
         }
+        cancelCameraFlip();
+        cancelZoomGestures();
         stopProgressTimer();
         if (videoPlayer != null) {
             videoPlayer.releasePlayer(true);
@@ -1352,7 +1365,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                     send = 1;
                 }
                 saveLastCameraBitmap();
-                cameraThread.shutdown(send, notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId);
+                cameraThread.shutdown(send, notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, stars);
                 cameraThread = null;
             }
             if (cancelled) {
@@ -1382,6 +1395,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     }
 
     public void cancel(boolean byGesture) {
+        cancelCameraFlip();
+        cancelZoomGestures();
         stopProgressTimer();
         if (videoPlayer != null) {
             videoPlayer.releasePlayer(true);
@@ -1461,8 +1476,6 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         if (!useCameraX) {
             return;
         }
-        cancelZoomAnimations();
-        zoomSlider.beginCameraSwitch();
         resetZoomOnCameraSwitch();
         final boolean dual = cameraXSession != null && cameraXSession.isDualMode();
         isFrontface = !isFrontface;
@@ -1504,6 +1517,17 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         } catch (Exception e) {
             FileLog.e(e);
         }
+    }
+
+    private void cancelCameraFlip() {
+        if (cameraFlipAnimator == null) return;
+        final ValueAnimator animator = cameraFlipAnimator;
+        cameraFlipAnimator = null;
+        animator.cancel();
+        cameraContainer.setRotationY(0f);
+        textureOverlayView.setRotationY(0f);
+        flipAnimationInProgress = false;
+        invalidate();
     }
 
     private void switchCamera() {
@@ -1559,6 +1583,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 camera2SessionCurrent = camera2Sessions[isFrontface ? 0 : 1] = Camera2Session.create(isFrontface, com.exteragram.messenger.utils.system.SystemUtils.getRoundVideoResolution(), com.exteragram.messenger.utils.system.SystemUtils.getRoundVideoResolution());
                 if (camera2SessionCurrent == null) {
                     legacyCameraSwitchAwaitingFrame = false;
+                    zoomSlider.unbindSession();
                     logLegacyCameraSwitchStage("failed: Camera2Session.create returned null");
                     return;
                 }
@@ -2516,10 +2541,14 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         }
 
         public void shutdown(int send, boolean notify, int scheduleDate, int scheduleRepeatPeriod, int ttl, long effectId) {
+            shutdown(send, notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, 0L);
+        }
+
+        public void shutdown(int send, boolean notify, int scheduleDate, int scheduleRepeatPeriod, int ttl, long effectId, long stars) {
             Handler handler = getHandler();
             if (handler != null) {
                 handler.removeMessages(DO_RENDER_MESSAGE);
-                sendMessage(handler.obtainMessage(DO_SHUTDOWN_MESSAGE, send, 0, new SendOptions(notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, 0)), 0);
+                sendMessage(handler.obtainMessage(DO_SHUTDOWN_MESSAGE, send, 0, new SendOptions(notify, scheduleDate, scheduleRepeatPeriod, ttl, effectId, stars)), 0);
             }
         }
 
@@ -3288,8 +3317,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 videoEditedInfo.iv = iv;
                 videoEditedInfo.estimatedSize = Math.max(1, size);
                 videoEditedInfo.framerate = encoderFrameRate;
-                videoEditedInfo.resultWidth = videoEditedInfo.originalWidth = 360;
-                videoEditedInfo.resultHeight = videoEditedInfo.originalHeight = 360;
+                videoEditedInfo.resultWidth = videoEditedInfo.originalWidth = videoWidth;
+                videoEditedInfo.resultHeight = videoEditedInfo.originalHeight = videoHeight;
                 videoEditedInfo.originalPath = previewFile.getAbsolutePath();
                 setupVideoPlayer(previewFile);
                 videoEditedInfo.estimatedDuration = recordedTime;
@@ -3386,8 +3415,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                         videoEditedInfo.key = key;
                         videoEditedInfo.iv = iv;
                         videoEditedInfo.framerate = encoderFrameRate;
-                        videoEditedInfo.resultWidth = videoEditedInfo.originalWidth = 360;
-                        videoEditedInfo.resultHeight = videoEditedInfo.originalHeight = 360;
+                        videoEditedInfo.resultWidth = videoEditedInfo.originalWidth = videoWidth;
+                        videoEditedInfo.resultHeight = videoEditedInfo.originalHeight = videoHeight;
                         videoEditedInfo.originalPath = videoFile.getAbsolutePath();
                         videoEditedInfo.notReadyYet = true;
                         videoEditedInfo.thumb = firstFrameThumb;
@@ -3539,19 +3568,19 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                         videoEditedInfo.key = key;
                         videoEditedInfo.iv = iv;
                         videoEditedInfo.framerate = encoderFrameRate;
-                        videoEditedInfo.resultWidth = videoEditedInfo.originalWidth = 360;
-                        videoEditedInfo.resultHeight = videoEditedInfo.originalHeight = 360;
+                        videoEditedInfo.resultWidth = videoEditedInfo.originalWidth = videoWidth;
+                        videoEditedInfo.resultHeight = videoEditedInfo.originalHeight = videoHeight;
                         videoEditedInfo.originalPath = videoFile.getAbsolutePath();
                         final VideoEditedInfo info = videoEditedInfo;
                         if (send == ENCODER_SEND_SEND) {
-                            if (delegate.isInScheduleMode()) {
+                            if (delegate.isInScheduleMode() && (sendOptions == null || sendOptions.scheduleDate == 0)) {
                                 AlertsCreator.createScheduleDatePickerDialog(delegate.getParentActivity(), delegate.getDialogId(), (notify, scheduleDate, scheduleRepeatPeriod) -> {
                                     MediaController.PhotoEntry entry = new MediaController.PhotoEntry(0, 0, 0, videoFile.getAbsolutePath(), 0, true, 0, 0, 0);
                                     if (sendOptions != null) {
                                         entry.ttl = sendOptions.ttl;
                                         entry.effectId = sendOptions.effectId;
                                     }
-                                    delegate.sendMedia(entry, info, notify || sendOptions == null || sendOptions.notify, scheduleDate != 0 ? scheduleDate : sendOptions != null ? sendOptions.scheduleDate : 0, scheduleRepeatPeriod != 0 ? scheduleRepeatPeriod : sendOptions != null ? sendOptions.scheduleRepeatPeriod : 0, false, sendOptions != null ? sendOptions.stars : 0);
+                                    delegate.sendMedia(entry, info, notify, scheduleDate, scheduleRepeatPeriod, false, sendOptions != null ? sendOptions.stars : 0);
                                     startAnimation(false, false);
                                 }, () -> {
                                     startAnimation(false, false);
@@ -3563,6 +3592,9 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                                     entry.effectId = sendOptions.effectId;
                                 }
                                 delegate.sendMedia(entry, info, sendOptions == null || sendOptions.notify, sendOptions != null ? sendOptions.scheduleDate : 0, sendOptions != null ? sendOptions.scheduleRepeatPeriod : 0, false, sendOptions != null ? sendOptions.stars : 0);
+                                if (sendOptions != null && sendOptions.scheduleDate != 0) {
+                                    startAnimation(false, false);
+                                }
                             }
                             videoEditedInfo = null;
                         } else {
@@ -4370,6 +4402,10 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             if (maybePinchToZoomTouchMode && !isInPinchToZoomTouchMode && ev.getPointerCount() == 2 && finishZoomTransition == null && recording) {
                 pinchStartDistance = (float) Math.hypot(ev.getX(1) - ev.getX(0), ev.getY(1) - ev.getY(0));
 
+                if (!Float.isFinite(pinchStartDistance) || pinchStartDistance <= 0f) {
+                    return true;
+                }
+                cancelZoomAnimations();
                 pinchStartZoom = getCurrentZoom();
                 pinchScale = pinchStartZoom;
 
@@ -4401,6 +4437,9 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 return false;
             }
             float scale = (float) Math.hypot(ev.getX(index2) - ev.getX(index1), ev.getY(index2) - ev.getY(index1)) / pinchStartDistance;
+            if (!Float.isFinite(scale)) {
+                return true;
+            }
             if (useRatioZoom) {
                 if (hasRatioZoomSession()) {
                     float zoom = Utilities.clamp(pinchStartZoom * scale, zoomMaxRatio(), zoomMinRatio());
@@ -4455,6 +4494,9 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
      * У Camera1 диапазон нормированный 0..1, там шаг линейный, 0.125.
      */
     private void adjustZoom(boolean up) {
+        if (isInPinchToZoomTouchMode || (useRatioZoom ? !hasRatioZoomSession() : cameraSession == null)) {
+            return;
+        }
         cancelZoomAnimations();
         zoomSlider.beginSteppedZoomGesture();
 
@@ -4462,9 +4504,6 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         final float target;
         final float rawTarget;
         if (useRatioZoom) {
-            if (!hasRatioZoomSession()) {
-                return;
-            }
             final float minZoom = zoomMinRatio();
             final float maxZoom = zoomMaxRatio();
             if (maxZoom <= minZoom) {
@@ -4509,20 +4548,14 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             return;
         }
 
+        if (!app.exteraless.appearance.MaterialMotion.enabled()) {
+            applyZoomStep(target, true);
+            return;
+        }
         volumeZoomAnimator = ValueAnimator.ofFloat(from, target);
         volumeZoomAnimator.setDuration(175L);
         volumeZoomAnimator.setInterpolator(CubicBezierInterpolator.DEFAULT);
-        volumeZoomAnimator.addUpdateListener(animator -> {
-            final float zoom = (float) animator.getAnimatedValue();
-            if (useRatioZoom) {
-                setCameraZoomRatio(zoom);
-            } else if (cameraSession != null) {
-                cameraSession.setZoom(zoom);
-            }
-            pinchScale = zoom;
-            lockedZoom = useRatioZoom ? getZoomControlValueFromRatio(zoom) : zoom;
-            syncZoomControlView(zoom);
-        });
+        volumeZoomAnimator.addUpdateListener(animator -> applyZoomStep((float) animator.getAnimatedValue(), true));
         volumeZoomAnimator.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animation) {
@@ -4530,6 +4563,27 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             }
         });
         volumeZoomAnimator.start();
+    }
+
+    private void applyZoomStep(float zoom, boolean lock) {
+        if (useRatioZoom) {
+            setCameraZoomRatio(zoom);
+        } else if (cameraSession != null) {
+            cameraSession.setZoom(zoom);
+        }
+        pinchScale = zoom;
+        if (lock) {
+            lockedZoom = useRatioZoom ? getZoomControlValueFromRatio(zoom) : zoom;
+            hasLockedZoom = true;
+        }
+        syncZoomControlView(zoom);
+    }
+
+    private void cancelZoomGestures() {
+        cancelZoomAnimations();
+        isInPinchToZoomTouchMode = false;
+        maybePinchToZoomTouchMode = false;
+        zoomSlider.endPinchZoomGesture();
     }
 
     /** Отменяет и шаговый зум, и откат после щипка. */
@@ -4557,25 +4611,19 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         if (useRatioZoom) {
             if (!hasRatioZoomSession()) return;
             fromZoom = Utilities.clamp(pinchScale, zoomMaxRatio(), zoomMinRatio());
-            toZoom = lockedZoom > 0f ? getLockedZoomRatio() : defaultZoomRatio();
+            toZoom = hasLockedZoom ? getLockedZoomRatio() : defaultZoomRatio();
         } else {
             fromZoom = Utilities.clamp(pinchScale, 1f, 0f);
             toZoom = lockedZoom;
         }
 
         if (Math.abs(fromZoom - toZoom) > 0.0001f) {
+            if (!app.exteraless.appearance.MaterialMotion.enabled()) {
+                applyZoomStep(toZoom, false);
+                return;
+            }
             finishZoomTransition = ValueAnimator.ofFloat(fromZoom, toZoom);
-            finishZoomTransition.addUpdateListener(valueAnimator -> {
-                final float zoom = (float) valueAnimator.getAnimatedValue();
-                if (useRatioZoom) {
-                    setCameraZoomRatio(zoom);
-                } else {
-                    if (cameraSession != null) {
-                        cameraSession.setZoom(zoom);
-                    }
-                }
-                syncZoomControlView(zoom);
-            });
+            finishZoomTransition.addUpdateListener(animator -> applyZoomStep((float) animator.getAnimatedValue(), false));
             finishZoomTransition.addListener(new AnimatorListenerAdapter() {
                 @Override
                 public void onAnimationEnd(Animator animation) {
@@ -4724,6 +4772,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             return;
         }
         cancelZoomAnimations();
+        hasLockedZoom = true;
         if (useRatioZoom) {
             pinchScale = zoomSlider.getZoom();
             lockedZoom = getZoomControlValueFromRatio(pinchScale);
@@ -4740,7 +4789,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     private void bindZoomSlider() {
         AndroidUtilities.runOnUIThread(() -> {
             if (useCameraX) {
-                zoomSlider.bindSession(cameraXSession);
+                zoomSlider.bindSession(cameraXSession, hasLockedZoom ? lockedZoom : Float.NaN);
             } else if (useCamera2) {
                 zoomSlider.bindSession(camera2SessionCurrent);
             } else {
@@ -4750,17 +4799,23 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     }
 
     private void setLockedZoom(float zoom) {
+        if (!Float.isFinite(zoom)) {
+            return;
+        }
         zoom = Utilities.clamp(zoom, 1f, 0f);
         lockedZoom = zoom;
+        hasLockedZoom = true;
         zoomControlView.setZoom(zoom, false);
         cancelFinishZoomTransition();
         applyLockedZoomToCamera();
     }
 
     private void resetZoomOnCameraSwitch() {
-        cancelZoomAnimations();
+        cancelZoomGestures();
+        zoomSlider.beginCameraSwitch();
         pinchScale = 0f;
         lockedZoom = 0f;
+        hasLockedZoom = false;
         zoomControlView.setZoom(0f, false);
     }
 
@@ -4772,17 +4827,9 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     }
 
     private void applyLockedZoomToCamera() {
-        bindZoomSlider();
         if (useCameraX) {
-            final app.exteraless.camera.CameraXSession session = cameraXSession;
-            if (session == null) {
-                return;
-            }
-            final float zoom = lockedZoom > 0f
-                    ? getLockedZoomRatio()
-                    : zoomSlider.getCameraXResetZoom();
-            session.setZoomRatio(zoom);
-            pinchScale = zoom;
+            // The slider applies the value once the new lens reports its actual range.
+            bindZoomSlider();
             return;
         }
         if (useCamera2) {
@@ -4790,7 +4837,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             if (session == null) {
                 return;
             }
-            final float zoom = lockedZoom > 0f ? getLockedZoomRatio() : defaultZoomRatio();
+            final float zoom = hasLockedZoom ? getLockedZoomRatio() : defaultZoomRatio();
             session.setZoom(zoom);
             pinchScale = zoom;
         } else {
@@ -4799,6 +4846,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                 pinchScale = lockedZoom;
             }
         }
+        bindZoomSlider();
     }
 
     public void setUseFrontCamera(boolean useFront) {
