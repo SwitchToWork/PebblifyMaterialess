@@ -5857,11 +5857,28 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
     }
 
+    private boolean materialProfile;
+
+    public void setMaterialProfile() {
+        materialProfile = true;
+        scrollSlidingTextTabStrip.setMaterialProfile();
+        for (MediaPage page : mediaPages) {
+            if (page == null || page.emptyView == null) continue;
+            page.emptyView.title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+            page.emptyView.title.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
+        }
+    }
+
     private int lastVisibleHeight;
     public void setVisibleHeight(int height) {
         lastVisibleHeight = height;
         for (int a = 0; a < mediaPages.length; a++) {
             float t = -(getMeasuredHeight() - Math.max(height, dp(mediaPages[a].selectedType == TAB_STORIES ? 280 : 120))) / 2f;
+            if (materialProfile) {
+                StickerEmptyView empty = mediaPages[a].emptyView;
+                float minTop = pagesTabsTop + dp(48 + 22) + getStoriesTabsPadding(mediaPages[a].selectedType);
+                t = Math.max(t, minTop - empty.linearLayout.getTop());
+            }
             mediaPages[a].emptyView.setTranslationY(t);
             mediaPages[a].progressView.setTranslationY(-t);
         }
@@ -11910,7 +11927,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             if (scroll != 0) {
                 AndroidUtilities.doOnLayout(page.listView, () -> page.listView.scrollBy(0, scroll));
             }
-            page.emptyView.setPadding(0, tabsTop, 0, paddingBottom);
+            page.emptyView.setPadding(0, tabsTop + (materialProfile ? dp(54) : 0), 0, paddingBottom);
             if (savedMessagesContainer != null && savedMessagesContainer.getParent() == page) {
                 setTopMargin(savedMessagesContainer, tabsTop + dp(48 + 8));
             }

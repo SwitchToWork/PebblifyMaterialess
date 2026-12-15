@@ -156,6 +156,10 @@ public final class FloatingDockStyle {
         int border = borderOv != null ? borderOv : mix(container, unsel, 0.35f);
         int badge = theme(Theme.key_chats_unreadCounter, rp, sel);
         int badgeText = theme(Theme.key_chats_unreadCounterText, rp, rgb(255, 255, 255));
+        Integer customBadge = FloatingDockConfig.parseHex(FloatingDockConfig.str("badge_color"));
+        Integer customText = FloatingDockConfig.parseHex(FloatingDockConfig.str("badge_text_color"));
+        if (customBadge != null) badge = customBadge;
+        if (customText != null) badgeText = customText;
 
         Colors c = new Colors();
         c.bar = container;
@@ -179,6 +183,13 @@ public final class FloatingDockStyle {
 
     public static GradientDrawable barBackground(Colors colors) {
         GradientDrawable bg = pill(colors.bar, dp(FloatingDockConfig.num("bar_radius")));
+        Integer end = FloatingDockConfig.parseHex(FloatingDockConfig.str("bar_color_end"));
+        int gradient = FloatingDockConfig.num("bar_gradient");
+        if (gradient != 0 && end != null) {
+            bg.setOrientation(gradient == 1 ? GradientDrawable.Orientation.LEFT_RIGHT
+                    : gradient == 2 ? GradientDrawable.Orientation.TL_BR : GradientDrawable.Orientation.TOP_BOTTOM);
+            bg.setColors(new int[]{opaque(colors.bar), opaque(end)});
+        }
         bg.setAlpha(Math.round(255 * FloatingDockConfig.num("bar_opacity") / 100f));
         bg.setStroke(dp(FloatingDockConfig.num("border_width")), opaque(colors.border));
         return bg;
@@ -266,9 +277,12 @@ public final class FloatingDockStyle {
 
     public static Drawable searchBackground(Colors colors, int size, int shape) {
         int[] palette = searchPalette(colors);
+        int border = FloatingDockConfig.num("search_border_width");
+        int opacity = FloatingDockConfig.num("search_opacity");
+        Integer outline = FloatingDockConfig.parseHex(FloatingDockConfig.str("search_border_color"));
         Drawable bg = searchShapeDrawable(palette[0], size, shape,
-                dp(FloatingDockConfig.num("border_width")), colors.border);
-        bg.setAlpha(Math.round(255 * FloatingDockConfig.num("bar_opacity") / 100f));
+                dp(border < 0 ? FloatingDockConfig.num("border_width") : border), outline == null ? colors.border : outline);
+        bg.setAlpha(Math.round(255 * (opacity == 0 ? FloatingDockConfig.num("bar_opacity") : opacity) / 100f));
         return bg;
     }
 
@@ -276,7 +290,8 @@ public final class FloatingDockStyle {
         if (shape < 0) {
             shape = FloatingDockConfig.num("search_shape");
         }
-        int requested = dp(FloatingDockConfig.num("icon_size"));
+        int custom = FloatingDockConfig.num("search_icon_dp");
+        int requested = dp(custom > 0 ? custom : FloatingDockConfig.num("icon_size"));
         float fraction = shape == 12 ? 0.40f : 0.48f; // у сердца меньше места в нижних углах
         return shape > 4 ? Math.min(requested, (int) (size * fraction)) : requested;
     }

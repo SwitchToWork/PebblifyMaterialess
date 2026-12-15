@@ -20,16 +20,22 @@ def generate(out):
     icons = set()
     player_config = set()
     for path in ('settingslist/ExpressiveStyle', 'settingslist/ExpressiveProfile', 'settingslist/ExpressiveAbout',
-                 'settingslist/ExpressivePreference', 'ActionBar/BackDrawable', 'ActionBar/MenuDrawable', 'features/MessageMotion',
+                 'settingslist/ExpressivePreference', 'components/ProfileAudioBadge', 'components/ProfileMusicCard', 'pillstack/AppTime', 'ActionBar/BackDrawable', 'ActionBar/MenuDrawable', 'features/MessageMotion',
                  'settingslist/ExpressiveSettings', 'appearance/InterfaceFonts', 'appearance/SelectionGarland',
                  'appearance/MaterialMotion', 'appearance/ScrollMotion', 'appearance/M3CircularProgress', 'appearance/PlateStyle',
                  'appearance/Material3SwitchHelper', 'player/WavySeekBar', 'player/PlayerStyleEditor', 'player/PlayerStyle',
                  'player/PlayerIcon', 'player/MorphButton', 'player/Spring', 'settings/MaterialFontsActivity',
-                 'Components/SlideChooseView', 'Components/AnimatedFloat', 'Components/ScrollSlidingTextTabStrip', 'Components/CubicBezierInterpolator',
+                 'Components/SlideChooseView', 'Components/Switch', 'Components/AnimatedFloat', 'Components/ScrollSlidingTextTabStrip', 'Components/CubicBezierInterpolator',
                  'Components/ProfileMusicView', 'Components/ProfileBalanceView', 'Components/StarRatingView', 'Business/ProfileLocationCell',
                  'updater/ChangelogEntries', 'updater/ChangelogSections', 'updater/ExpressiveChangelog', 'updater/ChangelogActivity'):
         base = 'org/telegram/ui/' if path.startswith(('Components/', 'Business/', 'ActionBar/')) else 'app/exteraless/'
         code = source(base + path + '.java')
+        if path == 'pillstack/AppTime':
+            code = code.replace('SystemClock.elapsedRealtime()', 'ForegroundDetector.elapsed').replace('Calendar.getInstance()', '(Calendar) ForegroundDetector.now.clone()')
+        if path == 'Components/Switch':
+            code = code.replace('import me.vkryl.android.animator.BoolAnimator;', '').replace('import androidx.core.content.ContextCompat;', '')
+            code = code.replace('app.exteraless.appearance.Material3SwitchHelper.', 'Material3SwitchHelper.')
+            code = code.replace('BaseCell.RippleDrawableSafe', 'RippleDrawable').replace('ContextCompat.getDrawable(context, ', 'context.getDrawable(')
         if path.startswith('player/'):
             player_config.update(re.findall(r'AppearanceConfig\.(player\w+)(?!\w|\()', code))
         if path == 'Business/ProfileLocationCell':
@@ -37,7 +43,7 @@ def generate(out):
         if path == 'features/MessageMotion':
             code = code.replace('import androidx.recyclerview.widget.RecyclerView;', '')
         if path == 'Components/ProfileMusicView':
-            code = code[:code.index('    public void setMusicDocument(')] + code[code.index('    public void setText('):]
+            code = code[:code.index('    public void setMusicDocument(')] + code[code.index('    public static CharSequence getTitle('):]
             code = code.replace('import static org.telegram.messenger.LocaleController.formatString;', '')
             code = code.replace('import static org.telegram.ui.ActionBar.Theme.multAlpha;', '')
         code = re.sub(r'^(?:package |import (?:org.telegram|app.exteraless|androidx.annotation|tw.nekomimi|xyz.nextalone)\.).*$', '', code, flags=re.M)
@@ -68,7 +74,7 @@ def generate(out):
     fade = source(glass + 'fade/GlassFadeBlurredDrawable.java')
     probe = (ROOT/'tests/android/HeaderCapture.java').read_text(encoding='utf-8')
     write('HeaderCapture', probe.replace('// DOWNSAMPLED', java_block(fade, 'public interface GlassFadeDownsampledSource').replace('@NonNull ', '')))
-    icons.update(('msg_customize', 'msg_theme', 'msg_notifications', 'msg_edit'))
+    icons.update(('msg_customize', 'msg_theme', 'msg_notifications', 'msg_edit', 'msg_log', 'msg_calendar', 'outline_header_qr_24', 'ic_ab_other'))
     fonts = out / 'assets/fonts'
     fonts.mkdir(parents=True)
     for lang in ('ru', 'en'):
@@ -103,6 +109,10 @@ def generate(out):
                          'public static int getPlateBottomRadius()', 'public static int getButtonFillColor('))
     geometry = re.sub(r'org.telegram.(?:messenger|ui.ActionBar)\.', '', geometry)
     controls = (ROOT / 'tests/android/ProfileControls.java').read_text(encoding='utf-8')
+    status = source('app/exteraless/settings/MateriallessUpdateActivity.java')
+    title = '\n'.join(java_block(status, sig) for sig in ('private static String currentTitle(', 'private static String checkingTitle(',
+                       'private static TextView addStatusTitle(', 'private static TextView text('))
+    controls = controls.replace('// STATUS_TITLE', title.replace('private static', 'static'))
     menu = source('org/telegram/ui/ActionBar/ActionBarMenu.java')
     chat_input = source('org/telegram/ui/Components/chat/ChatInputViewsContainer.java')
     selection = between(chat_input, 'private float actionPlateVisibility;', '    /** [DICTATION]')
@@ -118,6 +128,7 @@ import android.text.style.*;
 import android.view.View;
 import java.util.regex.*;
 class AndroidUtilities {
+    static int getDominantColor(Bitmap b){return b.getPixel(0,0);}
     // FONTS
     static float density;
     static int getOffsetColor(int a,int b,float progress,float alpha){return androidx.core.graphics.ColorUtils.blendARGB(a,b,progress);}
@@ -149,6 +160,11 @@ class LocaleController {
 }
 class Emoji {static CharSequence replaceEmoji(CharSequence text, Object metrics, boolean value) {return text;}}
 class Theme {
+    static final int key_player_button=2;
+    static final int key_fill_RedNormal=6,key_switch2TrackChecked=2,key_switchTrackBlueSelector=6,key_switchTrackBlueSelectorChecked=2;
+    static final int key_dialogRoundCheckBox=2,key_statisticChartRipple=4,key_chat_outInstant=4;
+    static int blendOver(int base,int overlay){return androidx.core.graphics.ColorUtils.compositeColors(overlay,base);}
+    static boolean isCurrentThemeDay(){return !dark;}
     static final Paint DEBUG_GREEN_STROKE=new Paint(),DEBUG_RED_STROKE=new Paint();
     static final int key_actionBarDefaultTitle=5,key_windowBackgroundWhiteBlueIcon=2;
     static int adaptHSV(int color,float saturation,float value){return color;}
@@ -184,7 +200,10 @@ class Theme {
     }
     static int getColor(int key){return getColor(key,null);}
 }
-class NaConfig { static final NaConfig INSTANCE=new NaConfig(); NaConfig getSliderStyle(){return this;} NaConfig getIconReplacements(){return this;} int Int(){return 2;} }
+class NaConfig {
+    static final NaConfig INSTANCE=new NaConfig(), toggle=new NaConfig(); int value=2;
+    NaConfig getSwitchStyle(){return toggle;} NaConfig getSliderStyle(){return this;} NaConfig getIconReplacements(){return this;} int Int(){return value;}
+}
 class MediaActionDrawable {static float getCircleValue(float angle){return angle%360;}}
 class SolarIcons {static class Companion {static int getConversion(int id){return id;}}}
 class IconPackManager {
@@ -204,8 +223,10 @@ abstract class IntSeekBarAccessibilityDelegate extends SeekBarAccessibilityDeleg
     abstract int getProgress(); abstract int getMaxValue(); abstract void setProgress(int i);
     abstract CharSequence getContentDescription(View host);
 }
-class ScaleStateListAnimator {static void apply(View v) {}}
+class ScaleStateListAnimator {static void apply(View v,float... args) {}}
 class LayoutHelper {
+    static android.widget.FrameLayout.LayoutParams createFrame(int w,int h){return createFrame(w,h,0,0,0,0,0);}
+    static android.widget.LinearLayout.LayoutParams createLinear(int w,int h,float weight,int gravity){var p=createLinear(w,h,weight);p.gravity=gravity;return p;}
     static int size(int v){return v<0?v:AndroidUtilities.dp(v);}
     static android.widget.FrameLayout.LayoutParams createFrame(int w,int h,int gravity,float l,float t,float r,float b){
         var p=new android.widget.FrameLayout.LayoutParams(size(w),size(h),gravity);p.setMargins(AndroidUtilities.dp(l),AndroidUtilities.dp(t),AndroidUtilities.dp(r),AndroidUtilities.dp(b));return p;
@@ -220,7 +241,14 @@ class LayoutHelper {
     static android.widget.LinearLayout.LayoutParams createLinear(int w,int h){return new android.widget.LinearLayout.LayoutParams(size(w),size(h));}
 }
 class AnimatedEmojiSpan {static class TextViewEmojis extends android.widget.TextView {TextViewEmojis(android.content.Context c){super(c);}}}
-class NotificationCenter {static void listenEmojiLoading(View view){}}
+class NotificationCenter {
+    interface NotificationCenterDelegate {void didReceivedNotification(int id,int account,Object... args);}
+    static final int messagePlayingDidStart=1,messagePlayingDidReset=2,messagePlayingPlayStateChanged=3;
+    static final NotificationCenter center=new NotificationCenter();
+    static NotificationCenter getInstance(int account){return center;}
+    static void listenEmojiLoading(View view){}
+    void addWeakObserver(NotificationCenterDelegate o,int id){} void removeObserver(NotificationCenterDelegate o,int id){}
+}
 class HintView2 {static float measureCorrectly(CharSequence s,TextPaint p){return p.measureText(s.toString());}}
 class Shaker {Shaker(View view){}void concat(Canvas c,float p,float x,float y){}}
 class BlurredBackgroundDrawable extends android.graphics.drawable.ColorDrawable {
@@ -245,7 +273,13 @@ class BuiltInFeatures {
     static boolean garland(){return lights;}
 }
 class ApplicationLoader {static android.content.Context applicationContext;}
-class NekoConfig {static NekoConfig typeface=new NekoConfig(); boolean Bool(){return false;}}
+class ForegroundDetector {
+    interface Listener {void onBecameForeground();void onBecameBackground();}
+    static long elapsed;
+    static java.util.Calendar now=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Europe/Amsterdam"));
+    static void advance(int seconds){elapsed+=seconds*1000L;now.add(java.util.Calendar.SECOND,seconds);}
+}
+class NekoConfig {static NekoConfig typeface=new NekoConfig(),disableVibration=new NekoConfig(); boolean Bool(){return false;}}
 class TypefaceHelper {static Typeface createTypeface(String ignored){return Typeface.DEFAULT;}}
 class LiteMode {static boolean saver;static boolean isPowerSaverApplied(){return saver;}}
 class FileLog {static void e(Throwable error){throw new AssertionError(error);}}
@@ -255,8 +289,9 @@ class MessagesController {
     static MessagesController getGlobalMainSettings(){return new MessagesController();}
     boolean getBoolean(String key,boolean def){return animated;}
 }
-class AppearanceConfig extends PlayerOptions {static boolean newLoadingStyle(){return true;}}
+class AppearanceConfig extends PlayerOptions {static boolean newLoadingStyle(){return true;}static int sectionRadius(){return 20;}}
 class Utilities {
+    static int clamp(int value,int max,int min){return Math.max(min,Math.min(max,value));}
     static Utilities globalQueue=new Utilities();void postRunnable(Runnable work){}
     static float clamp01(float v){return Math.max(0f,Math.min(1f,v));}
 }
@@ -274,6 +309,7 @@ class ActionBar {
 class SectionsScrollView extends android.widget.ScrollView {
     SectionsScrollView(android.content.Context c,android.widget.LinearLayout child,Theme.ResourcesProvider colors){super(c);int p=AndroidUtilities.dp(12);child.setPadding(p,p,p,p);}
     void setDrawBackground(boolean value){}
+    void setDrawSectionCorners(boolean value){}
 }
 class BaseFragment {
     interface Capture {void draw(Canvas c,RectF p);}
@@ -304,7 +340,13 @@ class BulletinFactory {
     BulletinFactory createErrorBulletin(String message){throw new AssertionError(message);}void show(){}
 }
 class AvatarDrawable {}
-class BackupImageView extends View {BackupImageView(android.content.Context c){super(c);setBackgroundColor(0xff756299);}}
+class BackupImageView extends android.widget.ImageView {
+    final ImageReceiver receiver=new ImageReceiver(this);
+    BackupImageView(android.content.Context c){super(c);}
+    ImageReceiver getImageReceiver(){return receiver;}
+    void setRoundRadius(int r){} void setImageResource(int id,int tint){setImageResource(id);setColorFilter(tint);}
+    void setImage(ImageLocation l,String key,android.graphics.drawable.Drawable fallback,int size,Object owner){setImageDrawable(fallback);}
+}
 class GitHubUpdater {
     static class Release {String displayVersion(){return "1.7.6";}}
     static Release available(){return null;}
@@ -351,7 +393,15 @@ def graphics_jar(temp):
 
 def run():
     with tempfile.TemporaryDirectory() as temp:
-        run_instrumentation(sys.argv[1], PACKAGE, 'ExpressiveTest', 'expressive', generate, [graphics_jar(temp)],
+        spring = next((GRADLE / 'caches/modules-2/files-2.1/androidx.dynamicanimation/dynamicanimation').glob('*/*/*.aar'))
+        spring_jar = Path(temp) / 'spring.jar'
+        with zipfile.ZipFile(spring) as aar:
+            spring_jar.write_bytes(aar.read('classes.jar'))
+        palette = next((GRADLE / 'caches/modules-2/files-2.1/androidx.palette/palette').glob('*/*/*.aar'))
+        palette_jar = Path(temp) / 'palette.jar'
+        with zipfile.ZipFile(palette) as aar:
+            palette_jar.write_bytes(aar.read('classes.jar'))
+        run_instrumentation(sys.argv[1], PACKAGE, 'ExpressiveTest', 'expressive', generate, [graphics_jar(temp),spring_jar,palette_jar],
                             components='<activity android:name=".WindowControls" android:theme="@android:style/Theme.Material.Light.NoActionBar"/>',
                             screenshots=Path(sys.argv[2]))
 

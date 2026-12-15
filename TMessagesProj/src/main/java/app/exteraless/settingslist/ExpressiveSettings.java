@@ -211,11 +211,13 @@ public final class ExpressiveSettings {
         bannerSurface = new LinearLayout(context);
         bannerSurface.setOrientation(LinearLayout.HORIZONTAL);
         bannerSurface.setGravity(Gravity.CENTER_VERTICAL);
-        bannerSurface.setPadding(dp(16), dp(largeCards ? 18 : 12), dp(16), dp(largeCards ? 18 : 12));
+        final int badgeSize = dp(largeCards ? 54 : 36);
+        final int badgeInset = dp(largeCards ? 18 : 14);
+        bannerSurface.setPadding(badgeInset, dp(largeCards ? 18 : 12), badgeInset, dp(largeCards ? 18 : 12));
         bannerBlock.addView(bannerSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
         bannerBadge = new Badge(R.drawable.msg_download, 12, 0.07f);
-        bannerSurface.addView(bannerBadge.view, ll(dp(48), dp(48), 0, 0, 0, dp(12), 0));
+        bannerSurface.addView(bannerBadge.view, ll(badgeSize, badgeSize, 0, 0, 0, dp(12), 0));
         final LinearLayout bannerColumn = new LinearLayout(context);
         bannerColumn.setOrientation(LinearLayout.VERTICAL);
         bannerSurface.addView(bannerColumn, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
@@ -246,11 +248,11 @@ public final class ExpressiveSettings {
         aboutSurface = new LinearLayout(context);
         aboutSurface.setOrientation(LinearLayout.HORIZONTAL);
         aboutSurface.setGravity(Gravity.CENTER_VERTICAL);
-        aboutSurface.setPadding(dp(16), dp(largeCards ? 18 : 12), dp(16), dp(largeCards ? 18 : 12));
+        aboutSurface.setPadding(badgeInset, dp(largeCards ? 18 : 12), badgeInset, dp(largeCards ? 18 : 12));
         aboutBlock.addView(aboutSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(12)));
         aboutBadge = new Badge(R.drawable.msg_info, 8, 0.06f);
-        aboutSurface.addView(aboutBadge.view, ll(dp(48), dp(48), 0, 0, 0, dp(12), 0));
+        aboutSurface.addView(aboutBadge.view, ll(badgeSize, badgeSize, 0, 0, 0, dp(12), 0));
         final LinearLayout aboutColumn = new LinearLayout(context);
         aboutColumn.setOrientation(LinearLayout.VERTICAL);
         aboutSurface.addView(aboutColumn, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));

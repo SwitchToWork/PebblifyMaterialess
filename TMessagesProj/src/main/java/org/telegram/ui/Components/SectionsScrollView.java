@@ -52,6 +52,12 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
     private int bitmapSize;
     private int bitmapBackgroundColor;
     private boolean drawBackground;
+    private boolean drawCorners = true;
+
+    public void setDrawSectionCorners(boolean draw) {
+        drawCorners = draw;
+        invalidate();
+    }
     private float[] sections = new float[SECTION_VALUES_COUNT * 16];
     private int sectionsCount;
     private float[] opaqueIntervals = new float[32];
@@ -532,6 +538,7 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
     }
 
     private void drawSectionCorners(Canvas canvas, RectF clipRect) {
+        if (!drawCorners) return;
         if (sectionsCount == 0 || sectionRadius <= 0.0f) return;
         ensureCornerBitmap();
         for (int i = 0; i < sectionsCount; i += SECTION_VALUES_COUNT) {

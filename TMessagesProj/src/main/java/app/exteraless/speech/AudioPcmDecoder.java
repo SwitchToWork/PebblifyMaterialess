@@ -9,6 +9,7 @@ import android.os.Build;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.RandomAccessFile;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.ShortBuffer;
@@ -28,6 +29,24 @@ public final class AudioPcmDecoder {
     public static void decodeToFile(String path, File outputFile) throws Exception {
         try (FileOutputStream fos = new FileOutputStream(outputFile)) {
             decode(path, fos::write);
+        }
+    }
+
+    /** Mono PCM16 for transcription services that expect an actual WAV container. */
+    public static void decodeWav(String path, File destination) throws Exception {
+        try (RandomAccessFile audio = new RandomAccessFile(destination, "rw")) {
+            audio.setLength(0);
+            audio.seek(44);
+            decode(path, audio::write);
+            long length = audio.length();
+            if (length <= 44 || length - 8 > 0xffffffffL) throw new IOException("Invalid WAV length");
+            ByteBuffer header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN);
+            header.putInt(0x46464952).putInt((int) (length - 8)).putInt(0x45564157); // RIFF, WAVE
+            header.putInt(0x20746d66).putInt(16).putShort((short) 1).putShort((short) 1); // fmt, PCM, mono
+            header.putInt(TARGET_RATE).putInt(TARGET_RATE * 2).putShort((short) 2).putShort((short) 16);
+            header.putInt(0x61746164).putInt((int) (length - 44)); // data
+            audio.seek(0);
+            audio.write(header.array());
         }
     }
 
@@ -95,7 +114,10 @@ public final class AudioPcmDecoder {
                             && outputFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
                         pcmEncoding = outputFormat.getInteger(MediaFormat.KEY_PCM_ENCODING);
                     }
-                    resampler = new Resampler(sourceRate, channels);
+                    if (sourceRate != resampler.sourceRate || channels != resampler.channels) {
+                        resampler.flush(sink);
+                        resampler = new Resampler(sourceRate, channels);
+                    }
                 } else if (index >= 0) {
                     if (info.size > 0) {
                         ByteBuffer buffer = codec.getOutputBuffer(index);
@@ -113,14 +135,17 @@ public final class AudioPcmDecoder {
             }
             resampler.flush(sink);
         } finally {
-            if (codec != null) {
-                try {
-                    codec.stop();
-                } catch (Exception ignore) {
+            try {
+                if (codec != null) {
+                    try {
+                        codec.stop();
+                    } catch (Exception ignore) {
+                    }
+                    codec.release();
                 }
-                codec.release();
+            } finally {
+                extractor.release();
             }
-            extractor.release();
         }
     }
 

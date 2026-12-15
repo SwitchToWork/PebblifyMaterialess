@@ -9,7 +9,7 @@ public final class ComposerActionState {
     private boolean attachmentSelected;
 
     public void configure(boolean bot, boolean channel) {
-        if (!bot) attachmentSelected = false;
+        // Availability can disappear between two bot-info updates. Only setDialogId resets the choice.
         botAvailable = bot;
         channelAvailable = channel;
     }

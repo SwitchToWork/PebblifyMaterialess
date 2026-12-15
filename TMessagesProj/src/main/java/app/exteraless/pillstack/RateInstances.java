@@ -25,6 +25,7 @@ public final class RateInstances {
         public final int id;
         public String from;
         public String to;
+        private PillRegistry.PillInfo registered;
 
         Instance(int id, String from, String to) {
             this.id = id;
@@ -79,6 +80,43 @@ public final class RateInstances {
             }
             INSTANCES.put(id, new Instance(id, from, to));
         }
+        // Reserve every saved pair before assigning replacement IDs. A plugin may
+        // already be using one of them when preferences are restored.
+        boolean moved = false;
+        for (Instance saved : new ArrayList<>(INSTANCES.values())) {
+            if (!PillRegistry.isRegistered(saved.id)) continue;
+            int replacement = freeId();
+            INSTANCES.remove(saved.id);
+            INSTANCES.put(replacement, new Instance(replacement, saved.from, saved.to));
+            replaceId(PillStackConfig.getActivePills(), saved.id, replacement);
+            replaceId(PillStackConfig.getHiddenPills(), saved.id, replacement);
+            moved = true;
+        }
+        if (moved) {
+            persist();
+            PillStackConfig.savePillsLayout();
+        }
+    }
+
+    private static void replaceId(List<Integer> list, int oldId, int newId) {
+        int index = list.indexOf(oldId);
+        if (index >= 0) list.set(index, newId);
+    }
+
+    private static int freeId() {
+        int id = FIRST_ID;
+        while (INSTANCES.containsKey(id) || PillRegistry.isRegistered(id)
+                || PillStackConfig.getActivePills().contains(id) || PillStackConfig.getHiddenPills().contains(id)) id++;
+        return id;
+    }
+
+    private static void register(Instance instance) {
+        instance.registered = describe(instance);
+        PillRegistry.register(instance.registered);
+    }
+
+    private static boolean ownsRegistration(Instance instance) {
+        return instance != null && instance.registered != null && PillRegistry.getPillInfo(instance.id) == instance.registered;
     }
 
     private static void persist() {
@@ -118,7 +156,7 @@ public final class RateInstances {
     }
 
     public static boolean isRateInstance(int id) {
-        return id >= FIRST_ID;
+        return id >= FIRST_ID && ownsRegistration(get(id));
     }
 
     public static boolean canAddMore() {
@@ -132,24 +170,22 @@ public final class RateInstances {
             if (INSTANCES.size() >= MAX_COUNT) {
                 return null;
             }
-            int id = FIRST_ID;
-            while (INSTANCES.containsKey(id)) {
-                id++;
-            }
+            int id = freeId();
             created = new Instance(id, normalizeBase(from), PillCurrencies.normalize(to));
             INSTANCES.put(id, created);
             persist();
         }
-        PillRegistry.register(describe(created));
+        register(created);
         return created;
     }
 
     public static void remove(int id) {
         ensureLoaded();
         synchronized (SYNC) {
-            if (INSTANCES.remove(id) == null) {
+            if (!ownsRegistration(INSTANCES.get(id))) {
                 return;
             }
+            INSTANCES.remove(id);
             persist();
         }
         PillStackConfig.getActivePills().remove(Integer.valueOf(id));
@@ -160,24 +196,29 @@ public final class RateInstances {
 
     public static void setPair(int id, String from, String to) {
         final Instance instance = get(id);
-        if (instance == null) {
-            return;
-        }
         synchronized (SYNC) {
+            if (!ownsRegistration(instance) || INSTANCES.get(id) != instance) return;
             instance.from = normalizeBase(from);
             instance.to = PillCurrencies.normalize(to);
             persist();
         }
-        PillRegistry.register(describe(instance));
+        register(instance);
         PillStackEvents.notifySettingsChanged(id);
     }
 
     public static void registerAll() {
         PillRegistry.beginTransaction();
         try {
+            // The preferences may have been restored or reset since the last registration.
+            synchronized (SYNC) {
+                for (Instance previous : INSTANCES.values()) {
+                    if (ownsRegistration(previous)) PillRegistry.unregister(previous.id);
+                }
+                loaded = false;
+            }
             ensureLoaded();
             for (Instance instance : getAll()) {
-                PillRegistry.register(describe(instance));
+                if (!ownsRegistration(instance)) register(instance);
             }
         } finally {
             PillRegistry.endTransaction();

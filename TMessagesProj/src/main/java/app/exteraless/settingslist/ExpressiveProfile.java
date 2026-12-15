@@ -10,9 +10,11 @@ import static org.telegram.ui.Components.ProfileActionsView.*;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
@@ -39,6 +41,12 @@ public final class ExpressiveProfile {
     private final boolean channel, topic;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path header = new Path();
+    private final Path flower = new Path();
+    private final Path sparkle = new Path();
+    private final Paint art = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private LinearGradient wash;
+    private int washWidth;
+    private boolean washRtl;
     private final Rect visibleActions = new Rect();
     private int actions = -1;
     private boolean sound, ongoing;
@@ -56,17 +64,72 @@ public final class ExpressiveProfile {
         this.colors = new ExpressiveStyle(provider);
         primary = new LinearLayout(context);
         primary.setGravity(Gravity.CENTER_VERTICAL);
-        primary.setPadding(dp(32), dp(10), dp(32), dp(10));
+        primary.setPadding(dp(30), dp(8), dp(30), dp(14));
+        ExpressiveSettings.cookie(flower, 0, 0, 100, 8, .078f);
+        sparkle.moveTo(0, -1);
+        sparkle.cubicTo(.1f, -.28f, .28f, -.1f, 1, 0);
+        sparkle.cubicTo(.28f, .1f, .1f, .28f, 0, 1);
+        sparkle.cubicTo(-.1f, .28f, -.28f, .1f, -1, 0);
+        sparkle.cubicTo(-.28f, -.1f, -.1f, -.28f, 0, -1);
+        sparkle.close();
     }
 
     public void theme(Theme.ResourcesProvider provider) {
         colors = new ExpressiveStyle(provider);
+        wash = null;
         actions = -1;
     }
 
-    public static int avatarSize(int width) { return width < dp(356) ? dp(76) : dp(94); }
-    public static int titleStart(int width) { return dp(48) + avatarSize(width); }
+    public static int avatarSize(int width) { return Math.max(dp(72), Math.min(dp(92), width - dp(248))); }
+    public static int titleStart(int width) { return dp(50) + avatarSize(width); }
     public static int titleWidth(int width) { return Math.max(dp(48), width - titleStart(width) - dp(32)); }
+
+    public static float portraitLeft(int width, float size) {
+        return LocaleController.isRTL ? width - dp(32) - size : dp(32);
+    }
+
+    public static float portraitTop(int width, float bar, float available, float progress) {
+        float end = bar + (dp(144) - avatarSize(width)) / 2f;
+        float size = dp(24) + (avatarSize(width) - dp(24)) * progress;
+        // The action row scrolls linearly while the portrait eases into the toolbar.
+        return Math.min(-dp(29) + (end + dp(29)) * progress, bar + available - size - dp(11));
+    }
+
+    /** Keep the text column clear of the moving portrait, including during an RTL collapse. */
+    public static float textLeft(int width, float textWidth, float progress) {
+        float start = LocaleController.isRTL ? dp(32) : titleStart(width);
+        float left = (width - textWidth) * .5f * (1f - progress) + start * progress;
+        float inset = dp(64) + (titleStart(width) - dp(64)) * progress;
+        return LocaleController.isRTL ? Math.min(left, width - inset - textWidth) : Math.max(left, inset);
+    }
+
+    public static int columnWidth(int width, int side, float progress) {
+        int compact = Math.max(dp(48), width - 2 * side);
+        return (int) (compact + (titleWidth(width) - compact) * progress);
+    }
+
+    public static void positionLevel(View level, View portrait, boolean visible, float progress, float opening) {
+        float reveal = visible && portrait != null && portrait.getWidth() > 0
+                ? Math.max(0f, Math.min(1f, (progress - .75f) * 4f)) * opening : 0f;
+        level.setVisibility(reveal > 0f ? View.VISIBLE : View.INVISIBLE);
+        level.setEnabled(reveal > .5f);
+        level.setClickable(reveal > .5f);
+        level.setAlpha(reveal);
+        if (reveal > 0f) {
+            float size = portrait.getWidth() * portrait.getScaleX();
+            level.setTranslationX(levelX(portrait.getX(), size));
+            level.setTranslationY(levelY(portrait.getY(), size));
+        }
+    }
+
+    /** The badge overlaps the portrait, while its 44 dp touch target stays clear of the text and actions. */
+    public static float levelX(float avatarLeft, float size) {
+        return avatarLeft + (LocaleController.isRTL ? -dp(15) : size - dp(29));
+    }
+
+    public static float levelY(float avatarTop, float size) {
+        return avatarTop + size - dp(30);
+    }
 
     public static int photoDuration(float remaining, boolean opening) {
         if (!MaterialMotion.enabled() || remaining <= 0) return 0;
@@ -123,6 +186,62 @@ public final class ExpressiveProfile {
         canvas.save();
         clipCard(canvas, width, barHeight, bottom);
         canvas.drawColor(colors.hero);
+        drawCover(canvas, width, barHeight, bottom, false, false);
+        canvas.restore();
+    }
+
+    /** Called inside clipCard, above the optional peer gradient and below the avatar and gifts. */
+    public void drawCover(Canvas canvas, int width, int barHeight, int bottom, boolean peer, boolean pattern) {
+        if (width <= 0 || bottom <= barHeight + dp(6)) return;
+        boolean rtl = LocaleController.isRTL;
+        float reveal = Math.min(1f, (bottom - barHeight - dp(6)) / (float) dp(192));
+        if (wash == null || washWidth != width || washRtl != rtl) {
+            washWidth = width;
+            washRtl = rtl;
+            int left = ExpressiveStyle.mix(colors.hero, colors.pastel(-32), colors.dark ? .18f : .34f);
+            int right = ExpressiveStyle.mix(colors.hero, colors.pastel(32), colors.dark ? .11f : .25f);
+            wash = new LinearGradient(rtl ? width : 0, 0, rtl ? 0 : width, dp(142),
+                    new int[]{left, colors.hero, right}, null, Shader.TileMode.CLAMP);
+        }
+        art.setStyle(Paint.Style.FILL);
+        art.setShader(wash);
+        art.setAlpha(peer ? 26 : 255);
+        canvas.drawRect(0, barHeight, width, bottom, art);
+        art.setShader(null);
+        if (pattern) return;
+        int ink = peer ? 0xffffffff : colors.primary;
+        float turn = MaterialMotion.enabled() ? (1f - reveal) * 14f : 0f;
+        int save = canvas.save();
+        if (rtl) { canvas.translate(width, 0); canvas.scale(-1, 1); }
+        canvas.translate(0, barHeight);
+        // A large cropped contour at the trailing edge echoes the small portrait mask.
+        canvas.save();
+        canvas.translate(width - dp(16), dp(24) - turn * dp(1));
+        canvas.rotate(12f + turn);
+        art.setColor(ink);
+        for (int i = 0; i < 4; i++) {
+            float s = dp(52 + i * 16) / 100f;
+            canvas.save();
+            canvas.scale(s, s);
+            art.setStyle(i == 0 ? Paint.Style.FILL : Paint.Style.STROKE);
+            art.setStrokeWidth(dp(1) / s);
+            art.setAlpha(Math.round((i == 0 ? 19 : 46 - 7 * i) * reveal));
+            canvas.drawPath(flower, art);
+            canvas.restore();
+        }
+        canvas.restore();
+        art.setStyle(Paint.Style.FILL);
+        art.setAlpha(Math.round(164 * reveal));
+        drawSpark(canvas, width - dp(55), dp(33), dp(7));
+        drawSpark(canvas, width - dp(39), dp(47), dp(3));
+        canvas.restoreToCount(save);
+    }
+
+    private void drawSpark(Canvas canvas, float x, float y, float radius) {
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.scale(radius, radius);
+        canvas.drawPath(sparkle, art);
         canvas.restore();
     }
 
@@ -138,12 +257,12 @@ public final class ExpressiveProfile {
             primary.setClipBounds(null);
         }
         int padding = primary.getPaddingBottom();
-        float visible = Math.max(0, Math.min(1, (height - padding - clipped) / (float) (height - 2 * padding)));
+        float visible = Math.max(0, Math.min(1, (height - padding - clipped) / (float) (height - padding - primary.getPaddingTop())));
         float progress = visible * visible * (3f - 2f * visible);
         primary.setVisibility(visible > 0 && alpha > 0 ? View.VISIBLE : View.INVISIBLE);
         primary.setAlpha(alpha * progress);
         primary.setPivotY(height - padding);
-        primary.setScaleY(.88f + .12f * progress);
+        primary.setScaleY(MaterialMotion.enabled() ? .93f + .07f * progress : 1f);
     }
 
     private boolean has(int key) { return (actions & (1 << key)) != 0; }
@@ -178,7 +297,7 @@ public final class ExpressiveProfile {
                 default: icon = R.drawable.filled_profile_message_24;
                     text = topic ? tr("Открыть тему", "Open topic") : group ? tr("Чат", "Chat") : tr("Написать", "Message");
             }
-            LinearLayout button = pill(main, icon, text, false, split);
+            LinearLayout button = pill(main, icon, text, false);
             primary.addView(button, row(0, MATCH_PARENT, 1, 0));
         }
         if (split) {
@@ -187,9 +306,9 @@ public final class ExpressiveProfile {
                     ? tr("Видеочат", "Voice chat") : tr("Позвонить", "Call");
             int icon = shortcut == KEY_SET_PHOTO ? R.drawable.filled_premium_camera
                     : shortcut == KEY_CALL ? R.drawable.filled_profile_call_24 : R.drawable.msg_voicechat;
-            LinearLayout button = pill(shortcut, icon, text, true, true);
-            LinearLayout.LayoutParams lp = row(dp(68), MATCH_PARENT, 0, 0);
-            lp.setMarginStart(dp(7));
+            LinearLayout button = pill(shortcut, icon, text, true);
+            LinearLayout.LayoutParams lp = row(dp(52), MATCH_PARENT, 0, 0);
+            lp.setMarginStart(dp(8));
             primary.addView(button, lp);
         }
         for (int key : new int[]{KEY_NOTIFICATION, KEY_VIDEO, KEY_CALL, KEY_DISCUSS, KEY_VOICE_CHAT, KEY_STREAM,
@@ -199,18 +318,13 @@ public final class ExpressiveProfile {
         return true;
     }
 
-    private LinearLayout pill(int key, int icon, String title, boolean iconOnly, boolean split) {
+    private LinearLayout pill(int key, int icon, String title, boolean iconOnly) {
         Context c = primary.getContext();
         LinearLayout button = new LinearLayout(c);
         button.setGravity(Gravity.CENTER);
-        int ink = colors.text;
-        int bg = ExpressiveStyle.actionSurface(colors.surface, colors.primary, ink);
-        GradientDrawable shape = ExpressiveStyle.shape(bg, 28, 28);
-        if (split) {
-            float left = iconOnly != LocaleController.isRTL ? dp(14) : dp(28);
-            float right = dp(42) - left;
-            shape.setCornerRadii(new float[]{left,left,right,right,right,right,left,left});
-        }
+        int bg = iconOnly ? colors.surface : colors.primary;
+        int ink = iconOnly ? colors.text : ExpressiveStyle.ink(bg);
+        GradientDrawable shape = ExpressiveStyle.shape(bg, 26, 26);
         button.setBackground(ExpressiveStyle.ripple(shape, ink));
         ImageView picture = new ImageView(c);
         picture.setImageResource(icon);
@@ -225,8 +339,28 @@ public final class ExpressiveProfile {
             button.addView(text);
         }
         button.setContentDescription(title);
+        pressFeedback(button);
         button.setOnClickListener(v -> action.click(key, v));
         return button;
+    }
+
+    private static void pressFeedback(View button) {
+        button.setOnTouchListener((v, event) -> {
+            int action = event.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_DOWN || action == android.view.MotionEvent.ACTION_CANCEL
+                    || action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_POINTER_DOWN) {
+                boolean press = action == android.view.MotionEvent.ACTION_DOWN;
+                v.animate().cancel();
+                if (MaterialMotion.enabled()) {
+                    float scale = press ? .965f : 1f;
+                    v.animate().scaleX(scale).scaleY(scale).setDuration(press ? 105 : 185).start();
+                } else {
+                    v.setScaleX(1f);
+                    v.setScaleY(1f);
+                }
+            }
+            return false;
+        });
     }
 
     public void bindTiles(LinearLayout grid) {
@@ -299,12 +433,13 @@ public final class ExpressiveProfile {
         }
         LinearLayout tile = new LinearLayout(c);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setBackground(ExpressiveStyle.button(colors.surface, 24, 0));
+        tile.setBackground(ExpressiveStyle.button(ExpressiveStyle.mix(colors.surface, colors.pastel(shift), colors.dark ? .052f : .13f), 24, 0));
         tile.setPadding(dp(15), dp(14), dp(12), dp(15));
         tile.addView(ExpressiveStyle.badge(c, icon, colors.pastel(shift), lobes, 11), row(dp(46), dp(46), 0, 0));
         tile.addView(label(c, title, 16, colors.text, true), row(MATCH_PARENT, WRAP_CONTENT, 0, 11));
         tile.addView(label(c, sub, 13, colors.secondary, false), row(MATCH_PARENT, WRAP_CONTENT, 0, 3));
         tile.setContentDescription(title + ", " + sub);
+        pressFeedback(tile);
         tile.setOnClickListener(v -> action.click(key, v));
         return tile;
     }
@@ -344,10 +479,27 @@ public final class ExpressiveProfile {
         final String tag = "materialless.profile.detail";
         View previous = cell.findViewWithTag(tag);
         if (previous != null) cell.removeView(previous);
-        ImageView badge = ExpressiveStyle.badge(cell.getContext(), icon, colors.pastel(hue), 8, 10);
+        ImageView badge = detailBadge(cell.getContext(), icon, colors.pastel(hue), hue == 184 ? 0 : hue == -45 ? 1 : 2);
         badge.setTag(tag);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.START | Gravity.CENTER_VERTICAL);
         p.setMarginStart(dp(16));
         cell.addView(badge, p);
+    }
+
+    public static ImageView detailBadge(Context context, int icon, int fill, int variant) {
+        ImageView badge = new ImageView(context);
+        int radius = variant == 0 ? 21 : 15;
+        GradientDrawable shape = ExpressiveStyle.shape(fill, radius, radius);
+        if (variant == 2) {
+            float r = dp(20), small = dp(8);
+            shape.setCornerRadii(new float[]{r,r,small,small,r,r,small,small});
+        }
+        badge.setBackground(shape);
+        badge.setImageResource(icon);
+        badge.setColorFilter(ExpressiveStyle.ink(fill));
+        badge.setPadding(dp(10), dp(10), dp(10), dp(10));
+        badge.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return badge;
     }
 }

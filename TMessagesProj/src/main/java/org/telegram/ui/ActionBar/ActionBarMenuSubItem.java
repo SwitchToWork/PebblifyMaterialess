@@ -61,6 +61,19 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
 
     private int itemHeight = 48;
     protected final Theme.ResourcesProvider resourcesProvider;
+    private boolean previewDivider;
+
+    public void setPreviewDivider(boolean enabled) {
+        previewDivider = enabled;
+        invalidate();
+    }
+
+    @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
+        super.dispatchDraw(canvas);
+        if (previewDivider) {
+            canvas.drawRect(dp(16), getHeight() - 1, getWidth() - dp(16), getHeight(), Theme.dividerPaint);
+        }
+    }
     public Runnable openSwipeBackLayout;
 
     public ActionBarMenuSubItem(Context context, boolean top, boolean bottom) {

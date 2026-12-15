@@ -1217,6 +1217,29 @@ public class SimpleTextView extends View implements Drawable.Callback {
         return getPaint().measureText(getText().toString()) + getSideDrawablesSize();
     }
 
+    private boolean supportsTitleLights;
+    private app.exteraless.appearance.SelectionGarland titleLights;
+
+    public void setSupportsTitleLights(boolean enabled) {
+        supportsTitleLights = enabled;
+        invalidate();
+    }
+
+    private void drawTitleLayer(Canvas canvas) {
+        if (!supportsTitleLights || layout.getLineCount() != 1 || layout.getEllipsisCount(0) != 0
+                || !"materialless".equalsIgnoreCase(layout.getText().toString())
+                || !app.exteraless.features.BuiltInFeatures.garland()) {
+            layout.draw(canvas);
+            return;
+        }
+        if (titleLights == null) titleLights = new app.exteraless.appearance.SelectionGarland();
+        float left = layout.getLineLeft(0), right = layout.getLineRight(0);
+        float baseline = layout.getLineBaseline(0), ascent = textPaint.ascent();
+        titleLights.drawTitle(this, canvas, left, right, baseline, ascent, false);
+        layout.draw(canvas);
+        titleLights.drawTitle(this, canvas, left, right, baseline, ascent, true);
+    }
+
     private void drawLayout(Canvas canvas) {
         if (fullAlpha > 0 && fullLayoutLeftOffset != 0) {
             canvas.save();
@@ -1228,7 +1251,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
             if (emojiStack != null) {
                 emojiStack.clearPositions();
             }
-            layout.draw(canvas);
+            drawTitleLayer(canvas);
             canvas.restore();
 
             AnimatedEmojiSpan.drawAnimatedEmojis(canvas, layout, emojiStack, 0, null, 0, 0, 0, 1f, emojiStackColorFilter);
@@ -1240,7 +1263,7 @@ public class SimpleTextView extends View implements Drawable.Callback {
             if (emojiStack != null) {
                 emojiStack.clearPositions();
             }
-            layout.draw(canvas);
+            drawTitleLayer(canvas);
             canvas.restore();
 
             AnimatedEmojiSpan.drawAnimatedEmojis(canvas, layout, emojiStack, 0, null, 0, 0, 0, 1f, emojiStackColorFilter);

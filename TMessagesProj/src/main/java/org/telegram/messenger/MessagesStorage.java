@@ -1333,11 +1333,15 @@ public class MessagesStorage extends BaseController {
     }
 
     public void putStoryPushMessage(NotificationsController.StoryNotification push) {
+        final HashMap<Integer, Pair<Long, Long>> dates = new HashMap<>(push.dateByIds);
+        final String name = push.localName == null ? "" : push.localName;
+        final int flags = push.hidden ? 1 : 0;
         storageQueue.postRunnable(() -> {
+            SQLitePreparedStatement state = null;
             try {
+                state = database.executeFast("REPLACE INTO story_pushes (uid, sid, date, localName, flags, expire_date) VALUES(?, ?, ?, ?, ?, ?)");
                 database.executeFast("DELETE FROM story_pushes WHERE uid = " + push.dialogId).stepThis().dispose();
-                SQLitePreparedStatement state = database.executeFast("REPLACE INTO story_pushes VALUES(?, ?, ?, ?, ?, ?)");
-                for (Map.Entry<Integer, Pair<Long, Long>> e : push.dateByIds.entrySet()) {
+                for (Map.Entry<Integer, Pair<Long, Long>> e : dates.entrySet()) {
                     int id = e.getKey();
                     long date = e.getValue().first;
                     long expire_date = e.getValue().second;
@@ -1345,17 +1349,15 @@ public class MessagesStorage extends BaseController {
                     state.bindLong(1, push.dialogId);
                     state.bindInteger(2, id);
                     state.bindLong(3, date);
-                    if (push.localName == null) {
-                        push.localName = "";
-                    }
-                    state.bindString(4, push.localName);
-                    state.bindInteger(5, push.hidden ? 1 : 0);
+                    state.bindString(4, name);
+                    state.bindInteger(5, flags);
                     state.bindLong(6, expire_date);
                     state.step();
                 }
-                state.dispose();
             } catch (Exception e) {
                 checkSQLException(e);
+            } finally {
+                if (state != null) state.dispose();
             }
         });
     }

@@ -412,7 +412,7 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
         } catch (UnsatisfiedLinkError error) {
             throw new RuntimeException("can't load native libraries " +  Build.CPU_ABI + " lookup folder " + NativeLoader.getAbiFolder());
         }
-        new ForegroundDetector(this) {
+        ForegroundDetector foreground = new ForegroundDetector(this) {
             @Override
             public void onActivityStarted(Activity activity) {
                 boolean wasInBackground = isBackground();
@@ -422,6 +422,7 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
                 }
             }
         };
+        foreground.addListener(app.exteraless.pillstack.AppTime.INSTANCE);
         if (BuildVars.DEBUG_VERSION) {
             new ANRDetector(FileLog::dumpANR);
         }

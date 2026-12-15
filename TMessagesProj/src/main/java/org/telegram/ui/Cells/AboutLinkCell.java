@@ -78,7 +78,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
 
     public void setProfileBadge(int color) {
         if (profileBadge != null) container.removeView(profileBadge);
-        profileBadge = app.exteraless.settingslist.ExpressiveStyle.badge(getContext(), R.drawable.msg_log, color, 8, 10);
+        profileBadge = app.exteraless.settingslist.ExpressiveProfile.detailBadge(getContext(), R.drawable.msg_log, color, 2);
         container.addView(profileBadge, LayoutHelper.createFrame(42, 42, Gravity.START | Gravity.TOP, 16, 9, 16, 0));
         FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) valueTextView.getLayoutParams();
         lp.setMarginStart(dp(70));

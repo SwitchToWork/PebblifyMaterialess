@@ -225,6 +225,96 @@ public class ExpressiveTest extends Instrumentation {
         check(detail.getChildCount() == 1 && icon.getLeft() >= 0 && icon.getRight() <= width, "recycled detail");
     }
 
+    private void selfProfile(int width, String id) throws Exception {
+        List<Integer> clicked=new ArrayList<>();
+        ExpressiveProfile profile=new ExpressiveProfile(context,null,false,(key,anchor)->clicked.add(key));
+        ExpressiveStyle c=profile.colors;
+        int bar=dp(60),bottom=bar+dp(208),avatar=ExpressiveProfile.avatarSize(width);
+        LinearLayout page=new LinearLayout(context);page.setOrientation(LinearLayout.VERTICAL);page.setBackgroundColor(c.canvas);
+        FrameLayout hero=new FrameLayout(context){
+            @Override protected void onDraw(Canvas canvas){profile.drawHeader(canvas,getWidth(),bar,bottom);}
+        };
+        hero.setWillNotDraw(false);page.addView(hero,-1,bottom);
+        hero.addView(new ProfileHeader(context),-1,bar);
+        for(int side:new int[]{Gravity.LEFT,Gravity.RIGHT}) {
+            ImageView control=new ImageView(context);control.setImageResource(side==Gravity.LEFT?R.drawable.outline_header_qr_24:R.drawable.ic_ab_other);
+            control.setColorFilter(c.text);
+            FrameLayout.LayoutParams icon=new FrameLayout.LayoutParams(dp(24),dp(24),side|Gravity.TOP);
+            icon.leftMargin=icon.rightMargin=ChatHeaderUiHelper.getEdgeMargin()+dp(11);icon.topMargin=dp(16);hero.addView(control,icon);
+        }
+        FrameLayout.LayoutParams portrait=new FrameLayout.LayoutParams(avatar,avatar,Gravity.START);
+        portrait.setMarginStart(dp(32));portrait.topMargin=bar+(dp(144)-avatar)/2;
+        TextView initial=ExpressiveStyle.label(context,"Д",30,0xffffffff,true);initial.setGravity(Gravity.CENTER);
+        initial.setBackground(new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0xfffb85a3,0xffc64173}));
+        Path mask=new Path();ExpressiveProfile.avatarMask(mask,avatar,avatar,0);
+        initial.setOutlineProvider(new ViewOutlineProvider(){public void getOutline(View view,Outline outline){outline.setPath(mask);}});
+        initial.setClipToOutline(true);
+        FrameLayout clipped=new FrameLayout(context){@Override protected void dispatchDraw(Canvas canvas){canvas.save();canvas.clipPath(mask);super.dispatchDraw(canvas);canvas.restore();}};
+        clipped.addView(initial,-1,-1);hero.addView(clipped,portrait);
+        TextView name=ExpressiveStyle.label(context,"Даня",23,c.text,true);
+        TextView status=ExpressiveStyle.label(context,"в сети",14,c.secondary,false);
+        for (TextView text:new TextView[]{name,status}) {
+            FrameLayout.LayoutParams pos=new FrameLayout.LayoutParams(ExpressiveProfile.titleWidth(width),-2,Gravity.START);
+            pos.setMarginStart(ExpressiveProfile.titleStart(width));pos.topMargin=bar+dp(text==name?46:79);
+            text.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP,text==name?23:14);
+            hero.addView(text,pos);
+        }
+        TextView level=ExpressiveStyle.label(context,"1",12,c.text,true);level.setGravity(Gravity.CENTER);
+        level.setBackground(ExpressiveStyle.shape(c.surface,15,15));
+        FrameLayout.LayoutParams tag=new FrameLayout.LayoutParams(dp(28),dp(28),Gravity.TOP|Gravity.LEFT);
+        float avatarLeft=LocaleController.isRTL?width-avatar-dp(32):dp(32);
+        tag.leftMargin=Math.round(ExpressiveProfile.levelX(avatarLeft,avatar))+dp(8);tag.topMargin=Math.round(ExpressiveProfile.levelY(portrait.topMargin,avatar))+dp(8);
+        hero.addView(level,tag);
+        profile.bind(1<<KEY_EDIT_INFO|1<<KEY_SET_PHOTO,true,false);
+        profile.position(bar,bottom,false,1);hero.addView(profile.primary,-1,dp(74));
+        TLRPC.Document doc=new TLRPC.Document();doc.id=104;
+        TLRPC.TL_documentAttributeAudio track=new TLRPC.TL_documentAttributeAudio();
+        track.title="Лунный свет";track.performer="Fjord";doc.attributes.add(track);
+        ProfileMusicCard music=new ProfileMusicCard(context,null,1,true);music.set(doc,0);page.addView(music,-1,-2);
+        LinearLayout.LayoutParams line=ExpressiveStyle.row(-1,-2,0,12);line.leftMargin=line.rightMargin=dp(14);
+        LinearLayout info=new LinearLayout(context);info.setOrientation(LinearLayout.VERTICAL);info.setBackground(ExpressiveStyle.shape(c.surface,24,24));
+        page.addView(info,new LinearLayout.LayoutParams(line));
+        String[] labels={"О себе","Имя пользователя","День рождения"}, values={"Играю на гитаре","@example","11 августа"};
+        for(int i=0;i<3;i++){
+            FrameLayout cell=new FrameLayout(context);cell.setMinimumHeight(dp(62));info.addView(cell,-1,-2);
+            LinearLayout content=new LinearLayout(context);content.setOrientation(LinearLayout.VERTICAL);content.setPaddingRelative(dp(70),dp(10),dp(12),dp(10));
+            content.addView(ExpressiveStyle.label(context,values[i],16,c.text,false));content.addView(ExpressiveStyle.label(context,labels[i],13,c.secondary,false));
+            cell.addView(content,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER_VERTICAL));
+            if(i==0){FrameLayout.LayoutParams tagPos=new FrameLayout.LayoutParams(dp(42),dp(42),Gravity.START|Gravity.CENTER_VERTICAL);tagPos.setMarginStart(dp(16));cell.addView(ExpressiveProfile.detailBadge(context,R.drawable.msg_log,c.pastel(-42),2),tagPos);}
+            else profile.decorateDetail(cell,i==1?R.drawable.msg_link:R.drawable.msg_calendar,i==1?184:-45);
+        }
+        ScrollSlidingTextTabStrip tabs=new ScrollSlidingTextTabStrip(context);tabs.setUseMinimalWidth(true);tabs.setMaterialProfile();
+        tabs.addTextTab(0,"Публикации");tabs.addTextTab(1,"Архив публикаций");tabs.addTextTab(2,"Подарки");tabs.finishAddingTabs();page.addView(tabs,ExpressiveStyle.row(-1,dp(50),0,8));
+        TextView empty=ExpressiveStyle.label(context,"Публикаций пока нет",16,c.secondary,true);empty.setGravity(Gravity.CENTER);page.addView(empty,ExpressiveStyle.row(-1,dp(110),0,0));
+        layout(page,width,0);checkText(page);
+        check(level.getBottom()+dp(8)<profile.primary.getY()+profile.primary.getPaddingTop(),"level covers edit button");
+        check(level.getRight()<=name.getLeft()||level.getLeft()>=name.getRight(),"level covers name");
+        check(profile.primary.getChildAt(1).getWidth()==profile.primary.getChildAt(1).getHeight(),"camera not round");
+        if(width>=dp(384))check(!tabs.canScrollHorizontally(1)&&!tabs.canScrollHorizontally(-1),"unnecessary media overflow");
+        for(int i=0;i<2;i++)profile.primary.getChildAt(i).performClick();
+        check(clicked.equals(List.of(KEY_EDIT_INFO,KEY_SET_PHOTO)),"self actions");
+        save(page,"self-"+id,page.getHeight());
+        int[] taps={0,0};music.setOnCardClickListener(()->taps[0]++);music.setOnCardLongClickListener(()->taps[1]++);
+        music.getChildAt(0).performClick();music.getChildAt(0).performLongClick();
+        check(Arrays.equals(taps,new int[]{1,1}),"music actions");
+        MediaController player=MediaController.getInstance();player.track=new MessageObject();player.track.document=doc;
+        Bitmap still=Bitmap.createBitmap(width,music.getHeight(),Bitmap.Config.ARGB_8888);music.draw(new Canvas(still));
+        for(int state:new int[]{0,1,2,3}) {
+            player.track.currentAccount=state==0?0:1; player.paused=state==2;player.track.document=state==3?new TLRPC.Document():doc;
+            music.didReceivedNotification(NotificationCenter.messagePlayingPlayStateChanged,1);
+            Bitmap now=Bitmap.createBitmap(width,music.getHeight(),Bitmap.Config.ARGB_8888);music.draw(new Canvas(now));
+            check(now.sameAs(still)==(state!=1),"incorrect music playback badge "+state);
+            if(state==1) save(music,"audio-"+id,music.getHeight());now.recycle();
+        }
+        player.track=null;still.recycle();
+        track.title="Концерт для фортепиано с оркестром. Часть первая";music.set(doc,0);layout(music,width,0);
+        ViewGroup row=(ViewGroup)((ViewGroup)music.getChildAt(0)).getChildAt(0);
+        View copy=row.getChildAt(1),audio=row.getChildAt(2);
+        check(copy.getWidth()>dp(64)&&audio.getWidth()==dp(44)&&!Rect.intersects(new Rect(copy.getLeft(),0,copy.getRight(),1),new Rect(audio.getLeft(),0,audio.getRight(),1)),"music text under playback");
+        ProfileMusicCard regular=new ProfileMusicCard(context,null,1,false);regular.set(doc,0);layout(regular,width,0);
+        check(((ViewGroup)((ViewGroup)regular.getChildAt(0)).getChildAt(0)).getChildCount()==2,"classic music layout");
+    }
+
     private void mediaTabs(int width, String id) throws Exception {
         ScrollSlidingTextTabStrip tabs=new ScrollSlidingTextTabStrip(context);
         tabs.setPadding(0,dp(7),0,dp(7));
@@ -405,6 +495,14 @@ public class ExpressiveTest extends Instrumentation {
     }
 
     private void updates(int width,String id)throws Exception{
+        LinearLayout column=new LinearLayout(context);column.setOrientation(LinearLayout.VERTICAL);
+        TextView status=UpdateTitle.addStatusTitle(context,column);
+        for(int room:new int[]{dp(120),width-dp(166),dp(285)}){
+            status.setText(UpdateTitle.currentTitle());layout(column,room,0);
+            int height=column.getMeasuredHeight();
+            status.setText(UpdateTitle.checkingTitle());layout(column,room,0);
+            check(column.getMeasuredHeight()==height&&status.getHeight()<=height,"status height changed "+room);
+        }
         String raw=latestRelease();
         ChangelogSections notes=new ChangelogSections(context);
         notes.setPadding(dp(12),dp(8),dp(12),dp(12));
@@ -476,12 +574,15 @@ public class ExpressiveTest extends Instrumentation {
         for (UItem item : items) if (item.view != s.titleBlock) page.addView(item.view, -1, -2);
         layout(page, width, 0);
         checkText(page);
+        ViewGroup pair = (ViewGroup)s.tilesBlock.getChildAt(0);
+        ViewGroup tileSurface = (ViewGroup)((ViewGroup)pair.getChildAt(0)).getChildAt(0);
+        View reference = tileSurface.getChildAt(0);
+        check(reference.getWidth() == dp(large ? 54 : 36), "tile icon size");
         for (FrameLayout block : new FrameLayout[]{s.bannerBlock, s.aboutBlock}) {
             View badge=((ViewGroup)block.getChildAt(0)).getChildAt(0);
-            check(badge.getWidth()>=dp(46),"small project icon");
+            check(badge.getWidth()==reference.getWidth() && badge.getHeight()==reference.getHeight(),"unequal project icons");
         }
         check(s.tilesBlock.getHeight() >= dp(large ? 184 : 126), "tile size " + s.tilesBlock.getHeight());
-        ViewGroup pair = (ViewGroup)s.tilesBlock.getChildAt(0);
         if (width <= dp(320) && context.getResources().getConfiguration().fontScale >= 1.5f) {
             check(pair.getChildAt(0).getBottom() < pair.getChildAt(1).getTop(), "narrow screen needs full-width tiles");
         }
@@ -618,9 +719,23 @@ public class ExpressiveTest extends Instrumentation {
         check(!a.sameAs(b),"bulb colors stuck");
         lights.render(new Canvas(b),width,0,1,6500);
         a.recycle();b.recycle();
+        Bitmap first=Bitmap.createBitmap(width,dp(48),Bitmap.Config.ARGB_8888), next=first.copy(Bitmap.Config.ARGB_8888,true);
+        for (boolean front : new boolean[]{false,true}) {
+            lights.renderTitle(new Canvas(first),dp(12),dp(140),dp(31),-dp(20),front,0);
+            lights.renderTitle(new Canvas(next),dp(12),dp(140),dp(31),-dp(20),front,900);
+        }
+        check(!first.sameAs(next),"title lights stuck");
+        check(first.getPixel(dp(152),dp(25))==0,"lights cover status icon");
+        first.recycle(); next.recycle();
         View controls=new View(context){
             @Override protected void onDraw(Canvas canvas){
                 lights.render(canvas,getWidth(),0,1,1200);
+                Paint text=new Paint(Paint.ANTI_ALIAS_FLAG);text.setTypeface(Typeface.DEFAULT_BOLD);
+                text.setTextSize(dp(20));text.setColor(Theme.getColor(2,null));
+                float x0=(width-text.measureText("materialless"))/2f;
+                lights.renderTitle(canvas,x0,width-x0,dp(107),text.ascent(),false,900);
+                canvas.drawText("materialless",x0,dp(107),text);
+                lights.renderTitle(canvas,x0,width-x0,dp(107),text.ascent(),true,900);
                 Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);p.setStyle(Paint.Style.STROKE);p.setStrokeCap(Paint.Cap.ROUND);
                 p.setStrokeWidth(dp(3));p.setColor(Theme.getColor(2,null));
                 M3CircularProgress progress=new M3CircularProgress();progress.setTrackColor(0x557888aa);
@@ -631,10 +746,11 @@ public class ExpressiveTest extends Instrumentation {
                 }
             }
         };
-        layout(controls,width,dp(86));save(controls,"motion-"+id,dp(86));
+        layout(controls,width,dp(124));save(controls,"motion-"+id,dp(124));
     }
 
     private void preferences(int width,String id,boolean large)throws Exception{
+        NaConfig.toggle.value=large?Switch.SWITCH_STYLE_M3:Switch.SWITCH_STYLE_MD3;
         LinearLayout page=new LinearLayout(context);page.setOrientation(LinearLayout.VERTICAL);
         ExpressiveStyle style=new ExpressiveStyle(null);
         page.setBackgroundColor(style.canvas);page.setPadding(dp(14),dp(8),dp(14),dp(14));
@@ -662,6 +778,18 @@ public class ExpressiveTest extends Instrumentation {
             View copy=body.getChildAt(1),end=body.getChildAt(2);
             check(body.getHeight()>=dp(60)&&copy.getWidth()>dp(85),"compressed preference");
             check(LocaleController.isRTL?end.getRight()<=copy.getLeft():copy.getRight()<=end.getLeft(),"preference overlap");
+            if(end instanceof Switch control){
+                boolean old=control.isChecked();
+                control.setProgress(.47f);
+                control.setChecked(old,false);
+                check(control.getProgress()==(old?1f:0f),"stale recycled thumb");
+                Bitmap b=Bitmap.createBitmap(end.getWidth(),end.getHeight(),Bitmap.Config.ARGB_8888);
+                control.draw(new Canvas(b));
+                int y=b.getHeight()/2;
+                check(b.getPixel(0,y)==0&&b.getPixel(b.getWidth()-1,y)==0,"cropped switch track");
+                check(b.getPixel(b.getWidth()/2,y)!=0,"missing switch track");
+                b.recycle();
+            }
         }
         save(page,"preferences-"+(large?"large-":"compact-")+id,page.getHeight());
         for(int ink:new int[]{Color.BLACK,Color.WHITE,style.text,0xff767676}){
@@ -672,12 +800,18 @@ public class ExpressiveTest extends Instrumentation {
 
     private void selection(int width){
         SelectionMenu menu=new SelectionMenu(context);
-        View count=new View(context);LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-1,1);
-        params.setMargins(dp(85),0,dp(5),0);menu.addView(count,params);
+        TextView count=new TextView(context);count.setTypeface(Typeface.DEFAULT_BOLD);
+        count.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,dp(18));count.setSingleLine(true);
+        LinearLayout.LayoutParams params=new LinearLayout.LayoutParams(0,-1,1);
+        params.setMargins(dp(68),0,dp(4),0);menu.addView(count,params);
         for(int i=0;i<6;i++)menu.addView(new SelectionMenu.ActionBarMenuItem(context),dp(54),-1);
         for(int n:new int[]{6,4,2,5,3}){
             for(int i=1;i<=6;i++)menu.getChildAt(i).setVisibility(i<=n?View.VISIBLE:View.GONE);
-            layout(menu,width,dp(56));check(count.getWidth()>=dp(42),"count collapsed");
+            for(int value:new int[]{1,9,10,99,100}) {
+                count.setText(Integer.toString(value));
+                layout(menu,width,dp(56));check(count.getWidth()>=dp(42),"count collapsed");
+                check(count.getPaint().measureText(count.getText().toString())<=count.getWidth(),"count clipped "+value);
+            }
             for(int i=1;i<=n;i++){
                 View v=menu.getChildAt(i),prev=menu.getChildAt(i-1);
                 check(v.getLeft()>=0&&v.getRight()<=width&&v.getWidth()>=dp(30),"action out of bounds");
@@ -726,6 +860,7 @@ public class ExpressiveTest extends Instrumentation {
         LocaleController.isRTL = rtl;
         preferences(dp(width),id,false);preferences(dp(width),id,true);selection(dp(width));arrows();
         mediaTabs(dp(width),id);
+        selfProfile(dp(width),id);
         profile(dp(width), dp(800), id, true);
         sheet(dp(width), dp(772), id);
         profile(dp(width), dp(800), id, false);
@@ -737,6 +872,64 @@ public class ExpressiveTest extends Instrumentation {
         motion(dp(width),id);
         sliders(dp(width),id);
         preview(dp(width),id);
+    }
+
+    private void collapse(int width) {
+        View portrait=new View(context);layout(portrait,dp(100),dp(100));
+        StarRatingView level=new StarRatingView(context);level.setMaterialColors(new ExpressiveStyle(null));
+        level.set(new TL_stars.Tl_starsRating());level.setVisibility(true);layout(level,dp(44),dp(44));
+        for(int bar:new int[]{dp(48),dp(80)}) for(int step=0;step<=40;step++){
+            float position=step/40f, progress=position*position*(3f-2f*position), space=dp(134)*position;
+            float size=AndroidUtilities.lerp(dp(24),ExpressiveProfile.avatarSize(width),progress);
+            portrait.setScaleX(size/portrait.getWidth());portrait.setScaleY(portrait.getScaleX());
+            portrait.setX(ExpressiveProfile.portraitLeft(width,size));
+            portrait.setY((float)Math.ceil(ExpressiveProfile.portraitTop(width,bar,space,progress)));
+            ExpressiveProfile.positionLevel(level,portrait,true,progress,1);
+            float text=ExpressiveProfile.columnWidth(width,dp(64),progress);
+            float x=ExpressiveProfile.textLeft(width,text,progress);
+            check(x>=dp(30)&&x+text<=width-dp(30),"long title outside card "+step);
+            if(portrait.getY()+size>bar+dp(6))check(LocaleController.isRTL?x+text<portrait.getX():x>portrait.getX()+size,"portrait covers title "+step);
+            if(level.getVisibility()==View.VISIBLE){
+                check(LocaleController.isRTL?level.getX()>=x+text:level.getX()+level.getWidth()<=x,"level covers text "+step);
+                check(level.getY()+level.getHeight()<=bar+space+dp(8),"level covers actions "+step);
+            }
+            check(level.isClickable()==(level.getAlpha()>.5f),"invisible level intercepted touch");
+        }
+        ExpressiveProfile.positionLevel(level,portrait,false,1,1);
+        check(!level.isEnabled()&&!level.isClickable()&&level.getVisibility()!=View.VISIBLE,"level on gallery");
+    }
+
+    private void dailyTime() {
+        Calendar clock=ForegroundDetector.now;
+        clock.clear();clock.set(2026,Calendar.DECEMBER,31,23,59,30);
+        AppTime counter=AppTime.INSTANCE;
+        check(counter.today()==0,"new counter already running");
+        counter.onBecameForeground();ForegroundDetector.advance(7);counter.onBecameForeground();ForegroundDetector.advance(3);
+        check(counter.today()==10000,"duplicate activity reset session");
+        counter.onBecameBackground();ForegroundDetector.advance(8);counter.onBecameBackground();
+        check(counter.today()==10000,"background counted");
+        counter.onBecameForeground();ForegroundDetector.advance(5);check(counter.today()==15000,"previous interval missing");
+        ForegroundDetector.advance(12);check(counter.today()==5000,"midnight overcount");
+        counter.onBecameBackground();ForegroundDetector.advance(86400);check(counter.today()==0,"stale day after inactivity");
+        clock.clear();clock.set(2027,Calendar.MARCH,28,1,59,59);
+        counter.onBecameForeground();ForegroundDetector.advance(2);check(counter.today()==2000,"spring clock change counted an hour");
+        counter.onBecameBackground();
+    }
+
+    private void compareProfiles() throws Exception {
+        Theme.dark=false;
+        selfProfile(dp(384),"light-384");
+        Bitmap left, right;
+        try(InputStream dark=context.openFileInput("self-dark-384.png");InputStream light=context.openFileInput("self-light-384.png")) {
+            left=BitmapFactory.decodeStream(dark);right=BitmapFactory.decodeStream(light);
+        }
+        check(left.getWidth()==right.getWidth()&&left.getHeight()==right.getHeight(),"profile changed dimensions on theme switch");
+        int gap=dp(12);
+        Bitmap pair=Bitmap.createBitmap(left.getWidth()*2+gap,left.getHeight(),Bitmap.Config.ARGB_8888);
+        Canvas canvas=new Canvas(pair);canvas.drawColor(0xff938b95);
+        canvas.drawBitmap(left,0,0,null);canvas.drawBitmap(right,left.getWidth()+gap,0,null);
+        try(OutputStream out=context.openFileOutput("profile-comparison.png",0)){pair.compress(Bitmap.CompressFormat.PNG,100,out);}
+        left.recycle();right.recycle();pair.recycle();
     }
 
     private void messageMotion(){
@@ -779,7 +972,9 @@ public class ExpressiveTest extends Instrumentation {
         for(int color:new int[]{Color.RED,Color.BLUE,Color.RED}){
             var frame=new java.util.concurrent.CountDownLatch(1);
             runOnMainSync(()->header.capture(color,frame::countDown));
-            check(frame.await(3,java.util.concurrent.TimeUnit.SECONDS),"hardware frame missing");
+            check(frame.await(3,java.util.concurrent.TimeUnit.SECONDS),"hardware frame missing for "+Integer.toHexString(color)
+                    +" captures="+header.captured+" size="+header.getWidth()+"x"+header.getHeight()
+                    +" hardware="+header.isHardwareAccelerated()+" focus="+header.hasWindowFocus());
             int[] pos=new int[2];runOnMainSync(()->header.getLocationInWindow(pos));
             Bitmap b=Bitmap.createBitmap(header.getWidth(),header.bar,Bitmap.Config.ARGB_8888);
             Rect crop=new Rect(pos[0],pos[1],pos[0]+b.getWidth(),pos[1]+b.getHeight());
@@ -857,13 +1052,17 @@ public class ExpressiveTest extends Instrumentation {
             check(host.frames == 1 && host.last == 1 && host.tabs.isEnabled(), "disabled animation queued a frame");
             check(host.editorSelected(1), "preview focus left wrong style tab highlighted");
             check(host.scroll.getScrollY() > 0, "instant editor focus did not reach actions");
+            String[] focusTrace={""};
             runOnMainSync(() -> {
                 BuiltInFeatures.animated = true;
                 host.editor.focus(PlayerStyleEditor.TARGET_CONTROLS);
                 host.editor.focus(PlayerStyleEditor.TARGET_COVER);
+                focusTrace[0]="selected="+host.editorSelected(0)+" y="+host.scroll.getScrollY();
             });
             waitForIdleSync();
-            check(host.editorSelected(0) && host.scroll.getScrollY() == 0, "cover tab lost selection");
+            runOnMainSync(()->focusTrace[0]+=" after layout selected="+host.editorSelected(0)+" y="+host.scroll.getScrollY()
+                    +" focus="+host.scroll.findFocus());
+            check(host.editorSelected(0) && host.scroll.getScrollY() == 0, "cover tab lost selection "+focusTrace[0]);
         } finally {
             runOnMainSync(host::finish);
         }
@@ -874,7 +1073,13 @@ public class ExpressiveTest extends Instrumentation {
         runOnMainSync(() -> {
             try {
                 ApplicationLoader.applicationContext=getTargetContext();
+                dailyTime();
                 render(true, true, false, 384, 1f);
+                compareProfiles();
+                for(boolean rtl:new boolean[]{true,false}){
+                    LocaleController.isRTL=rtl;
+                    for(int width:new int[]{320,360,384,411,600})collapse(dp(width));
+                }
                 render(false, false, false, 411, 1f);
                 render(true, true, false, 320, 1.6f);
                 render(false, false, true, 360, 1.25f);

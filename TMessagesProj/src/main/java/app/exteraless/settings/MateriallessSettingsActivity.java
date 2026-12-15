@@ -169,7 +169,7 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     NewYearHat::enabled, () -> NewYearHat.setEnabled(!NewYearHat.enabled()));
             toggle("hatTilt", tr("Наклонить шапочку вправо", "Tilt the hat to the right"), R.drawable.msg_emoji_smiles,
                     NewYearHat::tilted, () -> NewYearHat.setTilted(!NewYearHat.tilted()));
-            toggle("selectionGarland", tr("Гирлянда при выборе чатов", "Lights when selecting chats"), R.drawable.deproko_baseline_lamp_filled_24,
+            toggle("selectionGarland", tr("Гирлянда на названии и при выборе чатов", "Title and chat selection lights"), R.drawable.deproko_baseline_lamp_filled_24,
                     BuiltInFeatures::garland, () -> BuiltInFeatures.setBool(BuiltInFeatures.GARLAND, !BuiltInFeatures.garland()));
         } else if (page == PAGE_CHATS) {
             header("Чаты и сообщения", "Chats and messages");

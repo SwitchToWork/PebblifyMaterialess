@@ -288,6 +288,9 @@ public class MaterialTest extends Instrumentation {
                 check(((Strip.EdgeButton)child).ready,"visible image detached");
             }
             strip.scrollTo(dp(26),0);
+            RectF selected=new RectF(dp(11),0,dp(41),dp(30));
+            strip.fitEdgeSelection(selected);
+            check(selected.left==dp(26)&&selected.right==dp(41)&&selected.width()==selected.height(),"clipped pack highlight");
             Bitmap b=Bitmap.createBitmap(dp(width),dp(30),Bitmap.Config.ARGB_8888);frame.draw(new Canvas(b));
             check(b.getPixel(dp(3),dp(15))!=0&&b.getPixel(dp(3),0)==0,"edge tab cropped instead of scaled");
             if(width==320)save(b,"edge-"+dir);
@@ -385,6 +388,19 @@ public class MaterialTest extends Instrumentation {
         check(selected(avatar.contentView.getChildAt(1))&&!selected(avatar.toggleEmojiStickersTab),"avatar toggle selected on removal");
     }
     void transfers()throws Exception{
+        AppearanceConfig.wave=true;MaterialMotion.motion=true;
+        Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));
+        for(int rotation:new int[]{-90,0,90,180,270}) {
+            Bitmap quarter=Bitmap.createBitmap(dp(60),dp(60),Bitmap.Config.ARGB_8888);
+            M3CircularProgress.drawTransfer(new Canvas(quarter),new RectF(dp(6),dp(6),dp(54),dp(54)),rotation,90,paint);
+            int visible=0,outside=0;
+            for(int y=0;y<quarter.getHeight();y++)for(int x=0;x<quarter.getWidth();x++)if(quarter.getPixel(x,y)!=0){
+                visible++;if(x<dp(28)||y>dp(32))outside++;
+            }
+            check(visible>0&&outside==0,"transfer rotated away from twelve o'clock "+rotation);
+            quarter.recycle();
+        }
+        MaterialMotion.motion=false;
         Bitmap result=Bitmap.createBitmap(dp(360),dp(270),Bitmap.Config.ARGB_8888);Canvas grid=new Canvas(result);grid.drawColor(0xff232a37);
         int row=0;
         for(int icon:new int[]{MediaActionDrawable.ICON_CANCEL,MediaActionDrawable.ICON_CANCEL_FILL,MediaActionDrawable.ICON_EMPTY,MediaActionDrawable.ICON_CANCEL_PERCENT}){

@@ -65,6 +65,11 @@ public abstract class TelemetryPill extends BasePill {
     /** Снять замер и вернуть текст пилюли; null — данных ещё нет, покажем прочерк. */
     protected abstract String measureText();
 
+    @Override protected void onDetachedFromWindow() {
+        measureGeneration++;
+        super.onDetachedFromWindow();
+    }
+
     @Override
     public void onUpdateData(boolean force) {
         final int generation = ++measureGeneration;
@@ -83,7 +88,7 @@ public abstract class TelemetryPill extends BasePill {
                 CharSequence old = textView.getText();
                 if (old == null || !TextUtils.equals(old, text)) {
                     animateSizeChange();
-                    textView.setText(text, true);
+                    textView.setText(text, app.exteraless.appearance.MaterialMotion.enabled());
                 }
                 markDataUpdated();
             });

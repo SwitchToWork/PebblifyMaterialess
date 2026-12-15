@@ -563,9 +563,12 @@ public class ContentPreviewViewer {
                 flags |= ActionBarPopupWindow.ActionBarPopupWindowLayout.FLAG_USE_SWIPEBACK;
             }
             ActionBarPopupWindow.ActionBarPopupWindowLayout previewMenu = new ActionBarPopupWindow.ActionBarPopupWindowLayout(containerView.getContext(), R.drawable.popup_fixed_alert4, resourcesProvider, flags);
+            final boolean roundedPreview = (currentContentType == CONTENT_TYPE_STICKER || currentContentType == CONTENT_TYPE_EMOJI)
+                    && app.exteraless.features.BuiltInFeatures.expressiveSettings();
+            int previewRadius = roundedPreview ? 23 : 12;
             previewMenu.setBackground(scrimBlur3Factory.create(previewMenu, true)
                 .setColorProvider(BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider))
-                .setRadius(dp(12))
+                .setRadius(dp(previewRadius))
                 .setPadding(dp(8))
                 .setHasPadding(true));
 
@@ -978,6 +981,19 @@ public class ContentPreviewViewer {
                     icons.add(R.drawable.msg_copy);
                     actions.add(3);
                 }
+                if (currentDocument != null) {
+                    items.add(getString(R.string.SaveToDownloads));
+                    icons.add(R.drawable.msg_download);
+                    actions.add(6);
+                    items.add(getString(R.string.SaveImage));
+                    icons.add(R.drawable.msg_gallery);
+                    actions.add(7);
+                    if ("video/webm".equals(currentDocument.mime_type) || "video/mp4".equals(currentDocument.mime_type)) {
+                        items.add(getString(R.string.SaveToGallery));
+                        icons.add(R.drawable.msg_video);
+                        actions.add(8);
+                    }
+                }
                 if (delegate.needRemoveFromRecent(currentDocument)) {
                     items.add(LocaleController.getString(R.string.RemoveFromRecent));
                     icons.add(R.drawable.msg_delete);
@@ -1018,6 +1034,8 @@ public class ContentPreviewViewer {
                         delegate.removeFromRecent(currentDocument);
                     } else if (action == 5) {
                         MediaDataController.getInstance(currentAccount).addRecentSticker(MediaDataController.TYPE_FAVE, parentObject, currentDocument, (int) (System.currentTimeMillis() / 1000), inFavs);
+                    } else if (action >= 6 && action <= 8) {
+                        savePreviewEmoji(action == 7 ? 0 : action == 8 ? 1 : 2);
                     }
                     dismissPopupWindow();
                 };
@@ -1232,11 +1250,71 @@ public class ContentPreviewViewer {
             for (int i = 0; i < previewMenu.getItemsCount(); ++i) {
                 View child = previewMenu.getItemAt(i);
                 if (child instanceof ActionBarMenuSubItem) {
-                    ((ActionBarMenuSubItem) child).updateSelectorBackground(i == 0, i == previewMenu.getItemsCount() - 1, 12);
+                    ActionBarMenuSubItem row = (ActionBarMenuSubItem) child;
+                    row.updateSelectorBackground(i == 0, i == previewMenu.getItemsCount() - 1, previewRadius);
+                    row.setPreviewDivider(roundedPreview && i + 1 < previewMenu.getItemsCount()
+                            && previewMenu.getItemAt(i + 1) instanceof ActionBarMenuSubItem);
                 }
             }
         }
     };
+
+    private void savePreviewEmoji(int type) {
+        final TLRPC.Document document = currentDocument;
+        final Context context = parentActivity;
+        if (document == null || context == null) return;
+        final FileLoader loader = FileLoader.getInstance(currentAccount);
+        java.io.File source = loader.getPathToAttach(document, true);
+        if (!source.isFile()) source = loader.getPathToAttach(document);
+        final java.io.File file = source;
+        final String mime = document.mime_type != null ? document.mime_type : "application/octet-stream";
+        final Utilities.Callback<android.net.Uri> saved = uri -> {
+            if (uri == null) return;
+            String text = type == 2 ? app.exteraless.appearance.FloatingDockConfig.tr("Эмодзи сохранён в загрузках", "Emoji saved to Downloads")
+                    : getString(type == 0 ? R.string.PhotoSavedHint : R.string.VideoSavedHint);
+            android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show();
+        };
+        if (type == 0) {
+            Bitmap frame = centerImage.getBitmap();
+            if (frame == null || frame.isRecycled() || !centerImage.hasNotThumb()) {
+                android.widget.Toast.makeText(context, getString(R.string.Loading), android.widget.Toast.LENGTH_SHORT).show();
+                return;
+            }
+            // The receiver owns the animation frame and can recycle it as soon as the preview closes.
+            final Bitmap image = frame.copy(Bitmap.Config.ARGB_8888, false);
+            Utilities.globalQueue.postRunnable(() -> {
+                try {
+                    java.io.File png = java.io.File.createTempFile("emoji_", ".png", context.getCacheDir());
+                    try (java.io.FileOutputStream output = new java.io.FileOutputStream(png)) {
+                        if (!image.compress(Bitmap.CompressFormat.PNG, 100, output)) throw new java.io.IOException("PNG encoding failed");
+                    }
+                    org.telegram.messenger.MediaController.saveFile(png.getPath(), context, 0, null, "image/png", uri -> {
+                        png.delete();
+                        saved.run(uri);
+                    });
+                } catch (Exception e) {
+                    FileLog.e(e);
+                    AndroidUtilities.runOnUIThread(() -> android.widget.Toast.makeText(context, getString(R.string.ErrorOccurred), android.widget.Toast.LENGTH_SHORT).show());
+                } finally {
+                    image.recycle();
+                }
+            });
+        } else if (file.isFile() && file.length() > 0) {
+            String ext = switch (mime) {
+                case "application/x-tgsticker" -> "tgs";
+                case "video/webm" -> "webm";
+                case "video/mp4" -> "mp4";
+                case "image/png" -> "png";
+                case "image/webp" -> "webp";
+                default -> "bin";
+            };
+            org.telegram.messenger.MediaController.saveFile(file.getPath(), context, type, "emoji_" + document.id + "." + ext, mime, saved);
+        } else {
+            loader.loadFile(document, parentObject, FileLoader.PRIORITY_HIGH, 1);
+            android.widget.Toast.makeText(context, app.exteraless.appearance.FloatingDockConfig.tr(
+                    "Эмодзи загружается. Повторите сохранение после загрузки", "Emoji is downloading. Save again when ready"), android.widget.Toast.LENGTH_SHORT).show();
+        }
+    }
 
     public void setStickerSetForCustomSticker(TLRPC.TL_messages_stickerSet stickerSetForCustomSticker) {
         this.stickerSetForCustomSticker = stickerSetForCustomSticker;

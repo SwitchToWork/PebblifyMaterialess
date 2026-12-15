@@ -82,7 +82,8 @@ public class M3CircularProgress {
         final float wavelength = Math.min(15 * density, diameter * .5f);
         final float amplitude = Math.min(1.55f * density, diameter * .041f);
         wave.setWavyValues(wavelength, amplitude, 5 * density);
-        wave.draw(canvas, oval, MaterialMotion.enabled() ? start : -90, sweep, paint);
+        // Only the wave phase moves. The filled arc always starts at twelve o'clock.
+        wave.draw(canvas, oval, -90f, sweep, paint);
     }
 
     private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

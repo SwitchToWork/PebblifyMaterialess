@@ -276,9 +276,17 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     }
 
     private float totalWidthLeft, totalWidthRight;
+    private boolean pinnedPlate;
+
+    public void setPinnedPlate(boolean pinned) {
+        if (pinnedPlate == pinned) return;
+        pinnedPlate = pinned;
+        requestLayout();
+        invalidate();
+    }
 
     private void checkContainerPaddings(boolean canRequestLayout) {
-        int paddingLeft = dp(7), paddingRight = dp(7);
+        int paddingLeft = dp(pinnedPlate ? 12 : 7), paddingRight = paddingLeft;
         for (final int buttonId : buttonsOrderLeft) {
             final ButtonHolder holder = buttonHolders[buttonId];
             if (holder == null) {
@@ -444,7 +452,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        if (app.exteraless.appearance.InputPlate.enabled() && totalVisibilityFactor > 0 && containerDrawable == null) {
+        if (!pinnedPlate && app.exteraless.appearance.InputPlate.enabled() && totalVisibilityFactor > 0 && containerDrawable == null) {
             int surface = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
             backgroundAccentPaint.setColor(Theme.multAlpha(surface, totalVisibilityFactor));
             tmpRect.set(totalWidthLeft + dp(7), dp(6), getMeasuredWidth() - dp(7) - totalWidthRight, getMeasuredHeight() - dp(6));

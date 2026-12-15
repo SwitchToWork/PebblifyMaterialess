@@ -269,7 +269,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private int actionBarEditRow = -1;
     private int actionBarSelectBetweenRow = -1;
     private int actionBarCopyRow = -1;
-    private int actionBarForwardRow = -1;
     private int premiumElementsGroupRow = -1;
     private int premiumEmojiStatusRow = -1;
     private int premiumVideoAvatarsRow = -1;
@@ -638,10 +637,9 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
             actionBarEditRow = addRow();
             actionBarSelectBetweenRow = addRow();
             actionBarCopyRow = addRow();
-            actionBarForwardRow = addRow();
         } else {
             actionBarReplyRow = actionBarEditRow = actionBarSelectBetweenRow = -1;
-            actionBarCopyRow = actionBarForwardRow = -1;
+            actionBarCopyRow = -1;
         }
         deleteMenuGroupRow = addRow("defaultDeleteMenu", "DefaultDeleteMenu");
         if (deleteMenuExpanded) {
@@ -931,7 +929,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
     private static final int CHAT_MENU_TOTAL = 13;
     private static final int MESSAGE_MENU_TOTAL = 24;
     private static final int MEDIA_VIEWER_MENU_TOTAL = 6;
-    private static final int ACTION_BAR_BUTTONS_TOTAL = 5;
+    private static final int ACTION_BAR_BUTTONS_TOTAL = 4;
     private static final int PAUSE_TOTAL = 3;
 
     private static int repliesSelectedCount() {
@@ -995,8 +993,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         return count(NaConfig.INSTANCE.getActionBarButtonReply().Bool(),
                 NaConfig.INSTANCE.getActionBarButtonEdit().Bool(),
                 NaConfig.INSTANCE.getActionBarButtonSelectBetween().Bool(),
-                NaConfig.INSTANCE.getActionBarButtonCopy().Bool(),
-                NaConfig.INSTANCE.getActionBarButtonForward().Bool());
+                NaConfig.INSTANCE.getActionBarButtonCopy().Bool());
     }
 
     private static int pauseSelectedCount() {
@@ -1135,7 +1132,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         NaConfig.INSTANCE.getActionBarButtonEdit().setConfigBool(enable);
         NaConfig.INSTANCE.getActionBarButtonSelectBetween().setConfigBool(enable);
         NaConfig.INSTANCE.getActionBarButtonCopy().setConfigBool(enable);
-        NaConfig.INSTANCE.getActionBarButtonForward().setConfigBool(enable);
         rebuildChats();
         reloadList();
     }
@@ -2088,8 +2084,7 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 || position == mediaMenuProfilePhotoRow || position == mediaMenuQrRow) {
             return mediaViewerMenuGroupRow;
         } else if (position == actionBarReplyRow || position == actionBarEditRow
-                || position == actionBarSelectBetweenRow || position == actionBarCopyRow
-                || position == actionBarForwardRow) {
+                || position == actionBarSelectBetweenRow || position == actionBarCopyRow) {
             return actionBarButtonsGroupRow;
         } else if (position == seamlessSwitchingRow || position == extendedFpsRow
                 || position == cameraStabilizationRow || position == cameraMirrorModeRow
@@ -2221,7 +2216,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
         if (position == actionBarEditRow) return NaConfig.INSTANCE.getActionBarButtonEdit();
         if (position == actionBarSelectBetweenRow) return NaConfig.INSTANCE.getActionBarButtonSelectBetween();
         if (position == actionBarCopyRow) return NaConfig.INSTANCE.getActionBarButtonCopy();
-        if (position == actionBarForwardRow) return NaConfig.INSTANCE.getActionBarButtonForward();
         if (position == groupedMessageMenuRow) return NaConfig.INSTANCE.getGroupedMessageMenu();
         if (position == wideChannelPostsRow) return ChatsConfig.wideChannelPosts;
         if (position == wideFeedPostsRow) return ChatsConfig.wideFeedPosts;
@@ -2840,8 +2834,6 @@ public class OpenExteraChatsActivity extends BaseNekoSettingsActivity {
                 cell.setText(getString(R.string.SelectBetween), "", NaConfig.INSTANCE.getActionBarButtonSelectBetween().Bool(), true, true);
             } else if (position == actionBarCopyRow) {
                 cell.setText(getString(R.string.Copy), "", NaConfig.INSTANCE.getActionBarButtonCopy().Bool(), true, true);
-            } else if (position == actionBarForwardRow) {
-                cell.setText(getString(R.string.Forward), "", NaConfig.INSTANCE.getActionBarButtonForward().Bool(), true, true);
             } else if (position == seamlessSwitchingRow) {
                 cell.setText(getString(R.string.OEChatsSeamlessSwitching), "", isSeamlessSwitchingEnabled(), true, true);
             } else if (position == extendedFpsRow) {

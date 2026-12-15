@@ -20976,6 +20976,12 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         final boolean replaceBot = plateOwnsBotMenu();
         if (botCommandsMenuButton != null) {
+            // Bot metadata can add the native control after the plate. Even a disabled, transparent
+            // view with a click listener can consume DOWN before the visible control sees it.
+            if (visible && replaceBot && plateComposerAction != null
+                    && messageEditTextContainer.indexOfChild(botCommandsMenuButton) > messageEditTextContainer.indexOfChild(plateComposerAction)) {
+                plateComposerAction.bringToFront();
+            }
             if (replaceBot) botCommandsMenuButton.setAlpha(0f);
             else if (!botCommandsMenuButton.isEnabled()) botCommandsMenuButton.setAlpha(1f);
             botCommandsMenuButton.setEnabled(!replaceBot);
@@ -21842,6 +21848,9 @@ public class ChatActivityEnterView extends FrameLayout implements
 
         public void copyTo(SendButton btn) {
             btn.isNewDesignSendButton = isNewDesignSendButton;
+            btn.setPlate(plateSize, plateIconColor);
+            btn.setEphemeralFactor(ephemeralFactor);
+            btn.setSameWidthFactor(sameWidthFactor);
             btn.newCounterPos = newCounterPos;
             btn.count.setText(this.count.getText(), false);
             btn.countBounceScale = countBounceScale;

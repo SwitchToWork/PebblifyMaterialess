@@ -14,6 +14,7 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.Log;
 import android.view.Gravity;
+import android.view.WindowManager;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.view.ViewGroup;
@@ -142,6 +143,68 @@ public class FloatingDockView extends LinearLayout {
     private final Host host;
     private final Theme.ResourcesProvider resourcesProvider;
 
+    /** A local selection and sample counters keep the actual dock interactive in the editor. */
+    private static final class PreviewHost implements Host {
+        private final TextView feedback;
+        private final View stock;
+        private String selected = "chats";
+        private boolean hideSearch;
+
+        PreviewHost(TextView feedback) {
+            this.feedback = feedback;
+            stock = new View(feedback.getContext());
+            for (String key : FloatingDockConfig.enabledKeys()) {
+                if (!FloatingDockConfig.NO_LABEL_KEYS.contains(key)) { selected = key; break; }
+            }
+        }
+
+        public View getStockView() { return stock; }
+        public int getCurrentAccount() { return 0; }
+        public boolean hasStockTab(String key) { return true; }
+        public String getSelectedStockKey() { return selected; }
+        public boolean clickStockTab(String key) {
+            if (!FloatingDockConfig.NO_LABEL_KEYS.contains(key)) selected = key;
+            feedback.setText(FloatingDockConfig.label(key));
+            return true;
+        }
+        public boolean nativeLongClick(String key, View anchor) { return false; }
+        public CharSequence getStockCounter(String key) { return "chats".equals(key) ? "12" : null; }
+        public void openFolder(int id) {}
+        public DialogsActivity getDialogsActivity() { return null; }
+        public BaseFragment getFragment() { return null; }
+        public int getStockWidthDp() { return 340; }
+        public int getStockHeightDp() { return 64; }
+    }
+
+    public static FloatingDockView preview(TextView feedback, Theme.ResourcesProvider provider) {
+        return new FloatingDockView(feedback.getContext(), new PreviewHost(feedback), provider);
+    }
+
+    private Map<String, Object> thumbnail;
+
+    /** Read-only sample for imported settings, with the same renderer as the live dock. */
+    public static FloatingDockView thumbnail(Context context, Theme.ResourcesProvider provider, Map<String, Object> changes) {
+        Map<String, Object> snapshot = FloatingDockConfig.merged(changes);
+        FloatingDockView[] result = new FloatingDockView[1];
+        FloatingDockConfig.renderPreview(snapshot, () -> result[0] = preview(new TextView(context), provider));
+        result[0].thumbnail = snapshot;
+        result[0].setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        return result[0];
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        if (thumbnail != null) syncIndicator();
+    }
+
+    public void togglePreviewSearch() {
+        if (host instanceof PreviewHost preview && search != null) {
+            preview.hideSearch = searchTarget > .5f;
+            setSearchVisible(!preview.hideSearch, false);
+        }
+    }
+
     private boolean attached;
     private boolean building;
     private int gen;
@@ -180,7 +243,8 @@ public class FloatingDockView extends LinearLayout {
     private float[] selW = new float[0];
     private ValueAnimator anim;
     private int iconPx = 24;
-    private int dp6 = 6;
+    private int labelGap, rowInsets, indicatorStyle, indicatorOpacity, indicatorLength, indicatorWeight;
+    private float iconScale, iconLift;
     private int rowInner;
     private int lpWidth;
     private float stockAlpha = 1f;
@@ -222,6 +286,10 @@ public class FloatingDockView extends LinearLayout {
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         attached = true;
+        if (thumbnail != null) {
+            AndroidUtilities.runOnUIThread(this::buildLater, 0);
+            return;
+        }
         FloatingDockConfig.addChangeListener(settingsListener);
         ensureObserver();
         AndroidUtilities.runOnUIThread(this::buildLater, 0);
@@ -465,7 +533,7 @@ public class FloatingDockView extends LinearLayout {
     private List<String> layoutKeys(Map<String, View> sources) {
         ArrayList<String> out = new ArrayList<>();
         for (String k : FloatingDockConfig.enabledKeys()) {
-            if (!isFabKey(k) || sources.containsKey(k)) {
+            if (host instanceof PreviewHost || !isFabKey(k) || sources.containsKey(k)) {
                 out.add(k);
             }
         }
@@ -519,6 +587,11 @@ public class FloatingDockView extends LinearLayout {
         }
         building = true;
         try {
+            if (thumbnail != null) {
+                boolean[] built = {false};
+                FloatingDockConfig.renderPreview(thumbnail, () -> built[0] = buildInternal());
+                return built[0];
+            }
             return buildInternal();
         } catch (Throwable e) {
             Log.w(TAG, "build error", e);
@@ -533,7 +606,6 @@ public class FloatingDockView extends LinearLayout {
         if (container == null || container.getWidth() == 0) {
             return false;
         }
-        FloatingDockConfig.syncOrder();
         final Context ctx = getContext();
 
         // размеры
@@ -542,7 +614,9 @@ public class FloatingDockView extends LinearLayout {
         int availableW = Math.max(1, container.getWidth() - container.getPaddingLeft() - container.getPaddingRight());
         int w = Math.min(widthSetting < 120 ? dp(host.getStockWidthDp()) : dp(widthSetting), availableW);
         int h = heightSetting < 40 ? dp(host.getStockHeightDp()) : dp(heightSetting);
-        int bottomOffset = dp(FloatingDockConfig.num("bottom_offset"));
+        boolean preview = host instanceof PreviewHost;
+        if (preview) h = Math.max(dp(48), h);
+        int bottomOffset = preview ? 0 : dp(FloatingDockConfig.num("bottom_offset"));
         int sSize = FloatingDockConfig.num("search_placement") == 1 ? Math.min(dp(FloatingDockConfig.num("search_size")), h) : 0;
         int sGap = sSize > 0 ? dp(FloatingDockConfig.num("search_gap")) : 0;
         // в очень узком окне оставляем не менее одной полноценной кнопки в капсуле
@@ -577,7 +651,9 @@ public class FloatingDockView extends LinearLayout {
         LinearLayout newBar = new LinearLayout(ctx);
         newBar.setOrientation(HORIZONTAL);
         newBar.setGravity(Gravity.CENTER);
-        newBar.setPadding(dp(6), 0, dp(6), 0);
+        int edge = dp(FloatingDockConfig.num("bar_padding"));
+        int gap = dp(FloatingDockConfig.num("button_gap"));
+        newBar.setPadding(edge, 0, edge, 0);
 
         FrameLayout newHost = new FrameLayout(ctx);
         newHost.setClickable(false);
@@ -585,6 +661,11 @@ public class FloatingDockView extends LinearLayout {
         newHost.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
 
         GradientDrawable newIndicator = FloatingDockStyle.pill(newColors.indicator, dp(FloatingDockConfig.num("indicator_radius")));
+        indicatorStyle = FloatingDockConfig.num("indicator_style");
+        indicatorOpacity = FloatingDockConfig.num("indicator_opacity");
+        indicatorLength = dp(FloatingDockConfig.num("indicator_length"));
+        indicatorWeight = dp(FloatingDockConfig.num("indicator_weight"));
+        updateIndicatorPaint(newIndicator, newColors);
         newIndicator.setAlpha(0);
         LayerDrawable newLayer = new LayerDrawable(new Drawable[]{newIndicator});
         newHost.setBackground(newLayer);
@@ -600,7 +681,8 @@ public class FloatingDockView extends LinearLayout {
             newSearch.setContentDescription(labelOf("search"));
             newSearch.setFocusable(true);
             newSearch.setBackground(FloatingDockStyle.searchBackground(newColors, sSize, -1));
-            newSearch.setElevation(dp(FloatingDockConfig.num("elevation")));
+            int shadow = FloatingDockConfig.num("search_elevation");
+            newSearch.setElevation(dp(shadow < 0 ? FloatingDockConfig.num("elevation") : shadow));
             int foreground = FloatingDockStyle.searchPalette(newColors)[1];
             FloatingDockStyle.searchFeedback(newSearch, newColors, sSize, -1);
             newSearchImage = new ImageView(ctx);
@@ -608,8 +690,10 @@ public class FloatingDockView extends LinearLayout {
             int sis = FloatingDockStyle.searchIconSize(sSize, -1);
             newSearchImage.setImageDrawable(FloatingDockIcons.icon(ctx, "search", foreground, false, sis));
             newSearch.addView(newSearchImage, new FrameLayout.LayoutParams(sis, sis, Gravity.CENTER));
-            newSearch.setOnClickListener(v -> onSearchClick());
-            newSearch.setOnLongClickListener(v -> onSearchLongClick());
+            if (thumbnail == null) {
+                newSearch.setOnClickListener(v -> onSearchClick());
+                newSearch.setOnLongClickListener(v -> onSearchLongClick());
+            }
             newSearchHolder.addView(newSearch, new FrameLayout.LayoutParams(sSize, sSize, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
         } else if (FloatingDockConfig.num("search_placement") == 1 && !newKeys.contains("search")) {
             // если отдельный поиск не помещается, доступ к нему остаётся внутри
@@ -638,6 +722,8 @@ public class FloatingDockView extends LinearLayout {
             s.col.setBackground(null);
 
             s.wrap = new FrameLayout(ctx);
+            s.wrap.setClipChildren(false);
+            s.col.setClipChildren(false);
             s.img = new ImageView(ctx);
             s.wrap.addView(s.img, new FrameLayout.LayoutParams(newIconPx, newIconPx, Gravity.CENTER));
             s.col.addView(s.wrap, new LinearLayout.LayoutParams(newIconPx, newIconPx));
@@ -647,11 +733,16 @@ public class FloatingDockView extends LinearLayout {
             s.tv.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, FloatingDockConfig.num("label_size"));
             s.tv.setSingleLine(true);
             s.tv.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            s.tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            int font = FloatingDockConfig.num("label_font"), weight = FloatingDockConfig.num("label_weight");
+            String family = font == 2 ? "monospace" : font == 1 ? "sans-serif-rounded" : weight == 1 ? "sans-serif-medium" : "sans-serif";
+            s.tv.setTypeface(Typeface.create(family, weight == 2 ? Typeface.BOLD : Typeface.NORMAL));
+            s.tv.setLetterSpacing(FloatingDockConfig.num("label_tracking") / 100f);
             s.tv.setAlpha(0f);
             s.tv.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
             boolean hasLabel = showLabels && !noLabel(key);
             int lw = hasLabel ? s.tv.getMeasuredWidth() + dp(2) : 0;
+            int maxLabel = dp(FloatingDockConfig.num("label_max_width"));
+            if (maxLabel > 0) lw = Math.min(lw, maxLabel);
             if (!hasLabel) {
                 s.tv.setVisibility(GONE);
             }
@@ -663,7 +754,8 @@ public class FloatingDockView extends LinearLayout {
             s.col.addView(s.labelHolder, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT));
 
             FrameLayout.LayoutParams colLp = new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER);
-            colLp.setMargins(dp(2), dp(8), dp(2), dp(8));
+            int inset = Math.min(dp(FloatingDockConfig.num("indicator_inset")), Math.max(0, (h - dp(FloatingDockConfig.num("icon_size"))) / 2));
+            colLp.setMargins(dp(2), inset, dp(2), inset);
             s.slot.addView(s.col, colLp);
 
             s.badge = new TextView(ctx);
@@ -675,15 +767,21 @@ public class FloatingDockView extends LinearLayout {
             s.badge.setTextColor(FloatingDockStyle.opaque(newColors.badgeText));
             s.badge.setBackground(FloatingDockStyle.pill(newColors.badge, 0));
             s.badge.setVisibility(GONE);
-            FrameLayout.LayoutParams bLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(16),
+            s.badge.setMinHeight(dp(16));
+            FrameLayout.LayoutParams bLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                     Gravity.TOP | Gravity.RIGHT);
+            if (FloatingDockConfig.num("badge_style") == 1) bLp.width = bLp.height = dp(9);
             bLp.setMargins(0, dp(4), dp(2), 0);
             s.slot.addView(s.badge, bLp);
             s.badgeText = null;
 
-            s.slot.setOnClickListener(v -> onTabClick(index));
-            s.slot.setOnLongClickListener(v -> onTabLongClick(index));
-            newBar.addView(s.slot, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
+            if (thumbnail == null) {
+                s.slot.setOnClickListener(v -> onTabClick(index));
+                s.slot.setOnLongClickListener(v -> onTabLongClick(index));
+            }
+            LinearLayout.LayoutParams slotParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+            if (i > 0) slotParams.setMarginStart(gap);
+            newBar.addView(s.slot, slotParams);
             s.labelW = lw;
             s.labelFullW = lw;
             newSlots.add(s);
@@ -721,13 +819,16 @@ public class FloatingDockView extends LinearLayout {
         searchProgress = searchTarget = sSize > 0 ? previousSearchTarget : 1f;
         searchInteractive = null;
         iconPx = newIconPx;
-        dp6 = dp(6);
+        labelGap = dp(FloatingDockConfig.num("label_gap"));
+        rowInsets = 2 * edge + gap * Math.max(0, slots.size() - 1);
+        iconScale = FloatingDockConfig.num("icon_scale") / 100f;
+        iconLift = dp(FloatingDockConfig.num("icon_lift"));
         painted = -2;
         applied = new float[0];
         prog = new float[0];
 
-        int rowW = Math.max(barW, dp(44) * slots.size() + dp(12));
-        rowInner = rowW - dp(12);
+        int rowW = Math.max(barW, dp(44) * slots.size() + rowInsets);
+        rowInner = rowW - rowInsets;
         newBar.setMinimumWidth(rowW);
         newHost.setMinimumWidth(rowW);
         newHost.addView(newBar, new FrameLayout.LayoutParams(rowW, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -741,13 +842,13 @@ public class FloatingDockView extends LinearLayout {
 
         // положение в обёртке: по центру внизу, над штатным баром на bottom_offset
         lpWidth = w;
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, preview ? Gravity.CENTER : Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         lp.bottomMargin = bottomOffset;
         setLayoutParams(lp);
 
         rowW = Math.max(barW, minimumRowWidth());
         setBarWidth(rowW);
-        rowInner = rowW - dp(12);
+        rowInner = rowW - rowInsets;
         layoutWeights(rowInner, -1);
         Float target = searchVisibilityTarget(null);
         if (target != null) {
@@ -789,8 +890,16 @@ public class FloatingDockView extends LinearLayout {
         for (Slot s : slots) {
             maxLabel = Math.max(maxLabel, s.labelFullW);
         }
-        int label = Math.min(maxLabel, dp(112));
-        return dp(44) * slots.size() + dp(12) + (label > 0 ? dp(6) + label : 0);
+        // Allow long translations to ellipsize before expanding the scrollable row.
+        int label = Math.min(maxLabel, dp(32));
+        return dp(44) * slots.size() + rowInsets + (label > 0 ? labelGap + label : 0);
+    }
+
+    private void updateIndicatorPaint(GradientDrawable shape, FloatingDockStyle.Colors palette) {
+        int accent = FloatingDockConfig.parseHex(FloatingDockConfig.str("indicator_color")) != null ? palette.indicator : palette.sel;
+        shape.setColor(indicatorStyle == 0 ? FloatingDockStyle.opaque(palette.indicator)
+                : indicatorStyle == 1 ? 0 : FloatingDockStyle.opaque(accent));
+        if (indicatorStyle == 1) shape.setStroke(indicatorWeight, FloatingDockStyle.opaque(accent));
     }
 
     private void syncIndicator() {
@@ -803,7 +912,7 @@ public class FloatingDockView extends LinearLayout {
             progress[i] = Math.max(0f, Math.min(1f, prog[i]));
             total += progress[i];
         }
-        indicator.setAlpha(Math.round(255 * Math.min(1f, total)));
+        indicator.setAlpha(Math.round(255 * Math.min(1f, total) * indicatorOpacity / 100f));
         int width = barHost.getWidth(), height = barHost.getHeight();
         if (total < 0.000001f || width <= 0 || height <= 0) {
             return;
@@ -826,6 +935,22 @@ public class FloatingDockView extends LinearLayout {
         int top = Math.max(0, Math.min(height - 1, Math.round(bounds[1])));
         int right = Math.max(left + 1, Math.min(width, Math.round(bounds[2])));
         int bottom = Math.max(top + 1, Math.min(height, Math.round(bounds[3])));
+        if (indicatorStyle >= 2) {
+            int midX = (left + right) / 2, midY = (top + bottom) / 2;
+            if (indicatorStyle == 5) {
+                int length = Math.min(bottom - top, indicatorLength);
+                top = midY - length / 2;
+                bottom = top + length;
+                if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) left = right - indicatorWeight;
+                else right = left + indicatorWeight;
+            } else {
+                int extent = Math.min(right - left, indicatorStyle == 3 ? indicatorWeight * 2 : indicatorLength);
+                left = midX - extent / 2;
+                right = left + extent;
+                if (indicatorStyle == 4) bottom = top + indicatorWeight;
+                else top = bottom - (indicatorStyle == 3 ? extent : indicatorWeight);
+            }
+        }
         int[] rect = {left, top, right, bottom};
         if (indicatorBounds == null || !Arrays.equals(rect, indicatorBounds)
                 || indicatorSize == null || indicatorSize[0] != width || indicatorSize[1] != height) {
@@ -853,12 +978,12 @@ public class FloatingDockView extends LinearLayout {
         float finalOther = Math.min((float) dp(44), labelInner / (float) n);
         int finalPadding = Math.max(0, Math.min(dp(12), (int) ((finalOther - iconPx - dp(4)) / 2)));
         int finalBase = iconPx + dp(4) + finalPadding * 2;
-        int finalRoom = Math.max(0, (int) (labelInner - (n - 1) * finalOther - finalBase - dp(6)));
+        int finalRoom = Math.max(0, (int) (labelInner - (n - 1) * finalOther - finalBase - labelGap));
         selW = new float[n];
         for (int i = 0; i < n; i++) {
             Slot s = slots.get(i);
             s.col.setPadding(padding, 0, padding, 0);
-            int room = Math.max(0, (int) (inner - (n - 1) * minOther - base - dp(6)));
+            int room = Math.max(0, (int) (inner - (n - 1) * minOther - base - labelGap));
             int finalLw = Math.min(s.labelFullW, finalRoom);
             ViewGroup.LayoutParams tlp = s.tv.getLayoutParams();
             if (tlp.width != finalLw) {
@@ -867,7 +992,7 @@ public class FloatingDockView extends LinearLayout {
             }
             int lw = Math.min(finalLw, room);
             s.labelW = lw;
-            float c = base + (lw > 0 ? dp(6) + lw : 0);
+            float c = base + (lw > 0 ? labelGap + lw : 0);
             selW[i] = Math.max((float) inner / n, c);
         }
     }
@@ -877,7 +1002,7 @@ public class FloatingDockView extends LinearLayout {
         if (search == null) {
             return;
         }
-        boolean enabled = searchTarget > 0.5f && searchProgress >= 0.98f && stockAlpha > 0.01f
+        boolean enabled = thumbnail == null && searchTarget > 0.5f && searchProgress >= 0.98f && stockAlpha > 0.01f
                 && getVisibility() == VISIBLE && isEnabled();
         if (searchInteractive == null || enabled != searchInteractive) {
             searchInteractive = enabled;
@@ -903,7 +1028,10 @@ public class FloatingDockView extends LinearLayout {
         }
         searchHolder.setVisibility(p > 0f ? VISIBLE : INVISIBLE);
         search.setAlpha(p * p * (3f - 2f * p));
-        search.setTranslationX(-searchSize * 0.45f * (1f - p));
+        int motion = FloatingDockConfig.num("search_motion");
+        search.setTranslationX(motion == 0 ? -searchSize * 0.45f * (1f - p) : 0f);
+        search.setScaleX(motion == 1 ? .65f + .35f * p : 1f);
+        search.setScaleY(search.getScaleX());
         syncSearchInteraction();
 
         int width = lpWidth - occupied;
@@ -917,11 +1045,11 @@ public class FloatingDockView extends LinearLayout {
         if (blp.width != rowW) {
             setBarWidth(rowW);
         }
-        int inner = rowW - dp(12);
+        int inner = rowW - rowInsets;
         if (inner != rowInner || relayout) {
             rowInner = inner;
             int finalWidth = lpWidth - Math.round(total * searchTarget);
-            int finalInner = Math.max(finalWidth, minimumRowWidth()) - dp(12);
+            int finalInner = Math.max(finalWidth, minimumRowWidth()) - rowInsets;
             layoutWeights(inner, finalInner);
             applied = new float[0];
             applyProgress();
@@ -942,14 +1070,15 @@ public class FloatingDockView extends LinearLayout {
         }
         searchTarget = target;
         final float start = searchProgress;
-        if (force || !FloatingDockConfig.bool("animations") || FloatingDockConfig.num("animation_ms") == 0) {
+        String part = visible ? "search" : "merge";
+        if (force || durationFor(part) == 0) {
             applySearchProgress(target, true);
             return;
         }
         applySearchProgress(start, true);
         final int myGen = gen;
         final ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
-        configureAnimation(a);
+        configureAnimation(a, part);
         a.addUpdateListener(va -> {
             if (!attached || myGen != gen || searchAnim != a) {
                 return;
@@ -969,6 +1098,7 @@ public class FloatingDockView extends LinearLayout {
         if (search == null) {
             return null;
         }
+        if (host instanceof PreviewHost preview && preview.hideSearch) return 0f;
         if (!FloatingDockConfig.bool("search_chats_only")) {
             return 1f;
         }
@@ -1034,24 +1164,36 @@ public class FloatingDockView extends LinearLayout {
             applied[i] = p;
             LinearLayout.LayoutParams tlp = (LinearLayout.LayoutParams) s.labelHolder.getLayoutParams();
             tlp.width = (int) (s.labelW * p);
-            tlp.leftMargin = s.labelW > 0 ? (int) (dp6 * p) : 0;
+            tlp.leftMargin = s.labelW > 0 ? (int) (labelGap * p) : 0;
             s.labelHolder.setLayoutParams(tlp);
             // TextView сохраняет конечную ширину: ellipsis не пересчитывается на каждом кадре
             float a = Math.max(0f, Math.min(1f, (p - 0.15f) / 0.85f));
             s.tv.setAlpha(a * a * (3f - 2f * a));
-            s.tv.setTranslationX(-dp6 * (1f - p));
+            s.tv.setTranslationX(-labelGap * (1f - p));
+            s.img.setScaleX(1f + (iconScale - 1f) * p);
+            s.img.setScaleY(s.img.getScaleX());
+            s.img.setTranslationY(-iconLift * p);
         }
         syncIndicator();
     }
 
-    private void configureAnimation(ValueAnimator a) {
-        a.setDuration(FloatingDockConfig.num("animation_ms"));
+    private static int durationFor(String part) {
+        if (!MaterialMotion.enabled() || !FloatingDockConfig.bool("animations") || !FloatingDockConfig.bool("animate_" + part)) return 0;
+        if (FloatingDockConfig.num("animation_ms") == 0) return 0;
+        int custom = FloatingDockConfig.num(part + "_ms");
+        return custom > 0 ? custom : FloatingDockConfig.num("animation_ms");
+    }
+
+    private void configureAnimation(ValueAnimator a, String part) {
+        a.setDuration(durationFor(part));
         int curve = FloatingDockConfig.num("animation_curve");
         try {
             if (curve == 0) {
                 a.setInterpolator(new PathInterpolator(0.4f, 0f, 0.2f, 1f));
             } else if (curve == 1) {
                 a.setInterpolator(new DecelerateInterpolator(1.6f));
+            } else if (curve == 3 || curve == 4) {
+                a.setInterpolator(curve == 3 ? new PathInterpolator(.25f, .1f, .25f, 1f) : new PathInterpolator(.1f, .7f, .15f, 1f));
             } else {
                 a.setInterpolator(new LinearInterpolator());
             }
@@ -1067,7 +1209,7 @@ public class FloatingDockView extends LinearLayout {
         }
         final float[] start = prog.clone();
         final int myGen = gen;
-        int duration = FloatingDockConfig.num("animation_ms");
+        int duration = durationFor("selection");
         if (!FloatingDockConfig.bool("animations") || duration == 0) {
             prog = targets;
             applyProgress();
@@ -1086,7 +1228,7 @@ public class FloatingDockView extends LinearLayout {
             return;
         }
         final ValueAnimator a = ValueAnimator.ofFloat(0f, 1f);
-        configureAnimation(a);
+        configureAnimation(a, "selection");
         a.addUpdateListener(va -> {
             if (!attached || myGen != gen || anim != a || start.length != targets.length) {
                 return;
@@ -1143,6 +1285,9 @@ public class FloatingDockView extends LinearLayout {
             boolean selected = i == sel;
             s.slot.setSelected(selected);
             int rgb = selected ? colors.sel : colors.unsel;
+            Integer customColor = FloatingDockConfig.parseHex(FloatingDockConfig.str("button_color_" + keys.get(i)));
+            if (!selected && customColor != null) rgb = FloatingDockConfig.bool("auto_contrast")
+                    ? FloatingDockStyle.readable(customColor, colors.bar) : customColor;
             s.img.setImageDrawable(FloatingDockIcons.icon(getContext(), keys.get(i), rgb, selected, iconPx));
             s.tv.setTextColor(FloatingDockStyle.opaque(rgb));
         }
@@ -1301,7 +1446,7 @@ public class FloatingDockView extends LinearLayout {
                 continue;
             }
             s.badgeText = text;
-            s.badge.setText(text);
+            s.badge.setText(FloatingDockConfig.num("badge_style") == 1 ? "" : text);
             s.badge.setVisibility(text.isEmpty() ? GONE : VISIBLE);
             s.slot.setContentDescription(labelOf(keys.get(i)) + (text.isEmpty() ? "" : ", " + text));
         }
@@ -1324,7 +1469,7 @@ public class FloatingDockView extends LinearLayout {
             }
             s.badge.setTextColor(FloatingDockStyle.opaque(fresh.badgeText));
         }
-        indicator.setColor(FloatingDockStyle.opaque(fresh.indicator));
+        updateIndicatorPaint(indicator, fresh);
         refreshSelection(false, NONE, true);
     }
 
@@ -1401,6 +1546,7 @@ public class FloatingDockView extends LinearLayout {
         if (!attached || !Boolean.TRUE.equals(searchInteractive)) {
             return false;
         }
+        if (host instanceof PreviewHost) return showTabMenu("search", search);
         int mode = FloatingDockConfig.num("long_press");
         if (mode == 0) {
             return showTabMenu("search", search);
@@ -1430,6 +1576,7 @@ public class FloatingDockView extends LinearLayout {
                 return false;
             }
             String key = keys.get(idx);
+            if (host instanceof PreviewHost) return showTabMenu(key, slots.get(idx).slot);
             int mode = FloatingDockConfig.num("long_press");
             if (mode == 0) {
                 return showTabMenu(key, slots.get(idx).slot);
@@ -1457,6 +1604,12 @@ public class FloatingDockView extends LinearLayout {
         }
         dismissPopup();
         actionToken = new Object();
+        if (host instanceof PreviewHost preview) {
+            preview.hideSearch = false;
+            preview.clickStockTab(key);
+            checkSelectionAsync();
+            return;
+        }
         if (stockKeys.contains(key)) {
             requestStockTab(key);
         } else {
@@ -1793,6 +1946,13 @@ public class FloatingDockView extends LinearLayout {
 
     private List<Entry> menuEntries(String key, TextView measure) {
         ArrayList<Entry> entries = new ArrayList<>();
+        if (host instanceof PreviewHost) {
+            entries.add(entry(key, null));
+            for (String other : new String[]{"chats", "saved", "search"}) {
+                if (!other.equals(key)) entries.add(entry(other, null));
+            }
+            return entries;
+        }
         switch (key) {
             case "profile":
                 try {
@@ -1852,11 +2012,9 @@ public class FloatingDockView extends LinearLayout {
         LinearLayout card = new LinearLayout(ctx);
         card.setOrientation(VERTICAL);
         card.setPadding(dp(8), dp(8), dp(8), dp(8));
-        int radius = dp(FloatingDockConfig.num("bar_radius"));
-        if (radius == 0) {
-            radius = dp(24);
-        }
+        int radius = dp(FloatingDockConfig.num("menu_radius"));
         GradientDrawable background = FloatingDockStyle.pill(c.bar, radius);
+        background.setCornerRadius(radius);
         background.setStroke(dp(FloatingDockConfig.num("border_width")), FloatingDockStyle.opaque(c.border));
 
         TextView heading = new TextView(ctx);
@@ -1876,7 +2034,7 @@ public class FloatingDockView extends LinearLayout {
             row.setOrientation(HORIZONTAL);
             row.setGravity(Gravity.CENTER_VERTICAL);
             row.setPadding(dp(12), dp(4), dp(12), dp(4));
-            row.setMinimumHeight(dp(48));
+            row.setMinimumHeight(dp(FloatingDockConfig.num("menu_row_height")));
             row.setFocusable(true);
             int rgb = entry.selected ? FloatingDockStyle.readable(c.sel, c.indicator) : textColor;
             if (entry.selected) {
@@ -1888,7 +2046,13 @@ public class FloatingDockView extends LinearLayout {
             ImageView icon = new ImageView(ctx);
             icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
             icon.setImageDrawable(FloatingDockIcons.icon(ctx, entry.icon, rgb, false, dp(22)));
-            row.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
+            int menuIcons = FloatingDockConfig.num("menu_icon_style");
+            if (menuIcons == 0) {
+                icon.setPadding(dp(5), dp(5), dp(5), dp(5));
+                icon.setBackground(FloatingDockStyle.pill(c.indicator, dp(16)));
+            }
+            int menuIconSize = dp(menuIcons == 0 ? 32 : 24);
+            if (menuIcons != 2) row.addView(icon, new LinearLayout.LayoutParams(menuIconSize, menuIconSize));
             TextView label = new TextView(ctx);
             label.setText(entry.selected ? TextUtils.concat(entry.label, "  ✓") : entry.label);
             label.setTextColor(FloatingDockStyle.opaque(rgb));
@@ -1896,7 +2060,7 @@ public class FloatingDockView extends LinearLayout {
             label.setMaxLines(2);
             label.setEllipsize(TextUtils.TruncateAt.END);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1f);
-            lp.leftMargin = dp(12);
+            if (menuIcons != 2) lp.setMarginStart(dp(12));
             row.addView(label, lp);
             row.setContentDescription(label.getText());
             row.setOnClickListener(v -> {
@@ -1919,14 +2083,17 @@ public class FloatingDockView extends LinearLayout {
         anchor.getLocationOnScreen(position);
         Rect bounds = new Rect();
         anchor.getWindowVisibleDisplayFrame(bounds);
-        int width = Math.min(dp(300), bounds.width() - dp(24));
-        int heightLimit = Math.max(dp(48), position[1] - bounds.top - dp(16));
+        int width = Math.min(dp(FloatingDockConfig.num("menu_width")), bounds.width() - dp(24));
+        int above = position[1] - bounds.top - dp(16);
+        int below = bounds.bottom - position[1] - anchor.getHeight() - dp(16);
+        boolean down = below > above && above < dp(220);
+        int heightLimit = Math.max(dp(48), down ? below : above);
         scroll.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(heightLimit, View.MeasureSpec.AT_MOST));
         int height = Math.min(heightLimit, scroll.getMeasuredHeight());
         int x = Math.max(bounds.left + dp(12), Math.min(position[0] + anchor.getWidth() / 2 - width / 2,
                 bounds.right - width - dp(12)));
-        int y = Math.max(bounds.top + dp(8), position[1] - height - dp(8));
+        int y = down ? position[1] + anchor.getHeight() + dp(8) : Math.max(bounds.top + dp(8), position[1] - height - dp(8));
         window.setContentView(scroll);
         window.setWidth(width);
         window.setHeight(height);
@@ -1945,6 +2112,27 @@ public class FloatingDockView extends LinearLayout {
         popup = window;
         try {
             window.showAtLocation(anchor, Gravity.TOP | Gravity.LEFT, x, y);
+            View root = scroll.getRootView();
+            if (root.getLayoutParams() instanceof WindowManager.LayoutParams params) {
+                params.dimAmount = FloatingDockConfig.num("menu_dim") / 100f;
+                if (params.dimAmount > 0) params.flags |= WindowManager.LayoutParams.FLAG_DIM_BEHIND;
+                if (android.os.Build.VERSION.SDK_INT >= 31 && FloatingDockConfig.bool("menu_blur")) {
+                    params.flags |= WindowManager.LayoutParams.FLAG_BLUR_BEHIND;
+                    params.setBlurBehindRadius(dp(12));
+                }
+                WindowManager manager = (WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE);
+                if (manager != null) manager.updateViewLayout(root, params);
+            }
+            int duration = durationFor("menu");
+            int reveal = FloatingDockConfig.num("menu_reveal");
+            if (duration > 0) {
+                scroll.setPivotX(position[0] + anchor.getWidth() / 2f - x);
+                scroll.setPivotY(down ? 0 : height);
+                scroll.setAlpha(0f);
+                if (reveal == 0) { scroll.setScaleX(.9f); scroll.setScaleY(.9f); }
+                if (reveal == 1) scroll.setTranslationY(dp(16));
+                scroll.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0).setDuration(duration).start();
+            }
             return true;
         } catch (Throwable e) {
             dismissPopup();

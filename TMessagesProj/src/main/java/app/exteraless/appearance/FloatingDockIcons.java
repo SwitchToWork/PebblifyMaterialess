@@ -394,7 +394,18 @@ public final class FloatingDockIcons {
 
     /** Иконка кнопки: из пака/стока, иначе встроенная Material. */
     public static Drawable icon(Context ctx, String key, int color, boolean selected, int px) {
-        Drawable d = stockIcon(ctx, key, color, selected);
+        if (!FloatingDockConfig.BUTTONS.containsKey(key)) return stockIcon(ctx, key, color, selected);
+        int family = FloatingDockConfig.num((selected ? "icon_active_" : "icon_normal_") + key);
+        if (selected && family == 0) family = FloatingDockConfig.num("icon_normal_" + key);
+        return iconSample(ctx, key, color, selected, px, family);
+    }
+
+    public static Drawable iconSample(Context ctx, String key, int color, boolean selected, int px, int family) {
+        int source = FloatingDockConfig.num("icon_source");
+        if (family == 0) family = source == 1 ? 2 : source == 2 ? 1 : source;
+        String path = family == 1 ? FloatingDockCatalog.outline(key) : family == 3 ? FloatingDockCatalog.geometric(key) : null;
+        if (path != null) return makeIcon(path, color, px);
+        Drawable d = family == 0 ? stockIcon(ctx, key, color, selected) : null;
         if (d == null) {
             FloatingDockConfig.Button b = FloatingDockConfig.BUTTONS.get(key);
             d = makeIcon(b != null ? b.icon : ICON_SEARCH, color, px);

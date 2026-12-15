@@ -92,7 +92,7 @@ public abstract class BasePill extends FrameLayout {
 
     private void scheduleNextUpdate() {
         removeCallbacks(autoRefreshRunnable);
-        if (!stackVisible) {
+        if (!stackVisible || !isAttachedToWindow()) {
             return;
         }
         long interval = getRefreshInterval();
@@ -108,7 +108,7 @@ public abstract class BasePill extends FrameLayout {
         stackVisible = visible;
         if (!visible) {
             removeCallbacks(autoRefreshRunnable);
-        } else if (getRefreshInterval() > 0) {
+        } else if (isAttachedToWindow() && getRefreshInterval() > 0) {
             if (isRefreshDue()) {
                 onUpdateData(false);
             }
@@ -117,7 +117,7 @@ public abstract class BasePill extends FrameLayout {
     }
 
     public void animateSizeChange() {
-        if (isLaidOut() && getVisibility() == VISIBLE && getParent() != null && getParent().getParent() instanceof ViewGroup) {
+        if (app.exteraless.appearance.MaterialMotion.enabled() && isLaidOut() && getVisibility() == VISIBLE && getParent() != null && getParent().getParent() instanceof ViewGroup) {
             TransitionManager.beginDelayedTransition((ViewGroup) getParent().getParent(),
                     new TransitionSet()
                             .addTransition(new ChangeBounds())

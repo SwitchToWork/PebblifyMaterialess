@@ -15,6 +15,9 @@ public class ComposerActionStateTest {
         expect(state.selectAlternate() == ATTACH && state.primary() == ATTACH, "selecting attachment replaces Open");
         state.configure(true, false);
         expect(state.primary() == ATTACH && state.alternate() == BOT, "layout updates preserve the selection");
+        state.configure(false, false);
+        state.configure(true, false);
+        expect(state.primary() == ATTACH && state.alternate() == BOT, "bot metadata refresh lost selection");
         state.selectAlternate();
         expect(state.primary() == BOT, "Open can be restored");
         state.selectAlternate();

@@ -416,7 +416,7 @@ public class ProfileMusicView extends View {
         canvas.scale(scale, scale, rect.centerX(), getHeight() / 2f);
 
         if (isMaterial()) {
-            backgroundPaint.setColor(material.surface);
+            backgroundPaint.setColor(app.exteraless.settingslist.ExpressiveStyle.mix(material.surface, material.primary, .075f));
             backgroundPaint.setAlpha(Math.round(255 * alpha));
             canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, backgroundPaint);
         } else if (glass != null) {

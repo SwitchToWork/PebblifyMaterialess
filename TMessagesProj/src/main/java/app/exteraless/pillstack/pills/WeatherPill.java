@@ -37,6 +37,9 @@ public class WeatherPill extends BasePill implements PillStackEvents.Listener {
     private final ImageView iconView;
     private final AnimatedTextView textView;
     private boolean requestInFlight;
+    private int requestGeneration;
+    private boolean requestedDevice;
+    private double requestedLat, requestedLng;
     private boolean showingWeather;
 
     public WeatherPill(Context context, Theme.ResourcesProvider resourcesProvider) {
@@ -67,7 +70,7 @@ public class WeatherPill extends BasePill implements PillStackEvents.Listener {
         updateColors();
         ScaleStateListAnimator.apply(layout);
 
-        Weather.State cached = Weather.getCached();
+        Weather.State cached = matchingWeather();
         if (cached != null) {
             setData(cached, false);
         }
@@ -86,7 +89,7 @@ public class WeatherPill extends BasePill implements PillStackEvents.Listener {
     @Override
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
-        if (PillStackEvents.checkAndClearPendingUpdate(getPillId()) || Weather.getCached() == null || isRefreshDue()) {
+        if (PillStackEvents.checkAndClearPendingUpdate(getPillId()) || matchingWeather() == null || isRefreshDue()) {
             onUpdateData(false);
         }
         PillStackEvents.addListener(this);
@@ -94,6 +97,9 @@ public class WeatherPill extends BasePill implements PillStackEvents.Listener {
 
     @Override
     protected void onDetachedFromWindow() {
+        requestGeneration++;
+        requestInFlight = false;
+        stopLoading();
         super.onDetachedFromWindow();
         PillStackEvents.removeListener(this);
     }
@@ -110,35 +116,58 @@ public class WeatherPill extends BasePill implements PillStackEvents.Listener {
         return PillStackConfig.useCurrentLocation() || !PillStackConfig.hasCustomWeatherLocation();
     }
 
+    private static Weather.State matchingWeather() {
+        Weather.State state = Weather.getCached();
+        if (state == null || usesDeviceLocation()) return null;
+        return Math.round(state.lat * 1000) == Math.round(PillStackConfig.customWeatherLatitude() * 1000)
+                && Math.round(state.lng * 1000) == Math.round(PillStackConfig.customWeatherLongitude() * 1000) ? state : null;
+    }
+
     @Override
     public void onUpdateData(boolean force) {
+        if (!isAttachedToWindow()) return;
         boolean deviceLocation = usesDeviceLocation();
         if (deviceLocation) {
             // без разрешения/со включёнными службами геолокации сеть дёргать бессмысленно —
             // показываем состояние-подсказку, тап по которой запросит разрешение
             if (!WeatherSettingsActivity.isLocationPermissionGranted()) {
+                requestGeneration++;
+                requestInFlight = false;
                 setLocationState(R.string.PillStackWeatherPermissionGrant, showingWeather);
                 return;
             }
             if (!WeatherSettingsActivity.isLocationEnabled()) {
+                requestGeneration++;
+                requestInFlight = false;
                 setLocationState(R.string.PillStackWeatherServicesEnable, showingWeather);
                 return;
             }
         }
-        if (requestInFlight) {
-            return;
-        }
+        double lat = deviceLocation ? 0 : PillStackConfig.customWeatherLatitude();
+        double lng = deviceLocation ? 0 : PillStackConfig.customWeatherLongitude();
+        if (requestInFlight && requestedDevice == deviceLocation && requestedLat == lat && requestedLng == lng) return;
+        final int generation = ++requestGeneration;
+        requestedDevice = deviceLocation;
+        requestedLat = lat;
+        requestedLng = lng;
         requestInFlight = true;
         startLoading();
         if (deviceLocation) {
-            Weather.fetch(false, this::onWeatherFetched);
+            Weather.fetch(false, state -> onWeatherFetched(generation, state));
         } else {
-            Weather.fetch(PillStackConfig.customWeatherLatitude(), PillStackConfig.customWeatherLongitude(), this::onWeatherFetched);
+            Weather.fetch(lat, lng, state -> onWeatherFetched(generation, state));
         }
     }
 
-    private void onWeatherFetched(Weather.State state) {
+    private void onWeatherFetched(int generation, Weather.State state) {
+        if (generation != requestGeneration || !isAttachedToWindow()) return;
         requestInFlight = false;
+        if (requestedDevice != usesDeviceLocation() || (requestedDevice
+                ? !WeatherSettingsActivity.isLocationPermissionGranted() || !WeatherSettingsActivity.isLocationEnabled()
+                : requestedLat != PillStackConfig.customWeatherLatitude() || requestedLng != PillStackConfig.customWeatherLongitude())) {
+            onUpdateData(false);
+            return;
+        }
         if (state == null) {
             setErrorState(true);
         } else {

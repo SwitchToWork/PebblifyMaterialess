@@ -24,6 +24,7 @@ import app.exteraless.pillstack.pills.LastSeenPill;
 import app.exteraless.pillstack.pills.NetSpeedPill;
 import app.exteraless.pillstack.pills.ProxyPill;
 import app.exteraless.pillstack.pills.RamPill;
+import app.exteraless.pillstack.pills.TimeInAppPill;
 import app.exteraless.pillstack.pills.WeatherPill;
 
 /**
@@ -113,6 +114,10 @@ public class PillRegistry {
                 R.drawable.msg_online,
                 IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom,
                 LastSeenPill::new));
+        register(new PillInfo(PillType.TIME_IN_APP.id, LocaleController.getString(R.string.PillStackTimeInApp),
+                R.drawable.msg_autodelete,
+                IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom,
+                TimeInAppPill::new));
         register(new PillInfo(PillType.RAM.id, LocaleController.getString(R.string.PillStackRam),
                 R.drawable.pillstack_ram,
                 IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom,

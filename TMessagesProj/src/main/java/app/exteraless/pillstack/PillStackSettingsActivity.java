@@ -22,7 +22,6 @@ import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.LocationActivity;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Locale;
 
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
@@ -182,7 +181,6 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
             }
             saveLayout();
             updateRowsAndNotify();
-            PillStackEvents.notifyLayoutChanged();
             return;
         }
         if (position == resetRow) {
@@ -225,11 +223,7 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
                 .setTitle(getString(R.string.PillStackRemoveRate))
                 .setPositiveButton(getString(R.string.Delete), (dialog, which) -> {
                     RateInstances.remove(pillId);
-                    activePills.remove(Integer.valueOf(pillId));
-                    hiddenPills.remove(Integer.valueOf(pillId));
-                    saveLayout();
                     updateRowsAndNotify();
-                    PillStackEvents.notifyLayoutChanged();
                 })
                 .setNegativeButton(getString(R.string.Cancel), null)
                 .show();
@@ -298,10 +292,11 @@ public class PillStackSettingsActivity extends BaseNekoSettingsActivity {
         public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder source, @NonNull RecyclerView.ViewHolder target) {
             int from = source.getAdapterPosition();
             int to = target.getAdapterPosition();
-            if (activeStartRow == -1 || to < activeStartRow || to >= activeEndRow) {
+            if (activeStartRow == -1 || from < activeStartRow || from >= activeEndRow
+                    || to < activeStartRow || to >= activeEndRow || from == to) {
                 return false;
             }
-            Collections.swap(activePills, from - activeStartRow, to - activeStartRow);
+            activePills.add(to - activeStartRow, activePills.remove(from - activeStartRow));
             listAdapter.notifyItemMoved(from, to);
             return true;
         }

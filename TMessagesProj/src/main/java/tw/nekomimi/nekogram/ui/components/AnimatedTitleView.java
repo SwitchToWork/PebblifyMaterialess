@@ -90,6 +90,7 @@ public class AnimatedTitleView extends FrameLayout {
 
     private SimpleTextView createTitleView(CharSequence title, Drawable rightDrawable) {
         SimpleTextView textView = new SimpleTextView(getContext());
+        textView.setSupportsTitleLights(true);
         textView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
         textView.setTextColor(textColor);
         textView.setEllipsizeByGradient(true);

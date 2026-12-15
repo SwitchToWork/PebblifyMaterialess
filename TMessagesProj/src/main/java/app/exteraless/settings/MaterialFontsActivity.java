@@ -57,6 +57,7 @@ public final class MaterialFontsActivity extends BaseFragment {
         column.setOrientation(LinearLayout.VERTICAL);
         scroll = new SectionsScrollView(context, column, getResourceProvider());
         scroll.setDrawBackground(false);
+        scroll.setDrawSectionCorners(false);
         scroll.addView(column, MATCH_PARENT, WRAP_CONTENT);
         frame.addView(scroll, MATCH_PARENT, MATCH_PARENT);
 

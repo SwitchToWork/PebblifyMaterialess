@@ -2,11 +2,17 @@ package app.exteraless.appearance;
 
 import android.content.SharedPreferences;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LocaleController;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -21,9 +27,8 @@ import java.util.regex.Pattern;
 import tw.nekomimi.nekogram.NekoConfig;
 
 /**
- * Настройки Floating Dock. Порт словарей DEFAULTS / NUMBER_LIMITS / BUTTONS / PRESETS
- * из плагина floating_dock 3.2.1 один в один. Значения лежат в тех же SharedPreferences,
- * что и остальные настройки панели (NekoConfig.getPreferences()), с префиксом OEFD_.
+ * Настройки нативной панели и обмен конфигурациями Floating Dock (схема 1).
+ * Значения хранятся в NekoConfig.getPreferences() с префиксом OEFD_.
  */
 public final class FloatingDockConfig {
 
@@ -31,6 +36,20 @@ public final class FloatingDockConfig {
     }
 
     private static final String PREFIX = "OEFD_";
+    private static final int FILE_LIMIT = 16000;
+    // Only synchronous thumbnail rendering sees this snapshot. No preference writes,
+    // live dock listeners or history entries are involved in a preview.
+    private static final ThreadLocal<Map<String, Object>> preview = new ThreadLocal<>();
+
+    static void renderPreview(Map<String, Object> settings, Runnable render) {
+        Map<String, Object> previous = preview.get();
+        preview.set(settings);
+        try {
+            render.run();
+        } finally {
+            if (previous == null) preview.remove(); else preview.set(previous);
+        }
+    }
 
     // ---------------------------------------------------------------- кнопки
     public static final class Button {
@@ -110,9 +129,12 @@ public final class FloatingDockConfig {
 
     private static final LinkedHashMap<String, Object> DEFAULTS = new LinkedHashMap<>();
     private static final HashMap<String, int[]> LIMITS = new HashMap<>();
-    public static final List<String> COLOR_KEYS = Collections.unmodifiableList(Arrays.asList(
-            "bar_color", "accent_color", "indicator_color", "inactive_color", "border_color",
-            "search_background", "search_icon_color"));
+    public static final List<String> COLOR_KEYS;
+
+    private static void number(String key, int value, int min, int max) {
+        DEFAULTS.put(key, value);
+        LIMITS.put(key, new int[]{min, max});
+    }
 
     static {
         DEFAULTS.put("width_dp", DEF_W);
@@ -123,7 +145,7 @@ public final class FloatingDockConfig {
         DEFAULTS.put("accent_color", "");
         DEFAULTS.put("tint", 0);
         DEFAULTS.put("show_labels", true);
-        DEFAULTS.put("order", "chats,contacts,settings,profile");
+        DEFAULTS.put("order", "chats,contacts,settings,profile,compose,story");
         DEFAULTS.put("icon_size", 24);
         DEFAULTS.put("label_size", 12);
         DEFAULTS.put("bar_radius", 0);
@@ -151,10 +173,50 @@ public final class FloatingDockConfig {
         DEFAULTS.put("search_background", "");
         DEFAULTS.put("search_icon_color", "");
         DEFAULTS.put("search_chats_only", false);
+        ArrayList<String> colors = new ArrayList<>(Arrays.asList("bar_color", "accent_color", "indicator_color",
+                "inactive_color", "border_color", "search_background", "search_icon_color", "bar_color_end",
+                "badge_color", "badge_text_color", "search_border_color"));
+        number("bar_gradient", 0, 0, 3);
+        number("indicator_style", 0, 0, 5);
+        number("indicator_inset", 8, 0, 18);
+        number("indicator_weight", 3, 1, 6);
+        number("indicator_opacity", 100, 20, 100);
+        number("indicator_length", 22, 12, 64);
+        number("icon_scale", 100, 100, 125);
+        number("icon_lift", 0, 0, 5);
+        number("label_weight", 1, 0, 2);
+        number("label_font", 0, 0, 2);
+        number("label_tracking", 0, 0, 12);
+        number("label_gap", 6, 0, 16);
+        number("label_max_width", 0, 0, 180);
+        number("bar_padding", 6, 0, 24);
+        number("button_gap", 0, 0, 16);
+        number("badge_style", 0, 0, 1);
+        number("search_icon_dp", 0, 0, 32);
+        number("search_opacity", 0, 0, 100);
+        number("search_elevation", -1, -1, 32);
+        number("search_border_width", -1, -1, 4);
+        number("search_motion", 0, 0, 2);
+        number("menu_width", 320, 220, 400);
+        number("menu_radius", 26, 0, 40);
+        number("menu_row_height", 56, 48, 80);
+        number("menu_icon_style", 0, 0, 2);
+        number("menu_dim", 22, 0, 60);
+        DEFAULTS.put("menu_blur", true);
+        number("menu_reveal", 0, 0, 2);
+        for (String part : Arrays.asList("selection", "search", "menu", "merge")) {
+            number(part + "_ms", 0, 0, 1000);
+            DEFAULTS.put("animate_" + part, true);
+        }
         for (Button b : BUTTONS.values()) {
             DEFAULTS.put("btn_" + b.key, b.enabledByDefault);
             DEFAULTS.put("label_" + b.key, "");
+            colors.add("button_color_" + b.key);
+            number("icon_normal_" + b.key, 0, 0, 3);
+            number("icon_active_" + b.key, 0, 0, 3);
         }
+        COLOR_KEYS = Collections.unmodifiableList(colors);
+        for (String key : colors) DEFAULTS.put(key, "");
 
         LIMITS.put("width_dp", new int[]{0, 2000});
         LIMITS.put("height_dp", new int[]{0, 160});
@@ -168,10 +230,10 @@ public final class FloatingDockConfig {
         LIMITS.put("border_width", new int[]{0, 3});
         LIMITS.put("tint", new int[]{0, 60});
         LIMITS.put("animation_ms", new int[]{0, 800});
-        LIMITS.put("icon_source", new int[]{0, 1});
-        LIMITS.put("animation_curve", new int[]{0, 2});
+        LIMITS.put("icon_source", new int[]{0, 3});
+        LIMITS.put("animation_curve", new int[]{0, 4});
         LIMITS.put("long_press", new int[]{0, 3});
-        LIMITS.put("style_preset", new int[]{0, 4});
+        LIMITS.put("style_preset", new int[]{0, FloatingDockCatalog.PRESETS.length});
         LIMITS.put("search_placement", new int[]{0, 2});
         LIMITS.put("search_size", new int[]{44, 64});
         LIMITS.put("search_gap", new int[]{4, 24});
@@ -180,7 +242,7 @@ public final class FloatingDockConfig {
         LIMITS.put("search_color_mode", new int[]{0, 2});
     }
 
-    /** Готовые стили внешнего вида: индекс 1..4 в style_preset. */
+    /** Ноль соответствует своему стилю, готовые варианты нумеруются с единицы. */
     public static final class AppearancePreset {
         public final String ru;
         public final String en;
@@ -197,15 +259,7 @@ public final class FloatingDockConfig {
         }
     }
 
-    public static final AppearancePreset[] APPEARANCE_PRESETS = {
-            new AppearancePreset("Классика", "Classic"),
-            new AppearancePreset("Компактный", "Compact", "width_dp", 300, "height_dp", 56, "icon_size", 22,
-                    "label_size", 11, "bottom_offset", 8, "elevation", 3),
-            new AppearancePreset("Воздушный", "Airy", "width_dp", 0, "height_dp", 72, "bar_radius", 24,
-                    "indicator_radius", 20, "label_size", 13, "elevation", 8),
-            new AppearancePreset("Минимализм", "Minimal", "width_dp", 280, "height_dp", 56, "show_labels", false,
-                    "animation_ms", 220, "elevation", 2),
-    };
+    public static final AppearancePreset[] APPEARANCE_PRESETS = FloatingDockCatalog.PRESETS;
 
     // ---------------------------------------------------------------- язык
     public static boolean isRu() {
@@ -255,6 +309,7 @@ public final class FloatingDockConfig {
     }
 
     public static boolean bool(String key) {
+        if (preview.get() != null && preview.get().get(key) instanceof Boolean value) return value;
         boolean def = (Boolean) DEFAULTS.get(key);
         SharedPreferences p = prefs();
         if (p == null) {
@@ -268,6 +323,7 @@ public final class FloatingDockConfig {
     }
 
     public static String str(String key) {
+        if (preview.get() != null && preview.get().get(key) instanceof String value) return value;
         String def = (String) DEFAULTS.get(key);
         SharedPreferences p = prefs();
         if (p == null) {
@@ -283,6 +339,7 @@ public final class FloatingDockConfig {
 
     /** Число, всегда зажатое в допустимые пределы (как number() в плагине). */
     public static int num(String key) {
+        if (preview.get() != null && preview.get().get(key) instanceof Integer value) return value;
         int[] lim = LIMITS.get(key);
         int def = (Integer) DEFAULTS.get(key);
         SharedPreferences p = prefs();
@@ -306,33 +363,20 @@ public final class FloatingDockConfig {
     }
 
     public static void set(String key, Object value) {
-        setInternal(key, value, true);
+        if (has(key)) apply(Collections.singletonMap(key, value));
     }
 
-    private static void setInternal(String key, Object value, boolean notify) {
+    private static Object read(String key) {
         Object def = DEFAULTS.get(key);
-        SharedPreferences p = prefs();
-        if (def == null || p == null) {
-            return;
-        }
-        SharedPreferences.Editor e = p.edit();
-        if (def instanceof Boolean) {
-            e.putBoolean(PREFIX + key, toBool(value, (Boolean) def));
-        } else if (def instanceof Integer) {
-            int[] lim = LIMITS.get(key);
-            int v = toInt(value, (Integer) def);
-            if (lim != null) {
-                v = Math.max(lim[0], Math.min(lim[1], v));
-            }
-            e.putInt(PREFIX + key, v);
-        } else {
-            String s = value == null ? "" : String.valueOf(value);
-            e.putString(PREFIX + key, key.startsWith("label_") ? limitLabel(s) : (s.length() > 256 ? s.substring(0, 256) : s));
-        }
-        e.apply();
-        if (notify) {
-            notifyChanged();
-        }
+        if (def instanceof Boolean) return bool(key);
+        if (def instanceof Integer) return num(key);
+        return str(key);
+    }
+
+    private static void write(SharedPreferences.Editor edit, String key, Object value) {
+        if (value instanceof Boolean) edit.putBoolean(PREFIX + key, (Boolean) value);
+        else if (value instanceof Integer) edit.putInt(PREFIX + key, (Integer) value);
+        else edit.putString(PREFIX + key, (String) value);
     }
 
     private static String limitLabel(String s) {
@@ -444,19 +488,11 @@ public final class FloatingDockConfig {
     /** Сохраняет выбранные кнопки и их порядок. */
     public static List<String> saveButtons(List<String> keys) {
         List<String> norm = normalizeKeys(keys);
-        SharedPreferences preferences = prefs();
-        if (preferences != null) {
-            SharedPreferences.Editor editor = preferences.edit();
-            for (String k : DEFAULT_ORDER) {
-                editor.putBoolean(PREFIX + "btn_" + k, norm.contains(k));
-            }
-            // A preset explicitly containing search puts it in the dock. Otherwise
-            // preserve a hidden or separate button and move an inline one outside.
-            int placement = num("search_placement");
-            editor.putInt(PREFIX + "search_placement", norm.contains("search") ? 0 : placement == 0 ? 1 : placement);
-            editor.putString(PREFIX + "order", join(norm)).apply();
-        }
-        notifyChanged();
+        Map<String, Object> changes = new LinkedHashMap<>();
+        int placement = num("search_placement");
+        changes.put("search_placement", norm.contains("search") ? 0 : placement == 0 ? 1 : placement);
+        changes.put("order", join(norm));
+        apply(changes);
         return norm;
     }
 
@@ -469,15 +505,6 @@ public final class FloatingDockConfig {
             sb.append(keys.get(i));
         }
         return sb.toString();
-    }
-
-    /** Убирает выключенные кнопки из поля порядка и дописывает включённые. */
-    public static void syncOrder() {
-        String raw = str("order").trim();
-        String fresh = join(enabledKeys());
-        if (!fresh.equals(raw)) {
-            setInternal("order", fresh, false);
-        }
     }
 
     private static int forceToken;
@@ -534,41 +561,94 @@ public final class FloatingDockConfig {
 
     // ---------------------------------------------------------------- импорт / экспорт
     public static String exportJson() {
+        return exportJson(snapshot(false));
+    }
+
+    public static String exportJson(Map<String, Object> settings) {
+        return exportJson(settings, null);
+    }
+
+    public static String exportJson(Map<String, Object> settings, String name) {
         try {
-            JSONObject values = new JSONObject();
-            for (Map.Entry<String, Object> e : DEFAULTS.entrySet()) {
-                String k = e.getKey();
-                Object def = e.getValue();
-                if (k.equals("order")) {
-                    values.put(k, join(enabledKeys()));
-                } else if (def instanceof Boolean) {
-                    values.put(k, bool(k));
-                } else if (def instanceof Integer) {
-                    values.put(k, num(k));
-                } else {
-                    values.put(k, str(k));
-                }
-            }
             JSONObject root = new JSONObject();
-            root.put("plugin", "floating_dock");
+            root.put("plugin", "floatingdock");
             root.put("schema", 1);
-            root.put("settings", values);
+            if (name != null && !name.trim().isEmpty()) root.put("name", limitLabel(name));
+            root.put("settings", new JSONObject(settings));
             return root.toString(2);
         } catch (JSONException e) {
-            return "{}";
+            throw new IllegalArgumentException(e);
         }
     }
 
-    /** Разбирает и проверяет конфигурацию; бросает IllegalArgumentException при ошибке. */
+    public static File shareFile(File cache, Map<String, Object> values, String name) throws IOException {
+        byte[] bytes = exportJson(clean(values), name).getBytes(StandardCharsets.UTF_8);
+        if (bytes.length > FILE_LIMIT) throw new IOException("Configuration too large");
+        File dir = new File(cache, "floating-dock");
+        if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("Could not create export directory");
+        File[] files = dir.listFiles();
+        long cutoff = System.currentTimeMillis() - 86400000L;
+        if (files != null) for (File old : files) {
+            if (old.getName().endsWith(".fdock") && old.lastModified() < cutoff) old.delete();
+        }
+        File file = File.createTempFile("FloatingDock-", ".fdock", dir);
+        try (FileOutputStream out = new FileOutputStream(file)) {
+            out.write(bytes);
+        } catch (IOException error) {
+            file.delete();
+            throw error;
+        }
+        return file;
+    }
+
+    public static final class Document {
+        public final String name;
+        public final Map<String, Object> values;
+
+        private Document(String name, Map<String, Object> values) {
+            this.name = name;
+            this.values = values;
+        }
+    }
+
+    public static Document readDocument(InputStream stream) throws IOException {
+        if (stream == null) throw new IOException("File unavailable");
+        byte[] data = new byte[FILE_LIMIT + 1];
+        int size = 0;
+        while (size < data.length) {
+            int count = stream.read(data, size, data.length - size);
+            if (count < 0) break;
+            if (count == 0) throw new IOException("Incomplete file");
+            size += count;
+        }
+        if (size > FILE_LIMIT) throw new IOException("Configuration too large");
+        return parseDocument(StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(data, 0, size)).toString());
+    }
+
     public static Map<String, Object> parseJson(String text) {
-        if (text == null || text.length() > 16000) {
+        return parseDocument(text).values;
+    }
+
+    public static Document parseDocument(String text) {
+        if (text == null || text.length() > FILE_LIMIT || text.getBytes(StandardCharsets.UTF_8).length > FILE_LIMIT) {
             throw new IllegalArgumentException("configuration is too large");
         }
+        text = text.trim();
+        if (text.startsWith("\ufeff")) text = text.substring(1).trim();
+        if (text.startsWith("```") && text.endsWith("```")) {
+            int start = text.indexOf('\n');
+            if (start < 0 || start >= text.length() - 3) throw new IllegalArgumentException("empty code block");
+            text = text.substring(start + 1, text.length() - 3).trim();
+        }
         try {
-            JSONObject root = new JSONObject(text);
-            if (!"floating_dock".equals(root.optString("plugin")) || root.optInt("schema", -1) != 1) {
+            org.json.JSONTokener input = new org.json.JSONTokener(text);
+            JSONObject root = new JSONObject(input);
+            if (input.nextClean() != 0) throw new IllegalArgumentException("unexpected trailing text");
+            String plugin = root.optString("plugin");
+            if (!("floatingdock".equals(plugin) || "floating_dock".equals(plugin)) || !Integer.valueOf(1).equals(root.opt("schema"))) {
                 throw new IllegalArgumentException("not a Floating Dock configuration (schema 1)");
             }
+            if (root.has("name") && !(root.opt("name") instanceof String)) throw new IllegalArgumentException("invalid name");
             JSONObject settings = root.optJSONObject("settings");
             if (settings == null) {
                 throw new IllegalArgumentException("settings must be an object");
@@ -579,7 +659,7 @@ public final class FloatingDockConfig {
                 String k = it.next();
                 raw.put(k, settings.get(k));
             }
-            return clean(raw);
+            return new Document(limitLabel(root.optString("name", "")), clean(raw));
         } catch (JSONException e) {
             throw new IllegalArgumentException(e.getMessage());
         }
@@ -611,7 +691,8 @@ public final class FloatingDockConfig {
                     throw new IllegalArgumentException("invalid number: " + key);
                 }
                 int[] lim = LIMITS.get(key);
-                result.put(key, Math.max(lim[0], Math.min(lim[1], (int) numeric)));
+                int n = Math.max(lim[0], Math.min(lim[1], (int) numeric));
+                result.put(key, key.equals("search_icon_dp") && n != 0 ? Math.max(18, n) : n);
             } else if (COLOR_KEYS.contains(key)) {
                 if (!(value instanceof String) || (!((String) value).trim().isEmpty() && parseHex((String) value) == null)) {
                     throw new IllegalArgumentException("invalid HEX: " + key);
@@ -645,15 +726,243 @@ public final class FloatingDockConfig {
         return result;
     }
 
-    public static void apply(Map<String, Object> values) {
-        for (Map.Entry<String, Object> e : values.entrySet()) {
-            setInternal(e.getKey(), e.getValue(), false);
+    private static boolean labelKey(String key) {
+        return key.startsWith("label_") && DEFAULTS.get(key) instanceof String;
+    }
+
+    private static boolean appearanceKey(String key) {
+        return !key.startsWith("btn_") && !labelKey(key) && !key.startsWith("search_")
+                && !key.startsWith("menu_") && !key.startsWith("animate_") && !key.startsWith("button_color_")
+                && !key.startsWith("icon_normal_") && !key.startsWith("icon_active_") && !key.equals("style_preset")
+                && !key.equals("order") && !key.equals("long_press") && !key.equals("haptic") && !key.equals("show_badges");
+    }
+
+    private static boolean styleKey(String key) {
+        return appearanceKey(key) || key.startsWith("button_color_") || key.startsWith("icon_normal_") || key.startsWith("icon_active_");
+    }
+
+    public static Map<String, Object> snapshot(boolean style) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (String key : DEFAULTS.keySet()) if (!style || styleKey(key)) out.put(key, read(key));
+        if (!style) {
+            List<String> enabled = enabledKeys();
+            out.put("order", join(enabled));
+            for (String key : DEFAULT_ORDER) out.put("btn_" + key, enabled.contains(key));
         }
+        return out;
+    }
+
+    public static final int APPEARANCE = 1, BUTTONS_GROUP = 2, SEARCH = 4, MOTION = 8, ALL = 15;
+
+    private static int section(String k) {
+        if (k.startsWith("animate_") || k.endsWith("_ms") || k.equals("animations") || k.equals("animation_curve")
+                || k.equals("search_motion") || k.equals("menu_reveal") || k.equals("haptic") || k.equals("long_press")) return MOTION;
+        if (k.startsWith("search_")) return SEARCH;
+        if (k.startsWith("btn_") || k.startsWith("icon_normal_") || k.startsWith("icon_active_") || labelKey(k)
+                || k.equals("order") || k.equals("show_labels") || k.equals("show_badges")) return BUTTONS_GROUP;
+        return APPEARANCE;
+    }
+
+    public static Map<String, Object> selectSections(Map<String, Object> values, int sections) {
+        Map<String, Object> filtered = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : values.entrySet()) {
+            if ((section(e.getKey()) & sections) != 0) filtered.put(e.getKey(), e.getValue());
+        }
+        if (sections != ALL) filtered.remove("style_preset");
+        return filtered;
+    }
+
+    // Each history item stores just the changed keys and their previous typed values.
+    private static final String UNDO = PREFIX + "undo", REDO = PREFIX + "redo", RECENT = PREFIX + "colors";
+
+    private static JSONArray loadArray(String key) {
+        SharedPreferences p = prefs();
+        if (p != null) try {
+            return new JSONArray(p.getString(key, "[]"));
+        } catch (JSONException | ClassCastException ignored) { }
+        return new JSONArray();
+    }
+
+    public static int historySize(boolean redo) {
+        return loadArray(redo ? REDO : UNDO).length();
+    }
+
+    public static void step(boolean redo) {
+        String source = redo ? REDO : UNDO;
+        JSONArray history = loadArray(source);
+        if (history.length() == 0) return;
+        JSONObject last = history.optJSONObject(history.length() - 1);
+        if (last == null) return;
+        history.remove(history.length() - 1);
+        Map<String, Object> values = new LinkedHashMap<>();
+        for (String key : DEFAULTS.keySet()) {
+            Object value = last.opt(key);
+            if (DEFAULTS.get(key).getClass().isInstance(value)) values.put(key, value);
+        }
+        commit(values, redo ? UNDO : REDO, source, history);
+    }
+
+    public static Map<String, Object> merged(Map<String, Object> values) {
+        Map<String, Object> all = snapshot(false);
+        if (!values.isEmpty()) all.putAll(changesFor(values));
+        return all;
+    }
+
+    private static Map<String, Object> changesFor(Map<String, Object> values) {
+        Map<String, Object> changes = clean(values);
+        if (changes.containsKey("order") || changes.containsKey("search_placement")) {
+            List<String> keys = changes.containsKey("order") ? splitKeys((String) changes.get("order")) : enabledKeys();
+            int placement = changes.containsKey("search_placement") ? (Integer) changes.get("search_placement") : num("search_placement");
+            if (placement != 0) keys.remove("search");
+            else if (!keys.contains("search")) keys.add("search");
+            keys = normalizeKeys(keys);
+            changes.put("order", join(keys));
+            for (String key : DEFAULT_ORDER) changes.put("btn_" + key, keys.contains(key));
+        }
+        if (!changes.containsKey("style_preset")) {
+            boolean custom = false;
+            for (String key : changes.keySet()) {
+                if (appearanceKey(key) && !read(key).equals(changes.get(key))) { custom = true; break; }
+            }
+            if (custom) changes.put("style_preset", 0);
+        }
+        return changes;
+    }
+
+    public static void apply(Map<String, Object> values) {
+        commit(changesFor(values), UNDO, REDO, new JSONArray());
+    }
+
+    private static void commit(Map<String, Object> values, String push, String pop, JSONArray remaining) {
+        SharedPreferences p = prefs();
+        if (p == null) return;
+        SharedPreferences.Editor edit = p.edit();
+        Map<String, Object> previous = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : values.entrySet()) {
+            String key = e.getKey();
+            Object before = read(key);
+            if (before.equals(e.getValue())) continue;
+            previous.put(key, before);
+            write(edit, key, e.getValue());
+        }
+        if (previous.isEmpty()) return;
+        JSONArray stack = loadArray(push);
+        while (stack.length() >= 20) stack.remove(0);
+        stack.put(new JSONObject(previous));
+        edit.putString(push, stack.toString()).putString(pop, remaining.toString()).apply();
         notifyChanged();
     }
 
+    public static List<String> recentColors() {
+        List<String> colors = new ArrayList<>();
+        JSONArray array = loadArray(RECENT);
+        for (int i = 0; i < array.length() && colors.size() < 12; i++) {
+            String hex = array.optString(i);
+            if (parseHex(hex) != null) colors.add(hex);
+        }
+        return colors;
+    }
+
+    public static void saveColor(String key, String hex) {
+        if (!COLOR_KEYS.contains(key) || prefs() == null) return;
+        if (hex.isEmpty()) { set(key, ""); return; }
+        Integer color = parseHex(hex);
+        if (color == null) throw new IllegalArgumentException("invalid HEX");
+        String canonical = String.format(Locale.ROOT, "#%06X", color & 0xffffff);
+        List<String> colors = recentColors();
+        colors.remove(canonical);
+        colors.add(0, canonical);
+        prefs().edit().putString(RECENT, new JSONArray(colors.subList(0, Math.min(12, colors.size()))).toString()).apply();
+        set(key, canonical);
+    }
+
+    /** Local libraries stay outside the .fdock payload and the undo stack. */
+    public static final class Library {
+        private final boolean style;
+        private final String key;
+        private final int limit;
+        private final LinkedHashMap<String, Map<String, Object>> entries = new LinkedHashMap<>();
+
+        public Library(boolean style) {
+            this.style = style;
+            key = PREFIX + (style ? "styles" : "profiles");
+            limit = style ? 24 : 40;
+            JSONArray list = loadArray(key);
+            for (int i = 0; i < list.length() && entries.size() < limit; i++) {
+                JSONObject entry = list.optJSONObject(i);
+                if (entry == null || entry.optString("name").isEmpty()) continue;
+                try {
+                    Map<String, Object> data = parseJson(entry.getJSONObject("data").toString());
+                    if (style) data.keySet().removeIf(k -> !styleKey(k));
+                    if (!data.isEmpty()) entries.put(entry.getString("name"), Collections.unmodifiableMap(data));
+                } catch (JSONException | IllegalArgumentException ignored) { }
+            }
+        }
+
+        public List<String> names() { return new ArrayList<>(entries.keySet()); }
+        public Map<String, Object> get(String name) { return entries.get(name); }
+        public boolean full() { return entries.size() >= limit; }
+
+        public String add(String name, String copyOf) {
+            return store(name, copyOf == null ? snapshot(style) : entries.get(copyOf));
+        }
+
+        public String importDocument(String name, Map<String, Object> values) {
+            if (style) throw new IllegalArgumentException("configuration library required");
+            return store(name, merged(values));
+        }
+
+        private String store(String name, Map<String, Object> data) {
+            if (full() || data == null) return null;
+            String unique = uniqueName(name);
+            entries.put(unique, Collections.unmodifiableMap(data));
+            persist();
+            return unique;
+        }
+
+        public void rename(String oldName, String name) {
+            Map<String, Object> saved = entries.remove(oldName);
+            if (saved == null) return;
+            entries.put(uniqueName(name), saved);
+            persist();
+        }
+
+        public void replace(String name) {
+            if (!entries.containsKey(name)) return;
+            entries.put(name, Collections.unmodifiableMap(snapshot(style)));
+            persist();
+        }
+
+        public void delete(String name) {
+            if (entries.remove(name) != null) persist();
+        }
+
+        private String uniqueName(String title) {
+            String base = limitLabel(title);
+            if (base.isEmpty()) base = style ? tr("Мой стиль", "My style") : tr("Моя панель", "My dock");
+            String name = base;
+            for (int n = 2; entries.containsKey(name); n++) name = base + " (" + n + ")";
+            return name;
+        }
+
+        private void persist() {
+            JSONArray list = new JSONArray();
+            for (Map.Entry<String, Map<String, Object>> entry : entries.entrySet()) {
+                try {
+                    JSONObject item = new JSONObject();
+                    item.put("name", entry.getKey());
+                    item.put("data", new JSONObject(exportJson(entry.getValue())));
+                    list.put(item);
+                } catch (JSONException error) {
+                    throw new IllegalStateException(error);
+                }
+            }
+            prefs().edit().putString(key, list.toString()).apply();
+        }
+    }
+
     public static void resetAll() {
-        apply(new LinkedHashMap<>(DEFAULTS));
+        apply(DEFAULTS);
     }
 
     /** Применяет готовый стиль (1..N): сбрасывает внешний вид, не трогая кнопки, поиск, жесты. */
@@ -661,14 +970,9 @@ public final class FloatingDockConfig {
         if (index < 1 || index > APPEARANCE_PRESETS.length) {
             return;
         }
-        List<String> excluded = Arrays.asList("order", "haptic", "long_press", "show_badges");
         LinkedHashMap<String, Object> settings = new LinkedHashMap<>();
         for (Map.Entry<String, Object> e : DEFAULTS.entrySet()) {
-            String k = e.getKey();
-            if (k.startsWith("btn_") || k.startsWith("label_") || k.startsWith("search_") || excluded.contains(k)) {
-                continue;
-            }
-            settings.put(k, e.getValue());
+            if (appearanceKey(e.getKey())) settings.put(e.getKey(), e.getValue());
         }
         settings.putAll(APPEARANCE_PRESETS[index - 1].values);
         settings.put("style_preset", index);

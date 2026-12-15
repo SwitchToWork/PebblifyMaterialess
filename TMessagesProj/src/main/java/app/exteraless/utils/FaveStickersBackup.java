@@ -20,7 +20,6 @@ import tw.nekomimi.nekogram.NekoConfig;
 public final class FaveStickersBackup {
 
     public static final String KEY = "exteralessFaveStickers";
-    private static final int MAX_STICKERS = 10000;
 
     private FaveStickersBackup() {
     }
@@ -83,13 +82,15 @@ public final class FaveStickersBackup {
             return null;
         }
         SerializedData data = new SerializedData(size);
-        data.writeInt32(valid.size());
-        for (TLRPC.Document document : valid) {
-            document.serializeToStream(data);
+        try {
+            data.writeInt32(valid.size());
+            for (TLRPC.Document document : valid) {
+                document.serializeToStream(data);
+            }
+            return Base64.encodeToString(data.toByteArray(), Base64.NO_WRAP);
+        } finally {
+            data.cleanup();
         }
-        String result = Base64.encodeToString(data.toByteArray(), Base64.NO_WRAP);
-        data.cleanup();
-        return result;
     }
 
     private static ArrayList<TLRPC.Document> decode(String value) {
@@ -97,15 +98,22 @@ public final class FaveStickersBackup {
         SerializedData data = null;
         try {
             data = new SerializedData(Base64.decode(value, Base64.NO_WRAP));
-            int count = data.readInt32(false);
-            for (int i = 0; i < count && i < MAX_STICKERS; i++) {
-                TLRPC.Document document = TLRPC.Document.TLdeserialize(data, data.readInt32(false), false);
-                if (!(document instanceof TLRPC.TL_document)) {
-                    break;
+            if (data.remaining() < Integer.BYTES) return documents;
+            int count = data.readInt32(true);
+            // Every saved document contains at least a constructor and a 64-bit id.
+            // Bound the loop by the actual payload, including for unlimited favorites.
+            if (count <= 0 || count > data.remaining() / (Integer.BYTES + Long.BYTES)) return documents;
+            for (int i = 0; i < count; i++) {
+                int before = data.remaining();
+                TLRPC.Document document = TLRPC.Document.TLdeserialize(data, data.readInt32(true), true);
+                if (!(document instanceof TLRPC.TL_document) || before - data.remaining() < Integer.BYTES + Long.BYTES) {
+                    throw new IllegalArgumentException("Incomplete sticker document");
                 }
                 documents.add(document);
             }
+            if (data.remaining() != 0) documents.clear();
         } catch (Exception e) {
+            documents.clear();
             FileLog.e("FaveStickersBackup: cannot decode", e);
         } finally {
             if (data != null) {

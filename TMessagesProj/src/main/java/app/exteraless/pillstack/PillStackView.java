@@ -15,6 +15,7 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import java.util.ArrayList;
 import java.util.List;
 
+import app.exteraless.appearance.MaterialMotion;
 import app.exteraless.pillstack.pills.BasePill;
 
 /**
@@ -62,6 +63,7 @@ public class PillStackView extends FrameLayout {
 
     public void addPill(BasePill pill) {
         pills.add(pill);
+        pill.onStackVisibilityChanged(stackOnScreen && pills.size() - 1 == currentIndex);
         addView(pill);
         if (pills.size() - 1 != currentIndex) {
             pill.setAlpha(0f);
@@ -72,11 +74,12 @@ public class PillStackView extends FrameLayout {
             pill.setVisibility(VISIBLE);
             pill.onPillSelected();
         }
-        pill.onStackVisibilityChanged(stackOnScreen);
     }
 
     public void clearPills() {
+        resetGesture();
         if (!pills.isEmpty() && currentIndex < pills.size()) {
+            pills.get(currentIndex).onStackVisibilityChanged(false);
             pills.get(currentIndex).onPillUnselected();
         }
         pills.clear();
@@ -84,11 +87,37 @@ public class PillStackView extends FrameLayout {
         currentIndex = 0;
     }
 
+    private void resetGesture() {
+        removeCallbacks(longPressRunnable);
+        maybeClick = isSwiping = longClickPerformed = false;
+        currentSwipeProgress = 0f;
+        if (currentAnimator != null) {
+            currentAnimator.cancel();
+            currentAnimator = null;
+        }
+        for (int i = 0; i < pills.size(); i++) {
+            BasePill pill = pills.get(i);
+            pill.setPressed(false);
+            pill.setVisibility(i == currentIndex ? VISIBLE : GONE);
+            pill.setScaleX(1f);
+            pill.setScaleY(1f);
+            pill.setTranslationY(0f);
+            pill.setAlpha(1f);
+        }
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        resetGesture();
+        super.onDetachedFromWindow();
+    }
+
     public void setCurrentIndex(int index) {
         if (index < 0 || index >= pills.size() || index == currentIndex) {
             return;
         }
+        resetGesture();
         BasePill previous = pills.get(currentIndex);
+        previous.onStackVisibilityChanged(false);
         previous.setVisibility(GONE);
         previous.onPillUnselected();
         currentIndex = index;
@@ -98,6 +127,7 @@ public class PillStackView extends FrameLayout {
         next.setScaleX(1f);
         next.setScaleY(1f);
         next.setTranslationY(0f);
+        next.onStackVisibilityChanged(stackOnScreen);
         next.onPillSelected();
         requestLayout();
     }
@@ -133,8 +163,9 @@ public class PillStackView extends FrameLayout {
             return;
         }
         stackOnScreen = isVisible;
-        for (BasePill pill : pills) {
-            pill.onStackVisibilityChanged(isVisible);
+        if (!isVisible) resetGesture();
+        if (!pills.isEmpty()) {
+            pills.get(currentIndex).onStackVisibilityChanged(isVisible);
         }
     }
 
@@ -329,6 +360,12 @@ public class PillStackView extends FrameLayout {
     }
 
     private void animateToNextPill(boolean up) {
+        if (!MaterialMotion.enabled()) {
+            int next = (currentIndex + (up ? 1 : -1) + pills.size()) % pills.size();
+            setCurrentIndex(next);
+            PillStackConfig.saveLastActivePillId(pills.get(currentIndex).getPillId());
+            return;
+        }
         if (currentAnimator != null) {
             currentAnimator.cancel();
         }
@@ -354,6 +391,7 @@ public class PillStackView extends FrameLayout {
                 previous.setPressed(false);
                 previous.setScaleX(1f);
                 previous.setScaleY(1f);
+                previous.onStackVisibilityChanged(false);
                 previous.onPillUnselected();
 
                 currentIndex = up ? currentIndex + 1 : currentIndex - 1;
@@ -374,6 +412,7 @@ public class PillStackView extends FrameLayout {
                 selected.setScaleY(1f);
                 selected.setTranslationY(0f);
                 selected.setAlpha(1f);
+                selected.onStackVisibilityChanged(stackOnScreen);
                 selected.onPillSelected();
                 currentSwipeProgress = 0f;
                 PillStackConfig.saveLastActivePillId(selected.getPillId());
@@ -383,6 +422,10 @@ public class PillStackView extends FrameLayout {
     }
 
     private void cancelSwipe(boolean up) {
+        if (!MaterialMotion.enabled()) {
+            resetGesture();
+            return;
+        }
         if (currentAnimator != null) {
             currentAnimator.cancel();
         }

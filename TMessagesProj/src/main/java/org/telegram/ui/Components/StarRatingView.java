@@ -21,6 +21,13 @@ import org.telegram.ui.ActionBar.Theme;
 
 public class StarRatingView extends View implements Theme.Colorable {
     private final BadgeLevelDrawable drawable;
+    private app.exteraless.settingslist.ExpressiveStyle material;
+    private final android.graphics.Paint badgePaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+
+    public void setMaterialColors(app.exteraless.settingslist.ExpressiveStyle colors) {
+        material = colors;
+        invalidate();
+    }
     private final Colors colors = new Colors();
 
     private final AnimatedFloat isVisibleAnimator = new AnimatedFloat(this::onUpdateVisibilityFactor, 380, CubicBezierInterpolator.EASE_OUT_QUINT);
@@ -92,12 +99,16 @@ public class StarRatingView extends View implements Theme.Colorable {
 
         canvas.save();
         canvas.translate(x, y);
-        canvas.scale(visibility, visibility, 0, dp(12));
+        canvas.scale(visibility, visibility, material == null ? 0 : dp(12), dp(12));
+        if (material != null) {
+            badgePaint.setColor(material.surface);
+            canvas.drawCircle(dp(12), dp(12), dp(16), badgePaint);
+        }
 
         drawable.setBounds(0, 0, dp(24), dp(24));
-        drawable.setOuterColor(colors.backgroundColor);
-        drawable.setInnerColor(colors.fillingColor);
-        drawable.setTextColor(colors.backgroundColor | 0xFF000000);
+        drawable.setOuterColor(material == null ? colors.backgroundColor : material.surface);
+        drawable.setInnerColor(material == null ? colors.fillingColor : material.text);
+        drawable.setTextColor(material == null ? colors.backgroundColor | 0xFF000000 : material.surface);
         drawable.draw(canvas);
 
         canvas.restore();

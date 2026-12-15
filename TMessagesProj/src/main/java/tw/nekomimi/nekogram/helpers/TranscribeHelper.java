@@ -11,6 +11,7 @@ import android.media.MediaMuxer;
 import android.os.Build;
 import android.text.TextUtils;
 import android.util.Base64;
+import android.util.Base64OutputStream;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
@@ -36,8 +37,10 @@ import org.telegram.ui.Components.EditTextBoldCursor;
 import org.telegram.ui.Components.LayoutHelper;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -352,51 +355,51 @@ public class TranscribeHelper {
 
     private static void extractAudio(String inputFilePath, String outputFilePath) throws IOException {
         var extractor = new MediaExtractor();
-        extractor.setDataSource(inputFilePath);
-
-        MediaFormat audioFormat = null;
-        int audioTrackIndex = -1;
-        for (int i = 0; i < extractor.getTrackCount(); i++) {
-            var format = extractor.getTrackFormat(i);
-            var mime = format.getString(MediaFormat.KEY_MIME);
-            if (mime != null && mime.startsWith("audio/")) {
-                audioFormat = format;
-                audioTrackIndex = i;
-                break;
+        try {
+            extractor.setDataSource(inputFilePath);
+            for (int i = 0; i < extractor.getTrackCount(); i++) {
+                var format = extractor.getTrackFormat(i);
+                var mime = format.getString(MediaFormat.KEY_MIME);
+                if (mime == null || !mime.startsWith("audio/")) continue;
+                extractor.selectTrack(i);
+                var muxer = new MediaMuxer(outputFilePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                try {
+                    int trackIndex = muxer.addTrack(format);
+                    muxer.start();
+                    var bufferInfo = new MediaCodec.BufferInfo();
+                    var buffer = ByteBuffer.allocate(65536);
+                    int size;
+                    while ((size = extractor.readSampleData(buffer, 0)) >= 0) {
+                        bufferInfo.offset = 0;
+                        bufferInfo.size = size;
+                        bufferInfo.presentationTimeUs = extractor.getSampleTime();
+                        bufferInfo.flags = 0;
+                        muxer.writeSampleData(trackIndex, buffer, bufferInfo);
+                        extractor.advance();
+                        buffer.clear();
+                    }
+                    muxer.stop();
+                    return;
+                } finally {
+                    muxer.release();
+                }
             }
+            throw new IOException("No audio track found");
+        } finally {
+            extractor.release();
         }
+    }
 
-        if (audioFormat == null) {
-            throw new IOException("No audio track found in " + inputFilePath);
+    private static byte[] readAudio(String path, boolean video) throws IOException {
+        if (!video) return Files.readAllBytes(new File(path).toPath());
+        File audio = File.createTempFile("transcribe-", ".m4a", AndroidUtilities.getCacheDir());
+        try {
+            extractAudio(path, audio.getAbsolutePath());
+            if (audio.length() == 0) throw new IOException("Empty audio track");
+            return Files.readAllBytes(audio.toPath());
+        } finally {
+            audio.delete();
         }
-
-        var muxer = new MediaMuxer(outputFilePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
-        var trackIndex = muxer.addTrack(audioFormat);
-        muxer.start();
-
-        extractor.selectTrack(audioTrackIndex);
-
-        var bufferInfo = new MediaCodec.BufferInfo();
-        var buffer = ByteBuffer.allocate(65536);
-
-        while (true) {
-            var sampleSize = extractor.readSampleData(buffer, 0);
-            if (sampleSize < 0) {
-                break;
-            }
-
-            bufferInfo.offset = 0;
-            bufferInfo.size = sampleSize;
-            bufferInfo.presentationTimeUs = extractor.getSampleTime();
-            bufferInfo.flags = 0;
-
-            muxer.writeSampleData(trackIndex, buffer, bufferInfo);
-            extractor.advance();
-        }
-
-        muxer.stop();
-        muxer.release();
-        extractor.release();
     }
 
     public static void sendRequest(String path, boolean video, BiConsumer<String, Exception> callback) {
@@ -467,23 +470,10 @@ public class TranscribeHelper {
             return;
         }
         executorService.submit(() -> {
-            String audioPath;
-            if (video) {
-                var audioFile = new File(path + ".m4a");
-                try {
-                    extractAudio(path, audioFile.getAbsolutePath());
-                } catch (IOException e) {
-                    FileLog.e(e);
-                }
-                audioPath = audioFile.exists() ? audioFile.getAbsolutePath() : path;
-            } else {
-                audioPath = path;
-            }
-
             byte[] audioBytes;
             try {
-                audioBytes = Files.readAllBytes(new File(audioPath).toPath());
-            } catch (IOException e) {
+                audioBytes = readAudio(path, video);
+            } catch (IOException | RuntimeException e) {
                 callback.accept(null, e);
                 return;
             }
@@ -525,24 +515,8 @@ public class TranscribeHelper {
         final String finalApiKey = apiKey;
         final String finalPrompt = customPrompt.isEmpty() ? GEMINI_PROMPT : customPrompt;
         executorService.submit(() -> {
-            String audioPath;
             try {
-                if (video) {
-                    var audioFile = new File(path + ".m4a");
-                    try {
-                        extractAudio(path, audioFile.getAbsolutePath());
-                    } catch (IOException e) {
-                        FileLog.e(e);
-                    }
-                    audioPath = audioFile.exists() ? audioFile.getAbsolutePath() : path;
-                } else {
-                    audioPath = path;
-                }
-                File audioFile = new File(audioPath);
-                if (!audioFile.exists()) {
-                    throw new IOException("Audio file not found: " + audioPath);
-                }
-                byte[] audioBytes = Files.readAllBytes(audioFile.toPath());
+                byte[] audioBytes = readAudio(path, video);
                 String base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP);
                 GeminiRequest.InlineData inlineData = new GeminiRequest.InlineData(video ? "audio/m4a" : "audio/ogg", base64Audio);
                 GeminiRequest.Part audioPart = new GeminiRequest.Part(null, inlineData);
@@ -597,6 +571,30 @@ public class TranscribeHelper {
         });
     }
 
+    private static RequestBody withAudio(String json, File wav) throws IOException {
+        // The empty data string is generated by Gson. No audio or prompt is interpolated into JSON.
+        String field = "\"data\":\"\"";
+        int index = json.indexOf(field);
+        if (index < 0) throw new IOException("Missing audio field");
+        int split = index + field.length() - 1;
+        byte[] start = json.substring(0, split).getBytes(StandardCharsets.UTF_8);
+        byte[] end = json.substring(split).getBytes(StandardCharsets.UTF_8);
+        return new RequestBody() {
+            @Override public MediaType contentType() { return HttpClient.MEDIA_TYPE_JSON; }
+            @Override public long contentLength() { return start.length + end.length + 4 * ((wav.length() + 2) / 3); }
+            @Override public void writeTo(okio.BufferedSink sink) throws IOException {
+                sink.write(start);
+                try (FileInputStream in = new FileInputStream(wav);
+                     Base64OutputStream encoded = new Base64OutputStream(sink.outputStream(), Base64.NO_WRAP | Base64.NO_CLOSE)) {
+                    byte[] buffer = new byte[32768];
+                    int n;
+                    while ((n = in.read(buffer)) != -1) encoded.write(buffer, 0, n);
+                }
+                sink.write(end);
+            }
+        };
+    }
+
     private static void requestOpenAiCompatible(String path, boolean video, BiConsumer<String, Exception> callback) {
         String apiBaseUrl = NaConfig.INSTANCE.getTranscribeProviderOpenAiApiBase().String();
         String model = NaConfig.INSTANCE.getTranscribeProviderOpenAiModel().String();
@@ -613,40 +611,22 @@ public class TranscribeHelper {
         final String endpointUrl = apiBaseUrl.trim().replaceAll("(/chat/completions)?/*$", "") + "/chat/completions";
 
         executorService.submit(() -> {
-            String audioPathToUse;
-            String audioFormatForApi = "wav"; // mp3 or wav
-
+            File wav = null;
             try {
-                if (video) {
-                    var audioFile = new File(path + ".m4a");
-                    try {
-                        extractAudio(path, audioFile.getAbsolutePath());
-                    } catch (IOException e) {
-                        FileLog.e("OpenAI Compatible: Audio extraction failed", e);
-                    }
-                    audioPathToUse = audioFile.exists() ? audioFile.getAbsolutePath() : path;
-                } else {
-                    audioPathToUse = path;
-                }
-
-                File audioFile = new File(audioPathToUse);
-                if (!audioFile.exists()) {
-                    throw new IOException("Audio file not found: " + audioPathToUse);
-                }
-                byte[] audioBytes = Files.readAllBytes(audioFile.toPath());
-                String base64Audio = Base64.encodeToString(audioBytes, Base64.NO_WRAP);
+                wav = File.createTempFile("transcribe-", ".wav", AndroidUtilities.getCacheDir());
+                app.exteraless.speech.AudioPcmDecoder.decodeWav(path, wav);
 
                 List<String> modalities = null;
                 if (model.toLowerCase().startsWith("gpt")) {
                     modalities = Collections.singletonList("text");
                 }
 
-                OpenAiChatRequest.Message userMessage = getUserMessage(base64Audio, audioFormatForApi, finalPrompt);
+                OpenAiChatRequest.Message userMessage = getUserMessage("", "wav", finalPrompt);
                 OpenAiChatRequest openAiRequest = new OpenAiChatRequest(model, modalities, Collections.singletonList(userMessage));
                 String jsonRequest = gson.toJson(openAiRequest);
 
                 OkHttpClient client = getOkHttpClient();
-                RequestBody requestBody = RequestBody.create(jsonRequest, HttpClient.MEDIA_TYPE_JSON);
+                RequestBody requestBody = withAudio(jsonRequest, wav);
                 Request request = new Request.Builder()
                         .url(endpointUrl)
                         .header("Authorization", "Bearer " + apiKey)
@@ -683,6 +663,8 @@ public class TranscribeHelper {
             } catch (Exception e) {
                 FileLog.e("OpenAI compatible transcription error", e);
                 callback.accept(null, e);
+            } finally {
+                if (wav != null) wav.delete();
             }
         });
     }

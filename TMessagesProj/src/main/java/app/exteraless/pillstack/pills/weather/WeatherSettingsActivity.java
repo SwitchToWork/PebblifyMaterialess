@@ -398,9 +398,6 @@ public class WeatherSettingsActivity extends BaseNekoSettingsActivity {
                 requestLocationPermission();
             }
         } else if (position == customLocationRow) {
-            if (PillStackConfig.useCurrentLocation()) {
-                applyLocationMode(false);
-            }
             openMapPicker();
         } else if (mapPreviewRow != -1 && (position == mapPreviewRow || position == addressRow)) {
             openMapPicker();

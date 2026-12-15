@@ -230,7 +230,7 @@ public final class ComposerActionButton extends View {
     }
 
     private void showAlternate() {
-        if (!tracking || moved || state.alternate() == null || !isAttachedToWindow() || !isShown()) return;
+        if (!tracking || state.alternate() == null || !isAttachedToWindow() || !isShown()) return;
         if (!(getRootView() instanceof ViewGroup root) || held) return;
         held = true;
         removeCallbacks(longPress);

@@ -32,6 +32,9 @@ class RecyclerView extends FrameLayout {
 }
 class ChatActivityEnterView {int transitions;void startMessageTransition(){transitions++;}}
 class MessageObject {
+    int currentAccount;TLRPC.Document document;
+    TLRPC.Document getDocument(){return document;}
+    static String getArtworkUrl(TLRPC.Document document,boolean small){return null;}
     boolean voice,out;
     boolean isVoice(){return voice;}
     boolean isOutOwner(){return out;}

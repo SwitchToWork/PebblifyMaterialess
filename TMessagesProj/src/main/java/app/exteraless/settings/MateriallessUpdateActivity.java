@@ -208,8 +208,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         final LinearLayout statusText = new LinearLayout(context);
         statusText.setOrientation(LinearLayout.VERTICAL);
         statusColumn.addView(statusText, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
-        statusTitle = text(context, 24, true, 3);
-        statusText.addView(statusTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+        statusTitle = addStatusTitle(context, statusText);
         statusSub = text(context, 15, false, 3);
         statusText.addView(statusSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(4), 0, 0));
         statusChecked = text(context, 13, false, 2);
@@ -502,7 +501,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
             statusSub.setText(release != null ? release.displayVersion() + " · " + downloadPercent + "%" : downloadPercent + "%");
         } else if (checking) {
             statusBadge.setIcon(R.drawable.msg_info);
-            statusTitle.setText(tr("Проверяем обновления…", "Checking for updates…"));
+            statusTitle.setText(checkingTitle());
             statusSub.setText(tr("Сейчас установлена ", "Currently installed ") + current);
         } else if (failed) {
             statusBadge.setIcon(R.drawable.msg_info);
@@ -525,17 +524,13 @@ public class MateriallessUpdateActivity extends BaseFragment {
             statusSub.setText(tr("Сейчас установлена ", "Currently installed ") + current);
         } else {
             statusBadge.setCheck();
-            statusTitle.setText(tr("Установлена последняя версия", "You’re on the latest version"));
+            statusTitle.setText(currentTitle());
             statusSub.setText(tr("Сейчас установлена ", "Currently installed ") + current);
         }
         final long last = GitHubUpdater.lastCheck();
-        if (last > 0) {
-            statusChecked.setVisibility(View.VISIBLE);
-            statusChecked.setText(tr("Проверено: ", "Checked: ")
-                    + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(new Date(last)));
-        } else {
-            statusChecked.setVisibility(View.GONE);
-        }
+        statusChecked.setVisibility(last > 0 ? View.VISIBLE : View.INVISIBLE);
+        statusChecked.setText(tr("Проверено: ", "Checked: ")
+                + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(last > 0 ? new Date(last) : new Date()));
 
         // что нового
         final boolean showNotes = release != null && !TextUtils.isEmpty(release.notes());
@@ -713,7 +708,8 @@ public class MateriallessUpdateActivity extends BaseFragment {
         final FrameLayout view;
         final CookieDrawable shape;
         final ImageView icon;
-        private boolean check;
+        private final CheckDrawable symbol = new CheckDrawable();
+        private int currentIcon = -1;
 
         Badge(Context context, int lobes, float amp) {
             view = new FrameLayout(context);
@@ -725,16 +721,30 @@ public class MateriallessUpdateActivity extends BaseFragment {
         }
 
         void setIcon(int res) {
-            check = false;
+            if (this == statusBadge && res == R.drawable.msg_info) {
+                setSymbol(true);
+                return;
+            }
+            if (currentIcon == res) return;
+            currentIcon = res;
             int pad = dp(this == statusBadge ? 16 : 10);
             icon.setPadding(pad, pad, pad, pad);
             icon.setImageResource(res);
         }
 
         void setCheck() {
-            check = true;
+            setSymbol(false);
+        }
+
+        void setSymbol(boolean info) {
+            int next = info ? R.drawable.msg_info : 0;
+            if (currentIcon == next) return;
+            boolean animate = icon.getDrawable() == symbol && view.isShown()
+                    && app.exteraless.appearance.MaterialMotion.enabled();
+            currentIcon = next;
             icon.setPadding(0, 0, 0, 0);
-            icon.setImageDrawable(new CheckDrawable());
+            icon.setImageDrawable(symbol);
+            symbol.change(info, animate);
         }
 
         void setColors(int background, int iconColor) {
@@ -746,6 +756,25 @@ public class MateriallessUpdateActivity extends BaseFragment {
     private static final class CheckDrawable extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
+        private float progress;
+        private android.animation.ValueAnimator animator;
+
+        void change(boolean info, boolean animate) {
+            if (animator != null) animator.cancel();
+            float target = info ? 1f : 0f;
+            if (!animate) {
+                progress = target;
+                invalidateSelf();
+                return;
+            }
+            animator = android.animation.ValueAnimator.ofFloat(progress, target);
+            animator.setDuration(260);
+            animator.addUpdateListener(a -> {
+                progress = (float) a.getAnimatedValue();
+                invalidateSelf();
+            });
+            animator.start();
+        }
 
         CheckDrawable() {
             paint.setStyle(Paint.Style.STROKE);
@@ -754,15 +783,14 @@ public class MateriallessUpdateActivity extends BaseFragment {
             paint.setColor(0xFFFFFFFF);
         }
 
-        @Override
-        protected void onBoundsChange(@NonNull Rect b) {
+        private void buildSymbol(Rect b) {
             final float w = b.width();
             final float h = b.height();
             paint.setStrokeWidth(Math.min(w, h) * 0.09f);
             path.reset();
-            path.moveTo(b.left + w * 0.28f, b.top + h * 0.52f);
-            path.lineTo(b.left + w * 0.44f, b.top + h * 0.68f);
-            path.lineTo(b.left + w * 0.73f, b.top + h * 0.34f);
+            path.moveTo(b.left + w * (.28f + .22f * progress), b.top + h * (.52f + .16f * progress));
+            path.lineTo(b.left + w * (.44f + .06f * progress), b.top + h * .68f);
+            path.lineTo(b.left + w * (.73f - .23f * progress), b.top + h * (.34f + .13f * progress));
         }
 
         @Override
@@ -777,7 +805,13 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
         @Override
         public void draw(@NonNull Canvas canvas) {
+            Rect b = getBounds();
+            buildSymbol(b);
             canvas.drawPath(path, paint);
+            if (progress > 0f) {
+                paint.setStrokeWidth(b.width() * .09f * progress);
+                canvas.drawPoint(b.exactCenterX(), b.top + b.height() * .31f, paint);
+            }
         }
 
         @Override
@@ -879,6 +913,30 @@ public class MateriallessUpdateActivity extends BaseFragment {
         lp.setMarginStart(l);
         lp.setMarginEnd(r);
         return lp;
+    }
+
+    private static String currentTitle() {
+        return tr("Установлена последняя версия", "You’re on the latest version");
+    }
+
+    private static String checkingTitle() {
+        return tr("Проверяем обновления…", "Checking for updates…");
+    }
+
+    private static TextView addStatusTitle(Context context, LinearLayout column) {
+        // Let Android wrap the actual translations at the current width, font and scale.
+        FrameLayout slot = new FrameLayout(context);
+        column.addView(slot, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        for (String sample : new String[]{currentTitle(), checkingTitle()}) {
+            TextView reserve = text(context, 24, true, 3);
+            reserve.setText(sample);
+            reserve.setVisibility(View.INVISIBLE);
+            slot.addView(reserve, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        TextView title = text(context, 24, true, 3);
+        slot.addView(title, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
+        return title;
     }
 
     private static TextView text(Context context, float sp, boolean bold, int lines) {

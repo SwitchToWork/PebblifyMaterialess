@@ -531,6 +531,17 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         menuGlassSource = source;
     }
 
+    private BlurredBackgroundColorProvider cornerMenuColors;
+
+    public void setCornerMenu(BlurredBackgroundColorProvider colors) {
+        cornerMenuColors = colors;
+        setMenuRise(0);
+    }
+
+    public boolean usesCornerMenu() {
+        return cornerMenuColors != null;
+    }
+
     public void setMenuRise(int rise) {
         menuRise = rise;
     }
@@ -551,7 +562,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     public BlurredBackgroundColorProvider getMenuGlassColorProvider() {
-        return glassColorProvider;
+        return cornerMenuColors != null ? cornerMenuColors : glassColorProvider;
     }
 
     @Override
@@ -566,7 +577,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     @Override
     public boolean hasMenuGlassStroke() {
-        return true;
+        return cornerMenuColors == null;
     }
 
     @Override
@@ -580,7 +591,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     public boolean getMenuItemGlassRect(ActionBarMenuItem item, RectF out) {
         final int p = dp(6);
         final int s = dp(46);
-        if (item.getParent() == menu && !separateGlassButtons && glassDrawableMenu != null && !doNotDrawGlassMenu && !glassOnlyBack
+        if (item.getParent() == menu && !usesCornerMenu() && !separateGlassButtons && glassDrawableMenu != null && !doNotDrawGlassMenu && !glassOnlyBack
                 && searchFactor == 0 && getActionModeFactor() == 0 && !glassDrawableMenu.getBounds().isEmpty()) {
             out.set(glassDrawableMenu.getBounds());
             out.inset(p, p);
@@ -721,6 +732,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     public void setSupportsHolidayImage(boolean value) {
         supportsHolidayImage = value;
+        for (SimpleTextView title : titleTextView) if (title != null) title.setSupportsTitleLights(value);
         if (supportsHolidayImage) {
             fontMetricsInt = new Paint.FontMetricsInt();
             rect = new Rect();
@@ -942,6 +954,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             return;
         }
         titleTextView[i] = new SimpleTextView(getContext());
+        titleTextView[i].setSupportsTitleLights(supportsHolidayImage);
         titleTextView[i].setGravity(/*isCenterTitle*/isCentered() || centerTitleAndGlass ? Gravity.CENTER : Gravity.LEFT | Gravity.CENTER_VERTICAL);
         if (titleColorToSet != 0) {
             titleTextView[i].setTextColor(titleColorToSet);
@@ -3014,8 +3027,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int fieldRightVisible = getWidth() - edgeMargin - (menuHasVisibleItems() ? s + gapLeft : 0);
         final int stretchedRight = Math.min(fieldRightVisible, separateCount > 0 ? separateMinLeft + p - gapRight : fieldRightVisible) + p;
         // видимый левый край плашки = правый край круга «назад» + gapLeft (-p на тень)
-        final int stretchedLeft = hasBackButton ? edgeMargin + s + gapLeft - p : edgeMargin - p;
+        final int stretchedLeft = edgeMargin - p + (hasBackButton ? s + gapLeft : additionalTextLeft);
 
+        if (separate && glassDrawable == null && separateCount == 1 && additionalTextLeft > 0 && !hasBackButton
+                && supportsHolidayImage && !titleOverlayShown && titlesContainer != null && titlesContainer.getVisibility() == VISIBLE
+                && titleTextView[0] != null && "materialless".equalsIgnoreCase(String.valueOf(titleTextView[0].getText()))) {
+            float reveal = Math.min(1f, additionalTextLeft / (float) dp(50));
+            drawSolidShape(canvas, edgeMargin + s + dp(6) - p, t, separateMinLeft - dp(6) + p * 2, b, p,
+                    reveal * titlesContainer.getAlpha() * separateAlpha[0]);
+        }
         if (!selecting && glassDrawable != null && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle && !hideGlassPills) {
             if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
                 int titleWidth = (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(48);

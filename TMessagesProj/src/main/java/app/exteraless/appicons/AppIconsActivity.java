@@ -291,7 +291,7 @@ public class AppIconsActivity extends BaseFragment {
     }
 
     private CharSequence customTitle() {
-        return FloatingDockConfig.tr("Своя иконка", "Custom icon");
+        return FloatingDockConfig.tr("Ярлык из фото", "Photo shortcut");
     }
 
     private void refreshCells() {
@@ -324,7 +324,7 @@ public class AppIconsActivity extends BaseFragment {
             updateButton(true);
             refreshCells();
             BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
-                    FloatingDockConfig.tr("Своя иконка сброшена", "Custom icon reset")).show();
+                    FloatingDockConfig.tr("Ярлык сброшен", "Shortcut reset")).show();
         });
     }
 
@@ -344,8 +344,8 @@ public class AppIconsActivity extends BaseFragment {
                 customDirty = false;
                 updateButton(true);
                 BulletinFactory.of(this).createSimpleBulletin(R.raw.info, result == CustomAppIcon.Result.UPDATED
-                        ? FloatingDockConfig.tr("Иконка обновлена", "Icon updated")
-                        : FloatingDockConfig.tr("Подтвердите смену иконки в лаунчере", "Confirm the icon change in your launcher")).show();
+                        ? FloatingDockConfig.tr("Ярлык обновлён", "Shortcut updated")
+                        : FloatingDockConfig.tr("Подтвердите добавление ярлыка на рабочий стол", "Confirm adding the home screen shortcut")).show();
             }
         });
     }
@@ -421,7 +421,8 @@ public class AppIconsActivity extends BaseFragment {
     private void updateButton(boolean animated) {
         if (button != null) {
             if (customSelected) {
-                button.setText(FloatingDockConfig.tr("Оставить эту", "Keep this"), animated);
+                button.setText(customDirty ? FloatingDockConfig.tr("Создать ярлык", "Create shortcut")
+                        : FloatingDockConfig.tr("Оставить ярлык", "Keep shortcut"), animated);
             } else {
                 boolean keep = previewIcon == appliedIcon && !CustomAppIcon.hasSelection(getContext());
                 button.setText(getString(keep ? R.string.AppIconsKeep : R.string.AppIconsSelect), animated);
@@ -749,7 +750,7 @@ public class AppIconsActivity extends BaseFragment {
             title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
             title.setLineSpacing(0, 0.95f);
             title.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-            title.setText(FloatingDockConfig.tr("Своя\nиконка", "Custom\nicon"));
+            title.setText(FloatingDockConfig.tr("Ярлык\nиз фото", "Photo\nshortcut"));
             addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
                     Gravity.CENTER_HORIZONTAL, 0, 8, 0, 0));
         }

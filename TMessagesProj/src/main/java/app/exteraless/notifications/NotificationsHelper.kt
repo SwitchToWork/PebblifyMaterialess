@@ -57,11 +57,13 @@ object NotificationsHelper {
 
     @JvmStatic
     fun shouldSkipNotify(account: Int, notificationId: Int, signature: String?): Boolean {
-        if (signature == null) return false
-        val map = postedSignatures.getOrPut(account) { HashMap() }
-        if (map[notificationId] == signature) return true
-        map[notificationId] = signature
-        return false
+        return signature != null && postedSignatures[account]?.get(notificationId) == signature
+    }
+
+    @JvmStatic
+    fun markPosted(account: Int, notificationId: Int, signature: String?) {
+        if (signature == null) removePostedSignature(account, notificationId)
+        else postedSignatures.getOrPut(account) { HashMap() }[notificationId] = signature
     }
 
     @JvmStatic

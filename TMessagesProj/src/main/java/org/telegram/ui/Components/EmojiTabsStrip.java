@@ -268,6 +268,7 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
                 float hw = rect.width() / 2 * (1f + isMiddle * .3f);
                 float hh = rect.height() / 2 * (1f - isMiddle * .05f);
                 rect.set(rect.centerX() - hw, rect.centerY() - hh, rect.centerX() + hw, rect.centerY() + hh);
+                EmojiTabsStrip.this.fitEdgeSelection(rect);
                 float r = AndroidUtilities.dp(AndroidUtilities.lerp(8f, 16f, isEmojiTabs));
                 paint.setColor(selectorColor());
                 if (forceTabsShow) {
@@ -1607,12 +1608,32 @@ class ScrollableHorizontalScrollView extends HorizontalScrollView {
         return scrollingAnimation;
     }
 
+    private final Rect visibleStrip = new Rect();
+
+    private void viewport() {
+        int start = getScrollX(), end = start + getWidth() - getPaddingLeft() - getPaddingRight();
+        if (contentView != null && contentView.isAttachedToWindow() && contentView.getLocalVisibleRect(visibleStrip)) {
+            start = Math.max(start, visibleStrip.left);
+            end = Math.min(end, visibleStrip.right);
+        }
+        visibleStrip.set(start, 0, end, getHeight());
+    }
+
+    void fitEdgeSelection(RectF selection) {
+        viewport();
+        float start = Math.max(selection.left, visibleStrip.left), end = Math.min(selection.right, visibleStrip.right);
+        if (start >= end) { selection.setEmpty(); return; }
+        float half = selection.height() * .5f * (end - start) / selection.width();
+        selection.set(start, selection.centerY() - half, end, selection.centerY() + half);
+    }
+
     // During a drag keep the whole glyph (including its lock) in the visible part of its cell.
     // Leave the layout and hit target in the scroll view's own coordinate system.
     int fitEdgeTab(Canvas canvas, View tab) {
         float left = tab.getX(), right = left + tab.getWidth();
-        float start = Math.max(left, getScrollX());
-        float end = Math.min(right, getScrollX() + getWidth() - getPaddingLeft() - getPaddingRight());
+        viewport();
+        float start = Math.max(left, visibleStrip.left);
+        float end = Math.min(right, visibleStrip.right);
         if (start >= end || start == left && end == right) return -1;
         float scale = (end - start) / tab.getWidth();
         int save = canvas.save();

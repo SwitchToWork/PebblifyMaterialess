@@ -3,6 +3,7 @@ package app.exteraless.speech;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 
 public final class VoskModels {
 
@@ -64,15 +65,18 @@ public final class VoskModels {
         if (language == null) {
             return null;
         }
-        String lowerLanguage = language.toLowerCase();
+        String lowerLanguage = language.toLowerCase(Locale.ROOT);
         String full = country == null || country.isEmpty()
-                ? lowerLanguage : lowerLanguage + "-" + country.toLowerCase();
+                ? lowerLanguage : lowerLanguage + "-" + country.toLowerCase(Locale.ROOT);
         VoskModel exact = byCode(full);
         if (exact != null) {
             return exact;
         }
         if ("uk".equals(lowerLanguage)) {
             return byCode("ua");
+        }
+        if ("kk".equals(lowerLanguage)) {
+            return byCode("kz");
         }
         if ("zh".equals(lowerLanguage)) {
             return byCode("cn");

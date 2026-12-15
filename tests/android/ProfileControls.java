@@ -3,7 +3,14 @@ import android.content.Context;
 import android.graphics.*;
 import android.view.*;
 import android.widget.*;
+import android.util.TypedValue;
+import android.text.TextUtils;
 import java.util.ArrayList;
+
+class UpdateTitle {
+    static String tr(String ru, String en){return FloatingDockConfig.tr(ru,en);}
+    // STATUS_TITLE
+}
 
 class BlurredBackgroundProviderImpl {static Object simpleActionBar(Theme.ResourcesProvider provider){return null;}}
 class TL_stars { static class Tl_starsRating { int level=12; } }
@@ -17,9 +24,16 @@ class GlassEngine {
     static final GlassEngine settings=new GlassEngine();
     static GlassEngine getCurrentGlassSettings(){return settings;}
 }
-class Switch extends android.widget.Switch {
-    Switch(Context c,Theme.ResourcesProvider colors){super(c);}
-    void setChecked(boolean value,boolean animate){setChecked(value);if(!animate)jumpDrawablesToCurrentState();}
+class MonetHelper {
+    static boolean useMonetMd3Colors(){return false;}
+    static int harmonizeColor(int color){return color;}
+}
+class BoolAnimator {
+    boolean value;
+    BoolAnimator(View target,android.view.animation.Interpolator curve,long duration,boolean... initial){value=initial.length>0 && initial[0];}
+    void setValue(boolean v,boolean animate){value=v;}
+    boolean getValue(){return value;}
+    float getFloatValue(){return value?1:0;}
 }
 class SelectionMenu extends LinearLayout {
     static class ActionBarMenuItem extends View {
@@ -62,12 +76,44 @@ class Text {
     void draw(Canvas c,float x,float y,int color,float a){paint.setColor(Theme.multAlpha(color,a));c.drawText(visible.toString(),x,y-(paint.ascent()+paint.descent())/2,paint);}
 }
 class TLRPC {
+    static class PhotoSize {}
+    static class DocumentAttribute {String title,performer;boolean voice;}
+    static class TL_documentAttributeAudio extends DocumentAttribute {}
+    static class Document {long id;ArrayList<DocumentAttribute> attributes=new ArrayList<>();ArrayList<PhotoSize> thumbs=new ArrayList<>();}
     static class TL_businessLocation {Object geo_point;String address;}
     static class TL_geoPointEmpty {}
 }
 class WebFile {static Object createWithGeoPoint(Object p,int w,int h,int zoom,int scale){return p;}}
-class ImageLocation {static Object getForWebFile(Object p){return p;}}
+class ImageLocation {
+    static Object getForWebFile(Object p){return p;}
+    static ImageLocation getForDocument(TLRPC.PhotoSize s,TLRPC.Document d){return new ImageLocation();}
+    static ImageLocation getForPath(String path){return new ImageLocation();}
+}
+class FileLoader {
+    static String getDocumentFileName(TLRPC.Document doc){return "sample.mp3";}
+    static TLRPC.PhotoSize getClosestPhotoSizeWithSize(ArrayList<TLRPC.PhotoSize> thumbs,int size){return null;}
+}
+class MediaController {
+    static final MediaController instance=new MediaController();
+    MessageObject track;boolean paused;
+    static MediaController getInstance(){return instance;}
+    boolean isPlayingMessage(MessageObject value){return value==track;}
+    boolean isMessagePaused(){return paused;}
+    MessageObject getPlayingMessageObject(){return track;}
+}
+class ViewOutlineProviderImpl {
+    static ViewOutlineProvider fromDrawable(android.graphics.drawable.Drawable d){return ViewOutlineProvider.BACKGROUND;}
+    static ViewOutlineProvider boundsWithPaddingRoundRect(int inset,float radius){return ViewOutlineProvider.BOUNDS;}
+}
+class AnimatedEmojiDrawable {
+    static final int CACHE_TYPE_ALERT_PREVIEW_STATIC=1;
+    static class SwapAnimatedEmojiDrawable extends android.graphics.drawable.ColorDrawable {
+        SwapAnimatedEmojiDrawable(View v,boolean b,int w,int mode){} void set(long id,boolean b){}void attach(){}void detach(){}
+    }
+}
 class ImageReceiver {
+    interface ImageReceiverDelegate {void didSetImage(ImageReceiver r,boolean set,boolean thumb,boolean cached);}
+    void setDelegate(ImageReceiverDelegate delegate){} Bitmap getBitmap(){return null;}
     final RectF bounds=new RectF();int radius;boolean bound;
     ImageReceiver(View v){}void setRoundRadius(int r){radius=r;}
     void setImage(Object... args){bound=true;}void setImageBitmap(Object value){bound=false;}

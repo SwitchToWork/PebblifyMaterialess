@@ -3620,11 +3620,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             cornerButton = new CornerButton(context);
             cornerButton.setOnClickListener(v -> {
                 if (cornerIsSearch) searchItem.performClick();
-                else presentFragment(new GhostModeActivity());
+                else toggleGhostFromHeader();
             });
             cornerButton.setOnLongClickListener(v -> {
                 if (cornerIsSearch) return searchItem.performLongClick();
-                toggleGhostFromHeader();
+                presentFragment(new GhostModeActivity());
                 return true;
             });
             actionBar.addView(cornerButton, LayoutHelper.createFrameMarginPx(46, 46, Gravity.BOTTOM | Gravity.LEFT,
@@ -14355,7 +14355,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 final String ghostModeText = NekoConfig.isGhostModeActive()
                         ? getString(R.string.DisableGhostMode)
                         : getString(R.string.EnableGhostMode);
-                io.add(R.drawable.ayu_ghost, ghostModeText, () -> presentFragment(new GhostModeActivity()), this::toggleGhostFromHeader);
+                io.add(R.drawable.ayu_ghost, ghostModeText, this::toggleGhostFromHeader, () -> presentFragment(new GhostModeActivity()));
             }
             if (hideBottomNavigationBar) {
                 addMenuSectionGap(io);
@@ -14760,6 +14760,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void toggleGhostFromHeader() {
         NekoConfig.toggleGhostMode();
+        updateCornerTint();
         String message = getString(NekoConfig.isGhostModeActive() ? R.string.GhostModeEnabled : R.string.GhostModeDisabled);
         BulletinFactory.of(this).createSuccessBulletin(message).show();
         NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.mainUserInfoChanged);

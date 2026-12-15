@@ -240,18 +240,22 @@ final class ExpressiveChangelog extends FrameLayout {
     private final class Stamp extends FrameLayout {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
-        private int petals;
+        private int petals = 8;
+        private int version = -1;
         private float angle;
         private ValueAnimator turn;
 
         Stamp(Context context) { super(context); setWillNotDraw(false); }
 
         void change(int index, boolean animate) {
-            if (turn != null) turn.cancel();
-            petals = new int[]{8, 12, 5, 10, 6}[index % 5];
             int color = colors.pastel(new int[]{-22, 18, -42, 62, 185}[index % 5]);
             paint.setColor(color);
             number.setTextColor(ExpressiveStyle.ink(color));
+            if (version == index) { invalidate(); return; }
+            version = index;
+            if (turn != null) turn.cancel();
+            // Pick one of the other ten silhouettes even when paging backwards.
+            petals = 4 + (petals - 4 + 1 + (int) (Math.random() * 10)) % 11;
             angle = 0;
             rebuild();
             if (animate) {
@@ -273,9 +277,16 @@ final class ExpressiveChangelog extends FrameLayout {
         }
         @Override protected void onDraw(Canvas canvas) {
             canvas.save();
-            canvas.rotate(angle, getWidth() / 2f, getHeight() / 2f);
+            boolean spin = motion() && isShown() && getWindowVisibility() == VISIBLE && hasWindowFocus();
+            float rotation = spin ? (android.os.SystemClock.uptimeMillis() % 24000L) * .015f : 0f;
+            canvas.rotate(angle + rotation, getWidth() / 2f, getHeight() / 2f);
             canvas.drawPath(path, paint);
             canvas.restore();
+            if (spin) postInvalidateDelayed(32);
+        }
+        @Override public void onWindowFocusChanged(boolean focused) {
+            super.onWindowFocusChanged(focused);
+            if (focused) invalidate();
         }
     }
 }

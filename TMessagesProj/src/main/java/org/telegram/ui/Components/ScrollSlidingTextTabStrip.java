@@ -78,6 +78,8 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
     private boolean fitsItems;
     private app.exteraless.settingslist.ExpressiveStyle profileStyle;
     private final Paint profilePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint edgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private android.graphics.LinearGradient profileFade;
 
     public void setMaterialProfile() {
         profileStyle = new app.exteraless.settingslist.ExpressiveStyle(resourcesProvider);
@@ -682,7 +684,7 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
     }
 
     private int tabColor(boolean selected) {
-        if (profileStyle != null) return selected ? profileStyle.text : profileStyle.secondary;
+        if (profileStyle != null) return selected ? app.exteraless.settingslist.ExpressiveStyle.ink(profileStyle.primary) : profileStyle.secondary;
         return processColor(Theme.getColor(selected ? activeTextColorKey : unactiveTextColorKey, resourcesProvider));
     }
 
@@ -702,8 +704,11 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             );
         }
 //        selectorDrawable.setColor(processColor(Theme.getColor(tabLineColorKey, resourcesProvider)));
-        selectorDrawable.setColor(profileStyle != null ? profileStyle.hero : Theme.multAlpha(tabColor(true), .15f));
+        selectorDrawable.setColor(profileStyle != null ? profileStyle.primary : Theme.multAlpha(tabColor(true), .15f));
         if (profileStyle != null) {
+            profileFade = new android.graphics.LinearGradient(0, 0, dp(24), 0, profileStyle.surface,
+                    profileStyle.surface & 0x00ffffff, android.graphics.Shader.TileMode.CLAMP);
+            edgePaint.setShader(profileFade);
             selectorDrawable.setCornerRadii(null);
             selectorDrawable.setCornerRadius(dp(18));
             profilePaint.setColor(profileStyle.surface);
@@ -765,6 +770,19 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             canvas.translate(left.set(0), 0);
         }
         super.dispatchDraw(canvas);
+        if (profileStyle != null && profileFade != null) {
+            canvas.translate(getScrollX(), 0);
+            if (canScrollHorizontally(-1)) drawProfileEdge(canvas, rect.left, 1);
+            if (canScrollHorizontally(1)) drawProfileEdge(canvas, rect.right, -1);
+        }
+        canvas.restore();
+    }
+
+    private void drawProfileEdge(Canvas canvas, float edge, int direction) {
+        canvas.save();
+        canvas.translate(edge, 0);
+        canvas.scale(direction, 1);
+        canvas.drawRect(0, rect.top, dp(24), rect.bottom, edgePaint);
         canvas.restore();
     }
 
@@ -834,6 +852,13 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         final int width = MeasureSpec.getSize(widthMeasureSpec) - dp(22);
         final int count = tabsContainer.getChildCount();
+        int trim = 0;
+        if (profileStyle != null && count > 1 && useMinimalWidth) {
+            int available = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight()
+                    - tabsContainer.getPaddingLeft() - tabsContainer.getPaddingRight();
+            int excess = allTextWidth - available;
+            if (excess > 0 && excess <= count * dp(12)) trim = (excess + 2 * count - 1) / (2 * count);
+        }
         for (int a = 0; a < count; a++) {
             final View child = tabsContainer.getChildAt(a);
             final LinearLayout.LayoutParams layoutParams = (LinearLayout.LayoutParams) child.getLayoutParams();
@@ -841,7 +866,11 @@ public class ScrollSlidingTextTabStrip extends HorizontalScrollView implements T
             int prevWidth = layoutParams.width;
             if (useMinimalWidth) {
                 layoutParams.weight = 0;
-                layoutParams.width = positionToWidth.get(a);
+                layoutParams.width = positionToWidth.get(a) - 2 * trim;
+                if (profileStyle != null) {
+                    int pad = dp(16) - trim;
+                    if (child.getPaddingLeft() != pad) child.setPadding(pad, 0, pad, 0);
+                }
             } else if (allTextWidth > width) {
                 layoutParams.weight = 0;
                 layoutParams.width = LinearLayout.LayoutParams.WRAP_CONTENT;

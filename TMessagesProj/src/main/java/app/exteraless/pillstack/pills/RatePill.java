@@ -40,7 +40,6 @@ public class RatePill extends BasePill implements PillStackEvents.Listener {
 
     private static final class RateCache {
         final AtomicReference<String> cachedPrice = new AtomicReference<>();
-        final AtomicReference<String> cachedCurrency = new AtomicReference<>();
     }
 
     private static final Map<String, RateCache> CACHES = new HashMap<>();
@@ -62,6 +61,8 @@ public class RatePill extends BasePill implements PillStackEvents.Listener {
     private final ImageView iconView;
     private final AnimatedTextView textView;
     private boolean requestInFlight;
+    private RateCache pendingPair;
+    private int requestGeneration;
 
     public RatePill(Context context, Theme.ResourcesProvider resourcesProvider, int instanceId) {
         super(context, resourcesProvider);
@@ -112,7 +113,7 @@ public class RatePill extends BasePill implements PillStackEvents.Listener {
     }
 
     private RateCache cache() {
-        return cacheFor(baseCurrency());
+        return cacheFor(baseCurrency() + ">" + ExchangeRates.resolveTargetCurrency(getTargetSelection()));
     }
 
     public String getTargetSelection() {
@@ -182,6 +183,10 @@ public class RatePill extends BasePill implements PillStackEvents.Listener {
 
     @Override
     protected void onDetachedFromWindow() {
+        requestGeneration++;
+        requestInFlight = false;
+        pendingPair = null;
+        stopLoading();
         super.onDetachedFromWindow();
         PillStackEvents.removeListener(this);
     }
@@ -197,34 +202,39 @@ public class RatePill extends BasePill implements PillStackEvents.Listener {
 
     @Override
     public void onUpdateData(boolean force) {
-        final RateCache cache = cache();
+        if (!isAttachedToWindow() || instance() == null) return;
         final String target = ExchangeRates.resolveTargetCurrency(getTargetSelection());
+        final RateCache cache = cacheFor(baseCurrency() + ">" + target);
+        if (requestInFlight && pendingPair == cache) return;
+        final int generation = ++requestGeneration;
+        pendingPair = null;
+        requestInFlight = false;
         String cached = cache.cachedPrice.get();
-        if (!TextUtils.equals(target, cache.cachedCurrency.get())) {
-            cached = null;
-        }
         if (!force && cached != null && !isRefreshDue()) {
             setData(cached, false);
             return;
         }
-        if (requestInFlight) {
-            return;
-        }
+        pendingPair = cache;
         requestInFlight = true;
         if (force) {
             animateSizeChange();
         }
         startLoading();
-        if (cached == null && cache.cachedPrice.get() == null) {
+        if (cached == null) {
             iconView.setVisibility(GONE);
             textView.setVisibility(GONE);
         } else {
+            textView.setText(cached, false);
             iconView.setImageResource(RateInstances.getBaseIcon(baseCurrency()));
             iconView.setVisibility(VISIBLE);
             textView.setVisibility(VISIBLE);
         }
         fetchRate(target, force, rate -> {
+            if (generation != requestGeneration || !isAttachedToWindow()) return;
             requestInFlight = false;
+            pendingPair = null;
+            if (instance() == null) { stopLoading(); return; }
+            if (cache != cache()) { onUpdateData(false); return; }
             if (rate == null) {
                 String fallback = cache.cachedPrice.get();
                 if (fallback != null) {
@@ -236,7 +246,6 @@ public class RatePill extends BasePill implements PillStackEvents.Listener {
             }
             String price = formatPrice(rate, target);
             cache.cachedPrice.set(price);
-            cache.cachedCurrency.set(target);
             setData(price, true);
             markDataUpdated();
         });
