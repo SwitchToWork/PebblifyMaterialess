@@ -1,5 +1,6 @@
 package app.exteraless.textanimation;
 
+import app.exteraless.appearance.MaterialMotion;
 import app.exteraless.chats.ChatsConfig;
 
 /**
@@ -35,10 +36,10 @@ final class Settings {
     float particleSize = 1.0f;
     float particleSpread = 1.0f;
     int cursorSpeed = 25;
-    int cursorWidth = 5;
+    int cursorWidth = 2;
     boolean cursorBlinkEnabled = true;
     int cursorBlinkPeriod = 1000;
-    int cursorBlinkSmoothness = 100;
+    int cursorBlinkSmoothness = 24;
     boolean liquidCursorEnabled = false;
     int liquidScaleFactor = 15;
     int selectionCursorEffect = 0;
@@ -76,7 +77,7 @@ final class Settings {
     /** Читает настройки из конфига клиента. Дёшево: только значения в памяти. */
     void load() {
         ChatsConfig.ensureLoaded();
-        enabled = ChatsConfig.textAnimation.Bool();
+        enabled = ChatsConfig.textAnimation.Bool() && MaterialMotion.enabled();
         int speed = clamp(ChatsConfig.textAnimSpeed.Int(), 100, 800);
         duration = speed;
         blurDuration = speed;

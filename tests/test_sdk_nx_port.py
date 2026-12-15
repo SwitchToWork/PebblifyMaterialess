@@ -492,6 +492,33 @@ def test_slider_preserves_its_range_in_settings_json(sdk, loader):
     assert row['type'] == 'slider' and row['value'] == 6 and row['step'] == 2
 
 
+@pytest.mark.parametrize('low, high, step, value, result', [
+    (0, 10, 3, 10, 10), (0, 10, 3, 9.6, 10), (0, 10, 3, 9.3, 9),
+    (0, 1, 5, 1, 1), (-5, -1, 3, -1, -1), (0, 1, .1, .3, .3),
+    (0, 1, .1, .15, .2), (-1, 1, .1, -.95, -.9),
+])
+def test_slider_value_survives_reopening(sdk, loader, low, high, step, value, result):
+    slider = sdk.settings.Slider('size', 'Size', default=value, min=low, max=high, step=step)
+    record = loader.PluginRecord(None, sdk.base.BasePlugin(), '')
+    row = loader._serialize_setting_item(slider, record)
+    assert row['value'] == result
+    assert slider.normalize(row['value']) == result
+
+
+def test_slider_selects_nearest_tick_and_stays_there(sdk):
+    for minimum in (-12, 0, 7):
+        for span in range(1, 18):
+            maximum = minimum + span
+            for step in range(1, 12):
+                ticks = [*range(minimum, maximum, step), maximum]
+                slider = sdk.settings.Slider('size', 'Size', min=minimum / 10, max=maximum / 10, step=step / 10)
+                for half in range(2 * minimum - 1, 2 * maximum + 2):
+                    expected = min(ticks, key=lambda tick: (abs(tick * 2 - half), -tick))
+                    actual = slider.normalize(half / 20)
+                    assert actual == expected / 10, (minimum, maximum, step, half)
+                    assert slider.normalize(actual) == actual
+
+
 def test_short_menu_form_retains_the_callback(sdk, monkeypatch):
     monkeypatch.setattr(sdk.base, 'PythonBridge', None)
     plugin = sdk.base.BasePlugin()

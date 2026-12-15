@@ -2,6 +2,7 @@ package app.exteraless.plugins.ui;
 
 import android.content.Context;
 import android.content.res.ColorStateList;
+import android.view.MotionEvent;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
@@ -17,13 +18,17 @@ import org.telegram.ui.Components.UniversalRecyclerView;
 
 import app.exteraless.plugins.PluginsController;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
 final class PluginSliderCell extends LinearLayout {
     private final TextView title;
     private final TextView subtitle;
     private final SeekBar slider;
     private JSONObject row;
-    private double minimum, maximum, step;
-    private boolean tracking;
+    private BigDecimal minimum, maximum, step;
+    private boolean touching, tracking, cancelled;
+    private int committedProgress;
     private String pendingValue;
 
     PluginSliderCell(Context context) {
@@ -36,23 +41,34 @@ final class PluginSliderCell extends LinearLayout {
         subtitle = new TextView(context);
         subtitle.setTextSize(13);
         addView(subtitle, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
-        slider = new SeekBar(context);
-        addView(slider, new LayoutParams(LayoutParams.MATCH_PARENT, AndroidUtilities.dp(40)));
+        slider = new SeekBar(context) {
+            @Override public boolean onTouchEvent(MotionEvent event) {
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_DOWN) touching = true;
+                // After a rebind the old finger can still send MOVE and UP to this child.
+                if (!touching) return false;
+                cancelled = action == MotionEvent.ACTION_CANCEL;
+                if (cancelled || action == MotionEvent.ACTION_UP) touching = false;
+                boolean handled = super.onTouchEvent(event);
+                if (cancelled) {
+                    setProgress(committedProgress);
+                    if (isEnabled() && row != null) showValue(valueAt(committedProgress));
+                    cancelled = false;
+                }
+                return handled;
+            }
+        };
+        addView(slider, new LayoutParams(LayoutParams.MATCH_PARENT, AndroidUtilities.dp(48)));
         slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                if (row == null || !fromUser) return;
-                double value = Math.min(maximum, minimum + progress * step);
-                try {
-                    row.put("value", value);
-                } catch (org.json.JSONException ignored) {
-                }
-                String json = row.optBoolean("integral") ? Long.toString(Math.round(value)) : Double.toString(value);
+                if (row == null || !fromUser || cancelled || !bar.isEnabled()) return;
+                String json = valueAt(progress);
                 showValue(json);
                 if (tracking) {
                     pendingValue = json;
                 } else {
-                    PluginsController.getInstance().notifySettingChanged(row.optString("plugin_id"), row.optString("key"), json);
+                    commit(progress, json);
                 }
             }
 
@@ -67,13 +83,39 @@ final class PluginSliderCell extends LinearLayout {
                 tracking = false;
                 String value = pendingValue;
                 pendingValue = null;
-                if (row == null) return;
-                if (value != null) {
-                    PluginsController.getInstance().notifySettingChanged(row.optString("plugin_id"), row.optString("key"), value);
-                }
-                PluginsController.getInstance().reloadSettingsScreen(row.optString("plugin_id"));
+                if (row == null || cancelled || value == null) return;
+                String owner = row.optString("plugin_id");
+                commit(bar.getProgress(), value);
+                PluginsController.getInstance().reloadSettingsScreen(owner);
             }
         });
+    }
+
+    private void commit(int progress, String value) {
+        committedProgress = progress;
+        try {
+            row.put("value", Double.parseDouble(value));
+        } catch (org.json.JSONException ignored) {
+        }
+        PluginsController.getInstance().notifySettingChanged(row.optString("plugin_id"), row.optString("key"), value);
+    }
+
+    private String valueAt(int progress) {
+        BigDecimal value = minimum.add(step.multiply(BigDecimal.valueOf(progress))).min(maximum);
+        return row.optBoolean("integral") ? value.setScale(0, RoundingMode.HALF_UP).toPlainString()
+                : Double.toString(value.doubleValue());
+    }
+
+    private void cancelDrag() {
+        if (!touching) return;
+        MotionEvent cancel = MotionEvent.obtain(0, 0, MotionEvent.ACTION_CANCEL, 0, 0, 0);
+        slider.onTouchEvent(cancel);
+        cancel.recycle();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        cancelDrag();
+        super.onDetachedFromWindow();
     }
 
     private void showValue(String value) {
@@ -81,10 +123,9 @@ final class PluginSliderCell extends LinearLayout {
     }
 
     void bind(JSONObject data) {
+        cancelDrag();
         row = data;
-        minimum = row.optDouble("min", 0);
-        maximum = row.optDouble("max", 100);
-        step = row.optDouble("step", 1);
+        double low = row.optDouble("min", 0), high = row.optDouble("max", 100), interval = row.optDouble("step", 1);
         title.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
         subtitle.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
         subtitle.setText(row.optString("subtext", ""));
@@ -92,14 +133,30 @@ final class PluginSliderCell extends LinearLayout {
         ColorStateList tint = ColorStateList.valueOf(Theme.getColor(Theme.key_switchTrackChecked));
         slider.setProgressTintList(tint);
         slider.setThumbTintList(tint);
-        boolean valid = Double.isFinite(minimum) && Double.isFinite(maximum) && Double.isFinite(step)
-                && maximum > minimum && step > 0 && Math.ceil((maximum - minimum) / step) <= Integer.MAX_VALUE;
-        slider.setEnabled(valid);
-        if (!valid) return;
-        double value = Math.max(minimum, Math.min(maximum, row.optDouble("value", minimum)));
-        slider.setMax((int) Math.ceil((maximum - minimum) / step));
-        slider.setProgress((int) Math.round((value - minimum) / step));
-        showValue(row.optBoolean("integral") ? Long.toString(Math.round(value)) : Double.toString(value));
+        int ticks = 0;
+        if (Double.isFinite(low) && Double.isFinite(high) && Double.isFinite(interval) && high > low && interval > 0) {
+            minimum = BigDecimal.valueOf(low);
+            maximum = BigDecimal.valueOf(high);
+            step = BigDecimal.valueOf(interval);
+            BigDecimal count = maximum.subtract(minimum).divide(step, 0, RoundingMode.CEILING);
+            if (count.compareTo(BigDecimal.valueOf(Integer.MAX_VALUE)) <= 0) ticks = count.intValue();
+        }
+        slider.setEnabled(ticks > 0);
+        slider.setMax(ticks);
+        if (ticks == 0) {
+            slider.setProgress(committedProgress = 0);
+            title.setText(row.optString("text"));
+            return;
+        }
+        double value = row.optDouble("value", low);
+        BigDecimal selected = BigDecimal.valueOf(Double.isFinite(value) ? value : low).max(minimum).min(maximum);
+        // Include the shorter last interval when choosing the closest thumb position.
+        int below = selected.subtract(minimum).divide(step, 0, RoundingMode.FLOOR).intValue();
+        BigDecimal lower = minimum.add(step.multiply(BigDecimal.valueOf(below)));
+        BigDecimal upper = lower.add(step).min(maximum);
+        committedProgress = below < ticks && upper.subtract(selected).compareTo(selected.subtract(lower)) <= 0 ? below + 1 : below;
+        slider.setProgress(committedProgress);
+        showValue(valueAt(committedProgress));
     }
 
     public static class Factory extends UItem.UItemFactory<PluginSliderCell> {
@@ -144,6 +201,7 @@ final class PluginSliderCell extends LinearLayout {
                     && a.optBoolean("integral") == b.optBoolean("integral")
                     && a.optString("text").equals(b.optString("text"))
                     && a.optString("subtext").equals(b.optString("subtext"))
+                    && a.optString("plugin_id").equals(b.optString("plugin_id"))
                     && a.optString("key").equals(b.optString("key"));
         }
     }

@@ -858,6 +858,7 @@ public class ExpressiveTest extends Instrumentation {
         FloatingDockConfig.ru = russian;
         Theme.dark = dark;
         LocaleController.isRTL = rtl;
+        photoLayout(dp(width));
         preferences(dp(width),id,false);preferences(dp(width),id,true);selection(dp(width));arrows();
         mediaTabs(dp(width),id);
         selfProfile(dp(width),id);
@@ -1085,11 +1086,127 @@ public class ExpressiveTest extends Instrumentation {
         runOnMainSync(()->{host.root.removeView(header);GlassEngine.settings.isBlurEnabled=false;});
     }
 
+    private void photoLayout(int width) {
+        for (boolean material : new boolean[]{false,true}) {
+            ProfilePhoto photo = new ProfilePhoto(context, material);
+            photo.nameTextView.setText(LocaleController.isRTL ? "عبد الرحمن خالد محمد خالد" : "Александра Константинопольская");
+            layout(photo, width, width + dp(122));
+            for (boolean blur : new boolean[]{false,true}) {
+                NaConfig.INSTANCE.disabled = !blur;
+                for (int flags : new int[]{0, 1, 3, 2, 0}) {
+                    photo.rows((flags & 1) != 0, (flags & 2) != 0);
+                    int actions = dp(flags == 0 ? 74 : material ? 122 : 99);
+                    int padding = blur ? actions : 0;
+                    layout(photo,width,width + actions);
+                    check(photo.avatarsViewPager.getPaddingBottom() == padding && photo.avatarsBlurView.actionSize == padding
+                            && photo.avatarsBlurView.getMeasuredHeight() == padding + photo.avatarsBlurView.size, "stale gallery padding");
+                    if (flags == 1) photo.gifts.add(1); else photo.gifts.clear();
+                    int card = dp(material ? 134 : 152) + actions;
+                    for (float p : new float[]{0, .015f, .06f, .21f, .66f, .94f, .985f, 1}) {
+                        photo.frame(p, false, card);
+                        float x = photo.nameTextView.getX(), y = photo.nameTextView.getY();
+                        float statusY = photo.onlineTextView.getY();
+                        if (!material) {
+                            check(photo.photoTitleAlpha == 1f, "classic header faded");
+                            continue;
+                        }
+                        photo.frame(p, true, card);
+                        check(photo.nameTextView.getX() == x && photo.nameTextView.getY() == y && photo.onlineTextView.getY() == statusY,
+                                "title jumped on reversal at " + p);
+                        if (p == 0 || p == 1) check(photo.photoTitleAlpha == 1, "missing title at rest");
+                        if (p == 0) check(photo.nameY == photo.newTop + dp(flags == 1 ? 54 : 72) - dp(26), "gift row moved name");
+                        if (photo.photoTitleAlpha == 0) continue;
+                        float right = x + photo.nameTextView.getLayoutParams().width * photo.nameTextView.getScaleX();
+                        float start = photo.avatarContainer.getX();
+                        float end = start + photo.avatarContainer.getLayoutParams().width * photo.avatarContainer.getScaleX();
+                        check(p < .5f ? (LocaleController.isRTL ? right <= start : x >= end) : x >= start && right <= end,
+                                "visible name crosses photo edge at " + p + " width=" + width);
+                    }
+                }
+            }
+            NaConfig.INSTANCE.disabled = false;
+        }
+    }
+
+    private void photoTransition(WindowControls host) throws Exception {
+        ProfilePhoto[] holder = new ProfilePhoto[1];
+        List<String> defects = new ArrayList<>();
+        runOnMainSync(() -> {
+            Theme.dark = true; FloatingDockConfig.ru = true;
+            holder[0] = new ProfilePhoto(host, true);
+            holder[0].rows(true, false);
+            host.root.addView(holder[0], 0, new LinearLayout.LayoutParams(-1, host.root.getWidth() + dp(122)));
+        });
+        waitForIdleSync();
+        ProfilePhoto photo = holder[0];
+        int w = photo.getWidth(), h = photo.getHeight();
+        int full = h - photo.newTop, card = dp(134) + dp(122);
+        check(w > dp(240) && h >= w + dp(122), "photo viewport " + w + "x" + h);
+        runOnMainSync(() -> {
+            photo.frame(0, false, card);
+            float name = photo.nameY, status = photo.onlineY;
+            photo.frame(.01f, false, card - 1);
+            if (Math.abs(name - photo.nameY) > 1 || Math.abs(status - photo.onlineY) > 1)
+                defects.add("one-pixel scroll moved title " + (photo.nameY-name) + "px, status " + (photo.onlineY-status) + "px");
+            photo.frame(.33f, false, card);
+            if (photo.photoTitleAlpha != 0) defects.add("text crosses the avatar");
+            float y = photo.nameTextView.getTranslationY();
+            photo.frame(.33f, true, card);
+            if (Math.abs(y-photo.nameTextView.getTranslationY()) > 1) defects.add("reversal moved title " + (photo.nameTextView.getTranslationY()-y) + "px");
+            int padding = photo.avatarsViewPager.getPaddingBottom();
+            if (padding != dp(122) || photo.avatarsBlurView.actionSize != padding) defects.add("Gram changed gallery crop by " + (dp(122)-padding) + "px");
+        });
+        int[] pos = new int[2]; runOnMainSync(() -> photo.getLocationInWindow(pos));
+        Bitmap before = null;
+        for (int step : new int[]{0, 3, 10, 35, 65, 90, 97, 99, 100, 101, 102, 103}) {
+            float value = Math.min(step, 100) / 100f;
+            float height = step == 102 ? card + dp(12) : step == 103 ? full - dp(48) : AndroidUtilities.lerp(card, full, value);
+            var frame = new java.util.concurrent.CountDownLatch(1);
+            runOnMainSync(() -> {
+                if (step == 103) photo.rows(false, false);
+                photo.gallery(step == 101);
+                photo.frame(value, step <= 100, height);
+                photo.getViewTreeObserver().registerFrameCommitCallback(frame::countDown);
+            });
+            check(frame.await(3, java.util.concurrent.TimeUnit.SECONDS), "missing photo frame " + step);
+            Bitmap b = Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            var copy = new java.util.concurrent.CountDownLatch(1); int[] result = {-1};
+            PixelCopy.request(host.getWindow(), new Rect(pos[0],pos[1],pos[0]+w,pos[1]+h), b,
+                    r -> { result[0]=r; copy.countDown(); }, host.root.getHandler());
+            check(copy.await(3,java.util.concurrent.TimeUnit.SECONDS) && result[0]==PixelCopy.SUCCESS, "photo copy failed");
+            try (OutputStream file = host.openFileOutput("photo-" + step + ".png", 0)) { b.compress(Bitmap.CompressFormat.PNG,100,file); }
+            if (step == 101) {
+                for (int x = dp(8); x < w-dp(8); x+=dp(12)) {
+                    int y = h - dp(4);
+                    check(Math.abs(Color.blue(before.getPixel(x,y)) - Color.blue(b.getPixel(x,y))) < 8, "blur shifted on gallery handoff");
+                }
+                long delta = 0;
+                for (int y = 0; y < h; y += 4) for (int x = 0; x < w; x += 4) {
+                    int a = before.getPixel(x,y), c = b.getPixel(x,y);
+                    delta += Math.abs(Color.red(a)-Color.red(c)) + Math.abs(Color.green(a)-Color.green(c)) + Math.abs(Color.blue(a)-Color.blue(c));
+                }
+                check(16f * delta / (w*h) < 4, "photo jumped on gallery handoff: " + 16f*delta/(w*h));
+                before.recycle();
+            } else if (step >= 90) {
+                int x = w/3, y = Math.round(photo.newTop + height) - dp(4);
+                int pixel = b.getPixel(x, y);
+                // Both mountain layers have more blue than green, the card underneath has less.
+                if (Color.blue(pixel) - Color.green(pixel) < 14)
+                    defects.add("exposed card at " + step + " y=" + y + " color=" + Integer.toHexString(pixel));
+            }
+            check(photo.expressiveProfile.primary.getAlpha() == 1f && photo.expressiveProfile.primary.isShown(), "photo hid actions");
+            if (step == 100) before = b; else b.recycle();
+        }
+        runOnMainSync(() -> host.root.removeView(photo));
+        check(defects.isEmpty(), defects.toString());
+    }
+
     private void attachedControls() throws Exception {
         var intent = new android.content.Intent(getTargetContext(), WindowControls.class)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
         WindowControls host = (WindowControls) startActivitySync(intent);
         try {
+            photoTransition(host);
             headerCapture(host);
             attachedCover(host);
             runOnMainSync(host::addLevel);

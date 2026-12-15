@@ -1,6 +1,7 @@
 package app.exteraless.textanimation;
 
 import android.graphics.Canvas;
+import android.os.SystemClock;
 import android.text.Editable;
 import android.text.Layout;
 import android.text.TextWatcher;
@@ -84,7 +85,7 @@ public final class TextAnimationCore {
     public static void onDrawBefore(EditText view, Canvas canvas) {
         TextAnimationCore core = get();
         core.settings.load();
-        if (!core.settings.enabled) {
+        if (!core.settings.enabled || core.isSensitiveInput(view)) {
             core.release(view);
             return;
         }
@@ -99,16 +100,10 @@ public final class TextAnimationCore {
         }
     }
 
-    /** Кадр, в котором анимацию надо пропустить (например, inline math сдвигает курсор): вернуть родной курсор. */
+    /** При сдвиге курсора калькулятором поле само рисует весь текст, включая скрытые на время анимации буквы. */
     public static void onDrawSkipped(EditText view) {
         TextAnimationCore core = instance;
-        if (core == null) {
-            return;
-        }
-        AnimationState state = core.states.get(view);
-        if (state != null) {
-            core.cursor.restoreSystemCursor(view, state);
-        }
+        if (core != null) core.release(view);
     }
 
     public static void onFocusChanged(EditText view) {
@@ -118,9 +113,6 @@ public final class TextAnimationCore {
         }
         AnimationState state = core.getState(view);
         if (!view.isFocused()) {
-            state.cursorX = -1.0f;
-            state.cursorY = -1.0f;
-            state.cursorBlinkAnchor = 0L;
             core.cursor.resetCursorEffects(state);
         }
         view.invalidate();
@@ -131,7 +123,7 @@ public final class TextAnimationCore {
         if (core == null || !core.settings.enabled || core.states.get(view) == null) {
             return;
         }
-        core.getState(view).cursorBlinkAnchor = System.currentTimeMillis();
+        core.getState(view).cursorBlinkAnchor = SystemClock.uptimeMillis();
         view.invalidate();
     }
 
@@ -140,7 +132,7 @@ public final class TextAnimationCore {
         try {
             TextAnimationCore core = get();
             core.settings.load();
-            if (!core.settings.enabled || view == null) {
+            if (!core.settings.enabled || view == null || core.isSensitiveInput(view)) {
                 return;
             }
             AnimationState state = core.getState(view);
@@ -204,8 +196,13 @@ public final class TextAnimationCore {
             animationState = new AnimationState();
             states.put(view, animationState);
             if (view instanceof EditText) {
+                // A draft or an inline result was already visible before we started watching.
+                EditText field = (EditText) view;
+                animationState.prevText = field.getText().toString();
+                animationState.prevLen = animationState.prevText.length();
+                animationState.prevLastLineStart = helper.getLastLineStart(field);
                 animationState.textWatcher = new DirtyWatcher(animationState);
-                ((EditText) view).addTextChangedListener(animationState.textWatcher);
+                field.addTextChangedListener(animationState.textWatcher);
             }
         }
         return animationState;
@@ -249,6 +246,7 @@ public final class TextAnimationCore {
                 cursor.hideSystemCursor(editText, state);
             } else {
                 cursor.restoreSystemCursor(editText, state);
+                cursor.resetCursorEffects(state);
             }
             int lastLineStart = helper.getLastLineStart(editText);
             boolean lineChanged = !settings.animateAllLines && lastLineStart != state.prevLastLineStart;
@@ -262,7 +260,7 @@ public final class TextAnimationCore {
             }
             String string = text.toString();
             int length = string.length();
-            if (lineChanged || isSensitiveInput(editText)) {
+            if (lineChanged) {
                 resetAnimationState(editText, state, string, length, lastLineStart);
                 return;
             }
@@ -322,7 +320,7 @@ public final class TextAnimationCore {
                 cursor.triggerBackspaceCursorPulse(editText, state);
             }
             if (changed) {
-                state.cursorBlinkAnchor = now;
+                state.cursorBlinkAnchor = SystemClock.uptimeMillis();
                 if (!state.charStartTimes.isEmpty() || !state.particles.isEmpty() || !state.ghosts.isEmpty()) {
                     state.hasAnimatingChars = true;
                     chars.updateHiddenSpans(editText, state);

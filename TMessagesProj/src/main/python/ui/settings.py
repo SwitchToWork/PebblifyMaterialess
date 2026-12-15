@@ -7,6 +7,7 @@ Java renderer lives in extera_utils.plugin_loader.
 from typing import Any, Callable, List, Optional
 
 from dataclasses import dataclass, field
+from decimal import Decimal
 import math
 
 
@@ -274,7 +275,8 @@ class Slider:
     def __post_init__(self):
         if not all(math.isfinite(float(value)) for value in (self.default, self.min, self.max, self.step)):
             raise ValueError("Slider values must be finite")
-        if self.max <= self.min or self.step <= 0 or math.ceil((self.max - self.min) / self.step) > 2147483647:
+        low, high, step = (Decimal(str(v)) for v in (self.min, self.max, self.step))
+        if high <= low or step <= 0 or high - low > step * 2147483647:
             raise ValueError("Invalid slider range or step")
 
     def normalize(self, value):
@@ -282,8 +284,12 @@ class Slider:
             value = float(value)
             if not math.isfinite(value):
                 value = self.default
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             value = self.default
-        value = min(self.max, max(self.min, value))
-        value = min(self.max, self.min + math.floor((value - self.min) / self.step + 0.5) * self.step)
-        return int(value) if all(float(v).is_integer() for v in (self.min, self.max, self.step)) else value
+        low, high, step = (Decimal(str(v)) for v in (self.min, self.max, self.step))
+        value = min(high, max(low, Decimal(str(value))))
+        # Android adds an endpoint even when the last interval is shorter than a step.
+        lower = low + ((value - low) // step) * step
+        upper = min(high, lower + step)
+        closest = upper if upper - value <= value - lower else lower
+        return int(closest) if all(float(v).is_integer() for v in (self.min, self.max, self.step)) else float(closest)

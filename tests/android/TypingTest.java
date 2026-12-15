@@ -1,0 +1,140 @@
+package app.materialless.typingtest;
+
+import android.app.*;
+import android.content.*;
+import android.graphics.*;
+import android.os.Bundle;
+import android.text.style.ForegroundColorSpan;
+import android.widget.EditText;
+import java.io.OutputStream;
+import java.util.ArrayList;
+
+class Clock { static long now; }
+class MaterialMotion {static boolean motion = true; static boolean enabled() { return motion; }}
+class ChatsConfig {
+    static class Setting {
+        boolean enabled = true;
+        boolean Bool() { return enabled; }
+        int Int() { return this == textAnimSpeed ? 300 : 0; }
+    }
+    static final Setting textAnimation = new Setting(), textAnimSpeed = new Setting(), textAnimBlur = new Setting(),
+        textAnimSlide = new Setting(), textAnimCursor = new Setting(), textAnimDelete = new Setting(),
+        textAnimParticleStyle = new Setting(), textAnimSendBurst = new Setting(), textAnimHaptic = new Setting();
+    static void ensureLoaded() { textAnimHaptic.enabled = false; }
+}
+class EditTextBoldCursor extends EditText {
+    boolean allowed = true;
+    int nextFrame, delayed;
+    EditTextBoldCursor(Context c) {super(c);}
+    int getCursorColor() {return 0xff174aa7;}
+    boolean isAllowDrawCursor() {return allowed;}
+    void setAllowDrawCursor(boolean value) {allowed = value;}
+    @Override public void postInvalidateOnAnimation() {nextFrame++;}
+    @Override public void postInvalidateDelayed(long ms) {delayed++;}
+    void counters() {nextFrame = delayed = 0;}
+    int masks() {return getText().getSpans(0,length(),ForegroundColorSpan.class).length;}
+}
+public class TypingTest extends Instrumentation {
+    public static class Host extends Activity {}
+    int count;
+    final ArrayList<String> failures = new ArrayList<>();
+    final Bitmap bitmap = Bitmap.createBitmap(820,280,Bitmap.Config.ARGB_8888);
+    final Canvas canvas = new Canvas(bitmap);
+    EditTextBoldCursor field;
+    CursorRenderer cursor;
+    Settings settings;
+    void check(boolean ok,String label) {if(ok)count++;else failures.add(label);}
+    void text(String s) {
+        field.setText(s);field.setSelection(s.length());
+        field.measure(android.view.View.MeasureSpec.makeMeasureSpec(820,1073741824),android.view.View.MeasureSpec.makeMeasureSpec(280,1073741824));
+        field.layout(0,0,820,280);
+    }
+    int draw(AnimationState state,long time) {
+        Clock.now = time;bitmap.eraseColor(0);field.counters();
+        cursor.drawCursor(field,canvas,state);
+        int alpha = 0;
+        for(int y=0;y<bitmap.getHeight();y+=2) for(int x=0;x<bitmap.getWidth();x+=2)
+            alpha=Math.max(alpha,Color.alpha(bitmap.getPixel(x,y)));
+        return alpha;
+    }
+    float move(int step) {
+        AnimationState state=new AnimationState();field.setSelection(0);draw(state,1000);
+        field.setSelection(field.length());
+        for(int t=step;t<=80;t+=step)draw(state,1000+t);
+        return state.cursorX;
+    }
+    void run(Host host) throws Exception {
+        field=new EditTextBoldCursor(host);host.setContentView(field);field.requestFocus();
+        field.setGravity(android.view.Gravity.TOP|android.view.Gravity.START);
+        field.setPadding(32,24,32,24);field.setTextSize(19);field.setTextColor(0xff192239);field.setBackground(null);
+        text("Пишу сообщение");
+        TextAnimationCore core=TextAnimationCore.get();settings=core.settings;cursor=core.cursor;
+        AnimationState state=new AnimationState();
+        check(draw(state,1000)>220,"cursor missing");
+        check(field.nextFrame==0&&field.delayed==1,"idle scheduled display frame "+field.nextFrame+"/"+field.delayed);
+        check(draw(state,1500)<8,"idle blink never faded");
+        check(draw(state,2000)>220,"blink failed to return");
+        settings.cursorBlinkEnabled=false;
+        check(draw(state,2500)>220&&field.nextFrame==0&&field.delayed==0,"steady cursor keeps redrawing");
+        settings.cursorBlinkEnabled=true;
+        float x16=move(16),x8=move(8);
+        check(Math.abs(x16-x8)<1f,"different positions at 80ms "+x16+" vs "+x8);
+        float target=field.getPaddingLeft()+field.getLayout().getPrimaryHorizontal(field.length());
+        check(x16>field.getPaddingLeft()&&x16<target,"no smooth movement");
+        state=new AnimationState();field.setSelection(0);draw(state,3000);field.setSelection(field.length());
+        check(draw(state,3016)>220&&field.nextFrame==1,"moving cursor not scheduled");
+        for(int t=32;t<=768;t+=16)draw(state,3000+t);
+        check(Math.abs(state.cursorX-target)<.51f&&field.nextFrame==0,"cursor never settled");
+        field.setSelection(0,3);check(draw(state,3800)==0,"cursor over selection");
+        field.setSelection(field.length());field.setAllowDrawCursor(false);
+        state=new AnimationState();cursor.hideSystemCursor(field,state);
+        check(draw(state,4000)==0,"host-hidden cursor painted");cursor.restoreSystemCursor(field,state);
+        check(!field.allowed,"host cursor visibility changed");field.setAllowDrawCursor(true);
+        settings.liquidCursorEnabled=true;state=new AnimationState();
+        check(draw(state,4100)>220,"liquid cursor missing");
+        cursor.triggerBackspaceCursorPulse(field,state);draw(state,4400);
+        check(state.backspacePulseStartTime==0,"pulse retained after finish");settings.liquidCursorEnabled=false;
+        text("Первая строка\nВторая");field.setSelection(1);state=new AnimationState();draw(state,5000);
+        float previousY=state.cursorRect.centerY();field.setSelection(field.length());draw(state,5016);
+        check(state.cursorRect.centerY()>previousY&&state.cursorRect.centerY()<field.getTotalPaddingTop()+field.getLayout().getLineTop(1)+field.getLineHeight()/2f,"jumped to next line");
+        for(int t=32;t<=592;t+=16)draw(state,5000+t);
+        check(Math.abs(state.cursorRect.centerY()-field.getTotalPaddingTop()-(field.getLayout().getLineTop(1)+field.getLayout().getLineBottom(1))*.5f)<.51f,"wrong line after wrap");
+        bitmap.eraseColor(0xffedf2fc);field.setCursorVisible(false);field.draw(canvas);field.setCursorVisible(true);
+        cursor.drawCursor(field,canvas,new AnimationState());
+        try(OutputStream output=getTargetContext().openFileOutput("wrapped.png",0)){bitmap.compress(Bitmap.CompressFormat.PNG,100,output);}
+        text("مرحبا");state=new AnimationState();draw(state,5700);
+        check(state.cursorRect.right<=field.getPaddingLeft()+field.getLayout().getPrimaryHorizontal(field.length())+.5f,"RTL overlaps last letter");
+        field.setSelection(0,field.length());settings.selectionCursorEffect=1;
+        check(draw(state,5750)>220&&field.nextFrame==1,"selection handles missing");
+        check(draw(state,6150)>220&&field.nextFrame==0,"selection keeps drawing");settings.selectionCursorEffect=0;
+        text("Пишу сообщение");state=new AnimationState();Clock.now=6000;
+        bitmap.eraseColor(0xffedf2fc);field.setCursorVisible(false);field.draw(canvas);field.setCursorVisible(true);
+        cursor.drawCursor(field,canvas,state);
+        check(state.cursorRect.left>=target-.5f&&state.cursorRect.width()<=2.01f*field.getResources().getDisplayMetrics().density,"cursor covers last letter");
+        try(OutputStream output=getTargetContext().openFileOutput("cursor.png",0)){bitmap.compress(Bitmap.CompressFormat.PNG,100,output);}
+        text("");TextAnimationCore.onDrawBefore(field,canvas);TextAnimationCore.onDrawAfter(field,canvas);
+        field.append("test");TextAnimationCore.onDrawBefore(field,canvas);TextAnimationCore.onDrawAfter(field,canvas);
+        check(field.masks()>0&&!field.allowed,"typing animation not active");
+        TextAnimationCore.onDrawSkipped(field);
+        check(field.allowed&&field.masks()==0,"skipped typing frame left text invisible");
+        TextAnimationCore.onDrawBefore(field,canvas);TextAnimationCore.onDrawAfter(field,canvas);
+        check(field.masks()==0,"restored draft replayed as new input");
+        field.append("!");TextAnimationCore.onDrawBefore(field,canvas);TextAnimationCore.onDrawAfter(field,canvas);
+        check(field.masks()==1,"animation did not restart with the next character");
+        MaterialMotion.motion=false;TextAnimationCore.onDrawBefore(field,canvas);TextAnimationCore.onDrawAfter(field,canvas);
+        check(field.allowed&&field.masks()==0&&!core.states.containsKey(field),"reduced motion retained masks and cursor");
+        MaterialMotion.motion=true;ChatsConfig.textAnimation.enabled=false;TextAnimationCore.onDrawBefore(field,canvas);
+        check(field.allowed&&field.masks()==0&&!core.states.containsKey(field),"disabled animations left state");
+        ChatsConfig.textAnimation.enabled=true;
+        field.setTransformationMethod(android.text.method.PasswordTransformationMethod.getInstance());
+        TextAnimationCore.onDrawBefore(field,canvas);TextAnimationCore.onDrawAfter(field,canvas);
+        check(field.allowed&&field.masks()==0&&!core.states.containsKey(field),"transformed field retained input");
+    }
+    public void onCreate(Bundle args){start();}
+    public void onStart(){
+        Host host=(Host)startActivitySync(new Intent(getTargetContext(),Host.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        runOnMainSync(()->{try{run(host);}catch(Throwable t){failures.add(android.util.Log.getStackTraceString(t));}finally{host.finish();}});
+        Bundle result=new Bundle();result.putString("stream",failures.isEmpty()?count+" Android typing checks passed":failures.toString());
+        finish(failures.isEmpty()?-1:0,result);
+    }
+}

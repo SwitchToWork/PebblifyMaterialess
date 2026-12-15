@@ -117,7 +117,7 @@ def run(serial):
 
 
 def run_instrumentation(serial, package, entry, suite, generate, jars=(), components='', permissions=(), target=37,
-                        screenshots=None):
+                        screenshots=None, timeout=30):
     if not re.fullmatch(r'emulator-\d+', serial):
         raise SystemExit('Pass the emulator serial shown by adb devices')
     with tempfile.TemporaryDirectory() as temp:
@@ -157,7 +157,7 @@ def run_instrumentation(serial, package, entry, suite, generate, jars=(), compon
         adb = [ADB, '-s', serial]
         subprocess.run([*adb, 'install', '-t', *(['-g'] if permissions else []), out / 'signed.apk'], check=True)
         try:
-            report = subprocess.check_output([*adb, 'shell', 'am', 'instrument', '-w', '-r', f'{package}/.{entry}'], timeout=30).decode('utf-8')
+            report = subprocess.check_output([*adb, 'shell', 'am', 'instrument', '-w', '-r', f'{package}/.{entry}'], timeout=timeout).decode('utf-8')
             print(report)
             if screenshots:
                 screenshots.mkdir(exist_ok=True, parents=True)

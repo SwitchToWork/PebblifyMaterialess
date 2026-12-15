@@ -13,6 +13,32 @@ from run_android_formatting import GRADLE, JAVA, ROOT, between, run_instrumentat
 PACKAGE = 'app.materialless.expressivetest'
 
 
+def photo_probe():
+    profile = source('org/telegram/ui/ProfileActivity.java')
+    blur = source('org/telegram/ui/Components/ProfileGalleryBlurView.java')
+    gallery = source('org/telegram/ui/Components/ProfileGalleryView.java')
+    avatar = java_block(profile, 'public static class AvatarImageView')
+    probe = (ROOT / 'tests/android/ProfilePhoto.java').read_text(encoding='utf-8')
+    methods = ('private float calculateHeaderExtraDiff()', 'private int getHeaderOnlyExtraHeight()',
+               'private int getActionsExtraHeight()', 'private int getActionsExtraHeight(boolean',
+               'private int getHeaderExtraHeight()', 'private void refreshNameAndOnlineYBasedOnExpand(',
+               'private float expressiveAvatarX()', 'private void positionPhotoTitles(', 'private void needLayoutText(float diff,',
+               'private void layoutPhotoFrame(')
+    probe = probe.replace('// PROFILE', '\n'.join(java_block(profile, m) for m in methods))
+    probe = probe.replace('// AVATAR', '\n'.join(java_block(avatar, m) for m in (
+        'public void createBlurEffect(', 'public void setBlurRadiusProgressForExpand(', 'protected void onDraw(')))
+    probe = probe.replace('// MASK', java_block(profile, 'public void draw(Canvas canvas)', 'avatarImage = new AvatarImageView(context)'))
+    probe = probe.replace('// BLUR', '\n'.join(java_block(blur, m) for m in (
+        'public void setSize(', 'protected void onMeasure(', 'private void initRenderNode()',
+        'public void drawOpeningRenderNode(', 'private void drawOpeningImageRenderNode(', 'public void drawRenderNode(',
+        'private void drawViewWithRenderNode(',
+        'private float getRenderNodeScale()')).replace('ProfileActivity.', ''))
+    probe = probe.replace('// PADDING', between(gallery, 'setPadding(0, 0, 0, blurView', '        if (blurView != null)'))
+    probe = probe.replace('// ROWS', between(profile, 'balanceView.invalidate();', '\n        }\n    }\n\n    private void showProfileMusicDesignDialog').split(';', 1)[1])
+    probe = probe.replace('// TITLE_LAYER', between(profile, 'final boolean label = child == nameTextView', '                return super.drawChild(canvas, child, drawingTime);'))
+    return probe
+
+
 def generate(out):
     def write(name, code):
         (out / f'{name}.java').write_text(f'package {PACKAGE};\n' + code, encoding='utf-8')
@@ -74,6 +100,7 @@ def generate(out):
     fade = source(glass + 'fade/GlassFadeBlurredDrawable.java')
     probe = (ROOT/'tests/android/HeaderCapture.java').read_text(encoding='utf-8')
     write('HeaderCapture', probe.replace('// DOWNSAMPLED', java_block(fade, 'public interface GlassFadeDownsampledSource').replace('@NonNull ', '')))
+    write('ProfilePhoto', photo_probe())
     icons.update(('msg_customize', 'msg_theme', 'msg_notifications', 'msg_edit', 'msg_log', 'msg_calendar', 'outline_header_qr_24', 'ic_ab_other'))
     fonts = out / 'assets/fonts'
     fonts.mkdir(parents=True)
@@ -128,6 +155,11 @@ import android.text.style.*;
 import android.view.View;
 import java.util.regex.*;
 class AndroidUtilities {
+    static Point displaySize = new Point();
+    static boolean isTablet(){return false;}
+    static int statusBarHeight;
+    static int lerp(int a, int b, float t) {return (int)(a+(b-a)*t);}
+    static final RectF rectTmp=new RectF();
     static int getDominantColor(Bitmap b){return b.getPixel(0,0);}
     // FONTS
     static float density;
@@ -201,6 +233,7 @@ class Theme {
     static int getColor(int key){return getColor(key,null);}
 }
 class NaConfig {
+    boolean disabled; NaConfig getDisableAvatarBlur(){return this;} boolean Bool(){return disabled;}
     static final NaConfig INSTANCE=new NaConfig(), toggle=new NaConfig(); int value=2;
     NaConfig getSwitchStyle(){return toggle;} NaConfig getSliderStyle(){return this;} NaConfig getIconReplacements(){return this;} int Int(){return value;}
 }
@@ -296,6 +329,7 @@ class Utilities {
     static float clamp01(float v){return Math.max(0f,Math.min(1f,v));}
 }
 class ActionBar {
+    boolean getOccupyStatusBar(){return false;} float getTranslationY(){return 0;}
     boolean doNotDrawCenterGlass;
     boolean material;
     void setCenterTitleAndGlass(boolean value){material=value;}
@@ -403,7 +437,7 @@ def run():
             palette_jar.write_bytes(aar.read('classes.jar'))
         run_instrumentation(sys.argv[1], PACKAGE, 'ExpressiveTest', 'expressive', generate, [graphics_jar(temp),spring_jar,palette_jar],
                             components='<activity android:name=".WindowControls" android:theme="@android:style/Theme.Material.Light.NoActionBar"/>',
-                            screenshots=Path(sys.argv[2]))
+                            screenshots=Path(sys.argv[2]), timeout=90)
 
 
 if __name__ == '__main__':

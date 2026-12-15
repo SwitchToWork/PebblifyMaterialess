@@ -139,6 +139,29 @@ public final class ExpressiveProfile {
         return Math.round((opening ? 410 : 360) * (float) Math.sqrt(Math.min(1f, remaining)));
     }
 
+    /** Reach the gallery bounds before its caption fades in, including when the list is still moving. */
+    public static float photoFrameProgress(float progress) {
+        if (progress >= .9f) return 1f;
+        float t = Math.max(0f, (progress - .5f) / .4f);
+        return progress + (1f - progress) * t * t * (3f - 2f * t);
+    }
+
+    /** Both labels move together, while invisible between the card and photo anchors. */
+    public static float photoTitleProgress(float progress) {
+        float t = Math.max(0f, Math.min(1f, (progress - .12f) / .76f));
+        return t * t * (3f - 2f * t);
+    }
+
+    public static float photoTitleAlpha(int width, float progress) {
+        // The near edge travels across the 18 dp gutter first (mirrored for RTL).
+        // Leave room for the status padding and the lobes of the mask on the way back.
+        float travel = Math.max(1, width - dp(32) - avatarSize(width));
+        float fade = Math.min(.12f, dp(14) / travel);
+        float t = Math.max(0f, Math.max(1f - progress / fade, (progress - .9f) / .1f));
+        t = Math.min(1f, t);
+        return t * t * (3f - 2f * t);
+    }
+
     /** Interpolate the same eight-lobed outline all the way to the edges of the gallery. */
     public static void avatarMask(Path path, int width, int height, float progress) {
         path.rewind();

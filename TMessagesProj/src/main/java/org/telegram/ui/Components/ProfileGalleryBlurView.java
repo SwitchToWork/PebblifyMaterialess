@@ -176,11 +176,16 @@ public class ProfileGalleryBlurView extends View {
     }
 
     public void setSize(int size) {
-        if (this.actionSize != size) {
-            invalidate();
-        }
+        int fade = (int) (dp(64) * 1.5f);
+        if (actionSize == size && this.size == fade) return;
         this.actionSize = size;
-        this.size = (int) (dp(64) * 1.5f);
+        this.size = fade;
+        if (view != null) {
+            view.setPadding(view.getPaddingLeft(), view.getPaddingTop(), view.getPaddingRight(), size);
+            notifyUpdateSize();
+        }
+        requestLayout();
+        invalidate();
     }
 
     public void setView(ProfileGalleryView view) {
@@ -565,16 +570,20 @@ public class ProfileGalleryBlurView extends View {
 
     @RequiresApi(api = Build.VERSION_CODES.S)
     public void drawOpeningRenderNode(ProfileActivity.AvatarImageView avatarImageView, Canvas canvas, float width, float height, float fraction, float alpha) {
+        if (view.getMeasuredWidth() <= 0 || width <= 0 || height <= 0) return;
         fraction = 1f - fraction;
         float openingScale = width / view.getMeasuredWidth();
-        float croppedSize = size * fraction;
-        float scaledSize = size * fraction * openingScale;
-        float scale = getRenderNodeScale() * openingScale;
+        // The avatar is drawn in its own scaled coordinate space. The fade ends at the
+        // image edge and the reflection must reach the bottom of that same view.
+        float scaleX = getRenderNodeScale() * openingScale;
+        float scaleY = scaleX * Math.max(.01f, fraction);
+        float scaledSize = size * scaleY / getRenderNodeScale();
+        float tail = Math.max(0f, avatarImageView.getMeasuredHeight() - height);
         initRenderNode();
 
-        blurNode.setPosition(0, 0, (int) Math.ceil(width / scale), (int) Math.ceil((croppedSize + actionSize) / scale));
+        blurNode.setPosition(0, 0, (int) Math.ceil(width / scaleX), (int) Math.ceil((scaledSize + tail) / scaleY));
         final RecordingCanvas recordingCanvas = blurNode.beginRecording();
-        recordingCanvas.scale(1f / scale, 1f / scale);
+        recordingCanvas.scale(1f / scaleX, 1f / scaleY);
 
         final ImageReceiver imageReceiver = avatarImageView.animatedEmojiDrawable != null
                 ? avatarImageView.animatedEmojiDrawable.getImageReceiver()
@@ -589,7 +598,7 @@ public class ProfileGalleryBlurView extends View {
         blurNode.setAlpha(alpha);
 
         canvas.translate(0f, -scaledSize);
-        canvas.scale(scale, scale);
+        canvas.scale(scaleX, scaleY);
         canvas.drawRenderNode(blurNode);
     }
 

@@ -1313,6 +1313,7 @@ public class EditTextBoldCursor extends EditTextEffects {
 
     @Override
     protected void onDetachedFromWindow() {
+        if (wantsTextAnimation()) TextAnimationCore.onDrawSkipped(this);
         super.onDetachedFromWindow();
         attachedToWindow = null;
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
