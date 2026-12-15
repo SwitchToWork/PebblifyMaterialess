@@ -415,31 +415,25 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
 
     /** Свежий JSON экрана в {@link #rows}. */
     private void reloadRows() {
-        ArrayList<JSONObject> previous = new ArrayList<>(rows);
-        rows.clear();
         rowsByItem.clear();
         String json = fetchJson();
-        lastJson = json;
-        if (json != null && !"null".equals(json)) {
-            try {
-                JSONArray array = new JSONArray(json);
-                for (int i = 0; i < array.length(); i++) {
-                    JSONObject obj = array.optJSONObject(i);
-                    if (obj != null) {
-                        rows.add(obj);
-                    }
+        if (json == null || "null".equals(json)) return;
+        try {
+            JSONArray array = new JSONArray(json);
+            ArrayList<JSONObject> next = new ArrayList<>(array.length());
+            for (int i = 0; i < array.length(); i++) {
+                JSONObject obj = array.optJSONObject(i);
+                if (obj != null) {
+                    next.add(obj);
                 }
-            } catch (JSONException e) {
-                FileLog.e(e);
             }
-        }
-        // Пересборка вернула пустоту там, где только что были строки: движок мог
-        // не ответить, плагин — не пережить перезагрузку. Стереть экран хуже, чем
-        // оставить прошлый список.
-        if (rows.isEmpty() && !previous.isEmpty()) {
-            FileLog.e("PluginSettingsActivity: empty rebuild for " + pluginId
-                    + ", keeping " + previous.size() + " previous rows");
-            rows.addAll(previous);
+            // При ошибке сохраняем последний рабочий экран. Для [] движок уже удалил обработчики.
+            if (array.length() > 0 && next.isEmpty()) return;
+            rows.clear();
+            rows.addAll(next);
+            lastJson = json;
+        } catch (JSONException e) {
+            FileLog.e(e);
         }
     }
 
@@ -466,12 +460,10 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
                         ? subPageOwners[step] : null;
                 JSONObject holder = subPageHolder(array, subPageIndex[step], owner);
                 if (holder == null) {
-                    return null;
+                    // Список успешно обновился, а этой страницы в нём уже нет.
+                    return "[]";
                 }
                 array = holder.optJSONArray("sub_page");
-                if (array == null) {
-                    return null;
-                }
             }
             return array.toString();
         } catch (JSONException e) {
@@ -484,14 +476,12 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
         if (holdsSubPage(candidate, owner)) {
             return candidate;
         }
+        if (owner == null) return null;
         for (int i = 0; i < array.length(); i++) {
             JSONObject obj = array.optJSONObject(i);
             if (holdsSubPage(obj, owner)) {
                 return obj;
             }
-        }
-        if (owner != null && holdsSubPage(candidate, null)) {
-            return candidate;
         }
         return null;
     }
@@ -753,6 +743,12 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
         return hint != null ? hint : "";
     }
 
+    private static int selectorIndex(JSONObject item, int count) {
+        int selected = item.optInt("value", -1);
+        if (selected < 0 || selected >= count) selected = item.optInt("default", 0);
+        return selected >= 0 && selected < count ? selected : 0;
+    }
+
     /** Правая колонка строки: выбранный пункт для selector, значение для остальных. */
     private static String rowValue(JSONObject item) {
         if ("selector".equals(item.optString("type"))) {
@@ -760,14 +756,7 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
             if (options == null || options.length() == 0) {
                 return "";
             }
-            int selected = item.optInt("value");
-            if (selected < 0 || selected >= options.length()) {
-                selected = item.optInt("default", 0);
-            }
-            if (selected < 0 || selected >= options.length()) {
-                selected = 0;
-            }
-            return options.optString(selected);
+            return options.optString(selectorIndex(item, options.length()));
         }
         return item.optString("value");
     }
@@ -897,10 +886,10 @@ public class PluginSettingsActivity extends BasePreferencesActivity {
     private void showSelectorDialog(JSONObject item, String key) {
         Activity activity = getParentActivity();
         JSONArray options = item.optJSONArray("items");
-        if (activity == null || options == null) {
+        if (activity == null || options == null || options.length() == 0) {
             return;
         }
-        int selected = item.optInt("value");
+        int selected = selectorIndex(item, options.length());
         LinearLayout content = new LinearLayout(activity);
         content.setOrientation(LinearLayout.VERTICAL);
         final AlertDialog[] dialog = new AlertDialog[1];
