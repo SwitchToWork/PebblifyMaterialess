@@ -11,6 +11,7 @@ import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
 
@@ -31,6 +32,7 @@ public final class InlineResults {
 
     private static long requestedAt;
     private static boolean requesting;
+    private static final Set<Runnable> listeners = new LinkedHashSet<>();
 
     private InlineResults() {
     }
@@ -40,9 +42,11 @@ public final class InlineResults {
     }
 
     private static final class CachedRates implements InlineOptions.Rates {
+        private final int account;
         private final Runnable onUpdated;
 
-        CachedRates(Runnable onUpdated) {
+        CachedRates(int account, Runnable onUpdated) {
+            this.account = account;
             this.onUpdated = onUpdated;
         }
 
@@ -60,7 +64,7 @@ public final class InlineResults {
 
         private Double usdPrice(String code) {
             if ("XTR".equals(code)) {
-                float rate = MessagesController.getInstance(UserConfig.selectedAccount).starsUsdSellRate1000;
+                float rate = MessagesController.getInstance(account).starsUsdSellRate1000;
                 return rate > 0 ? rate / 100000d : null;
             }
             requestRates(onUpdated);
@@ -72,22 +76,28 @@ public final class InlineResults {
 
     private static void requestRates(Runnable onUpdated) {
         long now = SystemClock.elapsedRealtime();
-        if (requesting || (requestedAt != 0 && now - requestedAt < RETRY_MS)) {
+        if (!requesting && requestedAt != 0 && now - requestedAt < RETRY_MS) {
             return;
         }
+        if (onUpdated != null) listeners.add(onUpdated);
+        if (requesting) return;
         requesting = true;
         requestedAt = now;
         ExchangeRates.fetch(state -> {
             requesting = false;
-            if (onUpdated != null) {
-                onUpdated.run();
-            }
+            Runnable[] callbacks = listeners.toArray(new Runnable[0]);
+            listeners.clear();
+            for (Runnable callback : callbacks) callback.run();
         });
     }
 
     /** True until the first rates have arrived, a bot lookup would race them. */
     static boolean ratesPending() {
         return requesting && ExchangeRates.getCached() == null;
+    }
+
+    static void whenRatesReady(Runnable listener) {
+        if (requesting) listeners.add(listener);
     }
 
     public static boolean isImperial() {
@@ -99,12 +109,12 @@ public final class InlineResults {
         return system == MEASURE_IMPERIAL;
     }
 
-    private static String localCurrency(InlineOptions.Rates rates) {
+    private static String localCurrency(int account, InlineOptions.Rates rates) {
         String selected = ChatsConfig.inlineMathTargetCurrency.String();
         if (!TextUtils.isEmpty(selected) && rates.supports(selected)) {
             return selected;
         }
-        return ExchangeRates.resolveTargetCurrency(PillCurrencies.AUTO);
+        return ExchangeRates.resolveTargetCurrency(PillCurrencies.AUTO, account);
     }
 
     private static boolean cyrillicLabels() {
@@ -118,6 +128,10 @@ public final class InlineResults {
 
     /** {@code everything} ignores the feature switches, the settings screen uses it for its examples. */
     public static InlineOptions options(char decimalSeparator, Runnable onRatesUpdated, boolean everything) {
+        return options(UserConfig.selectedAccount, decimalSeparator, onRatesUpdated, everything);
+    }
+
+    public static InlineOptions options(int account, char decimalSeparator, Runnable onRatesUpdated, boolean everything) {
         ChatsConfig.ensureLoaded();
         InlineOptions options = new InlineOptions();
         options.decimalSeparator = decimalSeparator;
@@ -128,8 +142,8 @@ public final class InlineResults {
         options.imperial = isImperial();
         options.cyrillicLabels = cyrillicLabels();
         if (everything || ChatsConfig.inlineMathCurrency.Bool()) {
-            options.rates = new CachedRates(onRatesUpdated);
-            options.localCurrency = localCurrency(options.rates);
+            options.rates = new CachedRates(account, onRatesUpdated);
+            options.localCurrency = localCurrency(account, options.rates);
         }
         if (everything || ChatsConfig.inlineMathTimeZones.Bool()) {
             options.localZone = ZoneId.systemDefault();

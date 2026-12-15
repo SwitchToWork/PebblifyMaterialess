@@ -272,17 +272,21 @@ public class ExchangeRates {
 
     /** AUTO → валюта страны номера телефона аккаунта, если она нам известна, иначе USD. */
     public static String resolveTargetCurrency(String selection) {
+        return resolveTargetCurrency(selection, UserConfig.selectedAccount);
+    }
+
+    public static String resolveTargetCurrency(String selection, int account) {
         String normalized = PillCurrencies.normalize(selection);
         if (!PillCurrencies.AUTO.equals(normalized)) {
             return TextUtils.isEmpty(normalized) || !isSupportedCurrency(normalized) ? "USD" : normalized;
         }
-        String code = currencyOfCountry(phoneCountry());
+        String code = currencyOfCountry(phoneCountry(account));
         return code == null ? "USD" : code;
     }
 
-    private static String phoneCountry() {
+    private static String phoneCountry(int account) {
         try {
-            TLRPC.User user = UserConfig.getInstance(UserConfig.selectedAccount).getCurrentUser();
+            TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
             if (user == null || TextUtils.isEmpty(user.phone)) {
                 return null;
             }

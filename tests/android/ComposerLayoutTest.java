@@ -73,7 +73,13 @@ class ChatActivityEnterView extends FrameLayout {
         SendButton(Context c){super(c);} void setCircleSize(int size){} void setCirclePadding(float a,float b){} void setPlate(int d,int color){}
     }
     static class Parent {boolean openAnimationEnded=true; void refreshInputPlateInset(){}}
-    static class Field extends EditText {Field(Context c){super(c);} CharSequence getTextToUse(){return getText();}}
+    static class Field extends EditText {
+        int cancellations;
+        Field(Context c){super(c);}
+        CharSequence getTextToUse(){return getText();}
+        Field getInlineMath(){return this;}
+        void cancel(){cancellations++;}
+    }
     static class Keyboard {boolean is_persistent;void setButtons(Object buttons){}}
     static class LongSparseArray<T> {}
     static class Adapter {void setBotInfo(LongSparseArray<?> info){}}
@@ -208,11 +214,15 @@ public class ComposerLayoutTest extends Instrumentation {
         BuiltInFeatures.on=true;
         ChatActivityEnterView v=new ChatActivityEnterView(c);
         v.setDialogId(-2,0);v.messageEditText.setText("Что это даня");layout(v,width);
+        int cancelled=v.messageEditText.cancellations;
+        v.setDialogId(-2,0);
+        check(v.messageEditText.cancellations==cancelled,"same dialog cancelled a suggestion");
         check(v.messageEditText.getX()>=v.emojiButton.getX()+v.emojiButton.getWidth(),"text overlaps emoji at "+size+"dp, x="+v.messageEditText.getX());
         check(v.messageEditText.getClipBounds()!=null,"late EditText missing bounds");
         check(v.plateComposerAction.getX()+v.plateComposerAction.getWidth()<v.emojiButton.getX(),"overlapping attachment");
         save(v,"group-"+size);
         v.messageEditText.setText("");v.setDialogId(7,0);v.menu(COMMANDS);layout(v,width);
+        check(v.messageEditText.cancellations==cancelled+1,"old suggestion retained by new dialog");
         check("Меню".contentEquals(v.plateComposerAction.getContentDescription()),"commands replaced by attachment");
         check(!v.botCommandsMenuButton.isEnabled() && v.botCommandsMenuButton.getAlpha()==0,"second bot menu");
         check(v.messageEditText.getLeft()==dp(50),"hidden menu reserved native width");

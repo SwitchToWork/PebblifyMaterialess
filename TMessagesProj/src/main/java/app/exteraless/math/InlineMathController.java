@@ -3,6 +3,7 @@ package app.exteraless.math;
 import android.graphics.Canvas;
 import android.graphics.Region;
 import android.text.Editable;
+import android.text.InputFilter;
 import android.text.Layout;
 import android.text.Selection;
 import android.text.Spannable;
@@ -19,6 +20,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
+import org.telegram.messenger.UserConfig;
 import org.telegram.ui.Components.AnimatedEmojiSpan;
 import org.telegram.ui.Components.AnimatedFloat;
 import org.telegram.ui.Components.CubicBezierInterpolator;
@@ -28,6 +30,7 @@ import org.telegram.ui.Components.TextStyleSpan;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
 
+import app.exteraless.appearance.MaterialMotion;
 import app.exteraless.chats.ChatsConfig;
 
 public final class InlineMathController {
@@ -50,8 +53,15 @@ public final class InlineMathController {
 
     private String pendingQuery;
     private int pendingEquals = -1;
+    private int pendingAccount;
+    private long pendingOwner;
+    private boolean awaitingSpace;
+    private boolean waitingForRates;
 
     private MathExpression.Suggestion suggestion;
+    private boolean botSuggestion;
+    private int suggestionAccount;
+    private long suggestionOwner;
     private String announcedValue;
     private Locale separatorLocale;
     private char decimalSeparator = '.';
@@ -81,7 +91,8 @@ public final class InlineMathController {
     }
 
     private InlineOptions options() {
-        return InlineResults.options(decimalSeparator(), refresh);
+        int account = delegate != null ? delegate.account() : UserConfig.selectedAccount;
+        return InlineResults.options(account, decimalSeparator(), refresh, false);
     }
 
     private char decimalSeparator() {
@@ -122,10 +133,16 @@ public final class InlineMathController {
         view.invalidate();
     }
 
-    private void markPendingAccept() {
+    private void clearPending() {
         pendingQuery = null;
         pendingEquals = -1;
-        if (!botAllowed() || delegate == null) {
+        awaitingSpace = false;
+        waitingForRates = false;
+    }
+
+    private void markPendingAccept() {
+        clearPending();
+        if (!enabled() || !view.isEnabled() || !view.isFocused() || !ChatsConfig.inlineMathCurrency.Bool() || delegate == null) {
             return;
         }
         CharSequence text = view.getText();
@@ -137,34 +154,62 @@ public final class InlineMathController {
             return;
         }
         String query = CalcmulaCurrency.queryAt(text, caret);
-        if (query == null || CalcmulaCurrency.isKnown(query)) {
+        boolean loading = InlineResults.ratesPending();
+        if (query == null || (!loading && (!botAllowed() || CalcmulaCurrency.isKnown(delegate.account(), query)))) {
             return;
         }
         pendingQuery = query;
         pendingEquals = caret - 1;
-        CalcmulaCurrency.request(delegate.account(), query, refresh);
+        pendingAccount = delegate.account();
+        pendingOwner = UserConfig.getInstance(pendingAccount).getClientUserId();
+        awaitingSpace = true;
+        waitingForRates = loading;
+        if (loading) {
+            InlineResults.whenRatesReady(refresh);
+        } else {
+            CalcmulaCurrency.request(pendingAccount, query, refresh);
+        }
     }
 
     private boolean acceptPending() {
         String query = pendingQuery;
         int equals = pendingEquals;
-        pendingQuery = null;
-        pendingEquals = -1;
-        String value = CalcmulaCurrency.resultFor(query);
+        if (!enabled() || !ChatsConfig.inlineMathCurrency.Bool() || !view.isEnabled() || delegate == null || delegate.account() != pendingAccount
+                || pendingOwner == 0 || UserConfig.getInstance(pendingAccount).getClientUserId() != pendingOwner) {
+            clearPending();
+            return false;
+        }
         CharSequence text = view.getText();
         Editable editable = text instanceof Editable ? (Editable) text : null;
         int caret = view.getSelectionStart();
-        if (value == null || editable == null || !view.isFocused() || caret != view.getSelectionEnd()
+        if (editable == null || !view.isFocused() || caret != view.getSelectionEnd()
                 || equals < 0 || caret != equals + 2 || caret > editable.length()
                 || editable.charAt(equals) != '=' || editable.charAt(caret - 1) != ' '
                 || !query.equals(CalcmulaCurrency.queryAt(editable, equals + 1))) {
+            clearPending();
             return false;
         }
-        BaseInputConnection.removeComposingSpans(editable);
-        if (!edit(() -> editable.insert(caret, value))) {
+        String value = null;
+        if (waitingForRates) {
+            if (InlineResults.ratesPending()) return false;
+            waitingForRates = false;
+            MathExpression.Suggestion local = MathExpression.suggestionAt(editable, equals + 1, options());
+            if (local != null) {
+                value = local.value;
+            } else if (botAllowed() && !CalcmulaCurrency.isKnown(pendingAccount, query)) {
+                CalcmulaCurrency.request(pendingAccount, query, refresh);
+                return false;
+            }
+        }
+        if (value == null && botAllowed()) value = CalcmulaCurrency.resultFor(pendingAccount, query);
+        if (value == null) {
+            if (!botAllowed() || CalcmulaCurrency.isKnown(pendingAccount, query)) clearPending();
             return false;
         }
-        Selection.setSelection(editable, caret + value.length());
+        clearPending();
+        if (!insertResult(editable, caret, value)) {
+            return false;
+        }
         suggestion = null;
         ghost.clear();
         undoStart = caret;
@@ -211,7 +256,9 @@ public final class InlineMathController {
 
     private boolean commit() {
         MathExpression.Suggestion current = suggestion;
-        if (current == null) {
+        if (current == null || !enabled() || (botSuggestion && !botAllowed()) || !view.isEnabled() || !view.isFocused()
+                || (delegate != null && (delegate.account() != suggestionAccount
+                || UserConfig.getInstance(suggestionAccount).getClientUserId() != suggestionOwner))) {
             return false;
         }
         CharSequence text = view.getText();
@@ -224,21 +271,47 @@ public final class InlineMathController {
         float[] x = new float[count];
         float[] y = new float[count];
         ghost.readInsertedPositions(lead, count, x, y);
-        BaseInputConnection.removeComposingSpans(editable);
-        if (!edit(() -> editable.insert(current.insertAt, current.insertText))) {
+        if (!insertResult(editable, current.insertAt, current.insertText)) {
             return false;
         }
-        Selection.setSelection(editable, current.insertAt + current.insertText.length());
+        clearPending();
         suggestion = null;
         ghost.clear();
         dirty = true;
-        reveal.begin(editable, current.insertAt + lead, count, x, y);
+        if (MaterialMotion.enabled()) {
+            reveal.begin(editable, current.insertAt + lead, count, x, y);
+        }
         undoStart = current.insertAt;
         undoEnd = current.insertAt + current.insertText.length();
         appear.set(0f, true);
         view.requestLayout();
         view.invalidate();
         return true;
+    }
+
+    private boolean insertResult(Editable editable, int at, String value) {
+        // A truncated number would give the user a different answer. Reject it before insertion.
+        for (InputFilter filter : view.getFilters()) {
+            if (filter instanceof InputFilter.LengthFilter && value.length() > ((InputFilter.LengthFilter) filter).getMax() - editable.length()) {
+                return false;
+            }
+        }
+        final int before = editable.length();
+        final boolean[] accepted = {false};
+        return edit(() -> {
+            BaseInputConnection.removeComposingSpans(editable);
+            editable.insert(at, value);
+            if (view.getText() != editable) return;
+            int inserted = editable.length() - before;
+            if (inserted != value.length() || !TextUtils.regionMatches(editable, at, value, 0, value.length())) {
+                if (inserted > 0 && inserted <= value.length() && TextUtils.regionMatches(editable, at, value, 0, inserted)) {
+                    editable.delete(at, at + inserted);
+                }
+                return;
+            }
+            Selection.setSelection(editable, at + inserted);
+            accepted[0] = true;
+        }) && accepted[0];
     }
 
     private boolean undo() {
@@ -286,19 +359,25 @@ public final class InlineMathController {
     }
 
     private MathExpression.Suggestion findSuggestion(CharSequence text, int caret) {
+        botSuggestion = false;
         MathExpression.Suggestion local = MathExpression.suggestionAt(text, caret, options());
-        if (local != null || !botAllowed() || delegate == null || InlineResults.ratesPending()) {
+        if (local != null || !botAllowed() || delegate == null) {
             return local;
         }
         String query = CalcmulaCurrency.queryAt(text, caret);
         if (query == null) {
             return null;
         }
-        if (!CalcmulaCurrency.isKnown(query)) {
+        if (InlineResults.ratesPending()) {
+            InlineResults.whenRatesReady(refresh);
+            return null;
+        }
+        if (!CalcmulaCurrency.isKnown(delegate.account(), query)) {
             CalcmulaCurrency.request(delegate.account(), query, refresh);
             return null;
         }
-        return CalcmulaCurrency.suggestionAt(text, caret, query);
+        botSuggestion = true;
+        return CalcmulaCurrency.suggestionAt(delegate.account(), text, caret, query);
     }
 
     private void update() {
@@ -316,6 +395,10 @@ public final class InlineMathController {
         int caret = view.getSelectionStart();
         if (layout == null || text == null || caret <= 0 || caret != view.getSelectionEnd() || caret > text.length()) {
             return;
+        }
+        if (delegate != null) {
+            suggestionAccount = delegate.account();
+            suggestionOwner = UserConfig.getInstance(suggestionAccount).getClientUserId();
         }
         MathExpression.Suggestion found = findSuggestion(text, caret);
         if (found == null) {
@@ -365,8 +448,8 @@ public final class InlineMathController {
     }
 
     public void cancel() {
-        pendingQuery = null;
-        pendingEquals = -1;
+        clearPending();
+        swallowKeyCode = 0;
         AndroidUtilities.cancelRunOnUIThread(announce);
         announcedValue = null;
         reveal.cancel();
@@ -399,7 +482,7 @@ public final class InlineMathController {
         if (revealing) {
             reveal.draw(canvas, delegate != null ? delegate.accentColor() : view.getCurrentTextColor());
         } else {
-            ghost.setAlpha(appear.set(1f) * 0.4f);
+            ghost.setAlpha(appear.set(1f, !MaterialMotion.enabled()) * 0.4f);
             ghost.draw(canvas);
         }
         canvas.restore();
@@ -424,6 +507,9 @@ public final class InlineMathController {
     public void invalidateState() {
         if (!insertingSelf) {
             int caret = view.getSelectionStart();
+            if (pendingQuery != null && !awaitingSpace && (caret != pendingEquals + 2 || caret != view.getSelectionEnd())) {
+                clearPending();
+            }
             if (caret != suppressedAt) {
                 suppressedAt = -1;
             }
@@ -439,14 +525,25 @@ public final class InlineMathController {
 
     public void onFocusChanged(boolean focused) {
         if (!focused) {
-            reveal.cancel();
-            clearUndo();
+            cancel();
+            return;
         }
         schedule();
     }
 
     public void onTextChanged() {
         if (!insertingSelf) {
+            if (pendingQuery != null) {
+                CharSequence text = view.getText();
+                if (awaitingSpace && text.length() > pendingEquals + 1 && text.charAt(pendingEquals + 1) == ' '
+                        && pendingQuery.equals(CalcmulaCurrency.queryAt(text, pendingEquals + 1))) {
+                    awaitingSpace = false;
+                } else {
+                    clearPending();
+                }
+            }
+            suggestion = null;
+            ghost.clear();
             reveal.cancel();
             clearUndo();
             suppressedAt = -1;
@@ -456,6 +553,7 @@ public final class InlineMathController {
     }
 
     public void onTouchDown() {
+        clearPending();
         if (!caretMovedByTouch) {
             caretMovedByTouch = true;
             schedule();
@@ -479,7 +577,7 @@ public final class InlineMathController {
             case KeyEvent.KEYCODE_TAB:
             case KeyEvent.KEYCODE_SPACE:
                 handled = commit();
-                if (!handled) {
+                if (!handled && event.getKeyCode() == KeyEvent.KEYCODE_SPACE) {
                     markPendingAccept();
                 }
                 break;

@@ -932,6 +932,100 @@ public class ExpressiveTest extends Instrumentation {
         left.recycle();right.recycle();pair.recycle();
     }
 
+    private Bitmap ornament(ExpressiveProfile profile, long time) {
+        Bitmap bitmap = Bitmap.createBitmap(dp(180), dp(128), Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+        profile.clipCard(canvas, bitmap.getWidth(), 0, dp(208));
+        profile.drawOrnament(canvas, bitmap.getWidth(), dp(208), false, time);
+        return bitmap;
+    }
+
+    private long difference(Bitmap a, Bitmap b) {
+        int[] first = new int[a.getWidth()], second = new int[a.getWidth()];
+        long sum = 0;
+        for (int y = 0; y < a.getHeight(); y++) {
+            a.getPixels(first, 0, first.length, 0, y, first.length, 1);
+            b.getPixels(second, 0, second.length, 0, y, second.length, 1);
+            for (int x = 0; x < first.length; x++) sum += Math.abs(Color.alpha(first[x]) - Color.alpha(second[x]));
+        }
+        return sum;
+    }
+
+    private void coverPhases() {
+        for (boolean dark : new boolean[]{true, false}) for (boolean rtl : new boolean[]{true, false}) {
+            Theme.dark = dark;
+            LocaleController.isRTL = rtl;
+            ExpressiveProfile profile = new ExpressiveProfile(context, null, false, (key, anchor) -> {});
+            Bitmap start = ornament(profile, 0);
+            int spark = rtl ? dp(55) : start.getWidth() - dp(55);
+            check(Color.alpha(start.getPixel(spark, dp(33))) > 140, "missing or misplaced star");
+            check(start.getPixel(start.getWidth() - spark, dp(33)) == 0, "art in text column");
+            check(start.sameAs(ornament(profile, 48000)), "cover loop does not close");
+            for (long t = 6000; t <= 48000; t += 6000) {
+                Bitmap before = ornament(profile, t - 16), after = ornament(profile, t + 16), middle = ornament(profile, t - 3000);
+                long travel = difference(middle, before);
+                check(travel > 10000 && difference(before, after) < travel / 5, "cover jumped or froze at " + t);
+                before.recycle();after.recycle();middle.recycle();
+            }
+            for (int mode = 0; mode < 4; mode++) {
+                BuiltInFeatures.animated = mode != 0;
+                LiteMode.saver = mode == 1;
+                MessagesController.animated = mode != 2;
+                BuiltInFeatures.enabled = mode != 3;
+                check(start.sameAs(ornament(profile, 9300)), "cover moving in reduced mode " + mode);
+            }
+            BuiltInFeatures.enabled = true;
+            FrameLayout frame = new FrameLayout(context);
+            frame.addView(profile.cover);
+            int width = start.getWidth();
+            layout(frame, width, start.getHeight());
+            Bitmap actual = Bitmap.createBitmap(width, start.getHeight(), Bitmap.Config.ARGB_8888);
+            Bitmap empty = actual.copy(Bitmap.Config.ARGB_8888, false);
+            for (int step = 0; step < 4; step++) {
+                profile.cover.place(width, 0, dp(step == 2 ? 6 : 208), false, step == 1);
+                actual.eraseColor(0);
+                frame.draw(new Canvas(actual));
+                check(actual.sameAs(step == 1 || step == 2 ? empty : start), "corner clip or restore " + step + " rtl=" + rtl);
+            }
+            start.recycle();actual.recycle();empty.recycle();
+        }
+    }
+
+    private void attachedCover(WindowControls host) throws Exception {
+        var ticks = new java.util.concurrent.CountDownLatch(5);
+        FrameLayout[] parent = new FrameLayout[1];
+        ExpressiveProfile[] profile = new ExpressiveProfile[1];
+        int[] paints = {0}, requests = {0};
+        runOnMainSync(() -> {
+            ExpressiveProfile p = profile[0] = new ExpressiveProfile(host, null, false, (key, anchor) -> {});
+            parent[0] = new FrameLayout(host) {
+                @Override protected void onDraw(Canvas canvas) {
+                    paints[0]++;
+                    p.cover.place(getWidth(), dp(10), dp(218), true, false);
+                }
+                @Override public void onDescendantInvalidated(View child, View target) {
+                    super.onDescendantInvalidated(child, target);
+                    if (target == p.cover && hasWindowFocus()) { requests[0]++; ticks.countDown(); }
+                }
+            };
+            parent[0].setWillNotDraw(false);
+            parent[0].addView(p.cover);
+            p.cover.setActive(true);
+            host.root.addView(parent[0], 0, new LinearLayout.LayoutParams(-1, dp(220)));
+        });
+        check(ticks.await(3, java.util.concurrent.TimeUnit.SECONDS), "corner did not animate in window " + requests[0]);
+        var quiet = new java.util.concurrent.CountDownLatch(1);
+        int[] paused = {0};
+        runOnMainSync(() -> {
+            profile[0].cover.setActive(false);
+            paused[0] = requests[0];
+            host.root.postDelayed(quiet::countDown, 120);
+        });
+        check(quiet.await(2, java.util.concurrent.TimeUnit.SECONDS) && requests[0] == paused[0], "paused cover kept posting frames");
+        check(paints[0] < requests[0], "animating the corner repainted the glass backdrop");
+        runOnMainSync(() -> host.root.removeView(parent[0]));
+    }
+
     private void messageMotion(){
         ChatActivity chat=new ChatActivity(context);
         MessageMotion.opened(chat);MessageMotion.closed(chat);
@@ -997,6 +1091,7 @@ public class ExpressiveTest extends Instrumentation {
         WindowControls host = (WindowControls) startActivitySync(intent);
         try {
             headerCapture(host);
+            attachedCover(host);
             runOnMainSync(host::addLevel);
             waitForIdleSync();
             runOnMainSync(()->{
@@ -1076,6 +1171,7 @@ public class ExpressiveTest extends Instrumentation {
                 dailyTime();
                 render(true, true, false, 384, 1f);
                 compareProfiles();
+                coverPhases();
                 for(boolean rtl:new boolean[]{true,false}){
                     LocaleController.isRTL=rtl;
                     for(int width:new int[]{320,360,384,411,600})collapse(dp(width));

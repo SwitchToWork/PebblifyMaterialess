@@ -16,6 +16,7 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
+import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -35,6 +36,7 @@ public final class ExpressiveProfile {
     public interface Action { void click(int key, View anchor); }
 
     public final LinearLayout primary;
+    public final CoverArt cover;
     public ExpressiveStyle colors;
     private final Action action;
     private final boolean group;
@@ -65,7 +67,7 @@ public final class ExpressiveProfile {
         primary = new LinearLayout(context);
         primary.setGravity(Gravity.CENTER_VERTICAL);
         primary.setPadding(dp(30), dp(8), dp(30), dp(14));
-        ExpressiveSettings.cookie(flower, 0, 0, 100, 8, .078f);
+        cover = new CoverArt(context);
         sparkle.moveTo(0, -1);
         sparkle.cubicTo(.1f, -.28f, .28f, -.1f, 1, 0);
         sparkle.cubicTo(.28f, .1f, .1f, .28f, 0, 1);
@@ -77,6 +79,7 @@ public final class ExpressiveProfile {
     public void theme(Theme.ResourcesProvider provider) {
         colors = new ExpressiveStyle(provider);
         wash = null;
+        cover.invalidate();
         actions = -1;
     }
 
@@ -186,15 +189,16 @@ public final class ExpressiveProfile {
         canvas.save();
         clipCard(canvas, width, barHeight, bottom);
         canvas.drawColor(colors.hero);
-        drawCover(canvas, width, barHeight, bottom, false, false);
+        drawWash(canvas, width, barHeight, bottom, false);
+        canvas.translate(0, barHeight);
+        drawOrnament(canvas, width, bottom - barHeight, false, 0);
         canvas.restore();
     }
 
     /** Called inside clipCard, above the optional peer gradient and below the avatar and gifts. */
-    public void drawCover(Canvas canvas, int width, int barHeight, int bottom, boolean peer, boolean pattern) {
+    public void drawWash(Canvas canvas, int width, int barHeight, int bottom, boolean peer) {
         if (width <= 0 || bottom <= barHeight + dp(6)) return;
         boolean rtl = LocaleController.isRTL;
-        float reveal = Math.min(1f, (bottom - barHeight - dp(6)) / (float) dp(192));
         if (wash == null || washWidth != width || washRtl != rtl) {
             washWidth = width;
             washRtl = rtl;
@@ -208,16 +212,57 @@ public final class ExpressiveProfile {
         art.setAlpha(peer ? 26 : 255);
         canvas.drawRect(0, barHeight, width, bottom, art);
         art.setShader(null);
-        if (pattern) return;
+    }
+
+    // Shared polar samples keep the four rings concentric even as petals split and merge.
+    private static final long TURN_MS = 48_000L;
+    private static final int[] PETALS = {8, 5, 9, 6, 11, 7, 4, 10};
+    private static final float[][] OUTLINES = outlines();
+
+    private static float[][] outlines() {
+        final int steps = 240;
+        float[][] points = new float[PETALS.length][steps * 2];
+        for (int i = 0; i < steps; i++) {
+            double angle = 2 * Math.PI * i / steps;
+            double x = Math.cos(angle), y = Math.sin(angle);
+            for (int j = 0; j < PETALS.length; j++) {
+                float depth = PETALS[j] <= 6 ? .12f : .078f;
+                double r = 100 * (1 - depth + depth * Math.cos(PETALS[j] * angle));
+                points[j][2 * i] = (float) (r * x);
+                points[j][2 * i + 1] = (float) (r * y);
+            }
+        }
+        return points;
+    }
+
+    private void morph(long time) {
+        long step = TURN_MS / OUTLINES.length;
+        int index = (int) (time / step);
+        float[] from = OUTLINES[index], to = OUTLINES[(index + 1) % OUTLINES.length];
+        float t = (time % step) / (float) step;
+        t = t * t * (3f - 2f * t);
+        flower.rewind();
+        flower.moveTo(100, 0);
+        for (int i = 2; i < from.length; i += 2) {
+            flower.lineTo(from[i] + (to[i] - from[i]) * t, from[i + 1] + (to[i + 1] - from[i + 1]) * t);
+        }
+        flower.close();
+    }
+
+    void drawOrnament(Canvas canvas, int width, int height, boolean peer, long elapsed) {
+        if (width <= 0 || height <= dp(6)) return;
+        boolean motion = MaterialMotion.expressive();
+        long time = motion ? elapsed % TURN_MS : 0;
+        morph(time);
+        float reveal = Math.min(1f, (height - dp(6)) / (float) dp(192));
         int ink = peer ? 0xffffffff : colors.primary;
-        float turn = MaterialMotion.enabled() ? (1f - reveal) * 14f : 0f;
+        float turn = motion ? (1f - reveal) * 14f : 0f;
         int save = canvas.save();
-        if (rtl) { canvas.translate(width, 0); canvas.scale(-1, 1); }
-        canvas.translate(0, barHeight);
+        if (LocaleController.isRTL) { canvas.translate(width, 0); canvas.scale(-1, 1); }
         // A large cropped contour at the trailing edge echoes the small portrait mask.
         canvas.save();
         canvas.translate(width - dp(16), dp(24) - turn * dp(1));
-        canvas.rotate(12f + turn);
+        canvas.rotate(12f + turn + time * (360f / TURN_MS));
         art.setColor(ink);
         for (int i = 0; i < 4; i++) {
             float s = dp(52 + i * 16) / 100f;
@@ -232,8 +277,9 @@ public final class ExpressiveProfile {
         canvas.restore();
         art.setStyle(Paint.Style.FILL);
         art.setAlpha(Math.round(164 * reveal));
-        drawSpark(canvas, width - dp(55), dp(33), dp(7));
-        drawSpark(canvas, width - dp(39), dp(47), dp(3));
+        float shimmer = (float) Math.sin(2 * Math.PI * time / 4800);
+        drawSpark(canvas, width - dp(55), dp(33), dp(7) * (1f + .08f * shimmer));
+        drawSpark(canvas, width - dp(39), dp(47), dp(3) * (1f - .13f * shimmer));
         canvas.restoreToCount(save);
     }
 
@@ -243,6 +289,89 @@ public final class ExpressiveProfile {
         canvas.scale(radius, radius);
         canvas.drawPath(sparkle, art);
         canvas.restore();
+    }
+
+    /** Only the small corner redraws. The parent owns the gradient and glass capture. */
+    public final class CoverArt extends View {
+        private int cardWidth, available;
+        private boolean peer, active, pending;
+        private long lastFrame, elapsed;
+        private final Runnable frame = () -> {
+            pending = false;
+            invalidate();
+        };
+
+        private CoverArt(Context context) {
+            super(context);
+            setLayoutParams(new FrameLayout.LayoutParams(dp(120), dp(128), Gravity.LEFT | Gravity.TOP));
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        public void place(int width, int bar, int bottom, boolean colored, boolean hidden) {
+            int height = hidden ? 0 : Math.max(0, bottom - bar);
+            int left = LocaleController.isRTL ? 0 : width - getLayoutParams().width;
+            if (cardWidth == width && available == height && peer == colored && getTranslationX() == left && getTranslationY() == bar) return;
+            cardWidth = width;
+            available = height;
+            peer = colored;
+            setTranslationX(left);
+            setTranslationY(bar);
+            if (height <= dp(6)) stop();
+            invalidate();
+        }
+
+        public void setActive(boolean value) {
+            if (active == value) return;
+            active = value;
+            if (!active) stop();
+            else invalidate();
+        }
+
+        private void stop() {
+            if (pending) removeCallbacks(frame);
+            pending = false;
+            lastFrame = 0;
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (available <= dp(6) || cardWidth <= 0) return;
+            if (active && hasWindowFocus() && getWindowVisibility() == VISIBLE && isShown() && MaterialMotion.expressive()) {
+                long now = SystemClock.uptimeMillis();
+                if (lastFrame != 0) elapsed = (elapsed + now - lastFrame) % TURN_MS;
+                lastFrame = now;
+                if (!pending) {
+                    pending = true;
+                    postOnAnimationDelayed(frame, 20);
+                }
+            } else {
+                stop();
+            }
+            canvas.save();
+            canvas.translate(-getTranslationX(), 0);
+            clipCard(canvas, cardWidth, 0, available);
+            drawOrnament(canvas, cardWidth, available, peer, elapsed);
+            canvas.restore();
+        }
+
+        @Override public void onWindowFocusChanged(boolean focused) {
+            super.onWindowFocusChanged(focused);
+            if (focused) invalidate(); else stop();
+        }
+
+        @Override protected void onWindowVisibilityChanged(int visibility) {
+            super.onWindowVisibilityChanged(visibility);
+            if (visibility == VISIBLE) invalidate(); else stop();
+        }
+
+        @Override protected void onVisibilityChanged(View changed, int visibility) {
+            super.onVisibilityChanged(changed, visibility);
+            if (visibility == VISIBLE) invalidate(); else stop();
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            stop();
+            super.onDetachedFromWindow();
+        }
     }
 
     public void position(int top, float bottom, boolean photo, float alpha) {

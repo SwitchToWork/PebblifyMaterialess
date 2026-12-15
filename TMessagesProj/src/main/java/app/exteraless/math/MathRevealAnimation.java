@@ -5,7 +5,6 @@ import android.graphics.Color;
 import android.os.SystemClock;
 import android.text.Editable;
 import android.text.Layout;
-import android.text.Spannable;
 import android.text.Spanned;
 import android.text.TextPaint;
 import android.text.style.CharacterStyle;
@@ -33,6 +32,7 @@ final class MathRevealAnimation {
     private final Runnable onFinished;
     private final TextPaint paint = new TextPaint(TextPaint.ANTI_ALIAS_FLAG);
     private MaskSpan maskSpan;
+    private Editable maskedText;
     private int rangeStart = -1;
     private int rangeEnd = -1;
     private long startedAt;
@@ -49,6 +49,10 @@ final class MathRevealAnimation {
     }
 
     void begin(Editable text, int from, int count, float[] originX, float[] originY) {
+        cancel();
+        if (from < 0 || count <= 0 || from > text.length() - count) {
+            return;
+        }
         rangeStart = from;
         rangeEnd = from + count;
         fromX = originX;
@@ -59,6 +63,7 @@ final class MathRevealAnimation {
         startedAt = SystemClock.elapsedRealtime();
         duration = Math.min(420f, count * 28f + 200f);
         maskSpan = new MaskSpan();
+        maskedText = text;
         text.setSpan(maskSpan, rangeStart, rangeEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
@@ -74,30 +79,22 @@ final class MathRevealAnimation {
         stop(false);
     }
 
-    private void removeMasks() {
-        CharSequence text = view.getText();
-        if (text instanceof Spannable) {
-            Spannable spannable = (Spannable) text;
-            for (MaskSpan span : spannable.getSpans(0, spannable.length(), MaskSpan.class)) {
-                spannable.removeSpan(span);
-            }
-        }
-    }
-
     private void stop(boolean deferred) {
         MaskSpan span = maskSpan;
+        Editable text = maskedText;
         if (rangeStart < 0 && span == null) {
             return;
         }
         rangeStart = -1;
         rangeEnd = -1;
         maskSpan = null;
+        maskedText = null;
         targetLayout = null;
-        if (span != null) {
+        if (span != null && text != null) {
             if (deferred) {
-                AndroidUtilities.runOnUIThread(this::removeMasks);
+                AndroidUtilities.runOnUIThread(() -> text.removeSpan(span));
             } else {
-                removeMasks();
+                text.removeSpan(span);
             }
         }
         onFinished.run();

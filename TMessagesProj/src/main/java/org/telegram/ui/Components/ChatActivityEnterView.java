@@ -11760,6 +11760,9 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public void setDialogId(long id, int account) {
         if (id != dialog_id || account != currentAccount) {
+            if (messageEditText != null && messageEditText.getInlineMath() != null) {
+                messageEditText.getInlineMath().cancel();
+            }
             if (plateComposerAction != null) plateComposerAction.reset();
             if (dialog_id != 0 && (botMenuButtonType != BotMenuButtonType.NO_BUTTON || botReplyMarkup != null || hasBotCommands || hasQuickReplies)) {
                 resetPlateBotMenu();

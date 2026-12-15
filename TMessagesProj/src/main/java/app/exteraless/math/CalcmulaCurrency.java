@@ -1,18 +1,23 @@
 package app.exteraless.math;
 
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.util.LruCache;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.UserConfig;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.Arrays;
 import java.util.Currency;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 public final class CalcmulaCurrency {
@@ -85,8 +90,71 @@ public final class CalcmulaCurrency {
         }
     }
 
-    private static final LruCache<String, String> RESULTS = new LruCache<>(64);
-    private static final Set<String> PENDING = new HashSet<>();
+    private static final long RETRY_MS = 30_000L;
+    private static final long MAX_CACHE_MS = 300_000L;
+    private static final LruCache<String, Answer> RESULTS = new LruCache<>(64);
+    private static final Map<String, Request> PENDING = new HashMap<>();
+
+    private static final class Answer {
+        final String value;
+        final long expires;
+
+        Answer(String value, long ttl) {
+            this.value = value;
+            expires = SystemClock.elapsedRealtime() + ttl;
+        }
+    }
+
+    private static String key(int account, long owner, String query) {
+        return account + ":" + owner + ":" + query;
+    }
+
+    private static Answer cached(int account, String query) {
+        if (query == null || !UserConfig.isValidAccount(account)) return null;
+        String key = key(account, UserConfig.getInstance(account).getClientUserId(), query);
+        Answer answer = RESULTS.get(key);
+        if (answer != null && SystemClock.elapsedRealtime() >= answer.expires) {
+            RESULTS.remove(key);
+            return null;
+        }
+        return answer;
+    }
+
+    private static final class Request {
+        final int account;
+        final long owner;
+        final String query;
+        final String key;
+        final Set<Runnable> listeners = new LinkedHashSet<>();
+        final Runnable timeout = () -> finish(FAILED, RETRY_MS);
+
+        Request(int account, String query) {
+            this.account = account;
+            this.query = query;
+            owner = UserConfig.getInstance(account).getClientUserId();
+            key = key(account, owner, query);
+        }
+
+        boolean active() {
+            if (PENDING.get(key) != this) return false;
+            if (owner != 0 && UserConfig.getInstance(account).getClientUserId() == owner) return true;
+            PENDING.remove(key);
+            AndroidUtilities.cancelRunOnUIThread(timeout);
+            listeners.clear();
+            return false;
+        }
+
+        void finish(String value, long ttl) {
+            if (!active()) return;
+            PENDING.remove(key);
+            AndroidUtilities.cancelRunOnUIThread(timeout);
+            RESULTS.put(key, new Answer(value, ttl));
+            if (!value.isEmpty()) {
+                for (Runnable listener : listeners) listener.run();
+            }
+            listeners.clear();
+        }
+    }
 
     private CalcmulaCurrency() {
     }
@@ -159,7 +227,11 @@ public final class CalcmulaCurrency {
     }
 
     public static MathExpression.Suggestion suggestionAt(CharSequence text, int caret, String query) {
-        String value = RESULTS.get(query);
+        return suggestionAt(UserConfig.selectedAccount, text, caret, query);
+    }
+
+    public static MathExpression.Suggestion suggestionAt(int account, CharSequence text, int caret, String query) {
+        String value = resultFor(account, query);
         if (TextUtils.isEmpty(value)) {
             return null;
         }
@@ -167,69 +239,85 @@ public final class CalcmulaCurrency {
     }
 
     public static String resultFor(String query) {
-        String value = query == null ? null : RESULTS.get(query);
-        return TextUtils.isEmpty(value) ? null : value;
+        return resultFor(UserConfig.selectedAccount, query);
+    }
+
+    public static String resultFor(int account, String query) {
+        Answer answer = cached(account, query);
+        return answer == null || answer.value.isEmpty() ? null : answer.value;
     }
 
     public static boolean isKnown(String query) {
-        return RESULTS.get(query) != null;
+        return isKnown(UserConfig.selectedAccount, query);
+    }
+
+    public static boolean isKnown(int account, String query) {
+        return cached(account, query) != null;
     }
 
     public static void request(int account, String query, Runnable onResult) {
-        if (query == null || isKnown(query) || !PENDING.add(query)) {
+        if (TextUtils.isEmpty(query) || !UserConfig.isValidAccount(account) || isKnown(account, query)) {
             return;
         }
+        Request request = new Request(account, query);
+        Request pending = PENDING.get(request.key);
+        if (pending != null) {
+            if (onResult != null) pending.listeners.add(onResult);
+            return;
+        }
+        if (onResult != null) request.listeners.add(onResult);
+        PENDING.put(request.key, request);
+        AndroidUtilities.runOnUIThread(request.timeout, RETRY_MS);
         MessagesController controller = MessagesController.getInstance(account);
         TLObject bot = controller.getUserOrChat(BOT_USERNAME);
-        if (bot instanceof TLRPC.User) {
-            query(account, (TLRPC.User) bot, query, onResult);
+        if (bot instanceof TLRPC.User && ((TLRPC.User) bot).bot) {
+            query(request, (TLRPC.User) bot);
             return;
         }
         TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
         req.username = BOT_USERNAME;
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (!request.active()) return;
             TLRPC.User user = null;
-            if (response instanceof TLRPC.TL_contacts_resolvedPeer) {
+            if (error == null && response instanceof TLRPC.TL_contacts_resolvedPeer) {
                 TLRPC.TL_contacts_resolvedPeer resolved = (TLRPC.TL_contacts_resolvedPeer) response;
                 controller.putUsers(resolved.users, false);
                 controller.putChats(resolved.chats, false);
                 for (TLRPC.User candidate : resolved.users) {
-                    if (candidate != null && BOT_USERNAME.equalsIgnoreCase(candidate.username)) {
+                    if (candidate != null && candidate.bot && BOT_USERNAME.equalsIgnoreCase(candidate.username)) {
                         user = candidate;
                     }
                 }
             }
             if (user == null) {
-                PENDING.remove(query);
-                RESULTS.put(query, FAILED);
+                request.finish(FAILED, RETRY_MS);
                 return;
             }
-            query(account, user, query, onResult);
+            query(request, user);
         }));
     }
 
-    private static void query(int account, TLRPC.User bot, String query, Runnable onResult) {
+    private static void query(Request request, TLRPC.User bot) {
+        final int account = request.account;
         TLRPC.TL_messages_getInlineBotResults req = new TLRPC.TL_messages_getInlineBotResults();
         req.bot = MessagesController.getInstance(account).getInputUser(bot);
         req.peer = new TLRPC.TL_inputPeerSelf();
-        req.query = query;
+        req.query = request.query;
         req.offset = "";
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
-            PENDING.remove(query);
             String value = FAILED;
+            long ttl = RETRY_MS;
             if (error == null && response instanceof TLRPC.messages_BotResults) {
                 TLRPC.messages_BotResults results = (TLRPC.messages_BotResults) response;
                 if (!results.results.isEmpty()) {
                     String title = results.results.get(0).title;
                     if (title != null && title.startsWith("=")) {
                         value = title.substring(1).trim();
+                        ttl = Math.min(MAX_CACHE_MS, Math.max(1L, results.cache_time) * 1000L);
                     }
                 }
             }
-            RESULTS.put(query, value);
-            if (onResult != null && !value.isEmpty()) {
-                onResult.run();
-            }
+            request.finish(value, ttl);
         }));
     }
 }

@@ -178,7 +178,7 @@ public class InlineResultsActivity extends BaseFragment {
         }
 
         String[][] examples = examples();
-        InlineOptions options = InlineResults.options(decimalSeparator(), this::update, true);
+        InlineOptions options = InlineResults.options(currentAccount, decimalSeparator(), this::update, true);
         for (int group = 0; group < examples.length; group++) {
             items.add(UItem.asHeader(getString(GROUP_TITLES[group])));
             for (int i = 0; i < examples[group].length; i++) {

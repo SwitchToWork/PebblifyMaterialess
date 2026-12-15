@@ -284,6 +284,7 @@ import app.exteraless.components.ProfileMusicCard;
 import app.exteraless.features.BuiltInFeatures;
 import app.exteraless.settingslist.ExpressiveProfile;
 import app.exteraless.appearance.ChatHeaderUiHelper;
+import app.exteraless.appearance.MaterialMotion;
 import app.exteraless.settingslist.ExpressiveSettings;
 import com.exteragram.messenger.api.dto.BadgeDTO;
 import com.exteragram.messenger.badges.BadgesController;
@@ -1345,6 +1346,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         public TopView(Context context) {
             super(context);
             setWillNotDraw(false);
+            if (expressiveProfile != null) {
+                addView(expressiveProfile.cover);
+                updateCoverMotion();
+            }
         }
 
         @Override
@@ -1441,14 +1446,27 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         private boolean emojiIsCollectible;
 
         public void setBackgroundEmojiId(long emojiId, boolean isCollectible, boolean animated) {
-            emoji.set(emojiId, animated);
+            boolean pattern = emojiId != 0 && emojiId != -1;
+            if (expressiveProfile != null && !pattern) {
+                // An empty document still creates a drawable. Fade the old one out to null instead.
+                emoji.set((Drawable) null, animated && emojiLoaded && MaterialMotion.enabled());
+            } else {
+                emoji.set(emojiId, animated);
+            }
             emoji.setColor(emojiColor);
             emojiIsCollectible = isCollectible;
             if (!animated) {
                 emojiFullT.force(isCollectible);
             }
-            hasEmoji = hasEmoji || emojiId != 0 && emojiId != -1;
+            hasEmoji = pattern || (expressiveProfile != null ? emoji.isNotEmpty() > 0 : hasEmoji);
+            if (expressiveProfile != null && !hasEmoji && emojiLoaded) clearCoverPattern();
             invalidate();
+        }
+
+        private void clearCoverPattern() {
+            emoji.removeOldDrawable();
+            hasEmoji = emojiLoaded = false;
+            emojiLoadedT.force(false);
         }
 
         private boolean emojiLoaded;
@@ -1524,7 +1542,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     canvas.drawRect(0, 0, getMeasuredWidth(), y1, backgroundPaint);
                 }
                 if (material && !photo) {
-                    expressiveProfile.drawCover(canvas, getMeasuredWidth(), height, y1, progressToGradient > 0, hasEmoji);
+                    expressiveProfile.drawWash(canvas, getMeasuredWidth(), height, y1, progressToGradient > 0);
                 }
                 if (hasEmoji && !capturing && (!material || !photo && y1 > height + dp(6))) {
                     final float loadedScale = emojiLoadedT.set(isEmojiLoaded());
@@ -1537,6 +1555,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         StarGiftPatterns.drawProfileAnimatedPattern(canvas, emoji, getMeasuredWidth(), maxExpand, calculateHeaderExtraDiff(), avatarContainer, 1.0f);
                         canvas.restore();
                     }
+                    if (material && emoji.isEmpty() && emoji.isNotEmpty() == 0) {
+                        clearCoverPattern();
+                    }
+                }
+                if (material && !capturing) {
+                    expressiveProfile.cover.place(getMeasuredWidth(), height, y1, progressToGradient > 0, photo || hasEmoji);
                 }
                 if (material) canvas.restore();
                 if (previousTransitionFragment != null) {
@@ -1572,13 +1596,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         private final Paint gapPaint = new Paint();
         private final RectF previousMenuRect = new RectF();
 
-        /** Drawn into the glass capture: without the pattern of the gift, it barely shows through the blur. */
+        /** Capture just the backdrop. Neither the gift nor the moving corner needs a second pass. */
         private boolean capturing;
 
         private void drawForCapture(Canvas canvas) {
             capturing = true;
-            draw(canvas);
-            capturing = false;
+            try {
+                onDraw(canvas);
+            } finally {
+                capturing = false;
+            }
         }
     }
 
@@ -10486,6 +10513,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        updateCoverMotion();
         if (miniPlayer != null) {
             miniPlayer.update(true);
         }
@@ -10550,6 +10578,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onPause() {
         super.onPause();
+        updateCoverMotion();
         if (undoView != null) {
             undoView.hide(true, 0);
         }
@@ -10635,6 +10664,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         super.onBecomeFullyHidden();
         fullyVisible = false;
+        updateCoverMotion();
     }
 
     public void setPlayProfileAnimation(int type) {
@@ -16981,11 +17011,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private boolean fullyVisible;
 
+    private void updateCoverMotion() {
+        if (expressiveProfile != null) expressiveProfile.cover.setActive(fullyVisible && !isPaused());
+    }
+
     @Override
     public void onBecomeFullyVisible() {
         super.onBecomeFullyVisible();
         writeButtonSetBackground();
         fullyVisible = true;
+        updateCoverMotion();
         createBirthdayEffect();
         // a main tab that appears without a transition (animations off, or a tab switch done in one frame)
         // never gets onTransitionAnimationEnd, so the header is left without its pull-down padding
