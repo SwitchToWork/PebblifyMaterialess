@@ -107,10 +107,10 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
         updateColors();
     }
 
-    /** Кнопка «Next →» на экране входа: широкая «таблетка» вместо круга. */
+    /** Кнопка «→» на экране входа: квадратная подложка со скруглёнными углами, только стрелка. */
     public void setLoginPill() {
         loginPill = true;
-        setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, dp(30)));
+        setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, dp(18)));
         themedBackground = null;
         updateColors();
     }
@@ -223,7 +223,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;
                 setBackground(themedBackground = loginPill
-                        ? Theme.createSimpleSelectorRoundRectDrawable(dp(30), color, pressedColor)
+                        ? Theme.createSimpleSelectorRoundRectDrawable(dp(18), color, pressedColor)
                         : app.exteraless.utils.UIUtil.createFabSelectorDrawable(48, color, pressedColor));
             }
         }
