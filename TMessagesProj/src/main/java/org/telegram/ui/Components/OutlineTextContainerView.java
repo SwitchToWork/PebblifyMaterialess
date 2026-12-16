@@ -2,6 +2,7 @@ package org.telegram.ui.Components;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.Region;
@@ -18,6 +19,8 @@ import androidx.dynamicanimation.animation.SpringForce;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
+
+import tw.nekomimi.nekogram.helpers.LoginTheme;
 
 public class OutlineTextContainerView extends FrameLayout implements Theme.Colorable {
 
@@ -86,6 +89,8 @@ public class OutlineTextContainerView extends FrameLayout implements Theme.Color
     private boolean forceUseCenter, forceUseCenter2, forceForceUseCenter;
 
     private final Theme.ResourcesProvider resourcesProvider;
+    private final boolean loginStyle = LoginTheme.isActive();
+    private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public OutlineTextContainerView(Context context) {
         this(context, null);
@@ -103,7 +108,7 @@ public class OutlineTextContainerView extends FrameLayout implements Theme.Color
         outlinePaint.setStrokeWidth(strokeWidthRegular);
         updateColor();
 
-        setPadding(0, AndroidUtilities.dp(6), 0, 0);
+        setPadding(0, loginStyle ? 0 : AndroidUtilities.dp(6), 0, 0);
     }
 
     public void setForceUseCenter2(boolean forceUseCenter2) {
@@ -209,6 +214,35 @@ public class OutlineTextContainerView extends FrameLayout implements Theme.Color
                 .start();
     }
 
+    private void drawLoginStyle(Canvas canvas) {
+        final float radius = AndroidUtilities.dp(18);
+        rect.set(0, 0, getWidth(), getHeight());
+        fillPaint.setColor(LoginTheme.containerHigh());
+        canvas.drawRoundRect(rect, radius, radius, fillPaint);
+
+        float selected = forceUseCenter && !forceForceUseCenter ? 0f : selectionProgress;
+        float strokeAlpha = Math.max(selected, errorProgress);
+        if (strokeAlpha > 0.01f) {
+            float stroke = AndroidUtilities.dp(2);
+            int c = ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated, resourcesProvider), Theme.getColor(Theme.key_text_RedBold, resourcesProvider), errorProgress);
+            outlinePaint.setColor(ColorUtils.setAlphaComponent(c, (int) (255 * strokeAlpha)));
+            outlinePaint.setStrokeWidth(stroke);
+            rect.set(stroke / 2f, stroke / 2f, getWidth() - stroke / 2f, getHeight() - stroke / 2f);
+            canvas.drawRoundRect(rect, radius - stroke / 2f, radius - stroke / 2f, outlinePaint);
+        }
+
+        boolean useCenter = attachedEditText != null && attachedEditText.length() == 0 && TextUtils.isEmpty(attachedEditText.getHint()) || forceUseCenter || forceUseCenter2;
+        float labelAlpha = forceUseCenter && !forceForceUseCenter ? 1f : (useCenter ? 1f - titleProgress : 0f);
+        if (labelAlpha > 0.01f && !TextUtils.isEmpty(mText)) {
+            int color = textPaint.getColor();
+            textPaint.setColor(ColorUtils.setAlphaComponent(color, (int) (Color.alpha(color) * labelAlpha)));
+            Paint.FontMetrics fm = textPaint.getFontMetrics();
+            float y = getHeight() / 2f - (fm.ascent + fm.descent) / 2f;
+            canvas.drawText(mText, AndroidUtilities.dp(16) + leftPadding, y, textPaint);
+            textPaint.setColor(color);
+        }
+    }
+
     private float leftPadding;
     public void setLeftPadding(float padding) {
         this.leftPadding = padding;
@@ -219,6 +253,10 @@ public class OutlineTextContainerView extends FrameLayout implements Theme.Color
     protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
         applyThemeColorsOnDraw();
+        if (loginStyle) {
+            drawLoginStyle(canvas);
+            return;
+        }
 
         float textOffset = textPaint.getTextSize() / 2f - AndroidUtilities.dp(1.75f);
         float topY = getPaddingTop() + textOffset;
