@@ -31,6 +31,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 
 import tw.nekomimi.nekogram.NekoConfig;
+import tw.nekomimi.nekogram.helpers.LoginTheme;
 
 public class CustomPhoneKeyboardView extends ViewGroup {
     public final static int KEYBOARD_HEIGHT_DP = 230;
@@ -38,6 +39,8 @@ public class CustomPhoneKeyboardView extends ViewGroup {
     private final static int SIDE_PADDING = 10, BUTTON_PADDING = 6;
 
     private final ImageView backButton;
+    private final boolean loginStyle;
+    private int lastLoginFill;
     private EditText editText;
     private final View[] views = new View[12];
 
@@ -69,7 +72,12 @@ public class CustomPhoneKeyboardView extends ViewGroup {
     };
 
     public CustomPhoneKeyboardView(Context context) {
+        this(context, LoginTheme.isActive());
+    }
+
+    public CustomPhoneKeyboardView(Context context, boolean loginStyle) {
         super(context);
+        this.loginStyle = loginStyle;
 
         for (int i = 0; i < 11; i++) {
             if (i == 9) continue;
@@ -109,7 +117,7 @@ public class CustomPhoneKeyboardView extends ViewGroup {
                     break;
             }
             String num = String.valueOf(i != 10 ? i + 1 : 0);
-            views[i] = new NumberButtonView(context, num, symbols);
+            views[i] = new NumberButtonView(context, num, loginStyle ? "" : symbols, loginStyle);
             views[i].setOnClickListener(v -> {
                 checkFindEditText();
                 if (editText == null) return;
@@ -156,7 +164,11 @@ public class CustomPhoneKeyboardView extends ViewGroup {
             }
         };
         backButton.setImageResource(R.drawable.msg_clear_input);
-        ThemeBind.colorFilter(backButton, Theme.key_windowBackgroundWhiteBlackText, PorterDuff.Mode.SRC_ATOP);
+        if (loginStyle) {
+            backButton.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), PorterDuff.Mode.SRC_ATOP);
+        } else {
+            ThemeBind.colorFilter(backButton, Theme.key_windowBackgroundWhiteBlackText, PorterDuff.Mode.SRC_ATOP);
+        }
         int pad = dp(11);
         backButton.setPadding(pad, pad, pad, pad);
         backButton.setOnClickListener(v -> {});
@@ -166,7 +178,11 @@ public class CustomPhoneKeyboardView extends ViewGroup {
             final View v = views[a];
             if (v == null) continue;
             ScaleStateListAnimator.apply(v, 0.02f, 1.2f);
-            setButtonBackground(v, a);
+            if (loginStyle) {
+                v.setBackground(loginButtonDrawable());
+            } else {
+                setButtonBackground(v, a);
+            }
         }
     }
 
@@ -224,15 +240,30 @@ public class CustomPhoneKeyboardView extends ViewGroup {
         dispatchBackWhenEmpty = false;
     }
 
+    private int btnWidth() {
+        return loginStyle
+                ? (getWidth() - dp(18 * 2 + 8 * 2)) / 3
+                : (getWidth() - dp(SIDE_PADDING * 2 + BUTTON_PADDING * 2)) / 3;
+    }
+
+    private int btnHeight() {
+        return loginStyle
+                ? (getHeight() - dp(2 + 8 * 3 + 8)) / 4
+                : (getHeight() - dp(SIDE_PADDING * 3 + BUTTON_PADDING * 2)) / 4;
+    }
+
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        int btnWidth = (getWidth() - dp(SIDE_PADDING * 2 + BUTTON_PADDING * 2)) / 3;
-        int btnHeight = (getHeight() - dp(SIDE_PADDING * 3 + BUTTON_PADDING * 2)) / 4;
+        int btnWidth = btnWidth();
+        int btnHeight = btnHeight();
+        int side = dp(loginStyle ? 18 : SIDE_PADDING);
+        int gap = dp(loginStyle ? 8 : BUTTON_PADDING);
+        int topPad = dp(loginStyle ? 2 : SIDE_PADDING);
 
         for (int i = 0; i < views.length; i++) {
             int rowX = i % 3, rowY = i / 3;
-            int left = rowX * (btnWidth + dp(BUTTON_PADDING)) + dp(SIDE_PADDING);
-            int top = rowY * (btnHeight + dp(BUTTON_PADDING)) + dp(SIDE_PADDING);
+            int left = rowX * (btnWidth + gap) + side;
+            int top = rowY * (btnHeight + gap) + topPad;
             if (views[i] != null) {
                 views[i].layout(left, top, left + btnWidth, top + btnHeight);
             }
@@ -243,14 +274,19 @@ public class CustomPhoneKeyboardView extends ViewGroup {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec));
 
-        int btnWidth = (getWidth() - dp(SIDE_PADDING * 2 + BUTTON_PADDING * 2)) / 3;
-        int btnHeight = (getHeight() - dp(SIDE_PADDING * 3 + BUTTON_PADDING * 2)) / 4;
+        int btnWidth = btnWidth();
+        int btnHeight = btnHeight();
 
         for (View v : views) {
             if (v != null) {
                 v.measure(MeasureSpec.makeMeasureSpec(btnWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(btnHeight, MeasureSpec.EXACTLY));
             }
         }
+    }
+
+    private static Drawable loginButtonDrawable() {
+        return Theme.createSimpleSelectorRoundRectDrawable(dp(18), LoginTheme.containerHigh(),
+                ColorUtils.setAlphaComponent(LoginTheme.primary(), 0x33));
     }
 
     private static Drawable getButtonDrawable(int index) {
@@ -279,6 +315,22 @@ public class CustomPhoneKeyboardView extends ViewGroup {
 
     // called from LoginActivity.updateColors (every theme frame): recolor in place, no allocations
     public void updateColors() {
+        if (loginStyle) {
+            backButton.setColorFilter(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), PorterDuff.Mode.SRC_ATOP);
+            final int fill = LoginTheme.containerHigh();
+            final boolean fillChanged = fill != lastLoginFill;
+            lastLoginFill = fill;
+            for (View v : views) {
+                if (v == null) continue;
+                if (fillChanged || v.getBackground() == null) {
+                    v.setBackground(loginButtonDrawable());
+                }
+                if (v instanceof NumberButtonView) {
+                    ((NumberButtonView) v).updateColors();
+                }
+            }
+            return;
+        }
         final int backColor = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText);
         if (backColor != lastBackButtonColor || backButton.getColorFilter() == null) {
             lastBackButtonColor = backColor;
@@ -314,12 +366,18 @@ public class CustomPhoneKeyboardView extends ViewGroup {
         private final String mSymbols;
         private final Rect rect = new Rect();
 
-        public NumberButtonView(Context context, String number, String symbols) {
+        private final boolean loginStyle;
+
+        public NumberButtonView(Context context, String number, String symbols, boolean loginStyle) {
             super(context);
             mNumber = number;
             mSymbols = symbols;
+            this.loginStyle = loginStyle;
 
-            numberTextPaint.setTextSize(dp(24));
+            numberTextPaint.setTextSize(dp(loginStyle ? 26 : 24));
+            if (loginStyle) {
+                numberTextPaint.setTypeface(org.telegram.messenger.AndroidUtilities.bold());
+            }
             symbolsTextPaint.setTextSize(dp(14));
 
             applyColors();
@@ -346,6 +404,10 @@ public class CustomPhoneKeyboardView extends ViewGroup {
             symbolsTextPaint.getTextBounds(mSymbols, 0, mSymbols.length(), rect);
             float textOffsetSymbols = rect.height() / 2f;
 
+            if (loginStyle) {
+                canvas.drawText(mNumber, (getWidth() - numberWidth) / 2f, getHeight() / 2f + textOffsetNumber, numberTextPaint);
+                return;
+            }
             canvas.drawText(mNumber, getWidth() * 0.25f - numberWidth / 2f, getHeight() / 2f + textOffsetNumber, numberTextPaint);
             canvas.drawText(mSymbols, getWidth() * 0.7f - symbolsWidth / 2f, getHeight() / 2f + textOffsetSymbols, symbolsTextPaint);
         }
