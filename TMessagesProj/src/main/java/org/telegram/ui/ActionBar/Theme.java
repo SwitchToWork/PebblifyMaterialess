@@ -9394,6 +9394,12 @@ public class Theme {
     }
 
     public static int getColor(int key, boolean[] isDefault, boolean ignoreAnimation) {
+        if (tw.nekomimi.nekogram.helpers.LoginTheme.isActive()) {
+            final int loginColor = tw.nekomimi.nekogram.helpers.LoginTheme.overrideColor(key);
+            if (loginColor != 0) {
+                return loginColor;
+            }
+        }
         if (SharedConfig.compactMode) {
             // compact mode swaps some message colors for its own keys, see getCompactColor
             final Integer compactColor = getCompactColor(key, null);
