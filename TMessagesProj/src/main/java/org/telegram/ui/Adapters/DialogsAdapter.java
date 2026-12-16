@@ -698,6 +698,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                     dialogCell.setArchivedPullAnimation(pullForegroundDrawable);
                     dialogCell.setPreloader(preloader);
                     dialogCell.setDialogCellDelegate(this);
+                    dialogCell.cardStyle = viewType == VIEW_TYPE_DIALOG && app.exteraless.appearance.ChatCardStyle.enabled();
                     dialogCell.setIsTransitionSupport(isTransitionSupport);
                     if (viewType == VIEW_TYPE_FORWARD_TO_STORIES_CELL) {
                         dialogCell.setIsShareToStoryCell();
@@ -896,6 +897,9 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
             }
         }
         view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, viewType == VIEW_TYPE_EMPTY || viewType == VIEW_TYPE_ARCHIVE_FULLSCREEN ? RecyclerView.LayoutParams.MATCH_PARENT : RecyclerView.LayoutParams.WRAP_CONTENT));
+        if (view instanceof DialogCell && ((DialogCell) view).cardStyle) {
+            app.exteraless.appearance.ChatCardStyle.applyMargins(view);
+        }
         return new RecyclerListView.Holder(view);
     }
 
@@ -1038,6 +1042,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                 } else {
                     DialogCell cell = (DialogCell) holder.itemView;
                     cell.isHiddenInCommunity = communityId != 0 && ChatObject.isHiddenInCommunity(currentAccount, dialog.id);
+                    cell.setCardPosition(!(getItem(i - 1) instanceof TLRPC.Dialog), nextDialog == null);
                     cell.useSeparator = false; // nextDialog != null;
                     cell.fullSeparator = false; // dialog.pinned && nextDialog != null && !nextDialog.pinned;
                     if (dialogsType == DialogsActivity.DIALOGS_TYPE_DEFAULT) {
