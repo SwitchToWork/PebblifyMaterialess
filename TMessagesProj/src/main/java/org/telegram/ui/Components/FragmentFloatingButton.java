@@ -48,6 +48,7 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
     private final Theme.ResourcesProvider resourcesProvider;
     private ArrayList<View> additionalContentViews;
     private final boolean isSubButton;
+    private boolean loginPill;
 
     public FragmentFloatingButton(@NonNull Context context, Theme.ResourcesProvider resourcesProvider) {
         this(context, resourcesProvider, false);
@@ -103,6 +104,14 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             iBlur3Background.setPadding(dp(5.66f));
         }
 
+        updateColors();
+    }
+
+    /** Кнопка «Next →» на экране входа: широкая «таблетка» вместо круга. */
+    public void setLoginPill() {
+        loginPill = true;
+        setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, dp(30)));
+        themedBackground = null;
         updateColors();
     }
 
@@ -213,7 +222,9 @@ public class FragmentFloatingButton extends FrameLayout implements FactorAnimato
             } else {
                 themedBackgroundColor = color;
                 themedBackgroundPressedColor = pressedColor;
-                setBackground(themedBackground = app.exteraless.utils.UIUtil.createFabSelectorDrawable(48, color, pressedColor));
+                setBackground(themedBackground = loginPill
+                        ? Theme.createSimpleSelectorRoundRectDrawable(dp(30), color, pressedColor)
+                        : app.exteraless.utils.UIUtil.createFabSelectorDrawable(48, color, pressedColor));
             }
         }
     }
