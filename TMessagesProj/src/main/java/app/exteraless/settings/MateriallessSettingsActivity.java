@@ -36,6 +36,7 @@ import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.helpers.AppRestartHelper;
 import tw.nekomimi.nekogram.settings.BaseNekoSettingsActivity;
 import tw.nekomimi.nekogram.ui.cells.HeaderCell;
+import xyz.nextalone.nagram.NaConfig;
 
 /** One entry for all client settings, grouped by what they change. */
 public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
@@ -123,6 +124,14 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     cardNames()[BuiltInFeatures.largeCards() ? 1 : 0], R.drawable.msg_list, this::chooseCardSize);
             toggle("materialMotion", tr("Анимации Material", "Material animations"), R.drawable.msg_autodelete,
                     BuiltInFeatures::materialMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, !BuiltInFeatures.materialMotion()));
+            toggle("newLoginDesign", tr("Новый дизайн входа", "New login design"), R.drawable.msg_customize,
+                    () -> NaConfig.INSTANCE.getNewLoginDesign().Bool(),
+                    () -> NaConfig.INSTANCE.getNewLoginDesign().toggleConfigBool());
+            toggle("chatCards", tr("Карточки чатов", "Chat cards"), R.drawable.msg_discussion,
+                    () -> NaConfig.INSTANCE.getChatCards().Bool(), () -> {
+                        NaConfig.INSTANCE.getChatCards().toggleConfigBool();
+                        refreshDesign();
+                    });
 
             header("Подложки", "Surfaces");
             link("plateStyle", tr("Стиль подложек", "Surface style"), plateNames()[BuiltInFeatures.plateStyle()],
