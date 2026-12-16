@@ -244,7 +244,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             if (showPremiumBlock) {
                 cell.showPremiumBlocked();
             }
-            cell.setLayoutParams(new RecyclerView.LayoutParams(dp(80), dp(86)));
+            cell.setLayoutParams(new RecyclerView.LayoutParams(dp(app.exteraless.appearance.ChatCardStyle.enabled() ? 88 : 80), dp(app.exteraless.appearance.ChatCardStyle.enabled() ? 108 : 86)));
             return new RecyclerListView.Holder(cell);
         }
 
@@ -1720,11 +1720,26 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 break;
         }
         if (viewType == 5) {
-            view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, dp(86)));
+            view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, dp(app.exteraless.appearance.ChatCardStyle.enabled() ? 108 : 86)));
         } else {
             view.setLayoutParams(new RecyclerView.LayoutParams(RecyclerView.LayoutParams.MATCH_PARENT, RecyclerView.LayoutParams.WRAP_CONTENT));
+            if (app.exteraless.appearance.ChatCardStyle.enabled()) {
+                if (view instanceof DialogCell) {
+                    ((DialogCell) view).cardStyle = true;
+                    app.exteraless.appearance.ChatCardStyle.applyMargins(view);
+                } else if (view instanceof ProfileSearchCell) {
+                    ((ProfileSearchCell) view).cardStyle = true;
+                    app.exteraless.appearance.ChatCardStyle.applyMargins(view);
+                }
+            }
         }
         return new RecyclerListView.Holder(view);
+    }
+
+    /** Плитка с краю группы: соседа нет или он другого типа (заголовок секции, другая ячейка). */
+    private boolean cardEdge(int position, int delta, int viewType) {
+        final int n = position + delta;
+        return n < 0 || n >= getItemCount() || getItemViewType(n) != viewType;
     }
 
     private boolean hasHints() {
@@ -1735,10 +1750,15 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
 
     @Override
     public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
+        final boolean cardFirst = cardEdge(position, -1, holder.getItemViewType());
+        final boolean cardLast = cardEdge(position, 1, holder.getItemViewType());
         switch (holder.getItemViewType()) {
             case VIEW_TYPE_PROFILE_CELL: {
                 ProfileSearchCell cell = (ProfileSearchCell) holder.itemView;
-                ThemeBind.backgroundColor(cell, Theme.key_windowBackgroundWhite);
+                if (!app.exteraless.appearance.ChatCardStyle.enabled()) {
+                    ThemeBind.backgroundColor(cell, Theme.key_windowBackgroundWhite);
+                }
+                cell.setCardPosition(cardFirst, cardLast);
                 long oldDialogId = cell.getDialogId();
 
                 TLRPC.User user = null;
@@ -2160,7 +2180,10 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             case VIEW_TYPE_DIALOG_CELL:
             case VIEW_TYPE_PUBLIC_POST: {
                 DialogCell cell = (DialogCell) holder.itemView;
-                ThemeBind.backgroundColor(cell, Theme.key_windowBackgroundWhite);
+                if (!app.exteraless.appearance.ChatCardStyle.enabled()) {
+                    ThemeBind.backgroundColor(cell, Theme.key_windowBackgroundWhite);
+                }
+                cell.setCardPosition(cardFirst, cardLast);
                 cell.useSeparator = (position != getItemCount() - 1);
                 MessageObject messageObject = (MessageObject) getItem(position);
                 boolean isLocalForum = searchForumResultMessages.contains(messageObject);
