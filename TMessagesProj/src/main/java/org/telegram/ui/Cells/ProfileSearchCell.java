@@ -104,6 +104,24 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
 
     public boolean useSeparator;
 
+    /** Карточка Expressive: ставит адаптер поиска. */
+    public boolean cardStyle;
+    private boolean cardFirst, cardLast;
+    private final android.graphics.RectF cardRect = new android.graphics.RectF();
+
+    public void setCardPosition(boolean first, boolean last) {
+        avatarDrawable.setFlat(isCardStyle());
+        if (cardFirst != first || cardLast != last) {
+            cardFirst = first;
+            cardLast = last;
+            invalidate();
+        }
+    }
+
+    private boolean isCardStyle() {
+        return cardStyle && app.exteraless.appearance.ChatCardStyle.enabled();
+    }
+
     private int currentAccount = UserConfig.selectedAccount;
 
     private int nameLeft;
@@ -395,7 +413,7 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
         if (checkBox != null) {
             checkBox.measure(MeasureSpec.makeMeasureSpec(dp(24), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(24), MeasureSpec.EXACTLY));
         }
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), callCellStyle ? dp(56) : (dp(60) + (useSeparator ? 1 : 0)));
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), callCellStyle ? dp(56) : (dp(60) + (useSeparator && !isCardStyle() ? 1 : 0)));
     }
 
     @Override
@@ -964,7 +982,12 @@ public class ProfileSearchCell extends BaseCell implements NotificationCenter.No
             return;
         }
 
-        if (useSeparator) {
+        if (isCardStyle()) {
+            cardRect.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
+            app.exteraless.appearance.ChatCardStyle.drawCard(canvas, cardRect, cardFirst, cardLast, resourcesProvider);
+        }
+
+        if (useSeparator && !isCardStyle()) {
             Paint dividerPaint = null;
             if (customPaints && resourcesProvider != null) {
                 dividerPaint = resourcesProvider.getPaint(Theme.key_paint_divider);
