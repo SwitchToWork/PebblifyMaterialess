@@ -14184,12 +14184,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void showItemOptions() {
         ItemOptions io = ItemOptions.makeOptions(this, optionsItem, true);
+        final boolean animateHeaderPopup = headerPlateOn && !isArchive();
         io.setColors(getThemedColor(Theme.key_actionBarDefaultTitle), getThemedColor(Theme.key_actionBarDefaultTitle));
         if (Theme.getActiveTheme().isMonet()) {
             io.setSelectorColor(getThemedColor(Theme.key_dialogButtonSelector));
         }
-        io.setDimAlpha(headerPlateOn ? 0x16 : 0x08);
-        if (headerPlateOn) {
+        io.setDimAlpha(animateHeaderPopup ? 0x16 : 0x08);
+        if (animateHeaderPopup) {
             io.setBlur(true, true);
             io.setRoundRadius(23);
             io.useHeaderMenuAnimation();
@@ -14427,7 +14428,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         trimTrailingMenuGap(io);
 
         io.show();
-        if (!headerPlateOn) io.setTranslationY(-dp(64));
+        if (!animateHeaderPopup) io.setTranslationY(-dp(64));
     }
 
     private static ActionBarPopupWindow.ActionBarPopupWindowLayout getMenuPopupLayout(ItemOptions io) {
