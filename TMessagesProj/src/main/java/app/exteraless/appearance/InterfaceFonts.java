@@ -112,6 +112,11 @@ public final class InterfaceFonts {
         return file != null && file.isFile();
     }
 
+    public static Typeface local() {
+        int family = selected();
+        return local(family >= CUSTOM ? family : CUSTOM);
+    }
+
     public static synchronized Typeface local(int family) {
         if (family == selected() && imported != null) return imported;
         File file = stored(family);

@@ -617,8 +617,22 @@ public class ExpressiveTest extends Instrumentation {
             check(!InterfaceFonts.apply(InterfaceFonts.CUSTOM, other), "applied discarded file");
         }
         check(InterfaceFonts.local()==imported.face,"lost font after cancellation");
+        for (int slot = InterfaceFonts.CUSTOM + 1; slot <= InterfaceFonts.LAST_CUSTOM; slot++) {
+            try (InputStream in = context.getAssets().open("fonts/mw_bold.ttf")) {
+                InterfaceFonts.Preview extra = InterfaceFonts.prepare(in);
+                check(InterfaceFonts.apply(slot, extra), "save custom font slot " + slot);
+                extra.discard();
+                check(InterfaceFonts.hasSavedFont(slot), "saved slot survives preview cleanup");
+            }
+        }
+        check(InterfaceFonts.delete(InterfaceFonts.CUSTOM), "delete inactive custom font");
+        check(InterfaceFonts.selected()==InterfaceFonts.LAST_CUSTOM, "keep active slot after deleting inactive slot");
+        check(InterfaceFonts.delete(InterfaceFonts.LAST_CUSTOM), "delete active custom font");
+        check(InterfaceFonts.selected()==InterfaceFonts.DEFAULT, "active font deletion restores default");
+        check(InterfaceFonts.apply(InterfaceFonts.CUSTOM+1,null), "select remaining saved slot");
+        check(InterfaceFonts.delete(InterfaceFonts.CUSTOM+1), "clean up remaining saved slot");
         check(InterfaceFonts.apply(InterfaceFonts.DEFAULT,null)&&InterfaceFonts.resolve(AndroidUtilities.TYPEFACE_ROBOTO_REGULAR)==null,"reset font");
-        check(new java.io.File(context.getNoBackupFilesDir(),"interface-fonts").list().length==1,"orphan font");
+        check(new java.io.File(context.getNoBackupFilesDir(),"interface-fonts").list().length==0,"orphan font");
     }
 
     private void touch(View v, int action, float x) {
@@ -674,7 +688,10 @@ public class ExpressiveTest extends Instrumentation {
         checkText(content);
         save(frame,"fonts-"+id,dp(800));
         content.getChildAt(1+InterfaceFonts.CONDENSED).performClick();
-        content.getChildAt(content.getChildCount()-1).performClick();
+        LinearLayout screenLayout = (LinearLayout)((ViewGroup)frame).getChildAt(0);
+        LinearLayout footer = (LinearLayout)screenLayout.getChildAt(1);
+        check(footer.getBottom()==screenLayout.getHeight() && footer.getChildCount()==2,"fixed font footer");
+        footer.getChildAt(1).performClick();
         check(screen.isFinished && InterfaceFonts.selected()==InterfaceFonts.CONDENSED,"apply button");
         screen.onFragmentDestroy();
         InterfaceFonts.apply(original,null);

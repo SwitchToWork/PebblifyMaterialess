@@ -84,6 +84,10 @@ public class ProfileMusicCard extends FrameLayout implements NotificationCenter.
     private Runnable onCardClick;
     private Runnable onCardLongClick;
 
+    public ProfileMusicCard(Context context, Theme.ResourcesProvider resourcesProvider, int account, boolean material) {
+        this(context, resourcesProvider, account, material, true);
+    }
+
     public ProfileMusicCard(Context context, Theme.ResourcesProvider resourcesProvider, int account, boolean material, boolean ownProfile) {
         super(context);
         this.resourcesProvider = resourcesProvider;

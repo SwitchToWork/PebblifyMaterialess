@@ -56,6 +56,9 @@ def generate(out):
                  'updater/ChangelogEntries', 'updater/ChangelogSections', 'updater/ExpressiveChangelog', 'updater/ChangelogActivity'):
         base = 'org/telegram/ui/' if path.startswith(('Components/', 'Business/', 'ActionBar/')) else 'app/exteraless/'
         code = source(base + path + '.java')
+        if path == 'settings/MaterialFontsActivity':
+            code = code.replace('new AlertDialog.Builder(getParentActivity(), getResourceProvider())',
+                                'new android.app.AlertDialog.Builder(getParentActivity())')
         if path == 'pillstack/AppTime':
             code = code.replace('SystemClock.elapsedRealtime()', 'ForegroundDetector.elapsed').replace('Calendar.getInstance()', '(Calendar) ForegroundDetector.now.clone()')
         if path == 'Components/Switch':
@@ -362,6 +365,8 @@ class BaseFragment {
     ActionBar actionBar=new ActionBar();View fragmentView;boolean isFinished;
     public View createView(android.content.Context c){return null;}
     Theme.ResourcesProvider getResourceProvider(){return null;}
+    android.app.Activity getParentActivity(){return null;}
+    void showDialog(android.app.Dialog dialog){}
     void startActivityForResult(android.content.Intent intent,int id){}
     public void onActivityResultFragment(int code,int result,android.content.Intent intent){}
     void finishFragment(){isFinished=true;} boolean isFinishing(){return isFinished;}
