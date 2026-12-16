@@ -87,6 +87,8 @@ import org.telegram.ui.Components.ScaleStateListAnimator;
 import org.telegram.ui.Components.SimpleThemeDescription;
 import org.telegram.ui.Components.voip.CellFlickerDrawable;
 
+import tw.nekomimi.nekogram.helpers.LoginTheme;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Set;
@@ -113,6 +115,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     private TextView switchLanguageTextView;
     private GradientDrawable startMessagingButtonBackground;
     private TextView startMessagingButton;
+    private FrameLayout themeFrameLayout;
     private FrameLayout frameLayout2;
     private FrameLayout frameContainerView;
 
@@ -176,10 +179,10 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         scrollView.setFillViewport(true);
 
         RLottieImageView themeIconView = new RLottieImageView(context);
-        FrameLayout themeFrameLayout = new FrameLayout(context);
+        themeFrameLayout = new FrameLayout(context);
         themeFrameLayout.addView(themeIconView, LayoutHelper.createFrame(28, 28, Gravity.CENTER));
 
-        int themeMargin = 4;
+        int themeMargin = LoginTheme.isEnabled() ? 16 : 4;
         frameContainerView = new FrameLayout(context) {
 
             @Override
@@ -196,12 +199,25 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 bottomPages.layout(x, y, x + bottomPages.getMeasuredWidth(), y + bottomPages.getMeasuredHeight());
                 viewPager.layout(0, 0, viewPager.getMeasuredWidth(), viewPager.getMeasuredHeight());
 
+                if (LoginTheme.isEnabled()) {
+                    int yb = (bottom - top) - dp(28);
+                    if (switchLanguageTextView.getVisibility() != GONE) {
+                        int lh = switchLanguageTextView.getMeasuredHeight();
+                        x = (getMeasuredWidth() - switchLanguageTextView.getMeasuredWidth()) / 2;
+                        switchLanguageTextView.layout(x, yb - lh, x + switchLanguageTextView.getMeasuredWidth(), yb);
+                        yb -= lh + dp(12);
+                    }
+                    int bh = startMessagingButton.getMeasuredHeight();
+                    x = (getMeasuredWidth() - startMessagingButton.getMeasuredWidth()) / 2;
+                    startMessagingButton.layout(x, yb - bh, x + startMessagingButton.getMeasuredWidth(), yb);
+                } else {
                 y = oneFourth * 3 + (oneFourth - startMessagingButton.getMeasuredHeight()) / 2;
                 x = (getMeasuredWidth() - startMessagingButton.getMeasuredWidth()) / 2;
                 startMessagingButton.layout(x, y, x + startMessagingButton.getMeasuredWidth(), y + startMessagingButton.getMeasuredHeight());
                 y -= dp(30);
                 x = (getMeasuredWidth() - switchLanguageTextView.getMeasuredWidth()) / 2;
                 switchLanguageTextView.layout(x, y - switchLanguageTextView.getMeasuredHeight(), x + switchLanguageTextView.getMeasuredWidth(), y);
+                }
 
                 MarginLayoutParams marginLayoutParams = (MarginLayoutParams) themeFrameLayout.getLayoutParams();
                 int newTopMargin = dp(themeMargin) + (AndroidUtilities.isTablet() ? 0 : AndroidUtilities.statusBarHeight);
@@ -375,14 +391,16 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             protected void onDraw(Canvas canvas) {
                 super.onDraw(canvas);
                 AndroidUtilities.rectTmp.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
-                cellFlickerDrawable.draw(canvas, AndroidUtilities.rectTmp, getMeasuredHeight() / 2f, null);
-                invalidate();
+                if (!LoginTheme.isEnabled()) {
+                    cellFlickerDrawable.draw(canvas, AndroidUtilities.rectTmp, getMeasuredHeight() / 2f, null);
+                    invalidate();
+                }
             }
 
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 int size = MeasureSpec.getSize(widthMeasureSpec);
-                if (size > dp(260)) {
+                if (size > dp(260) && !LoginTheme.isEnabled()) {
                     super.onMeasure(MeasureSpec.makeMeasureSpec(dp(320), MeasureSpec.EXACTLY), heightMeasureSpec);
                 } else {
                     super.onMeasure(widthMeasureSpec, heightMeasureSpec);
@@ -393,9 +411,11 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         startMessagingButton.setText(LocaleController.getString(R.string.StartMessaging));
         startMessagingButton.setGravity(Gravity.CENTER);
         startMessagingButton.setTypeface(AndroidUtilities.bold());
-        startMessagingButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+        startMessagingButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, LoginTheme.isEnabled() ? 16 : 15);
         startMessagingButton.setPadding(dp(34), 0, dp(34), 0);
-        frameContainerView.addView(startMessagingButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 16, 0, 16, 76));
+        frameContainerView.addView(startMessagingButton, LoginTheme.isEnabled()
+                ? LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 18, 0, 18, 76)
+                : LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 16, 0, 16, 76));
         startMessagingButton.setOnClickListener(view -> {
             if (startPressed) {
                 return;
@@ -406,13 +426,24 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             destroyed = true;
         });
 
-        bottomPages = new BottomPagesView(context, viewPager, 6);
-        frameContainerView.addView(bottomPages, LayoutHelper.createFrame(66, 5, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, ICON_HEIGHT_DP + 200, 0, 0));
+        if (LoginTheme.isEnabled()) {
+            bottomPages = new LoginTheme.PagesView(context, viewPager, 6);
+            frameContainerView.addView(bottomPages, LayoutHelper.createFrame(120, 10, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, ICON_HEIGHT_DP + 200, 0, 0));
+        } else {
+            bottomPages = new BottomPagesView(context, viewPager, 6);
+            frameContainerView.addView(bottomPages, LayoutHelper.createFrame(66, 5, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, ICON_HEIGHT_DP + 200, 0, 0));
+        }
 
         switchLanguageTextView = new TextView(context);
         switchLanguageTextView.setGravity(Gravity.CENTER);
         switchLanguageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-        frameContainerView.addView(switchLanguageTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 30, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 20));
+        if (LoginTheme.isEnabled()) {
+            switchLanguageTextView.setTypeface(AndroidUtilities.bold());
+            switchLanguageTextView.setVisibility(View.GONE);
+            frameContainerView.addView(switchLanguageTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 18, 0, 18, 0));
+        } else {
+            frameContainerView.addView(switchLanguageTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 30, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 20));
+        }
         switchLanguageTextView.setOnClickListener(v -> {
             if (startPressed || localeInfo == null) {
                 return;
@@ -430,7 +461,11 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             }
         });
 
-        frameContainerView.addView(themeFrameLayout, LayoutHelper.createFrame(64, 64, Gravity.TOP | Gravity.RIGHT, 0, themeMargin, themeMargin, 0));
+        if (LoginTheme.isEnabled()) {
+            frameContainerView.addView(themeFrameLayout, LayoutHelper.createFrame(48, 48, Gravity.TOP | Gravity.RIGHT, 0, themeMargin, 18, 0));
+        } else {
+            frameContainerView.addView(themeFrameLayout, LayoutHelper.createFrame(64, 64, Gravity.TOP | Gravity.RIGHT, 0, themeMargin, themeMargin, 0));
+        }
 
         fragmentView = scrollView;
 
@@ -542,6 +577,10 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                     if (!destroyed) {
                         localeInfo = targetLocaleInfo;
                         switchLanguageTextView.setText(string.value);
+                        if (LoginTheme.isEnabled()) {
+                            switchLanguageTextView.setVisibility(View.VISIBLE);
+                            frameContainerView.requestLayout();
+                        }
                         SharedPreferences preferences = MessagesController.getGlobalMainSettings();
                         Set<String> showedLangs = new HashSet<>(preferences.getStringSet("language_showed3", new HashSet<>()));
                         showedLangs.add(showedLanguage);
@@ -657,14 +696,14 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 }
             };
 
-            ThemeBind.textColor(headerTextView, Theme.key_windowBackgroundWhiteBlackText);
-            headerTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 26);
+            if (LoginTheme.isEnabled()) headerTextView.setTextColor(LoginTheme.onSurface()); else ThemeBind.textColor(headerTextView, Theme.key_windowBackgroundWhiteBlackText);
+            headerTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, LoginTheme.isEnabled() ? 34 : 26);
             headerTextView.setTypeface(AndroidUtilities.bold());
             headerTextView.setGravity(Gravity.CENTER);
             frameLayout.addView(headerTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 18, 244, 18, 0));
 
-            ThemeBind.textColor(messageTextView, Theme.key_windowBackgroundWhiteBlackText);
-            messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+            if (LoginTheme.isEnabled()) messageTextView.setTextColor(LoginTheme.onSurfaceVariant()); else ThemeBind.textColor(messageTextView, Theme.key_windowBackgroundWhiteBlackText);
+            messageTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, LoginTheme.isEnabled() ? 17 : 15);
             messageTextView.setLineSpacing(dpf2(2.33f), 1f);
             messageTextView.setTypeface(AndroidUtilities.regular());
             messageTextView.setGravity(Gravity.CENTER);
@@ -762,7 +801,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             int size = dp(ICON_HEIGHT_DP);
             Bitmap bm = Bitmap.createBitmap(dp(ICON_WIDTH_DP), size, Bitmap.Config.ARGB_8888);
             Canvas c = new Canvas(bm);
-            c.drawColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            c.drawColor(introBg());
             Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
             paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
             c.drawCircle(bm.getWidth() / 2f, bm.getHeight() / 2f, size / 2f, paint);
@@ -887,7 +926,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
             loadTexture(R.drawable.intro_knot_up, 14);
             loadTexture(R.drawable.intro_powerful_infinity_white, 15);
             loadTexture(R.drawable.intro_powerful_infinity, 16);
-            loadTexture(R.drawable.intro_powerful_mask, 17, Theme.getColor(Theme.key_windowBackgroundWhite), false);
+            loadTexture(R.drawable.intro_powerful_mask, 17, introBg(), false);
             loadTexture(R.drawable.intro_powerful_star, 18);
             loadTexture(R.drawable.intro_private_door, 19);
             loadTexture(R.drawable.intro_private_screw, 20);
@@ -1056,23 +1095,23 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
     private void updateColors(boolean fromTheme) {
         startMessagingButtonBackground.setColors(new int[]{getThemedColor(Theme.key_featuredStickers_addButton), getThemedColor(Theme.key_featuredStickers_addButton2)});
         logoDrawable.setColorFilter(Theme.multAlpha(getThemedColor(Theme.key_actionBarDefaultTitle), 0.9f), PorterDuff.Mode.MULTIPLY);
-        fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        fragmentView.setBackgroundColor(introBg());
         switchLanguageTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
         startMessagingButton.setTextColor(Theme.getColor(Theme.key_featuredStickers_buttonText));
         startMessagingButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(24), Color.TRANSPARENT, Theme.getColor(Theme.key_featuredStickers_addButtonPressed)));
         darkThemeDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_featuredStickers_addButton), PorterDuff.Mode.SRC_IN));
         bottomPages.invalidate();
-        glTexturesColor = Theme.getColor(Theme.key_windowBackgroundWhite);
+        glTexturesColor = introBg();
         if (fromTheme) {
             if (eglThread != null) {
                 eglThread.postRunnable(()->{
-                    eglThread.loadTexture(R.drawable.intro_powerful_mask, 17, Theme.getColor(Theme.key_windowBackgroundWhite), true);
+                    eglThread.loadTexture(R.drawable.intro_powerful_mask, 17, introBg(), true);
                     eglThread.updatePowerfulTextures();
 
                     eglThread.loadTexture(eglThread.telegramMaskProvider, 23, true);
                     eglThread.updateTelegramTextures();
 
-                    Intro.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+                    Intro.setBackgroundColor(introBg());
                 });
             }
             for (int i = 0; i < viewPager.getChildCount(); i++) {
@@ -1082,7 +1121,48 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 TextView messageTextView = ch.findViewWithTag(pagerMessageTag);
                 messageTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             }
-        } else Intro.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        } else Intro.setBackgroundColor(introBg());
+        applyLoginDesign();
+    }
+
+    private int introBg() {
+        return LoginTheme.isEnabled() ? LoginTheme.background() : Theme.getColor(Theme.key_windowBackgroundWhite);
+    }
+
+    /** Новый дизайн: Monet-цвета поверх стандартной раскраски. Ничего не делает, если опция выключена. */
+    private void applyLoginDesign() {
+        if (!LoginTheme.isEnabled() || fragmentView == null) {
+            return;
+        }
+        final int primary = LoginTheme.primary();
+        final int onPrimary = LoginTheme.onPrimary();
+        fragmentView.setBackgroundColor(LoginTheme.background());
+
+        startMessagingButtonBackground.setColors(new int[]{primary, primary});
+        startMessagingButton.setTextColor(onPrimary);
+        startMessagingButton.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(28), Color.TRANSPARENT, LoginTheme.pressedOverlay(onPrimary)));
+
+        switchLanguageTextView.setTextColor(primary);
+        switchLanguageTextView.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(26), LoginTheme.containerHigh(), LoginTheme.pressedOverlay(primary)));
+
+        GradientDrawable themeBg = new GradientDrawable();
+        themeBg.setShape(GradientDrawable.OVAL);
+        themeBg.setColor(LoginTheme.containerHigh());
+        themeFrameLayout.setBackground(themeBg);
+        darkThemeDrawable.setColorFilter(new PorterDuffColorFilter(primary, PorterDuff.Mode.SRC_IN));
+
+        if (viewPager != null) {
+            for (int i = 0; i < viewPager.getChildCount(); i++) {
+                View ch = viewPager.getChildAt(i);
+                TextView h = ch.findViewWithTag(pagerHeaderTag);
+                if (h != null) h.setTextColor(LoginTheme.onSurface());
+                TextView m = ch.findViewWithTag(pagerMessageTag);
+                if (m != null) m.setTextColor(LoginTheme.onSurfaceVariant());
+            }
+        }
+        if (bottomPages != null) {
+            bottomPages.invalidate();
+        }
     }
 
     private int glTexturesColor;
@@ -1114,7 +1194,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 lastLogoColor = logoColor;
                 logoDrawable.setColorFilter(logoColor, PorterDuff.Mode.MULTIPLY);
             }
-            fragmentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+            fragmentView.setBackgroundColor(introBg());
             if (switchLanguageTextView != null) {
                 switchLanguageTextView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
             }
@@ -1143,11 +1223,12 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                     }
                 }
             }
-            if (eglThread != null && glTexturesColor != Theme.getColor(Theme.key_windowBackgroundWhite)) {
+            if (eglThread != null && glTexturesColor != introBg()) {
                 // textures are heavy: reload once the theme animation settled
                 AndroidUtilities.cancelRunOnUIThread(reloadGlTexturesRunnable);
                 AndroidUtilities.runOnUIThread(reloadGlTexturesRunnable, 100);
             }
+            applyLoginDesign();
         } catch (Exception e) {
             FileLog.e(e);
         }
@@ -1155,7 +1236,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
 
     private void reloadGlTextures() {
         try {
-            final int color = Theme.getColor(Theme.key_windowBackgroundWhite);
+            final int color = introBg();
             final EGLThread eglThread = this.eglThread;
             if (eglThread == null || fragmentView == null || glTexturesColor == color) {
                 return;
@@ -1177,7 +1258,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
 
     @Override
     public boolean isLightStatusBar() {
-        int color = Theme.getColor(Theme.key_windowBackgroundWhite, null, true);
+        int color = (LoginTheme.isEnabled() ? LoginTheme.background() : Theme.getColor(Theme.key_windowBackgroundWhite, null, true));
         return ColorUtils.calculateLuminance(color) > 0.7f;
     }
 }
