@@ -72,6 +72,16 @@ public class AvatarDrawable extends Drawable {
     private LinearGradient gradient2;
     private boolean drawAvatarBackground = true;
     private boolean rotate45Background = false;
+    private boolean flat;
+
+    /** Плоская заливка без градиента: для карточек чатов (стиль Expressive). */
+    public AvatarDrawable setFlat(boolean value) {
+        if (flat != value) {
+            flat = value;
+            invalidateSelf();
+        }
+        return this;
+    }
 
     public static final int AVATAR_TYPE_NORMAL = 0;
     public static final int AVATAR_TYPE_SAVED = 1;
@@ -629,7 +639,7 @@ public class AvatarDrawable extends Drawable {
         if (hasAdvancedGradient && advancedGradient != null) {
             advancedGradient.setBounds(bounds.left, bounds.top, bounds.left + size, bounds.top + size);
             backgroundPaint = advancedGradient.paint;
-        } else if (hasGradient) {
+        } else if (hasGradient && !flat) {
             int color = ColorUtils.setAlphaComponent(getColor(), alpha);
             int color2 = ColorUtils.setAlphaComponent(getColor2(), alpha);
             if (gradient == null || gradientBottom != bounds.height() || gradientColor1 != color || gradientColor2 != color2) {
