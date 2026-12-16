@@ -595,6 +595,25 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     public boolean fullSeparator;
     public boolean fullSeparator2;
 
+    /** Карточка Expressive: ставит адаптер; рисуется скруглённая плитка вместо разделителя. */
+    public boolean cardStyle;
+    private boolean cardFirst, cardLast;
+    private Paint cardCounterPaint;
+
+    public void setCardPosition(boolean first, boolean last) {
+        final boolean card = isCardStyle();
+        avatarDrawable.setFlat(card);
+        if (cardFirst != first || cardLast != last) {
+            cardFirst = first;
+            cardLast = last;
+            invalidate();
+        }
+    }
+
+    private boolean isCardStyle() {
+        return cardStyle && app.exteraless.appearance.ChatCardStyle.enabled();
+    }
+
     private boolean useMeForMyMessages;
 
     private boolean hasCall;
@@ -4302,6 +4321,12 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             gtx += translationX;
         }
 
+        if (isCardStyle()) {
+            rect.set(0, 0, getMeasuredWidth(), getMeasuredHeight() - 1);
+            rect.offset(0, -translateY + collapseOffset);
+            app.exteraless.appearance.ChatCardStyle.drawCard(canvas, rect, cardFirst, cardLast, resourcesProvider);
+        }
+
         float cornersRadius = dp(8) * cornerProgress;
         if (isSelected) {
             rect.set(0, 0, getMeasuredWidth(), AndroidUtilities.lerp(getMeasuredHeight(), getCollapsedHeight(), rightFragmentOpenedProgress));
@@ -5112,7 +5137,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             canvas.restore();
         }
 
-        if (useSeparator) {
+        if (useSeparator && !isCardStyle()) {
             int left;
             if (fullSeparator || currentDialogFolderId != 0 && archiveHidden && !fullSeparator2 || fullSeparator2 && !archiveHidden) {
                 left = 0;
@@ -5604,6 +5629,17 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 restoreCountTextPaint = true;
             } else {
                 paint = drawCounterMuted || currentDialogFolderId != 0 ? Theme.dialogs_countGrayPaint : Theme.dialogs_countPaint;
+                if (isCardStyle() && !drawBubble) {
+                    // таблетка счётчика: у чата без звука тусклая, у чата со звуком яркая
+                    final boolean cardMuted = drawCounterMuted || currentDialogFolderId != 0;
+                    if (cardCounterPaint == null) {
+                        cardCounterPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                    }
+                    cardCounterPaint.setColor(app.exteraless.appearance.ChatCardStyle.counterFill(cardMuted, resourcesProvider));
+                    paint = cardCounterPaint;
+                    Theme.dialogs_countTextPaint2.setColor(app.exteraless.appearance.ChatCardStyle.counterText(cardMuted, resourcesProvider));
+                    restoreCountTextPaint = true;
+                }
             }
 
             if (countOldLayout == null || unreadCount == 0) {
