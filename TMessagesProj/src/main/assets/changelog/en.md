@@ -1,3 +1,13 @@
+[en.md](https://github.com/user-attachments/files/36420724/en.md)
+## 1.7.8
+**Added**
+- **New login design** The welcome screen and every sign-in step (phone number, code, password, registration, email, QR) have a new look in Monet colors, in both light and dark themes. Turn it on or off with the “New login design” switch in settings; it applies the next time you open the login screen.
+
+**Changed**
+- **Welcome screen** A round theme button, wide “Start Messaging” and language buttons, larger title and a new page indicator. The logo and page animations stay as they were.
+- **Login screens** Round back and menu buttons, solid rounded fields that highlight in the accent color when focused, separate tiles for the code digits and a wide “Next” button. The phone number title and description are left-aligned.
+- **Number pad** Rounded keys with larger digits and no letters.
+
 ## 1.7.7
 **Added**
 - **Search on the left** Scrolling the chat list collapses search into the left corner. If a back arrow or menu is already there, search stays on the right. Choose a side under Navigation and settings.
