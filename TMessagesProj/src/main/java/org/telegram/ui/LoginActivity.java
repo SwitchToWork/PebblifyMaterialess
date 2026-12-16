@@ -93,6 +93,7 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.PopupWindow;
 import android.widget.ScrollView;
 import android.widget.Space;
 import android.widget.TextView;
@@ -581,8 +582,180 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         return super.onFragmentCreate();
     }
 
+    @Override
+    public int getNavigationBarColor() {
+        return LoginTheme.isEnabled() ? LoginTheme.background() : super.getNavigationBarColor();
+    }
+
+    /** Подложка-плитка цвета темы (Monet) под текстовой кнопкой или строкой на экранах входа. */
+    private void applyLoginPlate(View view, int radiusDp) {
+        if (view == null || !LoginTheme.isActive()) {
+            return;
+        }
+        view.setBackground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(radiusDp), LoginTheme.containerHigh(),
+                ColorUtils.setAlphaComponent(LoginTheme.primary(), 0x33)));
+    }
+
+    private PopupWindow loginMenuWindow;
+    private View loginMenuCard;
+    private boolean loginMenuClosing;
+
+    private void handleMoreMenuItem(int id) {
+        if (id == 0) {
+            presentFragment(new ProxyListActivity());
+        } else if (id == 1) {
+            setPage(VIEW_QR_LOGIN, true, null, false);
+        } else if (id == 2) {
+            try {
+                NekoXConfig.showCustomApiBottomSheet(this);
+            } catch (Exception e) {
+                FileLog.e(e);
+            }
+        } else if (id == 3) {
+            PhoneView phoneView = (PhoneView) views[VIEW_PHONE_INPUT];
+            if (phoneView.testBackendCheckBox != null) {
+                phoneView.testBackendCheckBox.setVisibility(phoneView.testBackendCheckBox.getVisibility() == View.GONE ? View.VISIBLE : View.GONE);
+            }
+        } else if (id == 4) {
+            PhoneView phoneView = (PhoneView) views[VIEW_PHONE_INPUT];
+            if (phoneView != null) {
+                phoneView.requestPasskey(true, true);
+            }
+        }
+    }
+
+    private void addLoginMenuRow(LinearLayout card, int id, int icon, CharSequence title) {
+        final Context context = card.getContext();
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(AndroidUtilities.dp(18), 0, AndroidUtilities.dp(20), 0);
+        GradientDrawable mask = new GradientDrawable();
+        mask.setColor(Color.WHITE);
+        mask.setCornerRadius(AndroidUtilities.dp(14));
+        row.setBackground(new RippleDrawable(ColorStateList.valueOf(Theme.getColor(Theme.key_listSelector)), null, mask));
+
+        ImageView iconView = new ImageView(context);
+        iconView.setImageResource(icon);
+        iconView.setColorFilter(new PorterDuffColorFilter(LoginTheme.onSurfaceVariant(), PorterDuff.Mode.SRC_IN));
+        row.addView(iconView, LayoutHelper.createLinear(24, 24, Gravity.CENTER_VERTICAL, 0, 0, 16, 0));
+
+        TextView text = new TextView(context);
+        text.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        text.setTextColor(LoginTheme.onSurface());
+        text.setSingleLine(true);
+        text.setText(title);
+        row.addView(text, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL));
+
+        row.setOnClickListener(v -> {
+            dismissLoginMoreMenu();
+            AndroidUtilities.runOnUIThread(() -> handleMoreMenuItem(id), 120);
+        });
+        card.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, Gravity.CENTER_HORIZONTAL, 6, 0, 6, 0));
+    }
+
+    /** Меню «⋮» на экране входа: цвета Monet, выезжает из правого верхнего угла кнопки. */
+    private void toggleLoginMoreMenu() {
+        if (loginMenuWindow != null) {
+            dismissLoginMoreMenu();
+            return;
+        }
+        final Context context = getParentActivity();
+        if (context == null || fragmentView == null) {
+            return;
+        }
+        final int shadowPad = AndroidUtilities.dp(12);
+        final int cardWidth = AndroidUtilities.dp(244);
+
+        FrameLayout wrapper = new FrameLayout(context);
+        wrapper.setClipChildren(false);
+        wrapper.setClipToPadding(false);
+        wrapper.setPadding(shadowPad, shadowPad, shadowPad, shadowPad);
+
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        GradientDrawable cardBg = new GradientDrawable();
+        cardBg.setCornerRadius(AndroidUtilities.dp(22));
+        cardBg.setColor(LoginTheme.containerHigh());
+        card.setBackground(cardBg);
+        card.setElevation(AndroidUtilities.dp(6));
+        card.setPadding(0, AndroidUtilities.dp(8), 0, AndroidUtilities.dp(8));
+
+        addLoginMenuRow(card, 0, R.drawable.msg_policy_solar, getString(R.string.Proxy));
+        addLoginMenuRow(card, 1, R.drawable.msg_qrcode_solar, getString(R.string.ImportLogin));
+        if (BuildVars.SUPPORTS_PASSKEYS) {
+            addLoginMenuRow(card, 4, R.drawable.menu_passkey_add, getString(R.string.PasskeyLogin));
+        }
+        addLoginMenuRow(card, 2, R.drawable.msg_permissions_solar, getString(R.string.CustomApi));
+        addLoginMenuRow(card, 3, R.drawable.msg_retry_solar, getString(R.string.TestBackend));
+
+        wrapper.addView(card, new FrameLayout.LayoutParams(cardWidth, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.RIGHT));
+
+        PopupWindow window = new PopupWindow(wrapper, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        window.setBackgroundDrawable(new GradientDrawable());
+        window.setOutsideTouchable(true);
+        window.setAnimationStyle(0);
+        window.setOnDismissListener(() -> {
+            loginMenuWindow = null;
+            loginMenuCard = null;
+            loginMenuClosing = false;
+        });
+
+        int[] loc = new int[2];
+        moreButtonView.getLocationInWindow(loc);
+        View root = fragmentView.getRootView();
+        int right = root.getWidth() - (loc[0] + moreButtonView.getWidth()) - shadowPad;
+        int top = loc[1] + moreButtonView.getHeight() - shadowPad + AndroidUtilities.dp(4);
+
+        card.setPivotX(cardWidth);
+        card.setPivotY(0);
+        card.setScaleX(0.2f);
+        card.setScaleY(0.2f);
+        card.setAlpha(0f);
+        for (int i = 0; i < card.getChildCount(); i++) {
+            card.getChildAt(i).setAlpha(0f);
+        }
+
+        loginMenuWindow = window;
+        loginMenuCard = card;
+        loginMenuClosing = false;
+        try {
+            window.showAtLocation(fragmentView, Gravity.TOP | Gravity.RIGHT, right, top);
+        } catch (Exception e) {
+            FileLog.e(e);
+            loginMenuWindow = null;
+            loginMenuCard = null;
+            return;
+        }
+
+        card.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(280)
+                .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).start();
+        for (int i = 0; i < card.getChildCount(); i++) {
+            card.getChildAt(i).animate().alpha(1f).setStartDelay(70 + i * 30L).setDuration(170).start();
+        }
+    }
+
+    private void dismissLoginMoreMenu() {
+        final PopupWindow window = loginMenuWindow;
+        final View card = loginMenuCard;
+        if (window == null || card == null || loginMenuClosing) {
+            return;
+        }
+        loginMenuClosing = true;
+        card.animate().scaleX(0.2f).scaleY(0.2f).alpha(0f).setDuration(170)
+                .setInterpolator(CubicBezierInterpolator.EASE_OUT)
+                .withEndAction(() -> {
+                    try {
+                        window.dismiss();
+                    } catch (Exception ignore) {
+                    }
+                    loginMenuWindow = null;
+                    loginMenuCard = null;
+                    loginMenuClosing = false;
+                }).start();
+    }
+
     private Space statusBarSpacer;
-    private TextView floatingLabel;
     private int loginChromeColor;
     private View cachedFragmentView;
     @Override
@@ -658,6 +831,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         sizeNotifierFrameLayout.setDelegate((keyboardHeight, isWidthGreater) -> {
             if (keyboardHeight > AndroidUtilities.dp(20) && isCustomKeyboardVisible()) {
                 AndroidUtilities.hideKeyboard(fragmentView);
+            }
+            if (LoginTheme.isActive() && views[VIEW_PASSWORD] instanceof LoginActivityPasswordView) {
+                ((LoginActivityPasswordView) views[VIEW_PASSWORD]).setFabClearance(keyboardHeight > AndroidUtilities.dp(20));
             }
             if (keyboardHeight <= AndroidUtilities.dp(20) && keyboardHideCallback != null) {
                 keyboardHideCallback.run();
@@ -788,7 +964,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         floatingAutoAnimator = VerticalPositionAutoAnimator.attach(floatingButton);
         if (LoginTheme.isActive()) {
             floatingButton.setLoginPill();
-            sizeNotifierFrameLayout.addView(floatingButton, LayoutHelper.createFrame(112, 60, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.BOTTOM, 18, 0, 18, 14));
+            sizeNotifierFrameLayout.addView(floatingButton, LayoutHelper.createFrame(56, 56, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.BOTTOM, 18, 0, 18, 14));
         } else {
             sizeNotifierFrameLayout.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParamsBig());
         }
@@ -846,31 +1022,15 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         if (BuildVars.SUPPORTS_PASSKEYS) moreButtonView.addSubItem(4, R.drawable.menu_passkey_add, getString(R.string.PasskeyLogin));
         moreButtonView.addSubItem(2, R.drawable.msg_permissions_solar, getString(R.string.CustomApi)).setContentDescription(getString(R.string.CustomApi));
         moreButtonView.addSubItem(3, R.drawable.msg_retry_solar, getString(R.string.TestBackend));
-        moreButtonView.setDelegate(id -> {
-            if (id == 0) {
-                presentFragment(new ProxyListActivity());
-            } else if (id == 1) {
-                setPage(VIEW_QR_LOGIN, true, null, false);
-            } else if (id == 2) {
-                try {
-                    NekoXConfig.showCustomApiBottomSheet(this);
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
-            } else if (id == 3) {
-                PhoneView phoneView = (PhoneView)views[VIEW_PHONE_INPUT];
-                if (phoneView.testBackendCheckBox != null) {
-                     phoneView.testBackendCheckBox.setVisibility(phoneView.testBackendCheckBox.getVisibility() == View.GONE ? View.VISIBLE : View.GONE);
-                }
-            } else if (id == 4) {
-                PhoneView phoneView = (PhoneView)views[VIEW_PHONE_INPUT];
-                if (phoneView != null) {
-                    phoneView.requestPasskey(true, true);
-                }
+        moreButtonView.setDelegate(id -> handleMoreMenuItem(id));
+        moreButtonView.setSubMenuOpenSide(1);
+        moreButtonView.setOnClickListener(view -> {
+            if (LoginTheme.isActive()) {
+                toggleLoginMoreMenu();
+            } else {
+                moreButtonView.toggleSubMenu();
             }
         });
-        moreButtonView.setSubMenuOpenSide(1);
-        moreButtonView.setOnClickListener(view -> moreButtonView.toggleSubMenu());
         moreButtonView.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
         if (LoginTheme.isActive()) {
             sizeNotifierFrameLayout.addView(moreButtonView, LayoutHelper.createFrame(48, 48, Gravity.RIGHT | Gravity.TOP, 0, 16, 18, 0));
@@ -890,17 +1050,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         floatingButtonIcon.setProgress(1f);
         floatingButtonIcon.setDrawBackground(false);
         floatingButton.setContentDescription(getString(R.string.Done));
-        if (LoginTheme.isActive()) {
-            floatingLabel = new TextView(context);
-            floatingLabel.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
-            floatingLabel.setTypeface(AndroidUtilities.bold());
-            floatingLabel.setText(getString(R.string.Next));
-            floatingButton.addView(floatingLabel, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.CENTER_VERTICAL, 24, 0, 0, 0));
-            floatingButton.addAdditionalView(floatingLabel);
-            floatingButton.addView(floatingButtonIcon, LayoutHelper.createFrame(56, 56, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 4, 0));
-        } else {
-            floatingButton.addView(floatingButtonIcon, LayoutHelper.createFrame(56, 56, Gravity.CENTER));
-        }
+        floatingButton.addView(floatingButtonIcon, LayoutHelper.createFrame(56, 56, Gravity.CENTER));
         floatingButton.addAdditionalView(floatingButtonIcon);
 
         if (savedInstanceState != null) {
@@ -2223,7 +2373,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             countryButtonLinearLayout.setOrientation(HORIZONTAL);
             countryButtonLinearLayout.setGravity(Gravity.CENTER_VERTICAL);
             countryButtonLinearLayout.addView(countryButton, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, 0, 0, 0, 0));
-            countryButtonLinearLayout.addView(chevronRight, LayoutHelper.createLinearRelatively(24, 24, 0, 0, 0, 14, 0));
+            countryButtonLinearLayout.addView(chevronRight, LayoutHelper.createLinearRelatively(24, 24, Gravity.CENTER_VERTICAL, 0, 0, 14, 0));
 
             countryOutlineView = new OutlineTextContainerView(context);
             countryOutlineView.setText(getString(R.string.Country));
@@ -2602,7 +2752,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (activityMode == MODE_LOGIN) {
                 syncContactsBox = new CheckBoxCell(context, 2);
                 syncContactsBox.setText(getString("SyncContacts", R.string.SyncContacts), "", syncContacts, false);
-                addView(syncContactsBox, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, 16, 0, 16 + (LocaleController.isRTL && AndroidUtilities.isSmallScreen() ? 56 : 0), 0));
+                if (LoginTheme.isActive()) {
+                    addView(syncContactsBox, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 52, Gravity.LEFT | Gravity.TOP, 0, 8, 0, 0));
+                    applyLoginPlate(syncContactsBox, 18);
+                } else {
+                    addView(syncContactsBox, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, 16, 0, 16 + (LocaleController.isRTL && AndroidUtilities.isSmallScreen() ? 56 : 0), 0));
+                }
                 bottomMargin -= 24;
                 syncContactsBox.setOnClickListener(v -> {
                     if (getParentActivity() == null) {
@@ -2862,6 +3017,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (syncContactsBox != null) {
                 syncContactsBox.setSquareCheckBoxColor(Theme.key_checkboxSquareUnchecked, Theme.key_checkboxSquareBackground, Theme.key_checkboxSquareCheck);
                 syncContactsBox.updateTextColor();
+                applyLoginPlate(syncContactsBox, 18);
             }
             if (testBackendCheckBox != null) {
                 testBackendCheckBox.setSquareCheckBoxColor(Theme.key_checkboxSquareUnchecked, Theme.key_checkboxSquareBackground, Theme.key_checkboxSquareCheck);
@@ -2980,6 +3136,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             CharSequence prevText = countryButton.getCurrentView().getText();
             countryButton.setText(cs, !(TextUtils.isEmpty(cs) && TextUtils.isEmpty(prevText)) && !Objects.equals(prevText, cs));
             countryOutlineView.animateSelection(cs != null ? 1f : 0f);
+            countryOutlineView.setLabelHidden(!TextUtils.isEmpty(cs));
         }
 
         private void setCountry(HashMap<String, String> languageMap, String country) {
@@ -4072,7 +4229,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 linearLayout.addView(prefixTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER_VERTICAL, 0, 0, 4, 0));
                 linearLayout.addView(codeFieldContainer, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT));
 
-                addView(linearLayout, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 34, Gravity.CENTER_HORIZONTAL, 0, 28, 0, 0));
+                addView(linearLayout, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LoginTheme.isActive() ? 52 : 34, Gravity.CENTER_HORIZONTAL, 0, 28, 0, 0));
 
                 missedCallDescriptionSubtitle2 = new TextView(context);
                 missedCallDescriptionSubtitle2.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
@@ -4139,7 +4296,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                     }
                 };
 
-                addView(codeFieldContainer, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 42, Gravity.CENTER_HORIZONTAL, 0, 32, 0, 0));
+                addView(codeFieldContainer, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LoginTheme.isActive() ? 64 : 42, Gravity.CENTER_HORIZONTAL, 0, 32, 0, 0));
             }
             if (currentType == AUTH_TYPE_FLASH_CALL) {
                 codeFieldContainer.setVisibility(GONE);
@@ -4169,9 +4326,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             };
             ThemeBind.linkTextColor(timeText, Theme.key_windowBackgroundWhiteValueText);
             timeText.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
-            timeText.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(8), AndroidUtilities.dp(14), AndroidUtilities.dp(16));
+            if (LoginTheme.isActive()) {
+                timeText.setPadding(AndroidUtilities.dp(22), AndroidUtilities.dp(13), AndroidUtilities.dp(22), AndroidUtilities.dp(13));
+            } else {
+                timeText.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(8), AndroidUtilities.dp(14), AndroidUtilities.dp(16));
+            }
             timeText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-            timeText.setGravity(Gravity.TOP | Gravity.LEFT);
+            timeText.setGravity(LoginTheme.isActive() ? Gravity.CENTER : Gravity.TOP | Gravity.LEFT);
             timeText.setOnClickListener(v -> {
 //                if (isRequestingFirebaseSms || isResendingCode) {
 //                    return;
@@ -4255,8 +4416,13 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 };
                 problemText.setLineSpacing(AndroidUtilities.dp(2), 1.0f);
                 problemText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-                problemText.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
-                problemText.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(8), AndroidUtilities.dp(14), AndroidUtilities.dp(16));
+                if (LoginTheme.isActive()) {
+                    problemText.setGravity(Gravity.CENTER);
+                    problemText.setPadding(AndroidUtilities.dp(22), AndroidUtilities.dp(13), AndroidUtilities.dp(22), AndroidUtilities.dp(13));
+                } else {
+                    problemText.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.TOP);
+                    problemText.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(8), AndroidUtilities.dp(14), AndroidUtilities.dp(16));
+                }
                 problemFrame.addView(problemText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
                 errorViewSwitcher.addView(problemFrame, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER));
             } else {
@@ -4515,7 +4681,9 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
 
             if (currentType != AUTH_TYPE_FRAGMENT_SMS) {
                 problemText.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+                applyLoginPlate(problemText, 24);
             }
+            applyLoginPlate(timeText, 24);
             wrongCode.setTextColor(Theme.getColor(Theme.key_text_RedBold));
         }
 
@@ -5825,7 +5993,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             cancelButton.setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(16), 0);
 
             FrameLayout bottomContainer = new FrameLayout(context);
-            bottomContainer.addView(cancelButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56, Gravity.BOTTOM, 0, 0, 0, 32));
+            if (LoginTheme.isActive()) {
+                cancelButton.setGravity(Gravity.CENTER);
+                cancelButton.setTypeface(AndroidUtilities.bold());
+                cancelButton.setPadding(AndroidUtilities.dp(22), 0, AndroidUtilities.dp(22), 0);
+                bottomContainer.addView(cancelButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 56, Gravity.BOTTOM | Gravity.LEFT, 0, 0, 0, 32));
+            } else {
+                bottomContainer.addView(cancelButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56, Gravity.BOTTOM, 0, 0, 0, 32));
+            }
             addView(bottomContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.BOTTOM));
             VerticalPositionAutoAnimator.attach(cancelButton);
 
@@ -5906,7 +6081,33 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             codeField.setCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
             codeField.setHintTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteHintText));
             cancelButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
+            applyLoginPlate(cancelButton, 28);
             outlineCodeField.updateColor();
+        }
+
+        private android.animation.ValueAnimator clearanceAnimator;
+
+        /** Пока открыта системная клавиатура, кнопка «→» стоит на уровне поля пароля: сужаем поле, чтобы кнопка не заезжала на него. */
+        void setFabClearance(boolean keyboardOpen) {
+            if (outlineCodeField == null || !(outlineCodeField.getLayoutParams() instanceof LinearLayout.LayoutParams)) {
+                return;
+            }
+            final LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) outlineCodeField.getLayoutParams();
+            final int target = AndroidUtilities.dp(keyboardOpen ? 68 : 16);
+            if (lp.rightMargin == target) {
+                return;
+            }
+            if (clearanceAnimator != null) {
+                clearanceAnimator.cancel();
+            }
+            clearanceAnimator = android.animation.ValueAnimator.ofInt(lp.rightMargin, target);
+            clearanceAnimator.setDuration(220);
+            clearanceAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+            clearanceAnimator.addUpdateListener(a -> {
+                lp.rightMargin = (int) a.getAnimatedValue();
+                outlineCodeField.setLayoutParams(lp);
+            });
+            clearanceAnimator.start();
         }
 
         @Override
@@ -6734,7 +6935,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 }
             };
 
-            addView(codeFieldContainer, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 42, Gravity.CENTER_HORIZONTAL, 0, setup ? 48 : 32, 0, 0));
+            addView(codeFieldContainer, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LoginTheme.isActive() ? 64 : 42, Gravity.CENTER_HORIZONTAL, 0, setup ? 48 : 32, 0, 0));
 
             signInWithGoogleView = new TextView(context);
             signInWithGoogleView.setGravity(Gravity.CENTER);
@@ -7564,7 +7765,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 });
             }
 
-            addView(codeFieldContainer, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 42, Gravity.CENTER_HORIZONTAL, 0, 32, 0, 0));
+            addView(codeFieldContainer, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LoginTheme.isActive() ? 64 : 42, Gravity.CENTER_HORIZONTAL, 0, 32, 0, 0));
 
             troubleButton = new SpoilersTextView(context, false);
             troubleButton.setGravity(Gravity.CENTER);
@@ -9116,9 +9317,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         floatingButton.updateColors();
         floatingButtonIcon.setColor(Theme.getColor(Theme.key_chats_actionIcon));
         floatingButtonIcon.setBackgroundColor(Theme.getColor(Theme.key_chats_actionBackground));
-        if (floatingLabel != null) {
-            floatingLabel.setTextColor(Theme.getColor(Theme.key_chats_actionIcon));
-        }
         if (LoginTheme.isActive()) {
             applyLoginChrome();
         }
