@@ -3,6 +3,10 @@
 - **New login design** The welcome screen and every sign-in step (phone number, code, password, registration, email, QR) have a new look in Monet colors, in both light and dark themes. Turn it on or off with the “New login design” switch in settings; it applies the next time you open the login screen.
 
 **Changed**
+- **Chat cards** Every chat in the list, in folders and in search now sits on its own rounded tile. The first tile has a strongly rounded top, the last one a strongly rounded bottom, and the ones between them have small corners and a thin gap. The separators between chats are gone.
+- **Unread counter** The pill of a muted chat is dim, while a chat with sound gets a brighter one in the accent color.
+- **Avatars** Avatars without a photo are flat, with no gradient, in the chat list and in search.
+- **Recent contacts** The circles under the search field are larger and their names are bold.
 - **Welcome screen** A round theme button, wide “Start Messaging” and language buttons, larger title and a new page indicator. The logo and page animations stay as they were.
 - **Login screens** Round back and menu buttons, solid rounded fields that highlight in the accent color when focused, separate tiles for the code digits and a “Next” button. The phone number title and description are left-aligned.
 - **Number pad** Rounded keys with larger digits and no letters.
