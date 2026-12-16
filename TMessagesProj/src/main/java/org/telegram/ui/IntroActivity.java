@@ -194,7 +194,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 int y = (oneFourth * 3 - dp(275)) / 2;
                 frameLayout2.layout(0, y, frameLayout2.getMeasuredWidth(), y + frameLayout2.getMeasuredHeight());
                 y += dp(ICON_HEIGHT_DP);
-                y += dp(122 + 17);
+                y += dp(LoginTheme.isEnabled() ? 122 + 17 + 28 : 122 + 17);
                 int x = (getMeasuredWidth() - bottomPages.getMeasuredWidth()) / 2;
                 bottomPages.layout(x, y, x + bottomPages.getMeasuredWidth(), y + bottomPages.getMeasuredHeight());
                 viewPager.layout(0, 0, viewPager.getMeasuredWidth(), viewPager.getMeasuredHeight());
@@ -1254,6 +1254,11 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
         } catch (Exception e) {
             FileLog.e(e);
         }
+    }
+
+    @Override
+    public int getNavigationBarColor() {
+        return LoginTheme.isEnabled() ? LoginTheme.background() : super.getNavigationBarColor();
     }
 
     @Override
