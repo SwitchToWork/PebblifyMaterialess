@@ -50,6 +50,9 @@ import org.telegram.ui.Components.Premium.PremiumGradient;
 public class HintDialogCell extends FrameLayout implements Theme.Colorable {
 
     private BackupImageView imageView;
+    private final boolean cardStyle = app.exteraless.appearance.ChatCardStyle.enabled();
+    private final int avatarSizeDp = cardStyle ? 68 : 54;
+    private final int cellHeightDp = cardStyle ? 108 : 86;
     private TextView nameTextView;
     private AvatarDrawable avatarDrawable = new AvatarDrawable();
     private RectF rect = new RectF();
@@ -82,8 +85,9 @@ public class HintDialogCell extends FrameLayout implements Theme.Colorable {
         this.drawCheckbox = drawCheckbox;
 
         imageView = new BackupImageView(context);
-        imageView.setRoundRadius(AndroidUtilities.dp(27));
-        addView(imageView, LayoutHelper.createFrame(54, 54, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 7, 0, 0));
+        imageView.setRoundRadius(AndroidUtilities.dp(avatarSizeDp / 2f));
+        avatarDrawable.setFlat(cardStyle);
+        addView(imageView, LayoutHelper.createFrame(avatarSizeDp, avatarSizeDp, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, cardStyle ? 6 : 7, 0, 0));
 
         nameTextView = new TextView(context) {
             @Override
@@ -94,12 +98,15 @@ public class HintDialogCell extends FrameLayout implements Theme.Colorable {
         };
         NotificationCenter.listenEmojiLoading(nameTextView);
         ThemeBind.textColor(nameTextView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
-        nameTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        nameTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, cardStyle ? 13 : 12);
+        if (cardStyle) {
+            nameTextView.setTypeface(AndroidUtilities.bold());
+        }
         nameTextView.setMaxLines(1);
         nameTextView.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         nameTextView.setLines(1);
         nameTextView.setEllipsize(TextUtils.TruncateAt.END);
-        addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 6, 64, 6, 0));
+        addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 6, cardStyle ? 78 : 64, 6, 0));
 
         counterView = new CounterView(context, resourcesProvider);
         addView(counterView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 28, Gravity.TOP,0 ,4,0,0));
@@ -117,7 +124,7 @@ public class HintDialogCell extends FrameLayout implements Theme.Colorable {
                 imageView.setScaleY(scale);
                 invalidate();
             });
-            addView(checkBox, LayoutHelper.createFrame(24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 19, 42, 0, 0));
+            addView(checkBox, LayoutHelper.createFrame(24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, cardStyle ? 25 : 19, cardStyle ? 52 : 42, 0, 0));
             checkBox.setChecked(false, false);
             setWillNotDraw(false);
         }
@@ -146,7 +153,7 @@ public class HintDialogCell extends FrameLayout implements Theme.Colorable {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(86), MeasureSpec.EXACTLY));
+        super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(cellHeightDp), MeasureSpec.EXACTLY));
         counterView.counterDrawable.horizontalPadding = AndroidUtilities.dp(13);
     }
 
@@ -281,8 +288,8 @@ public class HintDialogCell extends FrameLayout implements Theme.Colorable {
                 lockDrawable.draw(canvas);
                 canvas.restore();
             } else if (showOnlineProgress != 0) {
-                int top = AndroidUtilities.dp(53);
-                int left = AndroidUtilities.dp(59);
+                int top = AndroidUtilities.dp(cardStyle ? 66 : 53);
+                int left = AndroidUtilities.dp(cardStyle ? 70 : 59);
                 canvas.save();
                 canvas.scale(showOnlineProgress, showOnlineProgress, left, top);
                 Theme.dialogs_onlineCirclePaint.setColor(Theme.getColor(backgroundColorKey));
@@ -303,10 +310,10 @@ public class HintDialogCell extends FrameLayout implements Theme.Colorable {
             int cy = imageView.getTop() + imageView.getMeasuredHeight() / 2;
             Theme.checkboxSquare_checkPaint.setColor(Theme.getColor(Theme.key_dialogRoundCheckBox));
             Theme.checkboxSquare_checkPaint.setAlpha((int) (checkBox.getProgress() * 255));
-            final float checkCorners = app.exteraless.appearance.AppearanceConfig.getAvatarCorners(AndroidUtilities.dp(56));
-            canvas.drawRoundRect(cx - AndroidUtilities.dp(28), cy - AndroidUtilities.dp(28),
-                    cx + AndroidUtilities.dp(28), cy + AndroidUtilities.dp(28),
-                    checkCorners, checkCorners, Theme.checkboxSquare_checkPaint);
+            final float checkCorners = app.exteraless.appearance.AppearanceConfig.getAvatarCorners(AndroidUtilities.dp(avatarSizeDp + 2));
+            final float half = AndroidUtilities.dp(avatarSizeDp / 2f + 1);
+            canvas.drawRoundRect(cx - half, cy - half, cx + half, cy + half,
+                    cardStyle ? half : checkCorners, cardStyle ? half : checkCorners, Theme.checkboxSquare_checkPaint);
         }
     }
 
