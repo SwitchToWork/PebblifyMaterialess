@@ -1,12 +1,20 @@
-[en.md](https://github.com/user-attachments/files/36420724/en.md)
 ## 1.7.8
 **Added**
 - **New login design** The welcome screen and every sign-in step (phone number, code, password, registration, email, QR) have a new look in Monet colors, in both light and dark themes. Turn it on or off with the “New login design” switch in settings; it applies the next time you open the login screen.
 
 **Changed**
 - **Welcome screen** A round theme button, wide “Start Messaging” and language buttons, larger title and a new page indicator. The logo and page animations stay as they were.
-- **Login screens** Round back and menu buttons, solid rounded fields that highlight in the accent color when focused, separate tiles for the code digits and a wide “Next” button. The phone number title and description are left-aligned.
+- **Login screens** Round back and menu buttons, solid rounded fields that highlight in the accent color when focused, separate tiles for the code digits and a “Next” button. The phone number title and description are left-aligned.
 - **Number pad** Rounded keys with larger digits and no letters.
+- **Next button** The wide button is replaced by an arrow on a square plate with rounded corners. While the keyboard is open, the password field narrows so the button never covers it.
+- **Plates** “Didn’t get the code?”, “Sync contacts” and “Forgot password?” now sit on tiles in the theme colors.
+- **“⋮” menu** Slides out of the top-right corner of the button and takes its colors from the theme.
+- **Navigation bar** The bar at the bottom matches the background of the sign-in and welcome screens.
+- **Page indicator** Moved slightly lower on the welcome screen so it no longer touches the text.
+
+**Fixed**
+- **Code fields** The digit tiles are no longer cut off at the bottom.
+- **Country picker** The “Country” label no longer overlaps the flag and name, and the arrow on the right is centered in the field.
 
 ## 1.7.7
 **Added**
