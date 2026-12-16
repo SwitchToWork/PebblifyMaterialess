@@ -1323,6 +1323,12 @@ object NaConfig {
             ConfigItem.configTypeInt,
             2 // 0: default; 1: Modern; 2: MD3 — openExtera: MD3 по умолчанию
         )
+    val newLoginDesign =
+        addConfig(
+            "NewLoginDesign",
+            ConfigItem.configTypeBool,
+            true
+        )
     val ignoreUnreadCount =
         addConfig(
             "IgnoreUnreadCount",
