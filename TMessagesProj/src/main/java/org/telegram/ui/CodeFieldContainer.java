@@ -20,6 +20,8 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.LayoutHelper;
 
+import tw.nekomimi.nekogram.helpers.LoginTheme;
+
 public class CodeFieldContainer extends LinearLayout {
     public final static int TYPE_PASSCODE = 10;
 
@@ -28,6 +30,8 @@ public class CodeFieldContainer extends LinearLayout {
     float strokeWidth;
     public boolean ignoreOnTextChange;
     public boolean isFocusSuppressed;
+    private boolean loginStyle;
+    private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public CodeNumberField[] codeField;
 
@@ -57,6 +61,20 @@ public class CodeFieldContainer extends LinearLayout {
                     }
                 }
                 float successProgress = codeField.getSuccessProgress();
+                if (loginStyle) {
+                    fillPaint.setColor(LoginTheme.containerHigh());
+                    AndroidUtilities.rectTmp.set(child.getLeft(), child.getTop(), child.getRight(), child.getBottom());
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(16), AndroidUtilities.dp(16), fillPaint);
+                    float strokeAlpha = Math.max(codeField.getFocusedProgress(), Math.max(codeField.getErrorProgress(), successProgress));
+                    int base = ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated), Theme.getColor(Theme.key_text_RedBold), codeField.getErrorProgress());
+                    base = ColorUtils.blendARGB(base, Theme.getColor(Theme.key_checkbox), successProgress);
+                    paint.setColor(ColorUtils.setAlphaComponent(base, (int) (255 * strokeAlpha)));
+                    paint.setStrokeWidth(AndroidUtilities.dp(2));
+                    AndroidUtilities.rectTmp.inset(AndroidUtilities.dp(1), AndroidUtilities.dp(1));
+                    canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(15), AndroidUtilities.dp(15), paint);
+                    paint.setStrokeWidth(strokeWidth);
+                    continue;
+                }
                 int focusClr = ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhiteInputField), Theme.getColor(Theme.key_windowBackgroundWhiteInputFieldActivated), codeField.getFocusedProgress());
                 int errorClr = ColorUtils.blendARGB(focusClr, Theme.getColor(Theme.key_text_RedBold), codeField.getErrorProgress());
                 paint.setColor(ColorUtils.blendARGB(errorClr, Theme.getColor(Theme.key_checkbox), successProgress));
@@ -108,6 +126,7 @@ public class CodeFieldContainer extends LinearLayout {
     }
 
     public void setNumbersCount(int length, int currentType) {
+        loginStyle = LoginTheme.isActive() && currentType != TYPE_PASSCODE;
         if (codeField == null || codeField.length != length) {
             if (codeField != null) {
                 for (CodeNumberField f : codeField) {
@@ -196,6 +215,17 @@ public class CodeFieldContainer extends LinearLayout {
                     width = 34;
                     height = 42;
                     gapSize = 7;
+                }
+                if (loginStyle) {
+                    if (currentType == LoginActivity.AUTH_TYPE_MISSED_CALL) {
+                        width = 40;
+                        height = 52;
+                        gapSize = 6;
+                    } else {
+                        width = length >= 6 ? 44 : 52;
+                        height = 64;
+                        gapSize = length >= 6 ? 8 : 10;
+                    }
                 }
                 addView(codeField[a], LayoutHelper.createLinear(width, height, Gravity.CENTER_HORIZONTAL, 0, 0, a != length - 1 ? gapSize: 0, 0));
                 codeField[a].addTextChangedListener(new TextWatcher() {
