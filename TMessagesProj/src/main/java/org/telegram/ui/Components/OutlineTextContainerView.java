@@ -232,7 +232,7 @@ public class OutlineTextContainerView extends FrameLayout implements Theme.Color
         }
 
         boolean useCenter = attachedEditText != null && attachedEditText.length() == 0 && TextUtils.isEmpty(attachedEditText.getHint()) || forceUseCenter || forceUseCenter2;
-        float labelAlpha = forceUseCenter && !forceForceUseCenter ? 1f : (useCenter ? 1f - titleProgress : 0f);
+        float labelAlpha = labelHidden ? 0f : (forceUseCenter && !forceForceUseCenter ? 1f : (useCenter ? 1f - titleProgress : 0f));
         if (labelAlpha > 0.01f && !TextUtils.isEmpty(mText)) {
             int color = textPaint.getColor();
             textPaint.setColor(ColorUtils.setAlphaComponent(color, (int) (Color.alpha(color) * labelAlpha)));
@@ -240,6 +240,16 @@ public class OutlineTextContainerView extends FrameLayout implements Theme.Color
             float y = getHeight() / 2f - (fm.ascent + fm.descent) / 2f;
             canvas.drawText(mText, AndroidUtilities.dp(16) + leftPadding, y, textPaint);
             textPaint.setColor(color);
+        }
+    }
+
+    private boolean labelHidden;
+
+    /** Скрыть подпись-заглушку (когда в поле уже есть значение, например выбранная страна). */
+    public void setLabelHidden(boolean hidden) {
+        if (labelHidden != hidden) {
+            labelHidden = hidden;
+            invalidate();
         }
     }
 
