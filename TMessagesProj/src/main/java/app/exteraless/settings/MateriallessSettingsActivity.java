@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.function.BooleanSupplier;
 
 import app.exteraless.appearance.AppearanceConfig;
+import app.exteraless.appearance.ChatCardStyle;
 import app.exteraless.appearance.FloatingDockConfig;
 import app.exteraless.appearance.NewYearHat;
 import app.exteraless.chats.ChatsConfig;
@@ -128,8 +129,8 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     () -> NaConfig.INSTANCE.getNewLoginDesign().Bool(),
                     () -> NaConfig.INSTANCE.getNewLoginDesign().toggleConfigBool());
             toggle("chatCards", tr("Карточки чатов", "Chat cards"), R.drawable.msg_discussion,
-                    () -> NaConfig.INSTANCE.getChatCards().Bool(), () -> {
-                        NaConfig.INSTANCE.getChatCards().toggleConfigBool();
+                    ChatCardStyle::enabled, () -> {
+                        ChatCardStyle.setEnabled(!ChatCardStyle.enabled());
                         refreshDesign();
                     });
 

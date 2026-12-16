@@ -25,6 +25,18 @@ public class SettingsNavigationTest {
         void toggleConfigBool() { value=!value; }
     }
     static class FloatingDockConfig { static String tr(String ru,String en) { return en; } }
+    static class NaConfig {
+        static final NaConfig INSTANCE = new NaConfig();
+        private final Flag newLoginDesign = new Flag();
+
+        Flag getNewLoginDesign() { return newLoginDesign; }
+    }
+    static class ChatCardStyle {
+        private static boolean enabled = true;
+
+        static boolean enabled() { return enabled; }
+        static void setEnabled(boolean value) { enabled = value; }
+    }
     static class AppearanceConfig { static Flag floatingDock=new Flag(); }
     static class ChatsConfig { static Flag textAnimation=new Flag(); }
     static class NekoConfig { static Flag unlimitedFavedStickers=new Flag(); }
@@ -97,6 +109,13 @@ public class SettingsNavigationTest {
             expect(appearance.find(key).checked.getAsBoolean(),key+" enabled");
             appearance.open(key); expect(!appearance.find(key).checked.getAsBoolean(),key+" disabled");
         }
+        expect(appearance.find("chatCards").checked.getAsBoolean(), "chat cards are enabled by default");
+        appearance.open("chatCards");
+        expect(!ChatCardStyle.enabled(), "switch disables chat cards");
+        expect(!appearance.find("chatCards").checked.getAsBoolean(), "switch reads the disabled state after rebuilding");
+        appearance.open("chatCards");
+        expect(ChatCardStyle.enabled(), "switch re-enables chat cards");
+        expect(appearance.find("chatCards").checked.getAsBoolean(), "switch reads the restored state after rebuilding");
         expect(appearance.open("floatingDockSettings") instanceof FloatingDockSettingsActivity,"disabled dock can still be configured");
         expect(appearance.open("materialSettingsList") instanceof MaterialSettingsListActivity,"disabled list can still be configured");
         expect(chats.open("chats") instanceof OpenExteraChatsActivity,"original chat options remain reachable");
