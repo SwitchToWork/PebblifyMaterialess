@@ -386,7 +386,9 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         switchCameraButton = new FlashViews.ImageViewInvertable(context);
         switchCameraButton.setScaleType(ImageView.ScaleType.CENTER);
         switchCameraButton.setContentDescription(LocaleController.getString(R.string.AccDescrSwitchCamera));
-        buttonsLayout.addView(switchCameraButton, LayoutHelper.createLinear(44, 44));
+        final boolean separateControls = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+        int controlSize = separateControls ? 46 : 44;
+        buttonsLayout.addView(switchCameraButton, LayoutHelper.createLinear(controlSize, controlSize));
         switchCameraButton.setOnClickListener(v -> {
             if (flipAnimationInProgress || !cameraReady || !isCameraSessionInitiated() || cameraThread == null) {
                 return;
@@ -451,7 +453,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
 
         flashButton = new FlashViews.ImageViewInvertable(context);
         flashButton.setScaleType(ImageView.ScaleType.CENTER);
-        buttonsLayout.addView(flashButton, LayoutHelper.createLinear(44, 44));
+        buttonsLayout.addView(flashButton, LayoutHelper.createLinear(controlSize, controlSize));
         flashButton.setOnClickListener(v -> {
             flashing = !flashing;
             updateFlash();
@@ -597,7 +599,9 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     private void stylePlateButton(FlashViews.ImageViewInvertable button, boolean on) {
         if (on) {
             // кнопки светлые, значки на них тёмные
-            button.setBackground(makePlateCircle(plateIconColor));
+            button.setBackground(app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()
+                    ? Theme.createSimpleSelectorRoundRectDrawable(dp(23), plateIconColor, Theme.getColor(Theme.key_listSelector, resourcesProvider))
+                    : makePlateCircle(plateIconColor));
             button.setColorFilter(plateIconFilter);
         } else {
             button.setBackground(null);
@@ -611,7 +615,8 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
     private void applyPlateButtons(boolean on) {
         if (on) {
             buttonsLayout.setBackground(null); // materialless: без общей подложки, только круглые кнопки
-            buttonsLayout.setPadding(dp(6), dp(6), dp(6), dp(6));
+            int vertical = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle() ? 5 : 6;
+            buttonsLayout.setPadding(dp(6), dp(vertical), dp(6), dp(vertical));
         } else {
             buttonsLayout.setBackground(buttonsGlass);
             buttonsLayout.setPadding(dp(6), dp(6), dp(6), dp(6));
@@ -658,7 +663,7 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
             // низ кругов (без translation) должен быть выше верха подложки с зазором
             final int[] loc = new int[2];
             getLocationOnScreen(loc);
-            final float circlesBottom = loc[1] + buttonsLayout.getBottom() - dp(6);
+            final float circlesBottom = loc[1] + buttonsLayout.getBottom() - buttonsLayout.getPaddingBottom();
             final float lift = Math.max(0f, circlesBottom - (plateTop - dp(10)));
             if (Math.abs(buttonsLayout.getTranslationY() + lift) > 0.5f) {
                 buttonsLayout.setTranslationY(-lift);
@@ -1242,8 +1247,9 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
         } else {
             setTranslationX(0);
         }
-        animatorSet.setDuration(180);
-        animatorSet.setInterpolator(new DecelerateInterpolator());
+        final boolean expressiveMotion = app.exteraless.appearance.MaterialMotion.enabled();
+        animatorSet.setDuration(expressiveMotion ? 260 : 180);
+        animatorSet.setInterpolator(expressiveMotion ? CubicBezierInterpolator.EASE_OUT_QUINT : new DecelerateInterpolator());
         animatorSet.start();
     }
 
@@ -3371,8 +3377,9 @@ public class InstantCameraView extends InstantCameraViewBase implements Notifica
                     ObjectAnimator.ofFloat(zoomSlider, app.exteraless.camera.InstantCameraZoomSlider.OPEN_ALPHA, 0.0f),
                     ObjectAnimator.ofInt(paint, AnimationProperties.PAINT_ALPHA, 0),
                     ObjectAnimator.ofFloat(muteImageView, View.ALPHA, 1.0f));
-            animatorSet.setDuration(180);
-            animatorSet.setInterpolator(new DecelerateInterpolator());
+            final boolean expressiveMotion = app.exteraless.appearance.MaterialMotion.enabled();
+            animatorSet.setDuration(expressiveMotion ? 240 : 180);
+            animatorSet.setInterpolator(expressiveMotion ? CubicBezierInterpolator.EASE_OUT_QUINT : new DecelerateInterpolator());
             animatorSet.start();
 
             EGL14.eglDestroySurface(eglDisplay, eglSurface);

@@ -57,7 +57,6 @@ import xyz.nextalone.nagram.NaConfig;
 
 public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
 
-    private static final int TYPE_ABOUT = 100;
     private static final int TYPE_EXPANDABLE_SWITCH = 104;
     private static final int TYPE_ROUND_CHECK = 105;
     private static final int SAVE_MEDIA_TOTAL = 5;
@@ -79,7 +78,6 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
             NaConfig.INSTANCE.getAskBeforeOpeningStory(),
     };
 
-    private int aboutRow;
     private int headerRow;
     private int ghostRow;
     private int askStoryRow;
@@ -137,7 +135,6 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
     protected void updateRows() {
         super.updateRows();
 
-        aboutRow = addRow("ayuAbout");
         headerRow = addRow("ayuHeader");
         ghostRow = addRow("ayuGhost");
         askStoryRow = addRow(NaConfig.INSTANCE.getAskBeforeOpeningStory().getKey());
@@ -218,6 +215,13 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
     @Override
     public View createView(Context context) {
         View view = super.createView(context);
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            actionBar.setCenterTitleAndGlass(true);
+            actionBar.doNotDrawCenterGlass = true;
+            actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
+                    org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
+            getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
+        }
         if (actionBar != null && fragmentView instanceof android.widget.FrameLayout) {
             actionBar.setBackground(null);
             actionBar.setCastShadows(false);
@@ -651,10 +655,6 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             View view;
             switch (viewType) {
-                case TYPE_ABOUT:
-                    view = new AboutHeaderCell(mContext, R.drawable.ml_ayugram_light_about, 0xFFE9D4B7, "Ayugram", false);
-                    view.setTag(RecyclerListView.TAG_NOT_SECTION);
-                    break;
                 case TYPE_EXPANDABLE_SWITCH:
                     view = new TextCheckCell2(mContext);
                     view.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundWhite));
@@ -856,9 +856,6 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
 
         @Override
         public int getItemViewType(int position) {
-            if (position == aboutRow) {
-                return TYPE_ABOUT;
-            }
             if (position == headerRow || position == savingHeaderRow || position == deletedHeaderRow
                     || position == otherHeaderRow || position == dangerHeaderRow) {
                 return TYPE_HEADER;

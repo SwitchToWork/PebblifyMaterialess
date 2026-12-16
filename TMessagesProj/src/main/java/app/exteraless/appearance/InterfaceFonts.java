@@ -22,6 +22,7 @@ import tw.nekomimi.nekogram.helpers.TypefaceHelper;
 /** A downloaded face is private to this device. A preview never replaces the active face. */
 public final class InterfaceFonts {
     public static final int DEFAULT = 0, ROBOTO = 1, CONDENSED = 2, SERIF = 3, SYSTEM = 4, CUSTOM = 5;
+    public static final int LAST_CUSTOM = CUSTOM + 2;
     public static final int MAX_BYTES = 16 * 1024 * 1024;
     private static final String FAMILY = "family", FILE = "local_face";
     private static volatile int current = -1;
@@ -35,7 +36,7 @@ public final class InterfaceFonts {
     public static int selected() {
         if (current < 0 && ApplicationLoader.applicationContext != null) {
             int value = prefs().getInt(FAMILY, DEFAULT);
-            current = value >= DEFAULT && value <= CUSTOM ? value : DEFAULT;
+            current = value >= DEFAULT && value <= LAST_CUSTOM ? value : DEFAULT;
         }
         return Math.max(0, current);
     }
@@ -44,8 +45,12 @@ public final class InterfaceFonts {
         return new File(ApplicationLoader.applicationContext.getNoBackupFilesDir(), "interface-fonts");
     }
 
-    private static File stored() {
-        String name = prefs().getString(FILE, "");
+    private static String key(int family) {
+        return family == CUSTOM ? FILE : FILE + (family - CUSTOM);
+    }
+
+    private static File stored(int family) {
+        String name = prefs().getString(key(family), "");
         return name != null && name.matches("face-\\d+\\.font") ? new File(directory(), name) : null;
     }
 
@@ -59,7 +64,10 @@ public final class InterfaceFonts {
         }
 
         public void discard() {
-            if (!file.equals(stored())) file.delete();
+            for (int family = CUSTOM; family <= LAST_CUSTOM; family++) {
+                if (file.equals(stored(family))) return;
+            }
+            file.delete();
         }
     }
 
@@ -99,22 +107,41 @@ public final class InterfaceFonts {
         }
     }
 
-    public static Typeface local() {
-        if (imported != null) return imported;
-        File file = stored();
-        if (file != null) {
-            try {
-                imported = load(file);
-            } catch (IOException | RuntimeException e) {
-                FileLog.e(e);
-                prefs().edit().remove(FILE).apply();
-            }
+    public static boolean hasSavedFont(int family) {
+        File file = stored(family);
+        return file != null && file.isFile();
+    }
+
+    public static synchronized Typeface local(int family) {
+        if (family == selected() && imported != null) return imported;
+        File file = stored(family);
+        if (file == null) return null;
+        try {
+            Typeface face = load(file);
+            if (family == selected()) imported = face;
+            return face;
+        } catch (IOException | RuntimeException e) {
+            FileLog.e(e);
+            return null;
         }
-        if (imported == null && selected() == CUSTOM) {
+    }
+
+    public static synchronized boolean delete(int family) {
+        if (family < CUSTOM || family > LAST_CUSTOM) return false;
+        File file = stored(family);
+        if (file == null) return false;
+        boolean active = selected() == family;
+        SharedPreferences.Editor edit = prefs().edit().remove(key(family));
+        if (active) edit.putInt(FAMILY, DEFAULT);
+        if (!edit.commit()) return false;
+        file.delete();
+        if (active) {
+            imported = null;
             current = DEFAULT;
-            prefs().edit().remove(FAMILY).apply();
+            AndroidUtilities.clearTypefaceCache();
+            Theme.refreshInterfaceFonts();
         }
-        return imported;
+        return true;
     }
 
     public static Typeface resolve(String path) {
@@ -140,7 +167,7 @@ public final class InterfaceFonts {
             case CONDENSED -> Typeface.create("sans-serif-condensed", Typeface.NORMAL);
             case SERIF -> Typeface.SERIF;
             case SYSTEM -> Typeface.DEFAULT;
-            case CUSTOM -> local();
+            case CUSTOM, CUSTOM + 1, LAST_CUSTOM -> local(family);
             default -> null;
         };
         if (base == null || path.equals(AndroidUtilities.TYPEFACE_ROBOTO_REGULAR)) return base;
@@ -150,21 +177,24 @@ public final class InterfaceFonts {
                 : Typeface.create(base, (italic ? Typeface.ITALIC : 0) | (weight > 400 ? Typeface.BOLD : 0));
     }
 
-    public static boolean apply(int family, Preview preview) {
-        if (family < DEFAULT || family > CUSTOM) return false;
-        File previous = stored();
+    public static synchronized boolean apply(int family, Preview preview) {
+        if (family < DEFAULT || family > LAST_CUSTOM) return false;
         SharedPreferences.Editor edit = prefs().edit().putInt(FAMILY, family);
-        if (family == CUSTOM) {
-            if (preview == null && local() == null) return false;
+        Typeface next = null;
+        if (family >= CUSTOM) {
+            File previous = stored(family);
             if (preview != null) {
-                if (!preview.file.isFile()) return false;
-                edit.putString(FILE, preview.file.getName());
-                imported = preview.face;
+                if (!preview.file.isFile() || (previous != null && previous.isFile())) return false;
+                edit.putString(key(family), preview.file.getName());
+                next = preview.face;
+            } else {
+                next = local(family);
+                if (next == null) return false;
             }
         }
-        edit.apply();
+        if (!edit.commit()) return false;
         current = family;
-        if (family == CUSTOM && preview != null && previous != null && !previous.equals(preview.file)) previous.delete();
+        imported = next;
         AndroidUtilities.clearTypefaceCache();
         Theme.refreshInterfaceFonts();
         return true;

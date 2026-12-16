@@ -16655,7 +16655,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 viaWidth = (int) Math.ceil(Theme.chat_replyNamePaint.measureText(viaString, 0, viaString.length()));
                 currentViaBotUser = botUser;
             }
-        } else if (messageObject.messageOwner.via_bot_id != 0) {
+        } else if (messageObject.messageOwner.via_bot_id != 0 && !app.exteraless.plugins.BundledPlugins.hideViaBot()) {
             final TLRPC.User botUser = MessagesController.getInstance(currentAccount).getUser(messageObject.messageOwner.via_bot_id);
             final String botUsername = UserObject.getPublicUsername(botUser);
             if (botUser != null && !TextUtils.isEmpty(botUsername)) {
@@ -16664,7 +16664,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
                 viaWidth = (int) Math.ceil(Theme.chat_replyNamePaint.measureText(viaString, 0, viaString.length()));
                 currentViaBotUser = botUser;
             }
-        } else if (!TextUtils.isEmpty(messageObject.messageOwner.via_bot_name)) {
+        } else if (!TextUtils.isEmpty(messageObject.messageOwner.via_bot_name) && !app.exteraless.plugins.BundledPlugins.hideViaBot()) {
             viaUsername = "@" + messageObject.messageOwner.via_bot_name;
             viaString = AndroidUtilities.replaceTags(String.format(" %s <b>%s</b>", getString("ViaBot", R.string.ViaBot), viaUsername));
             viaWidth = (int) Math.ceil(Theme.chat_replyNamePaint.measureText(viaString, 0, viaString.length()));

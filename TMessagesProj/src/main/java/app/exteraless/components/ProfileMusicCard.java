@@ -84,13 +84,15 @@ public class ProfileMusicCard extends FrameLayout implements NotificationCenter.
     private Runnable onCardClick;
     private Runnable onCardLongClick;
 
-    public ProfileMusicCard(Context context, Theme.ResourcesProvider resourcesProvider, int account, boolean material) {
+    public ProfileMusicCard(Context context, Theme.ResourcesProvider resourcesProvider, int account, boolean material, boolean ownProfile) {
         super(context);
         this.resourcesProvider = resourcesProvider;
         this.account = account;
         this.material = material;
         int side = dp(material ? 14 : 12);
-        setPadding(side, material ? dp(12) : 0, side, 0);
+        int top = material ? dp(ownProfile ? 12 : 6) : 0;
+        int bottom = material && !ownProfile ? dp(6) : 0;
+        setPadding(side, top, side, bottom);
 
         background = new GradientDrawable() {
             @Override

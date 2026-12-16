@@ -326,6 +326,13 @@ public class ItemOptions {
         return this;
     }
 
+    private boolean headerMenuAnimation;
+
+    public ItemOptions useHeaderMenuAnimation() {
+        headerMenuAnimation = true;
+        return this;
+    }
+
     private boolean scaleOut;
     public ItemOptions setScaleOut(boolean scaleOut) {
         this.scaleOut = scaleOut;
@@ -1613,7 +1620,9 @@ public class ItemOptions {
         actionBarPopupWindow.setOutsideTouchable(true);
         actionBarPopupWindow.setFocusable(!dontFocus);
         actionBarPopupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        actionBarPopupWindow.setAnimationStyle(R.style.PopupContextAnimation);
+        boolean animateFromHeader = headerMenuAnimation && layout instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout;
+        actionBarPopupWindow.setAnimationStyle(animateFromHeader ? 0 : R.style.PopupContextAnimation);
+        if (animateFromHeader) actionBarPopupWindow.setAnimationEnabled(true);
         if (allowShowingOnTopOfKeyboard) {
             actionBarPopupWindow.setInputMethodMode(ActionBarPopupWindow.INPUT_METHOD_NOT_NEEDED);
             actionBarPopupWindow.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED);
@@ -1725,7 +1734,8 @@ public class ItemOptions {
             bindGapBackgroundColor(ThemeBind.multAlpha(Theme.key_actionBarDefaultSubmenuItem, 0.06f));
             BlurredBackgroundDrawable bg = new BlurredBackgroundDrawableViewFactory(scrimBlur3SourceBitmap)
                 .create(layout, true)
-                .setColorProvider(BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider))
+                .setColorProvider(headerMenuAnimation ? BlurredBackgroundProviderImpl.messageMenuBackground(resourcesProvider)
+                        : BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider))
                 .setPadding(dp(8))
                 .setHasPadding(true)
                 .setRadius(dp(12));
@@ -1760,6 +1770,8 @@ public class ItemOptions {
             (int) (offsetX = (X + this.translateX)),
             (int) (offsetY = (Y + this.translateY))
         );
+
+        if (animateFromHeader) actionBarPopupWindow.startAnimation();
 
         if (longPressSelectionEnabled) {
             installHoverReleaseListener();

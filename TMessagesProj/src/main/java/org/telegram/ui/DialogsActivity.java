@@ -14188,7 +14188,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (Theme.getActiveTheme().isMonet()) {
             io.setSelectorColor(getThemedColor(Theme.key_dialogButtonSelector));
         }
-        io.setDimAlpha(0x08);
+        io.setDimAlpha(headerPlateOn ? 0x16 : 0x08);
+        if (headerPlateOn) {
+            io.setBlur(true, true);
+            io.setRoundRadius(23);
+            io.useHeaderMenuAnimation();
+            io.translate(0, -dp(64));
+        }
 
         final Activity activity = getParentActivity();
         final LaunchActivity launchActivity;
@@ -14421,7 +14427,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         trimTrailingMenuGap(io);
 
         io.show();
-        io.setTranslationY(-dp(64));
+        if (!headerPlateOn) io.setTranslationY(-dp(64));
     }
 
     private static ActionBarPopupWindow.ActionBarPopupWindowLayout getMenuPopupLayout(ItemOptions io) {

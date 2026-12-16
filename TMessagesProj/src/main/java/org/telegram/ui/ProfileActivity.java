@@ -14490,7 +14490,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     break;
                 }
                 case VIEW_TYPE_MUSIC: {
-                    ProfileMusicCard card = new ProfileMusicCard(mContext, resourcesProvider, currentAccount, expressiveProfile != null);
+                    ProfileMusicCard card = new ProfileMusicCard(mContext, resourcesProvider, currentAccount, expressiveProfile != null, myProfile);
                     card.setOnCardClickListener(ProfileActivity.this::openSavedMusic);
                     card.setOnCardLongClickListener(ProfileActivity.this::showProfileMusicDesignDialog);
                     view = card;

@@ -2846,7 +2846,9 @@ public class ChatActivityEnterView extends FrameLayout implements
                 tooltipBackgroundArrow.setColorFilter(new PorterDuffColorFilter(tooltipArrowColor, PorterDuff.Mode.SRC_IN));
             }
 
-            lockBackgroundPaint.setColor(getThemedColor(Theme.key_chat_messagePanelVoiceLockBackground));
+            lockBackgroundPaint.setColor(app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()
+                    ? app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider)
+                    : getThemedColor(Theme.key_chat_messagePanelVoiceLockBackground));
             lockPaint.setColor(getThemedColor(useGlassDesign ? Theme.key_glass_defaultIcon : Theme.key_chat_messagePanelVoiceLock));
             lockOutlinePaint.setColor(getThemedColor(useGlassDesign ? Theme.key_glass_defaultIcon : Theme.key_chat_messagePanelVoiceLock));
 
@@ -5781,7 +5783,14 @@ public class ChatActivityEnterView extends FrameLayout implements
         binStock = recordDeleteImageView.getAnimatedDrawable(); // [VOICE-TRASH] the stock bin, restored outside the new voice preview
         updateRecordedDeleteIconColors();
         recordDeleteImageView.setContentDescription(getString("Delete", R.string.Delete));
-        ThemeBind.selectorBackground(recordDeleteImageView, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        if (app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()) {
+            recordDeleteImageView.setBackground(new android.graphics.drawable.InsetDrawable(
+                    Theme.createSimpleSelectorRoundRectDrawable(dp(23),
+                            app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider),
+                            getThemedColor(Theme.key_listSelector)), dp(3)));
+        } else {
+            ThemeBind.selectorBackground(recordDeleteImageView, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector)), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        }
         recordedAudioPanel.addView(recordDeleteImageView, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT));
         recordDeleteImageView.setOnClickListener(v -> {
             if (runningAnimationAudio != null && runningAnimationAudio.isRunning()) {

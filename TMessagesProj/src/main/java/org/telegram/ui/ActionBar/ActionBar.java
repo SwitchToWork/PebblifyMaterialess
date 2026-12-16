@@ -886,6 +886,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         backButtonImageView.setVisibility(resource == 0 ? GONE : VISIBLE);
         backButtonImageView.setImageResource(resource);
+        backButtonDrawable = backButtonImageView.getDrawable();
         backButtonImageView.setColorFilter(new PorterDuffColorFilter(itemsColor, PorterDuff.Mode.SRC_IN));
         checkBackButtonLayerType();
     }
@@ -3005,12 +3006,19 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final boolean separate = separateStyle && menu != null && searchFactor == 0;
         int separateCount = 0;
         int separateMinLeft = Integer.MAX_VALUE;
+        int titleSearchRight = -1;
         if (separate) {
             for (int i = 0, n = menu.getChildCount(); i < n && separateCount < separateCx.length; i++) {
                 final View item = menu.getChildAt(i);
                 if (!(item instanceof ActionBarMenuItem) || item.getVisibility() != VISIBLE
                         || item.getWidth() <= 0 || item.getAlpha() <= 0f) continue;
                 final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
+                if (item instanceof ActionBarMenuItem search && search.isSearchField()
+                        && supportsHolidayImage && titleTextView[0] != null
+                        && "materialless".equalsIgnoreCase(String.valueOf(titleTextView[0].getText()))) {
+                    titleSearchRight = Math.round(cx) + s / 2 + p;
+                    continue;
+                }
                 separateCx[separateCount] = cx;
                 separateAlpha[separateCount] = item.getAlpha();
                 separateMinLeft = Math.min(separateMinLeft, Math.round(cx) - s / 2 - p);
@@ -3029,12 +3037,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         // видимый левый край плашки = правый край круга «назад» + gapLeft (-p на тень)
         final int stretchedLeft = edgeMargin - p + (hasBackButton ? s + gapLeft : additionalTextLeft);
 
-        if (separate && glassDrawable == null && separateCount == 1 && additionalTextLeft > 0 && !hasBackButton
-                && supportsHolidayImage && !titleOverlayShown && titlesContainer != null && titlesContainer.getVisibility() == VISIBLE
+        if (separate && glassDrawable == null && supportsHolidayImage && !titleOverlayShown
+                && titlesContainer != null && titlesContainer.getVisibility() == VISIBLE
                 && titleTextView[0] != null && "materialless".equalsIgnoreCase(String.valueOf(titleTextView[0].getText()))) {
-            float reveal = Math.min(1f, additionalTextLeft / (float) dp(50));
-            drawSolidShape(canvas, edgeMargin + s + dp(6) - p, t, separateMinLeft - dp(6) + p * 2, b, p,
-                    reveal * titlesContainer.getAlpha() * separateAlpha[0]);
+            int left = stretchedLeft;
+            int right = separateCount > 0 ? separateMinLeft + p - gapRight : getWidth() - edgeMargin + p;
+            if (titleSearchRight >= left) right = Math.max(right, titleSearchRight);
+            if (right > left) drawSolidShape(canvas, left, t, right, b, p, titlesContainer.getAlpha());
         }
         if (!selecting && glassDrawable != null && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle && !hideGlassPills) {
             if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {

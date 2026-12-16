@@ -61,6 +61,7 @@ public class SettingsNavigationTest {
     static class AndroidUtilities { static void runOnUIThread(Runnable r){r.run();} }
     static class OpenExteraAppearanceActivity extends Fragment {}
     static class MaterialFontsActivity extends Fragment {}
+    static class MaterialAccentActivity extends Fragment {}
     static class FloatingDockSettingsActivity extends Fragment {}
     static class MaterialSettingsListActivity extends Fragment {}
     static class OpenExteraChatsActivity extends Fragment { static final int SCREEN_MENUS=1,SCREEN_MEDIA=2,SCREEN_HIDING=3;OpenExteraChatsActivity(){}OpenExteraChatsActivity(int p){page=p;} }

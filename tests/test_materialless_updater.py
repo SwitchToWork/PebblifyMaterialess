@@ -280,7 +280,7 @@ class MateriallessUpdaterTests(unittest.TestCase):
                 "org/telegram/messenger/LocaleController.java": 'package org.telegram.messenger;public class LocaleController {public static String getString(int i){return "Badges";}}',
                 "org/telegram/messenger/UserConfig.java": "package org.telegram.messenger;public class UserConfig {public static int MAX_ACCOUNT_COUNT=1;public static UserConfig getInstance(int a){return new UserConfig();}public boolean isClientActivated(){return false;}}",
                 "org/telegram/messenger/MediaDataController.java": "package org.telegram.messenger;public class MediaDataController {public static MediaDataController getInstance(int a){return new MediaDataController();}public void buildShortcuts(){}}",
-                "android/os/Build.java": 'package android.os;public class Build {public static String MANUFACTURER="Nothing";}',
+                "android/os/Build.java": 'package android.os;public class Build {public static final class VERSION {public static int SDK_INT=37;}public static String MANUFACTURER="Nothing";}',
             }
             # The real manager is outside this account-free JDK harness.
             rows = rows.replace("new app.exteraless.plugins.ui.PluginsActivity()", "new PluginManager()")

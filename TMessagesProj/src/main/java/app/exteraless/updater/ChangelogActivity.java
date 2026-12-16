@@ -20,6 +20,7 @@ import app.exteraless.features.BuiltInFeatures;
 final class ChangelogActivity extends BaseFragment {
     private final List<String> versions, bodies;
     private final int start;
+    private ExpressiveChangelog document;
 
     ChangelogActivity(List<String> versions, List<String> bodies, int start) {
         this.versions = versions;
@@ -43,7 +44,7 @@ final class ChangelogActivity extends BaseFragment {
         FrameLayout frame = new FrameLayout(context);
         frame.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         fragmentView = frame;
-        ExpressiveChangelog document = new ExpressiveChangelog(context, getResourceProvider(), versions, bodies, start,
+        document = new ExpressiveChangelog(context, getResourceProvider(), versions, bodies, start,
                 this::finishFragment);
         frame.addView(document, -1, -1);
         var glass = getBaseSimpleGlass();
@@ -57,7 +58,8 @@ final class ChangelogActivity extends BaseFragment {
     @Override public boolean isSupportEdgeToEdge() { return true; }
 
     @Override public void onInsets(int left, int top, int right, int bottom) {
-        if (fragmentView != null) fragmentView.setPadding(left, 0, right, bottom);
+        if (fragmentView != null) fragmentView.setPadding(left, 0, right, 0);
+        if (document != null) document.setNavigationInset(bottom);
     }
 
 }

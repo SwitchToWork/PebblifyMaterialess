@@ -42,6 +42,7 @@ public final class ExpressiveProfile {
     private final boolean group;
     private final boolean channel, topic;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final int CARD_TOP_GAP = 12;
     private final Path header = new Path();
     private final Path flower = new Path();
     private final Path sparkle = new Path();
@@ -190,7 +191,7 @@ public final class ExpressiveProfile {
 
     public void clipCard(Canvas canvas, int width, int barHeight, int bottom) {
         header.rewind();
-        int top = barHeight + dp(6);
+        int top = barHeight + dp(CARD_TOP_GAP);
         if (bottom > top) {
             float radius = Math.min(dp(32), (bottom - top) / 2f);
             header.addRoundRect(dp(14), top, width - dp(14), bottom, radius, radius, Path.Direction.CW);
@@ -201,8 +202,10 @@ public final class ExpressiveProfile {
     public void clipHeader(Canvas canvas, int width, int barHeight, int bottom) {
         header.rewind();
         header.addRoundRect(0, -dp(28), width, barHeight, dp(28), dp(28), Path.Direction.CW);
-        if (bottom > barHeight + dp(6)) {
-            header.addRoundRect(dp(14), barHeight + dp(6), width - dp(14), bottom, dp(32), dp(32), Path.Direction.CW);
+        int top = barHeight + dp(CARD_TOP_GAP);
+        if (bottom > top) {
+            float radius = Math.min(dp(32), (bottom - top) / 2f);
+            header.addRoundRect(dp(14), top, width - dp(14), bottom, radius, radius, Path.Direction.CW);
         }
         canvas.clipPath(header);
     }
@@ -400,8 +403,11 @@ public final class ExpressiveProfile {
     public void position(int top, float bottom, boolean photo, float alpha) {
         int height = dp(74);
         float y = bottom - height;
+        if (!photo) {
+            y += dp(CARD_TOP_GAP / 2) * (1f - Math.max(0f, Math.min(1f, (y - top) / dp(32))));
+        }
         primary.setTranslationY(y);
-        int clipped = photo ? 0 : Math.max(0, Math.round(top + dp(6) - y));
+        int clipped = photo ? 0 : Math.max(0, Math.round(top + dp(CARD_TOP_GAP) - y));
         if (clipped > 0) {
             visibleActions.set(0, Math.min(height, clipped), primary.getWidth(), height);
             primary.setClipBounds(visibleActions);

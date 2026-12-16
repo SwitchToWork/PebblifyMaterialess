@@ -68,6 +68,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     };
 
     private final Theme.ResourcesProvider resourcesProvider;
+    private final boolean alignedButtons;
     private final BlurredBackgroundDrawableViewFactory blurredBackgroundDrawableViewFactory;
     private final BlurredBackgroundColorProvider colorProvider;
 
@@ -82,8 +83,10 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
 
         container = new FrameLayout(context);
         container.setClipToOutline(true);
-        container.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, dp(22)));
-        addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 44, Gravity.CENTER_VERTICAL));
+        alignedButtons = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+        int height = alignedButtons ? 46 : 44;
+        container.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(0, dp(height / 2f)));
+        addView(container, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, height, Gravity.CENTER_VERTICAL));
     }
 
     /** also called on every theme update (Theme.Colorable) */
@@ -102,7 +105,8 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     }
 
     private void styleButton(ChatActivityBlurredRoundButton button) {
-        if (app.exteraless.appearance.InputPlate.enabled()) {
+        if (alignedButtons || app.exteraless.appearance.InputPlate.enabled()) {
+            button.setOpaqueExact(alignedButtons);
             button.setOpaqueFill(app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider));
             button.setIconColor(app.exteraless.appearance.ChatHeaderUiHelper.getButtonIconColor(resourcesProvider));
         }
@@ -136,7 +140,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
                 colorProvider,
                 resourcesProvider,
                 buttonIcons[buttonId],
-                48
+                alignedButtons ? 46 : 48
             );
 
             if (buttonId == BUTTON_GIFT) {
@@ -157,7 +161,8 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
                     onClickListeners[buttonId].onClick(v);
                 }
             });
-            addView(button, LayoutHelper.createFrame(56, 56));
+            int size = alignedButtons ? 46 : 56;
+            addView(button, LayoutHelper.createFrame(size, size, Gravity.CENTER_VERTICAL));
 
             buttonHolders[buttonId] = new ButtonHolder(button, visibilityAnimator);
             checkButtonsPositionsAndVisibility();
@@ -285,14 +290,23 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         invalidate();
     }
 
+    private int buttonSpan() {
+        return alignedButtons ? dp(46) + app.exteraless.appearance.ChatHeaderUiHelper.getRightGap() : dp(54);
+    }
+
+    private int sideInset() {
+        return alignedButtons ? app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() : dp(1);
+    }
+
     private void checkContainerPaddings(boolean canRequestLayout) {
-        int paddingLeft = dp(pinnedPlate ? 12 : 7), paddingRight = paddingLeft;
+        int paddingLeft = alignedButtons ? sideInset() : dp(pinnedPlate ? 12 : 7);
+        int paddingRight = paddingLeft;
         for (final int buttonId : buttonsOrderLeft) {
             final ButtonHolder holder = buttonHolders[buttonId];
             if (holder == null) {
                 continue;
             }
-            paddingLeft += holder.visibilityAnimator.getValue() ? dp(44 + 10) : 0;
+            paddingLeft += holder.visibilityAnimator.getValue() ? buttonSpan() : 0;
         }
 
         for (final int buttonId : buttonsOrderRight) {
@@ -300,7 +314,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
             if (holder == null) {
                 continue;
             }
-            paddingRight += holder.visibilityAnimator.getValue() ? dp(44 + 10) : 0;
+            paddingRight += holder.visibilityAnimator.getValue() ? buttonSpan() : 0;
         }
 
         final MarginLayoutParams lp = (MarginLayoutParams) container.getLayoutParams();
@@ -336,8 +350,8 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
                 continue;
             }
 
-            final float width = holder.visibilityAnimator.getFloatValue() * dp(44 + 10);    // width + margin
-            holder.button.setTranslationX(dp(1) + totalWidthLeft);
+            final float width = holder.visibilityAnimator.getFloatValue() * buttonSpan();    // width + margin
+            holder.button.setTranslationX(sideInset() + totalWidthLeft);
             totalWidthLeft += width;
         }
 
@@ -347,8 +361,8 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
                 continue;
             }
 
-            final float width = holder.visibilityAnimator.getFloatValue() * dp(44 + 10);    // width + margin
-            holder.button.setTranslationX(getMeasuredWidth() - holder.button.getMeasuredWidth() - dp(1) - totalWidthRight);
+            final float width = holder.visibilityAnimator.getFloatValue() * buttonSpan();    // width + margin
+            holder.button.setTranslationX(getMeasuredWidth() - holder.button.getMeasuredWidth() - sideInset() - totalWidthRight);
             totalWidthRight += width;
         }
 

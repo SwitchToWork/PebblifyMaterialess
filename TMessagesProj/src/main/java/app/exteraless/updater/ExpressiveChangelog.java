@@ -48,6 +48,7 @@ final class ExpressiveChangelog extends FrameLayout {
     private final HorizontalScrollView strip;
     private final FrameLayout footer;
     private PlateStyle footerPlate;
+    private int navigationInset;
     private final TextView subtitle, number;
     private final Stamp stamp;
     private int page;
@@ -158,6 +159,12 @@ final class ExpressiveChangelog extends FrameLayout {
         bind(false);
     }
 
+    void setNavigationInset(int inset) {
+        if (navigationInset == inset) return;
+        navigationInset = inset;
+        requestLayout();
+    }
+
     void setupFooter(BlurredBackgroundDrawableViewFactory frosted, BlurredBackgroundDrawableViewFactory liquid, Runnable invalidateGlass) {
         footerPlate = new PlateStyle(footer, PlateStyle.factory(frosted, liquid));
         scroll.setOnScrollChangeListener((v, x, y, oldX, oldY) -> invalidateGlass.run());
@@ -182,7 +189,7 @@ final class ExpressiveChangelog extends FrameLayout {
 
     @Override protected void onMeasure(int w, int h) {
         int side = Math.max(dp(16), (MeasureSpec.getSize(w) - dp(640)) / 2);
-        footer.setPadding(side, dp(12), side, dp(12));
+        footer.setPadding(side, dp(12), side, dp(12) + navigationInset);
         measureChild(footer, w, h);
         scroll.setPadding(side, 0, side, footer.getMeasuredHeight() + dp(12));
         super.onMeasure(w, h);

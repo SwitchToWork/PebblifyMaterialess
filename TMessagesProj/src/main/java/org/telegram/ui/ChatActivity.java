@@ -9199,16 +9199,18 @@ public class ChatActivity extends BaseFragment implements
 
                 private Drawable appliedBackground;
                 private int appliedColor;
+                private int appliedFill;
 
                 @Override
                 public void updateColors() {
                     try {
                         final int color = getThemedColor(Theme.key_chat_replyPanelName);
-                        if (appliedBackground == null || getBackground() != appliedBackground) {
-                            final int leftInset = firstButton ? dp(4) : 0;
-                            setBackground(appliedBackground = Theme.createInsetRoundRectDrawable(color & 0x19ffffff, dp(19), leftInset, dp(3), 0, dp(3)));
-                        } else if (color != appliedColor) {
-                            Theme.setSelectorDrawableColor(appliedBackground, color & 0x19ffffff, true);
+                        final boolean separate = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+                        final int fill = separate ? app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(getResourceProvider()) : color & 0x19ffffff;
+                        if (appliedBackground == null || getBackground() != appliedBackground || fill != appliedFill) {
+                            final int leftInset = separate || firstButton ? dp(4) : 0;
+                            setBackground(appliedBackground = Theme.createInsetRoundRectDrawable(fill, dp(19), leftInset, dp(3), separate ? dp(4) : 0, dp(3)));
+                            appliedFill = fill;
                         }
                         if (getImageView() != null && (color != appliedColor || getImageView().getColorFilter() == null)) {
                             getImageView().setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
@@ -11835,9 +11837,20 @@ public class ChatActivity extends BaseFragment implements
         selectedMessagesCountTextView.setTypeface(AndroidUtilities.bold());
         ThemeBind.textColor(selectedMessagesCountTextView, Theme.key_actionBarActionModeDefaultIcon, getResourceProvider());
         selectedMessagesCountTextView.setOnTouchListener((v, event) -> true);
-        selectedMessagesCountTextView.setGravity(Gravity.LEFT | Gravity.CENTER_VERTICAL);
+        boolean counterPill = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+        selectedMessagesCountTextView.setGravity((counterPill ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
         selectedMessagesCountTextView.setMinimumWidth(dp(42));
-        actionMode.addView(selectedMessagesCountTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1.0f, 68, 0, 4, 0));
+        if (counterPill) {
+            selectedMessagesCountTextView.setTextSize(dp(15));
+            selectedMessagesCountTextView.setPadding(dp(8), 0, dp(8), 0);
+            selectedMessagesCountTextView.setEllipsizeByGradient(false);
+            selectedMessagesCountTextView.setBackground(Theme.createRoundRectDrawable(dp(23),
+                    app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(getResourceProvider())));
+        }
+        LinearLayout.LayoutParams counterParams = LayoutHelper.createLinear(0, counterPill ? 46 : LayoutHelper.MATCH_PARENT,
+                1.0f, 68, 0, 4, 0);
+        counterParams.gravity = Gravity.CENTER_VERTICAL;
+        actionMode.addView(selectedMessagesCountTextView, counterParams);
         actionMode.setOnLayoutListener(actionBar::invalidate);
 
         DisplayMetrics displayMetrics = new DisplayMetrics();
@@ -12163,12 +12176,18 @@ public class ChatActivity extends BaseFragment implements
         searchOtherButton.setAlpha(0f);
         searchContainer.addView(searchOtherButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
+        if (app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()) {
+            applySearchButtonPlate(searchExpandList);
+            applySearchButtonPlate(searchOtherButton);
+        }
+
         if (currentChat != null && (!ChatObject.isChannel(currentChat) || currentChat.megagroup) && chatMode != MODE_SEARCH && !ChatObject.isMonoForum(currentChat)) {
             searchUserButton = new ImageView(getContext());
             searchUserButton.setScaleType(ImageView.ScaleType.CENTER);
             searchUserButton.setImageResource(R.drawable.msg_usersearch);
             ThemeBind.colorFilter(searchUserButton, Theme.key_chat_searchPanelIcons, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
             ThemeBind.selectorBackground(searchUserButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), 1), null, ThemeBind.of(Theme.key_actionBarActionModeDefaultSelector), getResourceProvider());
+            applySearchButtonPlate(searchUserButton);
             searchContainer.addView(searchUserButton, LayoutHelper.createFrame(44, 44, Gravity.LEFT | Gravity.TOP, 48, 0, 0, 0));
             searchUserButton.setOnClickListener(view -> {
                 if (mentionContainer != null) {
@@ -12196,6 +12215,7 @@ public class ChatActivity extends BaseFragment implements
             searchCalendarButton.setImageResource(R.drawable.msg_calendar);
             ThemeBind.colorFilter(searchCalendarButton, Theme.key_chat_searchPanelIcons, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
             ThemeBind.selectorBackground(searchCalendarButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), 1), null, ThemeBind.of(Theme.key_actionBarActionModeDefaultSelector), getResourceProvider());
+            applySearchButtonPlate(searchCalendarButton);
             searchContainer.addView(searchCalendarButton, LayoutHelper.createFrame(44, 44, Gravity.LEFT | Gravity.TOP, 2.66f, 0, 0, 0));
             searchCalendarButton.setOnClickListener(view -> {
                 if (getParentActivity() == null) {
@@ -12218,6 +12238,7 @@ public class ChatActivity extends BaseFragment implements
             searchFilterButton.setImageResource(R.drawable.ic_filter_list);
             searchFilterButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_searchPanelIcons), PorterDuff.Mode.MULTIPLY));
             searchFilterButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), 1));
+            applySearchButtonPlate(searchFilterButton);
             searchContainer.addView(searchFilterButton, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP, searchUserButton != null ? (96 - 2.66f) : 48, 0, 0, 0));
             searchFilterButton.setOnClickListener(view -> {
                 if (getParentActivity() == null) {
@@ -34351,10 +34372,19 @@ public class ChatActivity extends BaseFragment implements
         return createMenu(v, single, listView, x, y, true, longpress);
     }
 
+    private void applySearchButtonPlate(View button) {
+        if (!app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()) return;
+        int fill = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(getResourceProvider());
+        Drawable plate = Theme.createSimpleSelectorRoundRectDrawable(dp(24), fill, getThemedColor(Theme.key_listSelector));
+        button.setBackground(new android.graphics.drawable.InsetDrawable(plate, dp(2)));
+    }
+
     private void updateSelectionCounter(boolean animate) {
         int total = selectedMessagesIds[0].size() + selectedMessagesIds[1].size();
         selectedMessagesCountTextView.setContentDescription(LocaleController.formatPluralString("MessagesSelected", total));
-        selectedMessagesCountTextView.setText(Integer.toString(total), animate && app.exteraless.appearance.MaterialMotion.enabled());
+        CharSequence count = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()
+                ? LocaleController.formatPluralString("messages", total) : Integer.toString(total);
+        selectedMessagesCountTextView.setText(count, animate && app.exteraless.appearance.MaterialMotion.enabled());
     }
 
     private int getScrimPopupVisibleHeight(int height) {

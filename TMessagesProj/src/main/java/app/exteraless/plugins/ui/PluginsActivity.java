@@ -78,6 +78,7 @@ public class PluginsActivity extends BaseFragment {
     private static final int MENU_CLEAR_LOGS = 4;
     private static final int MENU_EXPORT_PLUGINS = 5;
     private static final int MENU_IMPORT_PLUGINS = 6;
+    private static final int MENU_INSTALL_HIDE_VIA_BOT = 7;
 
     private static final int ID_ENGINE_TOGGLE = -1;
 
@@ -109,6 +110,8 @@ public class PluginsActivity extends BaseFragment {
                     exportPlugins();
                 } else if (id == MENU_IMPORT_PLUGINS) {
                     openImportPicker();
+                } else if (id == MENU_INSTALL_HIDE_VIA_BOT && getParentActivity() != null) {
+                    app.exteraless.plugins.BundledPlugins.install(getParentActivity(), app.exteraless.plugins.BundledPlugins.HIDE_VIA_BOT);
                 } else if (id == MENU_CLEAR_LOGS) {
                     app.exteraless.plugins.PluginLog.clear();
                     BulletinFactory.of(PluginsActivity.this)
@@ -140,6 +143,10 @@ public class PluginsActivity extends BaseFragment {
         org.telegram.ui.ActionBar.ActionBarMenuItem other =
                 actionBar.createMenu().addItem(MENU_OTHER, R.drawable.ic_ab_other);
         addSortSubmenu(other);
+        if (app.exteraless.plugins.BundledPlugins.installed(app.exteraless.plugins.BundledPlugins.HIDE_VIA_BOT) == null) {
+            other.addSubItem(MENU_INSTALL_HIDE_VIA_BOT, R.drawable.msg_download,
+                    app.exteraless.plugins.BundledPlugins.HIDE_VIA_BOT.title());
+        }
         other.addSubItem(MENU_EXPORT_PLUGINS, R.drawable.msg_shareout, getString(R.string.PluginsExportAll));
         other.addSubItem(MENU_IMPORT_PLUGINS, R.drawable.msg_download, getString(R.string.PluginsImportAll));
         other.addSubItem(MENU_EXPORT_LOGS, R.drawable.msg_share, getString(R.string.PluginsExportLogs));
@@ -162,7 +169,15 @@ public class PluginsActivity extends BaseFragment {
         listView.adapter.setApplyBackground(false);
         contentView.addView(listView,
                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        actionBar.setAdaptiveBackground(listView);
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            actionBar.setCenterTitleAndGlass(true);
+            actionBar.doNotDrawCenterGlass = true;
+            actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
+                    org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
+            getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
+        } else {
+            actionBar.setAdaptiveBackground(listView);
+        }
 
         fragmentView = contentView;
         return fragmentView;

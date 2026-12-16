@@ -269,16 +269,17 @@ public class TranscribeButton {
 //        }
         boolean newColor = this.color != color;
         this.iconColor = this.color = color;
-        this.backgroundColor = ColorUtils.setAlphaComponent(color, (int) (Color.alpha(color) * 0.156f));
+        boolean separate = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+        this.backgroundColor = ColorUtils.setAlphaComponent(color, Math.round(Color.alpha(color) * (separate ? .22f : .156f)));
         this.backgroundBack = bgBack;
         this.rippleColor = Theme.blendOver(this.backgroundColor, ColorUtils.setAlphaComponent(color, (int) (Color.alpha(color) * (Theme.isCurrentThemeDark() ? .3f : .2f))));
         if (backgroundPaint == null) {
-            backgroundPaint = new Paint();
+            backgroundPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         }
         backgroundPaint.setColor(this.backgroundColor);
         backgroundPaint.setAlpha((int) (backgroundPaint.getAlpha() * (1f - bgBack)));
         if (newColor || selectorDrawable == null) {
-            selectorDrawable = Theme.createSimpleSelectorRoundRectDrawable(dp(8), 0, this.rippleColor);
+            selectorDrawable = Theme.createSimpleSelectorRoundRectDrawable(dp(separate ? 15 : 8), 0, this.rippleColor);
             selectorDrawable.setCallback(parent);
         }
         if (newColor) {
@@ -344,7 +345,12 @@ public class TranscribeButton {
         if (backgroundPaint != null) {
             int wasAlpha = backgroundPaint.getAlpha();
             backgroundPaint.setAlpha((int) (wasAlpha * alpha));
-            canvas.drawRect(this.bounds, backgroundPaint);
+            if (app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()) {
+                float radius = Math.min(bounds.width(), bounds.height()) / 2f;
+                canvas.drawRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom, radius, radius, backgroundPaint);
+            } else {
+                canvas.drawRect(this.bounds, backgroundPaint);
+            }
             backgroundPaint.setAlpha(wasAlpha);
         }
         if (selectorDrawable != null) {

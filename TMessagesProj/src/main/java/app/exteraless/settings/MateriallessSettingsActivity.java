@@ -121,6 +121,11 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
             link("fontFamily", tr("Шрифт интерфейса", "Interface font"),
                     tr("Предпросмотр и импорт TTF или OTF", "Preview and import TTF or OTF"), R.drawable.msg_edit,
                     () -> presentFragment(new MaterialFontsActivity()));
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                link("customAccents", tr("Акценты темы", "Theme accents"),
+                        tr("Палитра Monet из своих цветов", "Monet palette from your colors"), R.drawable.msg_theme,
+                        () -> presentFragment(new MaterialAccentActivity()));
+            }
             link("cardSize", tr("Размер карточек настроек", "Settings card size"),
                     cardNames()[BuiltInFeatures.largeCards() ? 1 : 0], R.drawable.msg_list, this::chooseCardSize);
             toggle("materialMotion", tr("Анимации Material", "Material animations"), R.drawable.msg_autodelete,
@@ -323,6 +328,11 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     Activity activity = getParentActivity();
                     if (activity != null) AppRestartHelper.triggerRebirth(activity, new Intent(activity, LaunchActivity.class));
                 }).show();
+    }
+
+    @Override
+    public boolean isActionBarCrossfadeEnabled() {
+        return !BuiltInFeatures.expressiveSettings() && super.isActionBarCrossfadeEnabled();
     }
 
     @Override

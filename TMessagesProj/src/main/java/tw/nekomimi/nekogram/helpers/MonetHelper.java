@@ -31,6 +31,57 @@ import xyz.nextalone.nagram.NaConfig;
 
 @RequiresApi(api = Build.VERSION_CODES.S)
 public class MonetHelper {
+    private static final String CUSTOM_ACCENTS = "custom_monet_accents";
+    private static String customAccents;
+
+    public static synchronized String getCustomAccents() {
+        Context context = ApplicationLoader.applicationContext;
+        if (customAccents == null && context != null) {
+            customAccents = context.getSharedPreferences(CUSTOM_ACCENTS, Context.MODE_PRIVATE).getString("seeds", "");
+        }
+        return customAccents == null ? "" : customAccents;
+    }
+
+    public static void setCustomAccents(String value) {
+        synchronized (MonetHelper.class) {
+            ApplicationLoader.applicationContext.getSharedPreferences(CUSTOM_ACCENTS, Context.MODE_PRIVATE)
+                    .edit().putString("seeds", value).apply();
+            customAccents = value;
+        }
+        invalidateCache();
+        boolean night = Theme.isCurrentThemeNight();
+        Theme.ThemeInfo theme = Theme.getActiveTheme();
+        if (!value.isEmpty() && (theme == null || !theme.isMonet())) {
+            theme = Theme.getTheme(Theme.isCurrentThemeDark() ? "Monet Dark" : "Monet Light");
+        }
+        if (theme != null && theme.isMonet()) {
+            Theme.applyTheme(theme, night);
+            NotificationCenter.getGlobalInstance().postNotificationName(
+                    NotificationCenter.needSetDayNightTheme, theme, night, null, -1);
+        }
+    }
+
+    private static Integer customTone(String palette, int tone) {
+        String seeds = getCustomAccents();
+        if (seeds.isEmpty()) return null;
+        String[] parts = seeds.split(" ");
+        if (parts.length < 2) return null;
+        int primary = Color.parseColor(parts[0]);
+        int secondary = Color.parseColor(parts[1]);
+        int tertiary = parts.length > 2 ? Color.parseColor(parts[2]) : Blend.harmonize(secondary, primary);
+        Hct source = Hct.fromInt(switch (palette) {
+            case "a2" -> secondary;
+            case "a3" -> tertiary;
+            default -> primary;
+        });
+        double chroma = switch (palette) {
+            case "n1" -> Math.min(source.getChroma(), 6);
+            case "n2" -> Math.min(source.getChroma(), 12);
+            default -> source.getChroma();
+        };
+        return Hct.from(source.getHue(), chroma, tone).toInt();
+    }
+
     private static final float DARK_NAME_SOFTEN_RATIO = 0.22f;
     private static final HashMap<String, Integer> ids = new HashMap<>() {{
         put("a1_0", android.R.color.system_accent1_0);
@@ -435,7 +486,7 @@ public class MonetHelper {
 
     private static boolean isAccentPaletteNeutral() {
         try {
-            return Hct.fromInt(ApplicationLoader.applicationContext.getColor(android.R.color.system_accent1_500)).getChroma()
+            return Hct.fromInt(getColor("a1_500")).getChroma()
                     < NEUTRAL_ACCENT_CHROMA_THRESHOLD;
         } catch (Exception e) {
             return false;
@@ -543,6 +594,11 @@ public class MonetHelper {
 
         Integer id = ids.get(token);
         if (id != null) {
+            if (!getCustomAccents().isEmpty() && token.length() > 3 && token.charAt(2) == '_') {
+                int shade = Integer.parseInt(token.substring(3));
+                int tone = shade == 10 ? 99 : shade == 50 ? 95 : 100 - shade / 10;
+                return customTone(token.substring(0, 2), tone);
+            }
             return ApplicationLoader.applicationContext.getColor(id);
         }
 
@@ -589,7 +645,7 @@ public class MonetHelper {
             if (shadeId == null) {
                 return null;
             }
-            return ApplicationLoader.applicationContext.getColor(shadeId);
+            return resolveToken(tonalPalette + "_" + shade);
         }
 
         Integer seed = paletteSeeds.get(prefix);
@@ -621,7 +677,7 @@ public class MonetHelper {
             return null;
         }
 
-        Integer framework = resolveFrameworkRole(role, mode);
+        Integer framework = getCustomAccents().isEmpty() ? resolveFrameworkRole(role, mode) : null;
         if (framework != null) {
             return framework;
         }
@@ -715,6 +771,8 @@ public class MonetHelper {
         int separator = descriptor.indexOf(':');
         String palette = descriptor.substring(0, separator);
         int tone = Integer.parseInt(descriptor.substring(separator + 1));
+        Integer custom = customTone(palette, tone);
+        if (custom != null) return custom;
 
         Integer shade = toneToShade.get(tone);
         if (shade != null) {

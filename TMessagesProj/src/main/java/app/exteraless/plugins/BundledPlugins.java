@@ -39,7 +39,17 @@ public final class BundledPlugins {
     public static final Entry IN_APP_NOTIFICATIONS = new Entry("in_app_notifications",
             "Уведомления в приложении", "In-app notifications", true);
 
-    public static final Entry[] ALL = {HIDE_SHORTCUTS, IN_APP_NOTIFICATIONS};
+    public static final Entry HIDE_VIA_BOT = new Entry("hide_via_bot",
+            "Скрыть подпись via @bot", "Hide via @bot label", false);
+
+    public static final Entry[] ALL = {HIDE_SHORTCUTS, IN_APP_NOTIFICATIONS, HIDE_VIA_BOT};
+
+    public static boolean hideViaBot() {
+        PluginsController controller = PluginsController.getInstance();
+        if (!controller.isEngineEnabled() || controller.isSafeMode()) return false;
+        Plugin plugin = controller.getPlugin(HIDE_VIA_BOT.id);
+        return plugin != null && plugin.isEnabled() && plugin.loaded;
+    }
 
     private BundledPlugins() {
     }
