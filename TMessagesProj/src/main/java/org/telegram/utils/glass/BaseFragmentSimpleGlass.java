@@ -288,9 +288,11 @@ public class BaseFragmentSimpleGlass {
                 bar.alwaysApplyColorFilterToBackButton();
             }
             bar.setSeparateGlassButtons(true);
+            bar.doNotDrawCenterGlass = false;
             bar.setTitleColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, colors));
         } else if (header instanceof SimpleActionBar bar) {
             bar.setSolidButtons(true);
+            bar.setSettingsTitlePlate(true);
             bar.setTitleColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, colors));
         }
         // A separate action bar (e.g. About) has no scrolling content behind it.

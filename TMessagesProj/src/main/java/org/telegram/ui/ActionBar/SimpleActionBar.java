@@ -442,7 +442,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
         if (settingsTitlePlate && getSearchFactor() < 1f && getActionModeFactor() == 0f) {
             SimpleTextView title = titleLayout.titleViews[0];
-            float halfWidth = title == null ? 0 : Math.min(titleLayout.getWidth() / 2f, title.getTextWidth() / 2f + dp(16));
+            float halfWidth = title == null ? 0 : getWidth() / 2f - settingsTitleInset;
             drawSolidCircle(canvas, titleLayout.getX() + titleLayout.getWidth() / 2f,
                     getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f,
                     halfWidth, dp(23), 1f - getSearchFactor());
@@ -648,6 +648,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     /** The centered title keeps this far from both edges, e.g. clear of a custom child at the right (a balance). */
     private boolean settingsTitlePlate;
+    private int settingsTitleInset;
 
     public void setSettingsTitlePlate(boolean value) {
         if (settingsTitlePlate == value) return;
@@ -685,6 +686,10 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         final float doneSpace = getDoneButtonSpace(true);
         int titleSide = Math.max(hasBack ? dp(64) : dp(18), menuWidth > 0 || doneSpace > 0 ? (int) (menuWidth + doneSpace) + dp(6 + 12) : 0);
         titleSide = Math.max(titleSide, titleMinSideInset);
+        if (settingsTitlePlate) {
+            settingsTitleInset = Math.max(titleSide, solidEdge() + dp(46) + app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap());
+            titleSide = settingsTitleInset + dp(10);
+        }
         titleLayout.setSideInset(titleSide);
         setMargins(titleLayout, 0, rowTop, 0);
         titleLayout.getLayoutParams().height = rowHeight;
@@ -1086,6 +1091,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     public SimpleActionBarMenu createActionMode() {
         if (actionMode == null) {
             actionMode = new SimpleActionBarMenu(getContext(), this, true);
+            actionMode.setSeparateButtons(app.exteraless.features.BuiltInFeatures.separateMediaActions());
             addView(actionMode, indexOfChild(backButton), LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.RIGHT));
 
             actionModeTitle = new AnimatedTextView(getContext(), true, true, true);

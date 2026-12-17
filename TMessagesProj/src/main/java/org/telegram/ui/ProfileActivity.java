@@ -6694,7 +6694,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private int getActionsExtraHeight(boolean withPills) {
         if (userId != 0 && imageUpdater != null && !myProfile)
             return 0;
-        return dp(74 + (withPills && (hasMusic || hasBalance) ? (expressiveProfile != null ? 48 : 25) : 0));
+        // Reserve the card gap and balance the row's 8dp top / 14dp bottom padding.
+        return dp((expressiveProfile != null ? 92 : 74) + (withPills && (hasMusic || hasBalance) ? (expressiveProfile != null ? 48 : 25) : 0));
     }
 
     private boolean hasMaterialLevel() {
@@ -12500,7 +12501,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (expressiveProfile != null) {
             boolean photo = isPulledDown || currentExpandAnimatorValue > 0 || (openAnimationInProgress && playProfileAnimation == 2);
             actionsView.setVisibility(View.INVISIBLE);
-            float bottom = newTop + extraHeight + searchTransitionOffset - (getActionsExtraHeight() - dp(74));
+            float bottom = newTop + extraHeight + searchTransitionOffset - (getActionsExtraHeight() - dp(92));
             expressiveProfile.position(newTop, bottom, photo,
                     openAnimationInProgress ? avatarAnimationProgress : 1f);
             if (giftsView != null) giftsView.setMaterialRow(newTop, bottom - dp(74), photo);

@@ -1053,6 +1053,7 @@ public class FloatingDockSettingsActivity extends BaseFragment {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
         actionBar.setTitle(titles[Math.max(0, Math.min(titles.length - 1, page))]);
+        applyStandaloneSettingsHeader();
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {

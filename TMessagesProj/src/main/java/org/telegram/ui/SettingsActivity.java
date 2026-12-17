@@ -674,6 +674,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
         // как в шапке чата: у каждой кнопки своя сплошная подложка, отступы по краям одинаковые
         simpleActionBar.setSolidButtons(expressive != null);
+        simpleActionBar.setSettingsTitlePlate(expressive != null);
         if (searchItem != null && listView != null) {
             updateActionBarVisible(true, false);
         }

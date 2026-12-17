@@ -727,7 +727,11 @@ public final class InputPlate {
         }
         st.plateBase = d;
         st.plateExtra = extra;
-        if (TRANSLUCENT && BLUR && BuiltInFeatures.inputPlateBlur()) {
+        if (!BuiltInFeatures.bottomSurface()) {
+            view.setBackground(null);
+            st.plateInDraw = false;
+            st.plateView = null;
+        } else if (TRANSLUCENT && BLUR && BuiltInFeatures.inputPlateBlur()) {
             view.setBackground(null);
             st.plateInDraw = true;
             st.plateView = null;

@@ -10,7 +10,6 @@ import android.graphics.Typeface;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
-import android.text.method.LinkMovementMethod;
 import android.text.style.StyleSpan;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -22,7 +21,6 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.Emoji;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.BottomSheet;
@@ -85,7 +83,7 @@ public class UpdateSheet extends BottomSheet {
         titles.setOrientation(LinearLayout.VERTICAL);
 
         TextView titleView = new TextView(context);
-        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 17);
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         titleView.setTypeface(AndroidUtilities.bold());
         titleView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         titleView.setSingleLine(true);
@@ -104,29 +102,20 @@ public class UpdateSheet extends BottomSheet {
         header.addView(titles, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
         container.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        TextView notesView = new TextView(context);
-        notesView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-        notesView.setLineSpacing(dp(2), 1f);
-        notesView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
-        notesView.setLinkTextColor(getThemedColor(Theme.key_dialogTextLink));
-        notesView.setText(Emoji.replaceEmoji(format(notes), notesView.getPaint().getFontMetricsInt(), false));
-        notesView.setMovementMethod(LinkMovementMethod.getInstance());
+        ChangelogSections notesView = new ChangelogSections(context);
+        notesView.update(subtitle, notes, resourcesProvider);
 
         ScrollView scrollView = new ScrollView(context) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                 super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(
-                        (int) (AndroidUtilities.displaySize.y * 0.55f), MeasureSpec.AT_MOST));
+                        Math.min((int) (AndroidUtilities.displaySize.y * 0.55f), Math.max(dp(48), MeasureSpec.getSize(heightMeasureSpec) - dp(136))), MeasureSpec.AT_MOST));
             }
         };
         scrollView.setVerticalScrollBarEnabled(false);
         scrollView.addView(notesView, new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        FrameLayout card = new FrameLayout(context);
-        card.setBackground(Theme.createRoundRectDrawable(dp(18), getThemedColor(Theme.key_graySection)));
-        card.setPadding(dp(15), dp(13), dp(15), dp(13));
-        card.addView(scrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        container.addView(card, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 12, 0, 12));
+        container.addView(scrollView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 12, 0, 12));
 
         progressView = new LineProgressView(context);
         progressView.setProgressColor(accent);
@@ -141,7 +130,7 @@ public class UpdateSheet extends BottomSheet {
         secondaryButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         secondaryButton.setTypeface(AndroidUtilities.bold());
         secondaryButton.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
-        secondaryButton.setBackground(Theme.AdaptiveRipple.filledRect(getThemedColor(Theme.key_graySection), 10));
+        secondaryButton.setBackground(Theme.AdaptiveRipple.filledRect(getThemedColor(Theme.key_graySection), 24));
         secondaryButton.setGravity(Gravity.CENTER);
         secondaryButton.setText(getString(R.string.OEUpdateLater));
         secondaryButton.setOnClickListener(v -> dismiss());
@@ -151,7 +140,7 @@ public class UpdateSheet extends BottomSheet {
         primaryButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
         primaryButton.setTypeface(AndroidUtilities.bold());
         primaryButton.setTextColor(getThemedColor(Theme.key_featuredStickers_buttonText));
-        primaryButton.setBackground(Theme.AdaptiveRipple.filledRect(accent, 10));
+        primaryButton.setBackground(Theme.AdaptiveRipple.filledRect(accent, 24));
         primaryButton.setGravity(Gravity.CENTER);
         primaryButton.setSingleLine(true);
         primaryButton.setEllipsize(TextUtils.TruncateAt.END);
@@ -162,7 +151,7 @@ public class UpdateSheet extends BottomSheet {
                 delegate.onUpdate(this);
             }
         });
-        buttons.addView(primaryButton, LayoutHelper.createLinear(0, 46, 1.4f, Gravity.NO_GRAVITY));
+        buttons.addView(primaryButton, LayoutHelper.createLinear(0, 46, 1f, Gravity.NO_GRAVITY));
 
         container.addView(buttons, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
@@ -171,14 +160,14 @@ public class UpdateSheet extends BottomSheet {
         skipButton.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
         skipButton.setGravity(Gravity.CENTER);
         skipButton.setText(getString(R.string.OEUpdateSkip));
-        skipButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ROUNDRECT_6DP));
+        skipButton.setBackground(Theme.AdaptiveRipple.filledRect(getThemedColor(Theme.key_graySection), 24));
         skipButton.setOnClickListener(v -> {
             if (delegate != null) {
                 delegate.onSkip();
             }
             dismiss();
         });
-        container.addView(skipButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 36, Gravity.CENTER_HORIZONTAL, 0, 8, 0, 0));
+        container.addView(skipButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46, Gravity.CENTER_HORIZONTAL, 0, 8, 0, 0));
 
         setCustomView(container);
     }

@@ -2009,6 +2009,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 int availableWidth;
                 if (centerTitleAndGlass) {
                     int sideInset = Math.max(textLeft, menuWidth + dp(16) + titleRightMargin);
+                    if (separateGlassButtons) sideInset = Math.max(sideInset, dp(79));
                     availableWidth = width - sideInset * 2;
                 } else if (isCentered()) {
                     availableWidth = centeredTitleAvailableWidth(width);
@@ -2030,7 +2031,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         }
                     } else {
                         if (titleTextView[i] != null && titleTextView[i].getVisibility() != GONE) {
-                            titleTextView[i].setTextSize(glassMode ? 17 : !AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 18 : 20);
+                            titleTextView[i].setTextSize(centerTitleAndGlass && separateGlassButtons ? 21 : glassMode ? 17 : !AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 18 : 20);
                         }
                         if (subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
                             subtitleTextView.setTextSize(!AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 14 : 16);
@@ -3052,6 +3053,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 int availableRight = Math.max(availableLeft, Math.min(getWidth(), stretchedRight));
                 int titleWidth = Math.min(availableRight - availableLeft,
                         (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(32));
+                if (separateStyle) {
+                    availableLeft = Math.max(availableLeft, edgeMargin - p + s + gapLeft);
+                    availableRight = Math.min(availableRight, getWidth() - edgeMargin + p - s - gapRight);
+                    titleWidth = Math.max(0, availableRight - availableLeft);
+                }
                 int titleLeft = Math.max(availableLeft, Math.min(availableRight - titleWidth,
                         (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX())));
                 glassDrawable.setBounds(titleLeft, t, titleLeft + titleWidth, b);

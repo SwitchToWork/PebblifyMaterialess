@@ -9,6 +9,8 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.ui.Components.ProfileActionsView.*;
 
 import android.content.Context;
+
+import app.exteraless.features.BuiltInFeatures;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -185,6 +187,7 @@ public final class ExpressiveProfile {
     }
 
     public void drawBar(Canvas canvas, int width, int height, float radius) {
+        if (!BuiltInFeatures.headerSurface()) return;
         paint.setColor(headerColor());
         canvas.drawRoundRect(0, -radius, width, height, radius, radius, paint);
     }
@@ -403,11 +406,8 @@ public final class ExpressiveProfile {
     public void position(int top, float bottom, boolean photo, float alpha) {
         int height = dp(74);
         float y = bottom - height;
-        if (!photo) {
-            y += dp(CARD_TOP_GAP / 2) * (1f - Math.max(0f, Math.min(1f, (y - top) / dp(32))));
-        }
         primary.setTranslationY(y);
-        int clipped = photo ? 0 : Math.max(0, Math.round(top + dp(CARD_TOP_GAP) + primary.getPaddingBottom() - y));
+        int clipped = photo ? 0 : Math.max(0, Math.round(top + dp(CARD_TOP_GAP) - y));
         if (clipped > 0) {
             visibleActions.set(0, Math.min(height, clipped), primary.getWidth(), height);
             primary.setClipBounds(visibleActions);

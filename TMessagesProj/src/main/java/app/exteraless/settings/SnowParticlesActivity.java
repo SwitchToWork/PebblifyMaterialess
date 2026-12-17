@@ -96,7 +96,7 @@ public class SnowParticlesActivity extends BaseFragment {
         listView = new UniversalRecyclerView(this, this::fillItems, this::onItemClick, (item, view, position, x, y) -> false);
         listView.setSections();
         content.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        actionBar.setAdaptiveBackground(listView);
+        if (!applyStandaloneSettingsHeader()) actionBar.setAdaptiveBackground(listView);
         fragmentView = content;
         return fragmentView;
     }

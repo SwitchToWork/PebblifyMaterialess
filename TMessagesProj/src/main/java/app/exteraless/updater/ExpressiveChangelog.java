@@ -148,7 +148,7 @@ final class ExpressiveChangelog extends FrameLayout {
         });
         footer = new FrameLayout(context) {
             @Override protected void onDraw(Canvas canvas) {
-                footerPlate.draw(canvas, 0, 0, getWidth(), getHeight(), dp(32), 0, colors.surface, 199,
+                if (BuiltInFeatures.bottomSurface()) footerPlate.draw(canvas, 0, 0, getWidth(), getHeight(), dp(32), 0, colors.surface, 199,
                         BuiltInFeatures.inputPlateBlur());
             }
         };

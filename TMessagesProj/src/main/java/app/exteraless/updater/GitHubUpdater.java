@@ -629,8 +629,7 @@ public final class GitHubUpdater {
             subtitle.append(" · ").append(size);
         }
         String notes = TextUtils.isEmpty(release.notes()) ? release.tag : release.notes();
-        String updateText = size.isEmpty() ? LocaleController.getString(R.string.OEUpdateInstall)
-                : LocaleController.formatString(R.string.OEUpdateInstallSize, size);
+        String updateText = LocaleController.getString(R.string.OEUpdateInstall);
         new UpdateSheet(activity, fragment.getResourceProvider(), LocaleController.getString(R.string.OEUpdateTitle),
                 subtitle.toString(), notes, updateText, new UpdateSheet.Delegate() {
             @Override

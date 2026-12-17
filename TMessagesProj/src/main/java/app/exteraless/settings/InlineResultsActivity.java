@@ -91,7 +91,7 @@ public class InlineResultsActivity extends BaseFragment {
         listView.adapter.setApplyBackground(false);
         listView.setClipToPadding(false);
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        actionBar.setAdaptiveBackground(listView);
+        if (!applyStandaloneSettingsHeader()) actionBar.setAdaptiveBackground(listView);
         fragmentView = contentView;
         return fragmentView;
     }

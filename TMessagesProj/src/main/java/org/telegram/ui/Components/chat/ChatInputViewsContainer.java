@@ -313,8 +313,9 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
         blurredBackgroundDrawable.setBounds(tmpRect);
         // materialless: пока работает своя подложка панели ввода, родной «остров» ввода не рисуем
-        final boolean drawNativeIsland = drawInputBackground && !app.exteraless.appearance.InputPlate.enabled();
-        if (drawInputBackground && !drawNativeIsland && actionPlate != null && actionPlateVisibility > 0) {
+        final boolean drawSurface = drawInputBackground && app.exteraless.features.BuiltInFeatures.bottomSurface();
+        final boolean drawNativeIsland = drawSurface && !app.exteraless.appearance.InputPlate.enabled();
+        if (drawSurface && !drawNativeIsland && actionPlate != null && actionPlateVisibility > 0) {
             int top = actionPlateTop();
             int bottom = getHeight() - Math.round(imeBottomInset);
             int save = actionPlateVisibility < 1 ? canvas.saveLayerAlpha(0, top, getWidth(), bottom,

@@ -42,6 +42,12 @@ public final class BuiltInFeatures {
     public static final String HEADER_PLATE_BLUR = "header_plate_blur";
     public static final String SEPARATE_MEDIA_ACTIONS = "separate_media_actions";
 
+    public static final String HEADER_SURFACE = "header_surface";
+    public static final String BOTTOM_SURFACE = "bottom_surface";
+
+    public static boolean headerSurface() { return bool(HEADER_SURFACE, true); }
+    public static boolean bottomSurface() { return bool(BOTTOM_SURFACE, true); }
+
     public static boolean headerPlateBlur() {
         return bool(HEADER_PLATE_BLUR, true);
     }

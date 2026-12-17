@@ -211,50 +211,9 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
         return app.exteraless.appearance.FloatingDockConfig.tr("Приватность и история", "Privacy and history");
     }
 
-    /** Шапка прозрачная и не занимает места: сверху About-шапка, как у экранов materialless и exteraless. */
-    @Override
-    public View createView(Context context) {
-        View view = super.createView(context);
-        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
-            actionBar.setCenterTitleAndGlass(true);
-            actionBar.doNotDrawCenterGlass = false;
-            actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
-                    org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
-            getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
-        }
-        if (actionBar != null && fragmentView instanceof android.widget.FrameLayout) {
-            actionBar.setBackground(null);
-            actionBar.setCastShadows(false);
-            actionBar.setAddToContainer(false);
-            if (actionBar.getTitleTextView() != null) {
-                actionBar.getTitleTextView().setAlpha(0f);
-            }
-            ((android.widget.FrameLayout) fragmentView).addView(actionBar,
-                    LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
-        }
-        return view;
-    }
-
-    @Override
-    protected void setupAdaptiveBackground() {
-    }
-
-    @Override
-    protected boolean needActionBarBlur() {
-        return false;
-    }
-
     @Override
     protected int getSettingsHeaderGap() {
-        return app.exteraless.features.BuiltInFeatures.expressiveSettings() ? AndroidUtilities.dp(12) : 0;
-    }
-
-    @Override
-    public void onInsets(int left, int top, int right, int bottom) {
-        if (listView != null) {
-            listView.setPadding(0, top, 0, bottom);
-            listView.setClipToPadding(false);
-        }
+        return AndroidUtilities.dp(12);
     }
 
     @Override

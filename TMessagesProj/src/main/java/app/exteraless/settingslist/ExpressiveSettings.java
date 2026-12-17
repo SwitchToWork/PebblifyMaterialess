@@ -235,7 +235,7 @@ public final class ExpressiveSettings {
         press(bannerSurface);
 
         // ------------------------------------------------------------ плитки (квадратные 1:1)
-        tileMl = new Tile(R.drawable.ml_tile_materialless, 12, 0.07f, "materialless",
+        tileMl = new Tile(R.drawable.ml_tile_materialless_light, 12, 0.07f, "materialless",
                  tr("Все настройки клиента", "All client settings"), actions::openMaterialless);
         tilePlugins = new Tile(R.drawable.msg_plugins, 6, 0.10f, tr("Плагины", "Plugins"),
                  tr("Установка и разрешения", "Install and permissions"), actions::openPlugins);
@@ -545,7 +545,7 @@ public final class ExpressiveSettings {
             shape = new CookieDrawable(lobes, amp);
             view.setBackground(shape);
             icon = ExpressiveSettings.this.icon(iconRes);
-            if (iconRes == R.drawable.ml_tile_materialless) icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            if (iconRes == R.drawable.ml_tile_materialless_light) icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             if (iconRes == R.drawable.msg_download || iconRes == R.drawable.msg_info) {
                 icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 icon.setPadding(dp(8), dp(8), dp(8), dp(8));

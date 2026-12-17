@@ -57,7 +57,7 @@ public final class PlateStyle {
         return new Drawable() {
             private int alpha = 255;
             @Override public void draw(Canvas canvas) {
-                if (alpha == 0) return;
+                if (alpha == 0 || !BuiltInFeatures.headerSurface()) return;
                 int save = alpha < 255 ? canvas.saveLayerAlpha(getBounds().left, getBounds().top,
                         getBounds().right, getBounds().bottom, alpha) : -1;
                 try {
@@ -66,7 +66,7 @@ public final class PlateStyle {
                         paintCorners(canvas, getBounds(), Theme.getColor(Theme.key_windowBackgroundGray, colors));
                     }
                     plate.draw(canvas, getBounds().left, getBounds().top, getBounds().right, getBounds().bottom,
-                            0, ChatHeaderUiHelper.getPlateBottomRadius(), Theme.getColor(Theme.key_windowBackgroundWhite, colors), 211, true);
+                            0, ChatHeaderUiHelper.getPlateBottomRadius(), Theme.getColor(Theme.key_windowBackgroundWhite, colors), 211, BuiltInFeatures.headerPlateBlur());
                 } finally {
                     if (save != -1) canvas.restoreToCount(save);
                 }

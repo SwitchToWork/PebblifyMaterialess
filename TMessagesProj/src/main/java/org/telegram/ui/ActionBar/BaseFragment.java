@@ -1575,6 +1575,15 @@ public abstract class BaseFragment {
 
     private @Nullable BaseFragmentSimpleGlass simpleGlass;
 
+    protected boolean applyStandaloneSettingsHeader() {
+        if (!app.exteraless.features.BuiltInFeatures.expressiveSettings()) return false;
+        actionBar.setCenterTitleAndGlass(true);
+        actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
+                org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
+        getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
+        return true;
+    }
+
     protected BaseFragmentSimpleGlass getBaseSimpleGlass() {
         if (simpleGlass == null) {
             simpleGlass = new BaseFragmentSimpleGlass(glassEngine, () -> getThemedColor(Theme.key_windowBackgroundGray));

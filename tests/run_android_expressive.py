@@ -300,6 +300,8 @@ class BuiltInFeatures {
     static boolean motion=true,cascade=true;
     static boolean bool(String key,boolean def){return MessageMotion.CASCADE.equals(key)?cascade:motion;}
     static int integer(String key,int def){return def;}
+    static boolean headerSurface(){return true;}
+    static boolean bottomSurface(){return true;}
     static boolean inputPlateBlur(){return true;}
     static int plateStyle(){return 0;}
     static boolean large,enabled=true,animated=true,lights=true;

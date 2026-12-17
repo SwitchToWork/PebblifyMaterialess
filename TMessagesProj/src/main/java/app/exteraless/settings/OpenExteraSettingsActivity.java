@@ -84,7 +84,7 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
     public View createView(Context context) {
         View view = super.createView(context);
         getMessagesController().getContentSettings(null);
-        if (actionBar != null && fragmentView instanceof android.widget.FrameLayout) {
+        if (!needActionBarBlur() && actionBar != null && fragmentView instanceof android.widget.FrameLayout) {
             // 1:1 с MainPreferencesActivity.createView из 12.9.0.
             actionBar.setBackground(null);
             actionBar.setCastShadows(false);
@@ -137,11 +137,15 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
     /** Блюр-подложка NagramX закрывает верх логотипа; у экстеры её нет. */
     @Override
     protected boolean needActionBarBlur() {
-        return false;
+        return app.exteraless.features.BuiltInFeatures.expressiveSettings();
     }
 
     @Override
     public void onInsets(int left, int top, int right, int bottom) {
+        if (needActionBarBlur()) {
+            super.onInsets(left, top, right, bottom);
+            return;
+        }
         if (listView != null) {
             listView.setPadding(0, top, 0, bottom);
             listView.setClipToPadding(false);

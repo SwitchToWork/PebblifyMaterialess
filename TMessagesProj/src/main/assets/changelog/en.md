@@ -3,9 +3,11 @@
 - **Theme accents** Save up to five Monet presets and create new ones with the plus button.
 - **Media selection surfaces** Switch between one shared pill and individual button backgrounds.
 - **Blur controls** Separate switches for the header and composer.
-- **App icons** Browse five icon families. The default icon uses the standard Telegram artwork.
+- **App icons** Browse five icon families. Restored the original materialless launcher and settings tile icon.
 
 **Changed**
+- **Panel backgrounds** Hide the header and bottom bar backgrounds independently while keeping their buttons.
+- **Update prompt** Release notes use changelog cards with Later, Update and Skip version below.
 - **Chat list** Cards align with the edges of the header buttons. Selected cards get a lighter fill and animated rounding. Reorder handles have a clear background.
 - **Header and search** The title pill changes width as search opens. The chat-list menu opens from its glass button.
 - **Profile and settings** Adjusted the collapsed profile and settings header spacing. Version details appear in compact trailing pills.
@@ -13,6 +15,10 @@
 - **Plugins** Other header buttons hide while search is open.
 
 **Fixed**
+- **Fonts and plugins** Fixed crashes when opening Fonts and starting a plugin search.
+- **Profiles** Reserved more space for collapsed profile actions and separated media selection buttons.
+- **Settings** Wider title backgrounds and restored title and spacing in Privacy and history.
+- **Channels** Aligned the bottom action with the channel title.
 - **Accent editor** Fields and buttons retain enough height for high-density screens and larger type.
 - **Archive** The top chat card rounds according to how much of the archive is visible.
 

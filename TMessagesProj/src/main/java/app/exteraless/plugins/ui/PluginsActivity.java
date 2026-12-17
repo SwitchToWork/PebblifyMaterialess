@@ -121,35 +121,34 @@ public class PluginsActivity extends BaseFragment {
             }
         });
 
-        org.telegram.ui.ActionBar.ActionBarMenuItem search =
+        final ActionBarMenuItem search =
                 actionBar.createMenu().addItem(MENU_SEARCH, R.drawable.ic_ab_search_solar)
-                        .setIsSearchField(true)
-                        .setActionBarMenuItemSearchListener(
-                                new org.telegram.ui.ActionBar.ActionBarMenuItem.ActionBarMenuItemSearchListener() {
-                                    @Override
-                                    public void onSearchExpand() {
-                                        actionBar.createMenu().getItem(MENU_INFO).setVisibility(View.GONE);
-                                        actionBar.createMenu().getItem(MENU_OTHER).setVisibility(View.GONE);
-                                    }
+                        .setIsSearchField(true);
+        final ActionBarMenuItem infoButton = actionBar.createMenu().addItem(MENU_INFO, R.drawable.msg_info);
+        final ActionBarMenuItem other = actionBar.createMenu().addItem(MENU_OTHER, R.drawable.ic_ab_other);
+        search.setActionBarMenuItemSearchListener(
+                new org.telegram.ui.ActionBar.ActionBarMenuItem.ActionBarMenuItemSearchListener() {
+                    @Override
+                    public void onSearchExpand() {
+                        infoButton.setVisibility(View.GONE);
+                        other.setVisibility(View.GONE);
+                    }
 
-                                    @Override
-                                    public void onSearchCollapse() {
-                                        actionBar.createMenu().getItem(MENU_INFO).setVisibility(View.VISIBLE);
-                                        actionBar.createMenu().getItem(MENU_OTHER).setVisibility(View.VISIBLE);
-                                        searchQuery = null;
-                                        updateRows();
-                                    }
+                    @Override
+                    public void onSearchCollapse() {
+                        infoButton.setVisibility(View.VISIBLE);
+                        other.setVisibility(View.VISIBLE);
+                        searchQuery = null;
+                        updateRows();
+                    }
 
-                                    @Override
-                                    public void onTextChanged(android.widget.EditText editText) {
-                                        searchQuery = editText.getText().toString();
-                                        updateRows();
-                                    }
-                                });
+                    @Override
+                    public void onTextChanged(android.widget.EditText editText) {
+                        searchQuery = editText.getText().toString();
+                        updateRows();
+                    }
+                });
         search.setSearchFieldHint(getString(R.string.Search));
-        actionBar.createMenu().addItem(MENU_INFO, R.drawable.msg_info);
-        org.telegram.ui.ActionBar.ActionBarMenuItem other =
-                actionBar.createMenu().addItem(MENU_OTHER, R.drawable.ic_ab_other);
         addSortSubmenu(other);
         if (app.exteraless.plugins.BundledPlugins.installed(app.exteraless.plugins.BundledPlugins.HIDE_VIA_BOT) == null) {
             other.addSubItem(MENU_INSTALL_HIDE_VIA_BOT, R.drawable.msg_download,

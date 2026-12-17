@@ -140,6 +140,10 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     });
 
             header("Подложки", "Surfaces");
+            toggle("headerSurface", tr("Общий фон шапок", "Header backdrop"), R.drawable.msg_customize,
+                    BuiltInFeatures::headerSurface, () -> changePlate(BuiltInFeatures.HEADER_SURFACE, !BuiltInFeatures.headerSurface()));
+            toggle("bottomSurface", tr("Общий фон нижних панелей", "Bottom bar backdrop"), R.drawable.msg_customize,
+                    BuiltInFeatures::bottomSurface, () -> changePlate(BuiltInFeatures.BOTTOM_SURFACE, !BuiltInFeatures.bottomSurface()));
             link("plateStyle", tr("Стиль подложек", "Surface style"), plateNames()[BuiltInFeatures.plateStyle()],
                     R.drawable.msg_theme, this::choosePlateStyle);
             toggle("inputPlate", tr("Подложка панели ввода", "Input plate"), R.drawable.msg_customize,

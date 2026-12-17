@@ -54,6 +54,9 @@ public class SettingsNavigationTest {
         static boolean bool(String k){return values.getOrDefault(k,false);}
         static void setBool(String k,boolean v){values.put(k,v);}
         static final String HEADER_PLATE_BLUR="header_blur", SEPARATE_MEDIA_ACTIONS="media_actions";
+        static final String HEADER_SURFACE="header_surface", BOTTOM_SURFACE="bottom_surface";
+        static boolean headerSurface(){return bool(HEADER_SURFACE);}
+        static boolean bottomSurface(){return bool(BOTTOM_SURFACE);}
         static boolean headerPlateBlur(){return bool(HEADER_PLATE_BLUR);}
         static boolean separateMediaActions(){return bool(SEPARATE_MEDIA_ACTIONS);}
         static boolean expressiveSettings(){return bool(EXPRESSIVE_SETTINGS);} static boolean inputPlate(){return bool(INPUT_PLATE);} static boolean inputPlateBlur(){return bool(INPUT_PLATE_BLUR);} static boolean headerPlate(){return bool(HEADER_PLATE);} static boolean hideShortcuts(){return bool(HIDE_SHORTCUTS);} static boolean unlinkedStickers(){return bool(UNLINKED_STICKERS);} static boolean inAppEnabled(){return bool(IN_APP);} static int splashSpeed(){return 1;}
@@ -108,7 +111,7 @@ public class SettingsNavigationTest {
             expect(appearance.find("cardSize").subtitle.equals("Large"),"restored card size");
             BuiltInFeatures.style = (BuiltInFeatures.style + 1) % 3;
         }
-        for(String key:new String[]{"materialMotion","selectionGarland","newYearHat","hatTilt","dialogsSearchLeft","dialogsGhostButton"}) {
+        for(String key:new String[]{"headerSurface","bottomSurface","materialMotion","selectionGarland","newYearHat","hatTilt","dialogsSearchLeft","dialogsGhostButton"}) {
             appearance.open(key); appearance.updateRows();
             expect(appearance.find(key).checked.getAsBoolean(),key+" enabled");
             appearance.open(key); expect(!appearance.find(key).checked.getAsBoolean(),key+" disabled");

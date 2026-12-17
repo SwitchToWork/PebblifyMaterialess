@@ -681,6 +681,10 @@ public class ExpressiveTest extends Instrumentation {
         MaterialFontsActivity screen = new MaterialFontsActivity();
         View frame = screen.createView(context);
         LinearLayout content=(LinearLayout)((ViewGroup)((ViewGroup)((ViewGroup)frame).getChildAt(0)).getChildAt(0)).getChildAt(0);
+        check(content.getChildCount() == InterfaceFonts.LAST_CUSTOM + 2, "all font slots initialized");
+        for (int i = InterfaceFonts.CUSTOM; i <= InterfaceFonts.LAST_CUSTOM; i++) {
+            check(((ViewGroup) content.getChildAt(i + 1)).getChildCount() == 2, "font and delete button " + i);
+        }
         TextView sample = (TextView)((ViewGroup)content.getChildAt(0)).getChildAt(1);
         content.getChildAt(1+InterfaceFonts.SERIF).performClick();
         layout(frame,width,dp(800));

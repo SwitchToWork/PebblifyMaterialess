@@ -143,7 +143,13 @@ public class AppIconsActivity extends BaseFragment {
         glassSource.setColor(topColor());
         actionBar.setupGlass(new BlurredBackgroundDrawableViewFactory(glassSource),
                 BlurredBackgroundProviderImpl.topPanelChatActivity(getResourceProvider()));
-        actionBar.setGlassOnlyBack();
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            actionBar.setTitle(FloatingDockConfig.tr("Иконка приложения", "App icon"));
+            actionBar.setCenterTitleAndGlass(true);
+            getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
+        } else {
+            actionBar.setGlassOnlyBack();
+        }
 
         heroView = new AppIconHeroView(context, getResourceProvider());
         if (customSelected) {

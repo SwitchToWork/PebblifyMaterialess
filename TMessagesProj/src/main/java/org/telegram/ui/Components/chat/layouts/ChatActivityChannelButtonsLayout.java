@@ -448,13 +448,19 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         void onButtonFullyVisible(View v, int buttonId, boolean firstTime);
     }
 
+    private void setCenterBounds(int inset, int vertical) {
+        if (alignedButtons) {
+            float y = (getHeight() - dp(46)) / 2f;
+            tmpRect.set(sideInset() + totalWidthLeft, y, getWidth() - sideInset() - totalWidthRight, getHeight() - y);
+        } else {
+            tmpRect.set(totalWidthLeft + inset, vertical, getWidth() - inset - totalWidthRight, getHeight() - vertical);
+        }
+    }
+
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
         if (child == container && containerDrawable != null) {
-            tmpRect.set(
-                totalWidthLeft + dp(1), 0,
-                getMeasuredWidth() - dp(1) - totalWidthRight,
-                getMeasuredHeight());
+            setCenterBounds(dp(1), 0);
 
             tmpRect.round(AndroidUtilities.rectTmp2);
             containerDrawable.setBounds(AndroidUtilities.rectTmp2);
@@ -469,20 +475,15 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
         if (!pinnedPlate && app.exteraless.appearance.InputPlate.enabled() && totalVisibilityFactor > 0 && containerDrawable == null) {
             int surface = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
             backgroundAccentPaint.setColor(Theme.multAlpha(surface, totalVisibilityFactor));
-            tmpRect.set(totalWidthLeft + dp(7), dp(6), getMeasuredWidth() - dp(7) - totalWidthRight, getMeasuredHeight() - dp(6));
-            canvas.drawRoundRect(tmpRect, dp(22), dp(22), backgroundAccentPaint);
+            setCenterBounds(dp(7), dp(6));
+            canvas.drawRoundRect(tmpRect, tmpRect.height() / 2, tmpRect.height() / 2, backgroundAccentPaint);
         }
         final int accentAlpha = (int) (255 * totalVisibilityFactor * animatorCenterAccentBackground.getFloatValue());
         if (accentAlpha > 0) {
-            tmpRect.set(
-                totalWidthLeft + dp(10),
-                dp(9),
-                getMeasuredWidth() - dp(10) - totalWidthRight,
-                getMeasuredHeight() - dp(9)
-            );
+            setCenterBounds(dp(10), dp(9));
             backgroundAccentPaint.setColor(accentColor);
             backgroundAccentPaint.setAlpha(accentAlpha);
-            canvas.drawRoundRect(tmpRect, dp(19), dp(19), backgroundAccentPaint);
+            canvas.drawRoundRect(tmpRect, tmpRect.height() / 2, tmpRect.height() / 2, backgroundAccentPaint);
         }
 
         super.dispatchDraw(canvas);

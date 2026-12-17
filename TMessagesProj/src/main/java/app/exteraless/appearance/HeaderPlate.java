@@ -72,6 +72,8 @@ public final class HeaderPlate extends View {
     @Override
     protected void onDraw(Canvas canvas) {
         final int w = getWidth();
+        if (roundedTop ? !app.exteraless.features.BuiltInFeatures.bottomSurface()
+                : !app.exteraless.features.BuiltInFeatures.headerSurface()) return;
         if (w <= 0 || plateBottom <= 0) {
             return;
         }
@@ -80,6 +82,8 @@ public final class HeaderPlate extends View {
                 : BOTTOM_RADIUS_PX_1080 * w / 1080f;
         final float radius = Math.min(r, plateBottom / 2f);
         plate.draw(canvas, 0, 0, w, (int) Math.ceil(plateBottom), roundedTop ? radius : 0,
-                roundedTop ? 0 : radius, InputPlate.surfaceColor(), fillAlpha, app.exteraless.features.BuiltInFeatures.headerPlateBlur());
+                roundedTop ? 0 : radius, InputPlate.surfaceColor(), fillAlpha, roundedTop
+                        ? app.exteraless.features.BuiltInFeatures.inputPlateBlur()
+                        : app.exteraless.features.BuiltInFeatures.headerPlateBlur());
     }
 }
