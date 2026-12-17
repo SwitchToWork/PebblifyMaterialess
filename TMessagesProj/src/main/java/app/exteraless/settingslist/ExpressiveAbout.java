@@ -89,6 +89,7 @@ public final class ExpressiveAbout {
     private final FrameLayout heroSurface;
     private final TextView heroName;
     private final TextView heroTagline;
+    private final TextView heroVersion;
     private final Badge heroBadge;
 
     private final TextView versionValue;
@@ -117,6 +118,8 @@ public final class ExpressiveAbout {
         final LinearLayout heroContent = new LinearLayout(context);
         heroContent.setOrientation(LinearLayout.VERTICAL);
         heroContent.setPadding(dp(22), dp(22), dp(22), dp(22));
+        heroContent.setMinimumHeight(dp(144));
+        heroContent.setGravity(Gravity.CENTER_VERTICAL);
         heroSurface.addView(heroContent, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, 0, 0, 0, 0));
         final LinearLayout heroHeader = new LinearLayout(context);
@@ -125,20 +128,22 @@ public final class ExpressiveAbout {
         heroContent.addView(heroHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
         heroBadge = badge(R.drawable.msg_info, 8, 0.06f, 0);
-        heroHeader.setGravity(Gravity.CENTER_VERTICAL);
         heroHeader.addView(heroBadge.view, ll(dp(72), dp(72), 0, 0, 0, dp(18), 0));
         final LinearLayout heroText = new LinearLayout(context);
         heroText.setOrientation(LinearLayout.VERTICAL);
         heroHeader.addView(heroText, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
 
-        heroName = text(22, true, 2);
+        heroName = text(24, true, 2);
         heroName.setText("materialless");
         heroText.addView(heroName, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
         heroTagline = text(15, false, 4);
         heroTagline.setText(tr("Современный и быстрый клиент Telegram для Android",
                 "A modern, fast Telegram client for Android"));
-        heroText.addView(heroTagline, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(6), 0, 0));
+        heroText.addView(heroTagline, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(4), 0, 0));
+
+        heroVersion = text(13, false, 2);
+        heroText.addView(heroVersion, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(4), 0, 0));
 
         add(heroBlock, LayoutHelper.WRAP_CONTENT);
 
@@ -208,6 +213,7 @@ public final class ExpressiveAbout {
     }
 
     public void setVersions(CharSequence appVersion, CharSequence telegramLayer, CharSequence pluginsApi, CharSequence build) {
+        heroVersion.setText(appVersion);
         versionValue.setText(appVersion);
         telegramValue.setText(telegramLayer);
         pluginsValue.setText(pluginsApi);
@@ -245,6 +251,7 @@ public final class ExpressiveAbout {
         heroSurface.setBackground(round(heroBg, 32));
         heroName.setTextColor(onHero);
         heroTagline.setTextColor(blend(onHero, heroBg, 0.22f));
+        heroVersion.setTextColor(blend(onHero, heroBg, 0.40f));
         final int heroBadgeColor = dark ? blend(heroBg, 0xFFFFFFFF, 0.45f) : primary;
         heroBadge.setColors(heroBadgeColor, on(heroBadgeColor));
 
