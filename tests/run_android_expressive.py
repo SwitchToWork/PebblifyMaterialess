@@ -364,6 +364,7 @@ class BaseFragment {
     Object factoryColor;
     BaseFragment getBaseSimpleGlass(){return this;}
     void applyMaterialHeader(ActionBar bar,Theme.ResourcesProvider colors){}
+    boolean applyStandaloneSettingsHeader(){return false;}
     ActionBar actionBar=new ActionBar();View fragmentView;boolean isFinished;
     public View createView(android.content.Context c){return null;}
     Theme.ResourcesProvider getResourceProvider(){return null;}

@@ -1581,6 +1581,7 @@ public abstract class BaseFragment {
         actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
                 org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
         getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
+        actionBar.setBackground(app.exteraless.appearance.PlateStyle.header(actionBar, null, getResourceProvider(), true));
         return true;
     }
 

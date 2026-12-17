@@ -6,6 +6,8 @@
 - **App icons** Browse five icon families. Restored the original materialless launcher and settings tile icon.
 
 **Changed**
+- **Settings** Material 3 Expressive groups settings automatically. Restored the header backgrounds for Plugin Engine, Badges, Fonts, Theme accents, Dock settings and Settings list. Removed the empty pill in Plugins.
+- **Profiles** Group and channel editing is available in a tile next to Leave. A pill fades in behind the name as a profile collapses.
 - **Settings** The title and search share one pill. Settings are grouped by task, including Account and security and Chats and storage.
 - **Updates and About** Cards have tighter gaps. About uses the update status card proportions, with aligned link arrows and a four-tile project grid.
 - **Chat list** Removed the remaining backdrop behind the top buttons. Chat headers and the composer use a stronger edge fade when their backdrops are disabled. The composer no longer draws a second input background.

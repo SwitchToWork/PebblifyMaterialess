@@ -20,12 +20,10 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
-import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 
 import java.util.ArrayList;
 import java.util.Locale;
 
-import app.exteraless.features.BuiltInFeatures;
 import app.exteraless.settingslist.ExpressiveStyle;
 import tw.nekomimi.nekogram.helpers.MonetHelper;
 
@@ -43,12 +41,7 @@ final class MaterialAccentActivity extends BaseFragment {
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
-        if (BuiltInFeatures.expressiveSettings()) {
-            actionBar.setCenterTitleAndGlass(true);
-            actionBar.doNotDrawCenterGlass = false;
-            actionBar.setupGlass(getBaseSimpleGlass().factoryColor, BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
-            getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
-        }
+        applyStandaloneSettingsHeader();
         colors = new ExpressiveStyle(getResourceProvider());
         ScrollView scroll = new ScrollView(context);
         scroll.setBackgroundColor(colors.canvas);

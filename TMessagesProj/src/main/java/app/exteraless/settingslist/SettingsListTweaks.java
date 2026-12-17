@@ -88,7 +88,7 @@ public final class SettingsListTweaks {
 
     // ------------------------------------------------------------------ главный вход
     public static void apply(ArrayList<UItem> items) {
-        if (!MslConfig.enabled()) {
+        if (!MslConfig.enabled() && !expressiveOn()) {
             return;
         }
         try {
@@ -101,11 +101,12 @@ public final class SettingsListTweaks {
     private static void applyInternal(ArrayList<UItem> items) {
         List<UItem> list = new ArrayList<>(items);
         moveChangelogBeforeOptions(list);
-        if (MslConfig.anyDebloat()) {
+        boolean listCustomization = MslConfig.enabled();
+        if (listCustomization && MslConfig.anyDebloat()) {
             list = applyDebloat(list);
         }
         rememberKnown(list);
-        boolean regroup = MslConfig.regroup();
+        boolean regroup = expressiveOn() || MslConfig.regroup();
         if (regroup) {
             list = applyRegroup(list);
         }
@@ -243,7 +244,7 @@ public final class SettingsListTweaks {
             } else if (group[0] == 24 && containsId(part, 20)) {
                 out.add(UItem.asHeader(LocaleController.getString(R.string.SettingsDebug)));
             }
-            if (expressiveOn()) applyCustomOrder(part);
+            if (expressiveOn() && MslConfig.enabled()) applyCustomOrder(part);
             out.addAll(part);
             wroteGroup = true;
         }

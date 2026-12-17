@@ -74,8 +74,10 @@ public class MaterialSettingsListActivity extends BaseFragment {
         rows.clear();
         add(T_HEADER, null, tr("Вид списка", "List style"), null);
         add(T_VALUE, "style", tr("Вид списка", "List style"), null);
-        add(T_SWITCH, MslConfig.KEY_REGROUP, tr("Перегруппировать настройки", "Reorder options"),
-                tr("Пункты собираются в группы по смыслу", "Items are collected into logical groups"));
+        if (!app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            add(T_SWITCH, MslConfig.KEY_REGROUP, tr("Перегруппировать настройки", "Reorder options"),
+                    tr("Пункты собираются в группы по смыслу", "Items are collected into logical groups"));
+        }
         add(T_SWITCH, MslConfig.KEY_DIVIDERS, tr("Разделители между пунктами", "Dividers between items"), null);
         add(T_SWITCH, MslConfig.KEY_DIVIDERS_FROM_TEXT, tr("Разделители от начала текста", "Dividers start at the text"),
                 tr("Линия начинается там же, где текст пункта, а не от иконки", "The line starts where the item text starts instead of at the icon"));

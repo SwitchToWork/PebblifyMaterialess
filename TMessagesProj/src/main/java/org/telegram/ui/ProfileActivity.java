@@ -458,6 +458,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private FrameLayout avatarContainer2;
     private ProfileActionsView actionsView;
     private ExpressiveProfile expressiveProfile;
+    private View collapsedTitlePlate;
+
+    private boolean hasChatEditTile() {
+        return expressiveProfile != null && chatId != 0 && !isTopic && editItemVisible
+                && currentChat != null
+                && (ChatObject.hasAdminRights(currentChat) || ChatObject.canChangeChatInfo(currentChat));
+    }
 
     public void styleProfileMember(UserCell cell, boolean first, boolean last) {
         if (expressiveProfile != null) {
@@ -468,7 +475,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private void bindExpressiveActions() {
         if (expressiveProfile == null || actionsView == null) return;
         boolean ongoing = chatId != 0 && getMessagesController().getGroupCall(chatId, false) != null;
-        if (expressiveProfile.bind(actionsView.visibleActionsMask(), actionsView.notificationsEnabled(), ongoing) && listView != null) {
+        int mask = actionsView.visibleActionsMask();
+        if (hasChatEditTile()) mask |= 1 << ProfileActionsView.KEY_EDIT_INFO;
+        if (expressiveProfile.bind(mask, actionsView.notificationsEnabled(), ongoing) && listView != null) {
             lastMeasuredContentWidth = 0;
             RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(Math.max(emptyRow, emptyRow2));
             if (holder != null && holder.getItemViewType() == ListAdapter.VIEW_TYPE_EXPRESSIVE_ACTIONS) {
@@ -479,8 +488,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void onExpressiveAction(int key, View anchor) {
-        if (getParentActivity() == null || !anchor.isAttachedToWindow() || actionsView == null
-                || (actionsView.visibleActionsMask() & (1 << key)) == 0) return;
+        if (getParentActivity() == null || !anchor.isAttachedToWindow() || actionsView == null) return;
+        if (key == ProfileActionsView.KEY_EDIT_INFO && hasChatEditTile()) {
+            actionBar.getActionBarMenuOnItemClick().onItemClick(edit_channel);
+            return;
+        }
+        if ((actionsView.visibleActionsMask() & (1 << key)) == 0) return;
         if (key == ProfileActionsView.KEY_NOTIFICATION) {
             onNotificationsClicked(true, 0, 0, anchor);
         } else {
@@ -5992,6 +6005,27 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         nameTextView.setFocusable(true);
         nameTextView.setEllipsizeByGradient(true);
         nameTextView.setOnLongClickListener(this::showNameOptions);
+        collapsedTitlePlate = null;
+        if (expressiveProfile != null) {
+            collapsedTitlePlate = new View(context) {
+                private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+                @Override
+                protected void onDraw(Canvas canvas) {
+                    if (simpleActionBar == null) return;
+                    float menuWidth = simpleActionBar.createMenu().getTargetPillWidth();
+                    float inset = Math.max(dp(69), menuWidth + dp(14));
+                    if (getWidth() <= inset * 2) return;
+                    float center = getHeaderBarHeight() - ActionBar.getCurrentActionBarHeight() / 2f;
+                    float radius = dp(23);
+                    fill.setColor(app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider));
+                    canvas.drawRoundRect(inset, center - radius, getWidth() - inset, center + radius,
+                            radius, radius, fill);
+                }
+            };
+            collapsedTitlePlate.setAlpha(0f);
+            avatarContainer2.addView(collapsedTitlePlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        }
         avatarContainer2.addView(nameTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 109, -6, 0, 0));
 
         onlineTextView = new AnimatedClickableSmallTextView(context) {
@@ -8644,7 +8678,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (actionBar != null && actionBar.getVisibility() != View.INVISIBLE) {
             actionBar.setVisibility(View.INVISIBLE);
         }
-        final float alpha = 1f - simpleActionBar.getActionModeFactor() * (1f - calculateHeaderExtraDiff());
+        final float expansion = calculateHeaderExtraDiff();
+        final float alpha = 1f - simpleActionBar.getActionModeFactor() * (1f - expansion);
+        if (collapsedTitlePlate != null) {
+            float collapse = 1f - Utilities.clamp01(expansion / 0.35f);
+            float titleAlpha = collapse * collapse * (3f - 2f * collapse);
+            titleAlpha *= (1f - simpleActionBar.getActionModeFactor()) * (1f - simpleActionBar.getSearchFactor());
+            collapsedTitlePlate.setAlpha(isPulledDown || currentExpandAnimatorValue > 0f || mediaHeaderVisible ? 0f : titleAlpha);
+            collapsedTitlePlate.invalidate();
+        }
         if (avatarContainer2 != null && headerTitlesAlpha != alpha) {
             headerTitlesAlpha = alpha;
             avatarContainer2.invalidate();
@@ -8664,7 +8706,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         final boolean photo = isPulledDown;
         setHeaderItemShown(callItem, profile && !photo && callItemVisible, animated);
         setHeaderItemShown(videoCallItem, profile && !photo && videoCallItemVisible, animated);
-        setHeaderItemShown(editItem, profile && !photo && editItemVisible, animated);
+        setHeaderItemShown(editItem, profile && !photo && editItemVisible && !hasChatEditTile(), animated);
         // the media's ⋮ takes the place of the profile's ⋮ (both the last in the pill): the same button, nothing to animate
         final boolean optionsSwap = sharedMediaLayout != null && sharedMediaLayout.hasSimpleOptions() && !sharedMediaLayout.isReordering();
         setHeaderItemShown(otherItem, profile, animated && !optionsSwap);
@@ -13645,6 +13687,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     pluginMenuContext, resourcesProvider, pluginsMenu);
         }
 
+        bindExpressiveActions();
         updateHeaderItems(animated);
         updateStoriesViewBounds(false);
     }

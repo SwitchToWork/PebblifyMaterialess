@@ -180,7 +180,7 @@ public class PluginsActivity extends BaseFragment {
                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
             actionBar.setCenterTitleAndGlass(true);
-            actionBar.doNotDrawCenterGlass = false;
+            actionBar.setDrawGlassMiddlePill(false);
             actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
                     org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
             getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());

@@ -434,7 +434,7 @@ public final class ExpressiveProfile {
         tiles.clear();
         int main = -1;
         for (int key : new int[]{KEY_JOIN, KEY_MESSAGE, KEY_EDIT_INFO, KEY_DISCUSS, KEY_NOTIFICATION, KEY_SHARE, KEY_SET_PHOTO, KEY_SETTINGS}) {
-            if (has(key)) { main = key; break; }
+            if (has(key) && (key != KEY_EDIT_INFO || !(group || channel))) { main = key; break; }
         }
         int shortcut = main == KEY_EDIT_INFO ? KEY_SET_PHOTO : group || channel
                 ? (has(KEY_VOICE_CHAT) ? KEY_VOICE_CHAT : KEY_STREAM) : KEY_CALL;
@@ -470,9 +470,11 @@ public final class ExpressiveProfile {
             primary.addView(button, lp);
         }
         for (int key : new int[]{KEY_NOTIFICATION, KEY_VIDEO, KEY_CALL, KEY_DISCUSS, KEY_VOICE_CHAT, KEY_STREAM,
-                KEY_STORY, KEY_GIFT, KEY_SHARE, KEY_SET_PHOTO, KEY_EDIT_USERNAME, KEY_SETTINGS, KEY_STOP, KEY_LEAVE, KEY_REPORT}) {
+                KEY_STORY, KEY_GIFT, KEY_SHARE, KEY_SET_PHOTO, KEY_EDIT_USERNAME, KEY_SETTINGS, KEY_STOP, KEY_REPORT}) {
             if (has(key) && key != main && !(split && shortcut == key)) tiles.add(key);
         }
+        if ((group || channel) && has(KEY_EDIT_INFO)) tiles.add(KEY_EDIT_INFO);
+        if (has(KEY_LEAVE)) tiles.add(KEY_LEAVE);
         return true;
     }
 
@@ -529,13 +531,16 @@ public final class ExpressiveProfile {
         if (tiles.isEmpty()) grid.setPadding(0, 0, 0, 0);
         LinearLayout pair = null;
         for (int i = 0; i < tiles.size(); i++) {
-            if (single || (i & 1) == 0) {
+            int key = tiles.get(i);
+            boolean pairedWithEdit = key == KEY_LEAVE && i > 0 && tiles.get(i - 1) == KEY_EDIT_INFO;
+            if (single || pair == null || pair.getChildCount() == 2 || key == KEY_EDIT_INFO
+                    || (key == KEY_LEAVE && !pairedWithEdit)) {
                 pair = new LinearLayout(grid.getContext());
                 grid.addView(pair, row(MATCH_PARENT, WRAP_CONTENT, 0, i == 0 ? 0 : 8));
             }
             LinearLayout.LayoutParams lp = row(0, MATCH_PARENT, 1, 0);
             if (pair.getChildCount() > 0) lp.setMarginStart(dp(8));
-            pair.addView(tile(grid.getContext(), tiles.get(i)), lp);
+            pair.addView(tile(grid.getContext(), key), lp);
         }
     }
 
@@ -584,6 +589,9 @@ public final class ExpressiveProfile {
             case KEY_REPORT:
                 title = tr("Пожаловаться", "Report"); sub = tr("Выбрать причину", "Choose a reason");
                 icon = R.drawable.msg_report; shift = -25; lobes = 8; break;
+            case KEY_EDIT_INFO:
+                title = tr("Изменить", "Edit"); sub = tr("Название и настройки", "Name and settings");
+                icon = R.drawable.msg_edit; shift = 58; lobes = 8; break;
             case KEY_LEAVE:
                 title = tr("Покинуть", "Leave"); sub = channel ? tr("Отписаться", "Leave channel") : tr("Выйти из группы", "Leave group");
                 icon = R.drawable.msg_leave; shift = -25; lobes = 8; break;

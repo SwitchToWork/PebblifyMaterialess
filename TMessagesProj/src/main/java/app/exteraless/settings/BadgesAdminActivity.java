@@ -77,13 +77,7 @@ public class BadgesAdminActivity extends BaseFragment {
         listView = new UniversalRecyclerView(this, this::fillItems, this::onItemClick, (item, view, position, x, y) -> false);
         listView.setSections();
         content.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
-            actionBar.setCenterTitleAndGlass(true);
-            actionBar.doNotDrawCenterGlass = false;
-            actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
-                    org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
-            getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
-        } else {
+        if (!applyStandaloneSettingsHeader()) {
             actionBar.setAdaptiveBackground(listView);
         }
         fragmentView = content;
