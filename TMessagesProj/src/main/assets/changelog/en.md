@@ -6,6 +6,9 @@
 - **App icons** Browse five icon families. Restored the original materialless launcher and settings tile icon.
 
 **Changed**
+- **Settings headers** The header uses the same flat background as the General settings page.
+- **Chat selection** Card corners animate to the avatar radius. The close button and selection counters for chats and media have their own backgrounds.
+- **Chat list** Removed the backgrounds behind the title and buttons in the normal browsing state.
 - **Settings** Material 3 Expressive groups settings automatically. Restored the header backgrounds for Plugin Engine, Badges, Fonts, Theme accents, Dock settings and Settings list. Removed the empty pill in Plugins.
 - **Profiles** Group and channel editing is available in a tile next to Leave. A pill fades in behind the name as a profile collapses.
 - **Settings** The title and search share one pill. Settings are grouped by task, including Account and security and Chats and storage.

@@ -3391,8 +3391,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     public void setChecked(boolean checked, boolean animated) {
-        cardChecked = checked;
-        if (!animated) cardSelection.set(checked, true);
+        if (cardChecked != checked) {
+            cardSelection.set(cardChecked);
+            cardChecked = checked;
+            cardSelection.set(checked, !animated);
+        }
         invalidate();
         if (checkBox == null && !checked) {
             return;
@@ -4339,8 +4342,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             final int cardColor = app.exteraless.appearance.ChatCardStyle.cardColor(resourcesProvider);
             final int selectedColor = ColorUtils.blendARGB(cardColor,
                     Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0.13f);
-            app.exteraless.appearance.ChatCardStyle.drawCard(canvas, rect, cardFirst ? 1f : Math.max(cardLeadingRoundness, selected),
-                    cardLast ? 1f : selected, ColorUtils.blendARGB(cardColor, selectedColor, selected));
+            app.exteraless.appearance.ChatCardStyle.drawCard(canvas, rect, cardFirst ? 1f : cardLeadingRoundness,
+                    cardLast ? 1f : 0f, ColorUtils.blendARGB(cardColor, selectedColor, selected),
+                    avatarImage.getRoundRadius(), selected);
         }
 
         float cornersRadius = dp(8) * cornerProgress;

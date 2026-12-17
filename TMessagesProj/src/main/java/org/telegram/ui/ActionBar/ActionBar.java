@@ -241,6 +241,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     public boolean doNotDrawCenterGlass;
     /** Общая подложка шапки включена: отдельные стеклянные пилюли (назад, заголовок, меню) не рисуются. */
     public boolean hideGlassPills;
+    private boolean hideIdleHeaderPills;
+
+    public void setHideIdleHeaderPills(boolean hide) {
+        hideIdleHeaderPills = hide;
+        invalidate();
+    }
 
     public void setGlassOnlyBack() {
         glassOnlyBack = true;
@@ -3010,6 +3016,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         // --- отдельные круглые подложки под кнопки меню ---
         // стиль отдельных кнопок: подложки сплошные и в поиске тоже; круги меню рисуются только вне поиска
         final boolean selecting = separateGlassButtons && actionMode != null && actionModeFactor > 0 && actionMode.getVisibility() == VISIBLE;
+        final boolean suppressIdlePills = hideIdleHeaderPills && !selecting && searchFactor == 0f;
         final boolean separateStyle = separateGlassButtons && (menu != null || centerTitleAndGlass) && !selecting
                 && !glassOnlyBack && !doNotDrawGlassMenu && !hideGlassPills;
         final boolean separate = separateStyle && menu != null && searchFactor == 0;
@@ -3046,7 +3053,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         // видимый левый край плашки = правый край круга «назад» + gapLeft (-p на тень)
         final int stretchedLeft = edgeMargin - p + (hasBackButton ? s + gapLeft : additionalTextLeft);
 
-        if (separateStyle && supportsHolidayImage && !titleOverlayShown
+        if (!suppressIdlePills && separateStyle && supportsHolidayImage && !titleOverlayShown
                 && titlesContainer != null && (titlesContainer.getVisibility() == VISIBLE || searchFactor > 0f)
                 && titleTextView[0] != null && "materialless".equalsIgnoreCase(String.valueOf(titleTextView[0].getText()))) {
             int left = stretchedLeft;
@@ -3055,7 +3062,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             right = Math.max(left, searchPlateRight(right, getWidth() - edgeMargin + p));
             if (right > left) drawSolidShape(canvas, left, t, right, b, p, Math.max(searchFactor, titlesContainer.getAlpha()));
         }
-        if (!selecting && glassDrawable != null && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle && !hideGlassPills) {
+        if (!suppressIdlePills && !selecting && glassDrawable != null && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle && !hideGlassPills) {
             if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
                 int availableLeft = Math.max(0, stretchedLeft);
                 int availableRight = Math.max(availableLeft, Math.min(getWidth(), stretchedRight));
@@ -3129,7 +3136,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         }
         if (glassDrawableBack != null && hasBackButton) {
             glassDrawableBack.setBounds(separateStyle || selecting ? edgeMargin - p : 0, t, (separateStyle || selecting ? edgeMargin - p : 0) + s + p * 2, b);
-            if (!hideGlassPills) {
+            if (!hideGlassPills && !suppressIdlePills) {
                 if (separateStyle || selecting) {
                     drawSolidShape(canvas, edgeMargin - p, t, edgeMargin - p + s + p * 2, b, p, 1f);
                 } else {
@@ -3137,7 +3144,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
             }
         }
-        if (separate) {
+        if (separate && !suppressIdlePills) {
             final float hasItems = animatorHasMenuItems.getFloatValue();
             for (int i = 0; i < separateCount; i++) {
                 final int cx = Math.round(separateCx[i]);
@@ -3160,7 +3167,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             }
         }
         // в стиле отдельных кнопок стандартную стеклянную плашку меню не рисуем никогда (в том числе при закрытии поиска)
-        if (!selecting && !separateStyle && glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !hideGlassPills && !isMenuPillInOverlay()) {
+        if (!suppressIdlePills && !selecting && !separateStyle && glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !hideGlassPills && !isMenuPillInOverlay()) {
             int menuLeft = getWidth() - Math.max(s, menuWidth) - p * 2;
             int menuTop = t;
             int menuRight = getWidth();

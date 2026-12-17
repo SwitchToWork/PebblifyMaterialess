@@ -1,6 +1,5 @@
 package app.exteraless.settings;
 
-import app.exteraless.appearance.PlateStyle;
 
 import android.content.Context;
 import android.view.Gravity;
@@ -91,7 +90,7 @@ public class MateriallessAboutActivity extends BaseFragment {
         actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
                 org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
         getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
-        actionBar.setBackground(PlateStyle.header(actionBar, null, getResourceProvider(), true));
+        actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
     }
 
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {

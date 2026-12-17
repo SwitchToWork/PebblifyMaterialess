@@ -73,12 +73,20 @@ public final class ChatCardStyle {
     }
 
     public static void drawCard(Canvas canvas, RectF rect, float first, float last, int color) {
+        drawCard(canvas, rect, first, last, color, null, 0f);
+    }
+
+    public static void drawCard(Canvas canvas, RectF rect, float first, float last, int color,
+                                int[] avatarCorners, float selection) {
         final float big = AndroidUtilities.dp(BIG_RADIUS_DP);
         final float small = AndroidUtilities.dp(SMALL_RADIUS_DP);
         final float top = small + (big - small) * first;
         final float bottom = small + (big - small) * last;
-        radii[0] = radii[1] = radii[2] = radii[3] = top;
-        radii[4] = radii[5] = radii[6] = radii[7] = bottom;
+        for (int corner = 0; corner < 4; corner++) {
+            float base = corner < 2 ? top : bottom;
+            float radius = avatarCorners != null ? AndroidUtilities.lerp(base, avatarCorners[corner], selection) : base;
+            radii[corner * 2] = radii[corner * 2 + 1] = radius;
+        }
         path.reset();
         path.addRoundRect(rect, radii, Path.Direction.CW);
         paint.setColor(color);

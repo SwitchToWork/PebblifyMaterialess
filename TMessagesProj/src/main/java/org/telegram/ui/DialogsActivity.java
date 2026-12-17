@@ -565,7 +565,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         @Override public void updateColors() {
             setBackground(Theme.createSimpleSelectorCircleDrawable(dp(46),
-                    headerPlateOn ? ChatHeaderUiHelper.getButtonFillColor(resourceProvider) : Color.TRANSPARENT,
+                    Color.TRANSPARENT,
                     getThemedColor(Theme.key_actionBarDefaultSelector)));
             updateCornerTint();
         }
@@ -5758,6 +5758,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         actionBar.setDrawBlurBackground(contentView);
         // Keep blur capture for the controls and action mode without painting a full-width strip.
         actionBar.setDrawBlurBackdrop(!headerPlateOn && !onlySelect);
+        actionBar.setHideIdleHeaderPills(headerPlateOn || onlySelect);
 
         rightSlidingDialogContainer = new RightSlidingDialogContainer(context) {
 
@@ -7108,21 +7109,44 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         // При своей шторке слева уже есть бургер/стрелка.
         actionModeCloseView = null;
         if (hasMainTabs && !AppearanceConfig.navigationDrawer()) {
-            actionModeCloseView = new ImageView(getContext());
+            actionModeCloseView = new ImageView(getContext()) {
+                private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+                @Override
+                protected void onDraw(Canvas canvas) {
+                    fill.setColor(ChatHeaderUiHelper.getButtonFillColor(resourceProvider));
+                    canvas.drawCircle(getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) / 2f, fill);
+                    super.onDraw(canvas);
+                }
+            };
             actionModeCloseView.setScaleType(ImageView.ScaleType.CENTER);
             actionModeCloseView.setImageDrawable(new BackDrawable(true));
             ThemeBind.colorFilter(actionModeCloseView, Theme.key_actionBarActionModeDefaultIcon, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
             ThemeBind.selectorBackground(actionModeCloseView, Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector)), null, ThemeBind.of(Theme.key_actionBarActionModeDefaultSelector), getResourceProvider());
             actionModeCloseView.setOnClickListener(v -> hideActionMode(true));
-            actionMode.addView(actionModeCloseView, LayoutHelper.createLinear(54, 54, Gravity.CENTER_VERTICAL));
+            actionMode.addView(actionModeCloseView, LayoutHelper.createLinear(46, 46, Gravity.CENTER_VERTICAL, 10.5f, 0, 0, 0));
             actionModeViews.add(actionModeCloseView);
         }
 
-        selectedDialogsCountTextView = new NumberTextView(actionMode.getContext());
+        selectedDialogsCountTextView = new NumberTextView(actionMode.getContext()) {
+            private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                float radius = Math.min(dp(23), getHeight() / 2f);
+                float y = getHeight() / 2f;
+                fill.setColor(ChatHeaderUiHelper.getButtonFillColor(resourceProvider));
+                canvas.drawRoundRect(0, y - radius, getWidth(), y + radius, radius, radius, fill);
+                super.onDraw(canvas);
+            }
+        };
+        selectedDialogsCountTextView.setCenterAlign(true);
         selectedDialogsCountTextView.setTextSize(18);
         selectedDialogsCountTextView.setTypeface(AndroidUtilities.bold());
         selectedDialogsCountTextView.setTextColor(getThemedColor(Theme.key_actionBarActionModeDefaultIcon));
-        actionMode.addView(selectedDialogsCountTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1.0f, actionModeCloseView != null ? 18 : 72, 0, 0, 0));
+        actionMode.addView(selectedDialogsCountTextView, LayoutHelper.createLinear(46, LayoutHelper.MATCH_PARENT,
+                Gravity.CENTER_VERTICAL, actionModeCloseView != null ? 8 : 68, 0, 0, 0));
+        actionMode.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1f));
         selectedDialogsCountTextView.setOnTouchListener((v, event) -> true);
 
         pinItem = actionMode.addItemWithWidth(pin, R.drawable.msg_pin, dp(48));

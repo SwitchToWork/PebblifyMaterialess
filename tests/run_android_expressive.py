@@ -338,6 +338,7 @@ class ActionBar {
     boolean doNotDrawCenterGlass;
     boolean material;
     void setCenterTitleAndGlass(boolean value){material=value;}
+    void setBackgroundColor(int color){}
     void setupGlass(Object factory,Object colors){}
     static int getCurrentActionBarHeight(){return AndroidUtilities.dp(56);}
     void setBackButtonImage(int image){} void setTitle(String value){}

@@ -1,6 +1,5 @@
 package app.exteraless.updater;
 
-import app.exteraless.appearance.PlateStyle;
 
 import static app.exteraless.appearance.FloatingDockConfig.tr;
 
@@ -39,7 +38,7 @@ final class ChangelogActivity extends BaseFragment {
             actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
                     BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
             getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
-            actionBar.setBackground(PlateStyle.header(actionBar, null, getResourceProvider(), true));
+            actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         }
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }

@@ -1,6 +1,5 @@
 package app.exteraless.plugins.ui;
 
-import app.exteraless.appearance.PlateStyle;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
@@ -184,7 +183,7 @@ public class PluginsActivity extends BaseFragment {
             actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
                     org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
             getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
-            actionBar.setBackground(PlateStyle.header(actionBar, null, getResourceProvider(), true));
+            actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         } else {
             actionBar.setAdaptiveBackground(listView);
         }

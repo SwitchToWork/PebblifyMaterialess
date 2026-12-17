@@ -441,6 +441,15 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (solidButtons) {
             drawSolidButtons(canvas);
         }
+        if (solidButtons && getActionModeFactor() > 0f && actionModeTitle != null
+                && actionModeTitle.getVisibility() == VISIBLE && !hasActionModeSubtitle()
+                && !android.text.TextUtils.isEmpty(actionModeTitle.getText())) {
+            float textWidth = Math.min(actionModeTitle.width(), actionModeTitle.getWidth());
+            float width = Math.max(dp(46), textWidth + dp(24));
+            float left = actionModeTitle.getX() - dp(12);
+            drawSolidCircle(canvas, left + width / 2f, getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f,
+                    width / 2f, dp(23), actionModeTitle.getAlpha());
+        }
         if (settingsTitlePlate && getSearchFactor() < 1f && getActionModeFactor() == 0f) {
             SimpleTextView title = titleLayout.titleViews[0];
             float left = settingsTitleInset;
@@ -732,7 +741,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                 setMargins(actionModeSubtitle, dp(66), rowTop + rowHeight / 2 + dp(1), right);
                 actionModeSubtitle.getLayoutParams().height = dp(18);
             } else {
-                setMargins(actionModeTitle, dp(66), rowTop, right);
+                setMargins(actionModeTitle, solidButtons ? solidEdge() + dp(46 + 8 + 12) : dp(66), rowTop, right);
                 actionModeTitle.getLayoutParams().height = rowHeight;
             }
         }
