@@ -337,8 +337,8 @@ public class DialogsItemAnimator extends SimpleItemAnimator {
     public boolean animateMove(final ViewHolder holder, ItemHolderInfo info, int fromX, int fromY,
                                int toX, int toY) {
         final View view = holder.itemView;
-        fromX += (int) holder.itemView.getTranslationX();
-        fromY += (int) holder.itemView.getTranslationY();
+        fromX = Math.round(fromX + view.getTranslationX());
+        fromY = Math.round(fromY + view.getTranslationY());
         resetAnimation(holder);
         int deltaX = toX - fromX;
         int deltaY = toY - fromY;
@@ -407,6 +407,9 @@ public class DialogsItemAnimator extends SimpleItemAnimator {
         // need listener functionality in VPACompat for this. Ick.
         final ViewPropertyAnimator animation = view.animate();
         mMoveAnimations.add(holder);
+        if (app.exteraless.appearance.ChatCardStyle.enabled()) {
+            animation.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        }
         animation.setDuration(deleteDuration).setStartDelay(0).setListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationStart(Animator animator) {

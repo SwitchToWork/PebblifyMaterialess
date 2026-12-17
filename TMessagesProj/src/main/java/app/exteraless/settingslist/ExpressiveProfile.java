@@ -407,7 +407,7 @@ public final class ExpressiveProfile {
             y += dp(CARD_TOP_GAP / 2) * (1f - Math.max(0f, Math.min(1f, (y - top) / dp(32))));
         }
         primary.setTranslationY(y);
-        int clipped = photo ? 0 : Math.max(0, Math.round(top + dp(CARD_TOP_GAP) - y));
+        int clipped = photo ? 0 : Math.max(0, Math.round(top + dp(CARD_TOP_GAP) + primary.getPaddingBottom() - y));
         if (clipped > 0) {
             visibleActions.set(0, Math.min(height, clipped), primary.getWidth(), height);
             primary.setClipBounds(visibleActions);

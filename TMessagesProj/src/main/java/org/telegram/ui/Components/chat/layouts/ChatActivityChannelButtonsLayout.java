@@ -291,7 +291,7 @@ public class ChatActivityChannelButtonsLayout extends FrameLayout implements Fac
     }
 
     private int buttonSpan() {
-        return alignedButtons ? dp(46) + app.exteraless.appearance.ChatHeaderUiHelper.getRightGap() : dp(54);
+        return alignedButtons ? dp(46) + app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap() : dp(54);
     }
 
     private int sideInset() {

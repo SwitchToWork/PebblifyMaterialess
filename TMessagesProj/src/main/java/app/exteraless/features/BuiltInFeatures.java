@@ -39,6 +39,16 @@ public final class BuiltInFeatures {
     public static final String INPUT_PLATE = "input_plate";
     /** Блюр под прозрачной подложкой панели ввода (по умолчанию включён). */
     public static final String INPUT_PLATE_BLUR = "input_plate_blur";
+    public static final String HEADER_PLATE_BLUR = "header_plate_blur";
+    public static final String SEPARATE_MEDIA_ACTIONS = "separate_media_actions";
+
+    public static boolean headerPlateBlur() {
+        return bool(HEADER_PLATE_BLUR, true);
+    }
+
+    public static boolean separateMediaActions() {
+        return bool(SEPARATE_MEDIA_ACTIONS, false);
+    }
 
     /** Общая подложка под всей шапкой чата с блюром. */
     public static final String HEADER_PLATE = "header_plate";

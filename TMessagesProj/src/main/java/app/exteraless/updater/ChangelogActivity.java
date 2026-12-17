@@ -33,7 +33,7 @@ final class ChangelogActivity extends BaseFragment {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         if (BuiltInFeatures.expressiveSettings()) {
             actionBar.setCenterTitleAndGlass(true);
-            actionBar.doNotDrawCenterGlass = true;
+            actionBar.doNotDrawCenterGlass = false;
             actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
                     BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
             getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());

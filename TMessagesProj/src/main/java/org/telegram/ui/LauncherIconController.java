@@ -120,8 +120,8 @@ public class LauncherIconController {
     }
 
     public enum LauncherIcon {
-        MATERIALLESS_LIGHT("MaterialessLightIcon", R.drawable.materialless_light_icon_background,
-                R.drawable.materialless_light_icon_foreground, R.string.AppIconMaterialessLight),
+        MATERIALLESS_LIGHT("MaterialessLightIcon", R.drawable.icon_background_sa,
+                R.mipmap.icon_foreground_sa, R.string.AppIconMaterialessLight),
         EXTERALESS("ExteralessIcon", R.drawable.exteraless_icon_background,
                 R.drawable.exteraless_icon_foreground, R.string.AppIconExteraless),
         PALMS("PalmsIcon", R.drawable.palms_icon_background,

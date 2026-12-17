@@ -217,7 +217,7 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
         View view = super.createView(context);
         if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
             actionBar.setCenterTitleAndGlass(true);
-            actionBar.doNotDrawCenterGlass = true;
+            actionBar.doNotDrawCenterGlass = false;
             actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
                     org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
             getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
@@ -242,6 +242,11 @@ public class OpenExteraAyuMomentsActivity extends BaseNekoSettingsActivity {
     @Override
     protected boolean needActionBarBlur() {
         return false;
+    }
+
+    @Override
+    protected int getSettingsHeaderGap() {
+        return app.exteraless.features.BuiltInFeatures.expressiveSettings() ? AndroidUtilities.dp(12) : 0;
     }
 
     @Override

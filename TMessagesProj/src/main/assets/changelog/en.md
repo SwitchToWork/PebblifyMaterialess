@@ -1,3 +1,21 @@
+## 1.7.9
+**Added**
+- **Theme accents** Save up to five Monet presets and create new ones with the plus button.
+- **Media selection surfaces** Switch between one shared pill and individual button backgrounds.
+- **Blur controls** Separate switches for the header and composer.
+- **App icons** Browse five icon families. The default icon uses the standard Telegram artwork.
+
+**Changed**
+- **Chat list** Cards align with the edges of the header buttons. Selected cards get a lighter fill and animated rounding. Reorder handles have a clear background.
+- **Header and search** The title pill changes width as search opens. The chat-list menu opens from its glass button.
+- **Profile and settings** Adjusted the collapsed profile and settings header spacing. Version details appear in compact trailing pills.
+- **Channels** Added backgrounds for profile actions and the swipe-to-next hint.
+- **Plugins** Other header buttons hide while search is open.
+
+**Fixed**
+- **Accent editor** Fields and buttons retain enough height for high-density screens and larger type.
+- **Archive** The top chat card rounds according to how much of the archive is visible.
+
 ## 1.7.8
 **Added**
 - **New login design** The welcome screen and every sign-in step (phone number, code, password, registration, email, QR) have a new look in Monet colors, in both light and dark themes. Turn it on or off with the “New login design” switch in settings; it applies the next time you open the login screen.

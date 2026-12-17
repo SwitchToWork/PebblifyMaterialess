@@ -597,7 +597,15 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
     /** Карточка Expressive: ставит адаптер; рисуется скруглённая плитка вместо разделителя. */
     public boolean cardStyle;
-    private boolean cardFirst, cardLast;
+    private boolean cardFirst, cardLast, cardChecked;
+    private float cardLeadingRoundness;
+    private boolean cardHeaderGap;
+
+    public void setCardLeadingStyle(float roundness, boolean headerGap) {
+        cardLeadingRoundness = roundness;
+        cardHeaderGap = headerGap;
+    }
+    private final AnimatedFloat cardSelection = new AnimatedFloat(this, 180, CubicBezierInterpolator.EASE_OUT_QUINT);
     private Paint cardCounterPaint;
 
     public void setCardPosition(boolean first, boolean last) {
@@ -3383,6 +3391,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     }
 
     public void setChecked(boolean checked, boolean animated) {
+        cardChecked = checked;
+        if (!animated) cardSelection.set(checked, true);
+        invalidate();
         if (checkBox == null && !checked) {
             return;
         }
@@ -4322,9 +4333,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
 
         if (isCardStyle()) {
-            rect.set(0, 0, getMeasuredWidth(), getMeasuredHeight() - 1);
+            rect.set(0, cardHeaderGap ? dp(4) : 0, getMeasuredWidth(), getMeasuredHeight() - 1);
             rect.offset(0, -translateY + collapseOffset);
-            app.exteraless.appearance.ChatCardStyle.drawCard(canvas, rect, cardFirst, cardLast, resourcesProvider);
+            final float selected = cardSelection.set(cardChecked);
+            final int cardColor = app.exteraless.appearance.ChatCardStyle.cardColor(resourcesProvider);
+            final int selectedColor = ColorUtils.blendARGB(cardColor,
+                    Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0.13f);
+            app.exteraless.appearance.ChatCardStyle.drawCard(canvas, rect, cardFirst ? 1f : Math.max(cardLeadingRoundness, selected),
+                    cardLast ? 1f : selected, ColorUtils.blendARGB(cardColor, selectedColor, selected));
         }
 
         float cornersRadius = dp(8) * cornerProgress;
@@ -4863,7 +4879,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     reorderGradientPaint.setAlpha((int) (reorderIconProgress * 255));
                     canvas.save();
                     canvas.translate(pinLeft - dp(24), pinTop);
-                    canvas.drawRect(0, 0, getMeasuredWidth() - (pinLeft - dp(24)), dp(24), reorderGradientPaint);
+                    if (!isCardStyle()) canvas.drawRect(0, 0, getMeasuredWidth() - (pinLeft - dp(24)), dp(24), reorderGradientPaint);
                     canvas.restore();
                 }
 

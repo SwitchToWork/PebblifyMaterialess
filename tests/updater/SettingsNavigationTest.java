@@ -53,6 +53,9 @@ public class SettingsNavigationTest {
         static final Map<String,Boolean> values=new HashMap<>();
         static boolean bool(String k){return values.getOrDefault(k,false);}
         static void setBool(String k,boolean v){values.put(k,v);}
+        static final String HEADER_PLATE_BLUR="header_blur", SEPARATE_MEDIA_ACTIONS="media_actions";
+        static boolean headerPlateBlur(){return bool(HEADER_PLATE_BLUR);}
+        static boolean separateMediaActions(){return bool(SEPARATE_MEDIA_ACTIONS);}
         static boolean expressiveSettings(){return bool(EXPRESSIVE_SETTINGS);} static boolean inputPlate(){return bool(INPUT_PLATE);} static boolean inputPlateBlur(){return bool(INPUT_PLATE_BLUR);} static boolean headerPlate(){return bool(HEADER_PLATE);} static boolean hideShortcuts(){return bool(HIDE_SHORTCUTS);} static boolean unlinkedStickers(){return bool(UNLINKED_STICKERS);} static boolean inAppEnabled(){return bool(IN_APP);} static int splashSpeed(){return 1;}
     }
     static class MessageMotion { static final String ENABLED="motion"; static boolean enabled(){return BuiltInFeatures.bool(ENABLED);} }

@@ -680,7 +680,7 @@ public class ExpressiveTest extends Instrumentation {
         int original = InterfaceFonts.selected();
         MaterialFontsActivity screen = new MaterialFontsActivity();
         View frame = screen.createView(context);
-        LinearLayout content=(LinearLayout)screen.getScrollViewForSimpleGlass().getChildAt(0);
+        LinearLayout content=(LinearLayout)((ViewGroup)((ViewGroup)((ViewGroup)frame).getChildAt(0)).getChildAt(0)).getChildAt(0);
         TextView sample = (TextView)((ViewGroup)content.getChildAt(0)).getChildAt(1);
         content.getChildAt(1+InterfaceFonts.SERIF).performClick();
         layout(frame,width,dp(800));

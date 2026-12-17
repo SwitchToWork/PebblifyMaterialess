@@ -6,6 +6,7 @@ import android.animation.AnimatorSet;
 import android.animation.ValueAnimator;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.PorterDuff;
@@ -769,6 +770,18 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
         return nextTopic;
     }
 
+    private final Paint hintPlatePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    private void drawHintPlate(Canvas canvas, float left, float y, int width, int height, float alpha) {
+        if (!app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()) return;
+        int color = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
+        hintPlatePaint.setColor(color);
+        hintPlatePaint.setAlpha(Math.round(Color.alpha(color) * Math.max(0f, Math.min(1f, alpha))));
+        int h = AndroidUtilities.dp(12), v = AndroidUtilities.dp(5);
+        float radius = (height + v * 2f) / 2f;
+        canvas.drawRoundRect(left - h, y - v, left + width + h, y + height + v, radius, radius, hintPlatePaint);
+    }
+
     public void drawBottomPanel(Canvas canvas, int top, int bottom, int width) {
         textPaint2.setColor(getThemedColor(Theme.key_glass_defaultText));
         Paint composeBackgroundPaint = getThemedPaint(Theme.key_paint_chatComposeBackground);
@@ -782,7 +795,10 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
             textPaint2.setAlpha((int) (oldAlphaText * (1f - swipeToReleaseProgress) * progressToBottomPanel));
             float y = top + (bottom - top - layout1.getHeight()) / 2f - AndroidUtilities.dp(10) * swipeToReleaseProgress;
             canvas.save();
-            canvas.translate((lastWidth - layout1Width) / 2f, y);
+            float left = (lastWidth - layout1Width) / 2f;
+            drawHintPlate(canvas, left, y, layout1Width, layout1.getHeight(),
+                    (1f - swipeToReleaseProgress) * progressToBottomPanel);
+            canvas.translate(left, y);
             layout1.draw(canvas);
             canvas.restore();
         }
@@ -791,7 +807,10 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
             textPaint2.setAlpha((int) (oldAlphaText * swipeToReleaseProgress * progressToBottomPanel));
             float y = top + (bottom - top - layout2.getHeight()) / 2f + AndroidUtilities.dp(10) * (1f - swipeToReleaseProgress);
             canvas.save();
-            canvas.translate((lastWidth - layout2Width) / 2f, y);
+            float left = (lastWidth - layout2Width) / 2f;
+            drawHintPlate(canvas, left, y, layout2Width, layout2.getHeight(),
+                    swipeToReleaseProgress * progressToBottomPanel);
+            canvas.translate(left, y);
             layout2.draw(canvas);
             canvas.restore();
         }

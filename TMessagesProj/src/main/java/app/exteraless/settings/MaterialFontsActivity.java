@@ -52,6 +52,12 @@ public final class MaterialFontsActivity extends BaseFragment {
     @Override public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle(tr("Шрифт интерфейса", "Interface font"));
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            actionBar.setCenterTitleAndGlass(true);
+            actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
+                    org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
+            getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
+        }
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
@@ -255,6 +261,5 @@ public final class MaterialFontsActivity extends BaseFragment {
         if (footer != null) footer.setPadding(dp(16) + left, dp(8), dp(16) + right, dp(12) + bottom);
     }
 
-    @Override protected SectionsScrollView getScrollViewForSimpleGlass() { return scroll; }
-    @Override public boolean isSupportEdgeToEdge() { return true; }
+
 }

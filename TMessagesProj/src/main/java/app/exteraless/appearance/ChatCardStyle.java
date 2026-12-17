@@ -25,7 +25,6 @@ public final class ChatCardStyle {
 
     private static final float BIG_RADIUS_DP = 28f;
     private static final float SMALL_RADIUS_DP = 10f;
-    private static final float SIDE_MARGIN_DP = 16f;
     private static final float GAP_DP = 1.5f;
 
     private static Boolean enabled;
@@ -52,7 +51,7 @@ public final class ChatCardStyle {
     public static void applyMargins(View view) {
         final ViewGroup.LayoutParams lp = view.getLayoutParams();
         if (lp instanceof ViewGroup.MarginLayoutParams) {
-            final int side = AndroidUtilities.dp(SIDE_MARGIN_DP);
+            final int side = ChatHeaderUiHelper.getEdgeMargin();
             final int gap = AndroidUtilities.dp(GAP_DP);
             ((ViewGroup.MarginLayoutParams) lp).setMargins(side, gap, side, gap);
         }
@@ -70,10 +69,14 @@ public final class ChatCardStyle {
     }
 
     public static void drawCard(Canvas canvas, RectF rect, boolean first, boolean last, int color) {
+        drawCard(canvas, rect, first ? 1f : 0f, last ? 1f : 0f, color);
+    }
+
+    public static void drawCard(Canvas canvas, RectF rect, float first, float last, int color) {
         final float big = AndroidUtilities.dp(BIG_RADIUS_DP);
         final float small = AndroidUtilities.dp(SMALL_RADIUS_DP);
-        final float top = first ? big : small;
-        final float bottom = last ? big : small;
+        final float top = small + (big - small) * first;
+        final float bottom = small + (big - small) * last;
         radii[0] = radii[1] = radii[2] = radii[3] = top;
         radii[4] = radii[5] = radii[6] = radii[7] = bottom;
         path.reset();

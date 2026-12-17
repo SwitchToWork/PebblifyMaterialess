@@ -440,6 +440,13 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (solidButtons) {
             drawSolidButtons(canvas);
         }
+        if (settingsTitlePlate && getSearchFactor() < 1f && getActionModeFactor() == 0f) {
+            SimpleTextView title = titleLayout.titleViews[0];
+            float halfWidth = title == null ? 0 : Math.min(titleLayout.getWidth() / 2f, title.getTextWidth() / 2f + dp(16));
+            drawSolidCircle(canvas, titleLayout.getX() + titleLayout.getWidth() / 2f,
+                    getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f,
+                    halfWidth, dp(23), 1f - getSearchFactor());
+        }
 
         if (!solidButtons && glassBack != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {
             final float cx = backButton.getX() + backButton.getWidth() / 2f, cy = backButton.getY() + backButton.getHeight() / 2f;
@@ -458,7 +465,19 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
 
         // в режиме сплошных кнопок общая таблетка меню остаётся только для режима выбора (action mode)
-        if (glassMenu != null && !(solidButtons && getActionModeFactor() == 0)) {
+        final boolean individualActions = getActionModeFactor() > 0 && actionMode != null
+                && app.exteraless.features.BuiltInFeatures.separateMediaActions();
+        if (individualActions) {
+            for (int i = 0; i < actionMode.getChildCount(); i++) {
+                View item = actionMode.getChildAt(i);
+                if (!(item instanceof ActionBarMenuItem) || item.getVisibility() != VISIBLE || item.getWidth() <= 0) continue;
+                float radius = Math.min(dp(23), item.getWidth() / 2f - dp(2));
+                drawSolidCircle(canvas, actionMode.getX() + item.getX() + item.getWidth() / 2f,
+                        getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f,
+                        radius, radius, item.getAlpha() * getActionModeFactor());
+            }
+        }
+        if (!individualActions && glassMenu != null && !(solidButtons && getActionModeFactor() == 0)) {
             final float alpha = computeMenuPill(menuPillRect);
             // a menu growing out of the pill takes over its glass
             final boolean pillInOverlay = isMenuPillInOverlay();
@@ -628,6 +647,18 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     private int titleMinSideInset;
 
     /** The centered title keeps this far from both edges, e.g. clear of a custom child at the right (a balance). */
+    private boolean settingsTitlePlate;
+
+    public void setSettingsTitlePlate(boolean value) {
+        if (settingsTitlePlate == value) return;
+        settingsTitlePlate = value;
+        for (SimpleTextView title : titleLayout.titleViews) {
+            if (title != null) title.setTextSize(value ? 21 : 17);
+        }
+        requestLayout();
+        invalidate();
+    }
+
     public void setTitleMinSideInset(int value) {
         if (titleMinSideInset != value) {
             titleMinSideInset = value;
@@ -1703,7 +1734,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             final SimpleTextView view = new SimpleTextView(getContext());
             view.setGravity(Gravity.CENTER);
             view.setTypeface(AndroidUtilities.bold());
-            view.setTextSize(17);
+            view.setTextSize(settingsTitlePlate ? 21 : 17);
             view.setTextColor(titleColor);
             view.setEmojiColor(titleColor);
             view.setDrawablePadding(dp(4));

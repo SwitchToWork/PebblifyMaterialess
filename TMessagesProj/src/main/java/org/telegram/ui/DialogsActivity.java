@@ -1946,12 +1946,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             DialogCell selectedCell = null;
 
             float scrollOffset = rightFragmentTransitionIsOpen ? 0 : scrollYOffset;
+            float hiddenFraction = 0f;
+            if (parentPage.layoutManager != null && parentPage.dialogsType == DIALOGS_TYPE_DEFAULT && hasHiddenArchive()) {
+                View archive = parentPage.layoutManager.findViewByPosition(0);
+                if (archive == null) {
+                    hiddenFraction = 1f;
+                } else if (archive.getHeight() > 0) {
+                    float visible = (archive.getBottom() + archive.getTranslationY() - getPaddingTop()) / archive.getHeight();
+                    hiddenFraction = 1f - Math.max(0f, Math.min(1f, visible));
+                }
+            }
 
             for (int i = 0; i < getChildCount(); i++) {
                 View view = getChildAt(i);
                 DialogCell dialogCell = null;
                 if (view instanceof DialogCell) {
                     dialogCell = (DialogCell) view;
+                    int position = getChildAdapterPosition(view);
+                    dialogCell.setCardLeadingStyle(position == 1 ? hiddenFraction : 0f,
+                            headerPlateOn && app.exteraless.features.BuiltInFeatures.headerPlateBlur()
+                                    && (position == 0 || position == 1 && hiddenFraction >= 1f));
                     dialogCell.setRightFragmentOpenedProgress(rightFragmentOpenedProgress);
                     if (AndroidUtilities.isTablet()) {
                         dialogCell.setDialogSelected(dialogCell.getDialogId() == openedDialogId.dialogId);
@@ -3352,6 +3366,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         ActionBarMenu menu = actionBar.createMenu();
         menu.setTranslationX(-dp(5));
         if (headerPlateOn) {
+            actionBar.setupGlass(getBaseSimpleGlass().factoryColor, BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));
+            actionBar.setDrawGlassMiddlePill(false);
             // у каждой кнопки шапки (поиск, три точки) своя сплошная круглая подложка, отступы как в чате
             actionBar.setSeparateGlassButtons(true);
         }
@@ -8203,6 +8219,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private void setSearchAnimationProgress(float progress, boolean full) {
         searchAnimationProgress = progress;
+        if (headerPlateOn) actionBar.setSearchFactor(progress);
         updateSearchActionBarItemsColors();
         if (fragmentView != null) {
             fragmentView.invalidate();
@@ -14189,9 +14206,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (Theme.getActiveTheme().isMonet()) {
             io.setSelectorColor(getThemedColor(Theme.key_dialogButtonSelector));
         }
-        io.setDimAlpha(animateHeaderPopup ? 0x16 : 0x08);
+        io.setDimAlpha(animateHeaderPopup ? 0 : 0x08);
         if (animateHeaderPopup) {
-            io.setBlur(true, true);
+            io.setBlur(false, true);
             io.setRoundRadius(23);
             io.useHeaderMenuAnimation();
             io.translate(0, -dp(64));

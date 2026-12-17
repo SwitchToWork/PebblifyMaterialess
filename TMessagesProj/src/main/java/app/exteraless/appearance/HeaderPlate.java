@@ -80,6 +80,6 @@ public final class HeaderPlate extends View {
                 : BOTTOM_RADIUS_PX_1080 * w / 1080f;
         final float radius = Math.min(r, plateBottom / 2f);
         plate.draw(canvas, 0, 0, w, (int) Math.ceil(plateBottom), roundedTop ? radius : 0,
-                roundedTop ? 0 : radius, InputPlate.surfaceColor(), fillAlpha, true);
+                roundedTop ? 0 : radius, InputPlate.surfaceColor(), fillAlpha, app.exteraless.features.BuiltInFeatures.headerPlateBlur());
     }
 }

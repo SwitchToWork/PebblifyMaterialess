@@ -273,6 +273,7 @@ public class StickersActivity extends BaseFragment implements NotificationCenter
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
         if (currentType == TYPE_IMAGE) {
+            simpleActionBar.setSettingsTitlePlate(app.exteraless.features.BuiltInFeatures.expressiveSettings());
             simpleActionBar.setTitle(getString(R.string.StickersName));
         } else if (currentType == TYPE_MASK) {
             simpleActionBar.setTitle(getString(R.string.Masks));
@@ -336,6 +337,11 @@ public class StickersActivity extends BaseFragment implements NotificationCenter
         listView.setLayoutManager(layoutManager);
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         return fragmentView;
+    }
+
+    @Override
+    protected int getSettingsHeaderGap() {
+        return app.exteraless.features.BuiltInFeatures.expressiveSettings() ? AndroidUtilities.dp(12) : 0;
     }
 
     @Override

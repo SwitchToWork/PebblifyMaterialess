@@ -105,6 +105,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
     public View createView(Context context) {
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        simpleActionBar.setSettingsTitlePlate(app.exteraless.features.BuiltInFeatures.expressiveSettings());
         simpleActionBar.setTitle(LocaleController.getString(R.string.PowerUsage));
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -209,6 +210,11 @@ public class LiteModeSettingsActivity extends BaseFragment {
         seekBar.getLocationOnScreen(position);
         float y = event.getRawY();
         return y >= position[1] - dp(10) && y <= position[1] + seekBar.getHeight() + dp(10);
+    }
+
+    @Override
+    protected int getSettingsHeaderGap() {
+        return app.exteraless.features.BuiltInFeatures.expressiveSettings() ? AndroidUtilities.dp(12) : 0;
     }
 
     @Override

@@ -8723,7 +8723,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         headerBlurView = new View(getContext());
         if (expressiveProfile != null) {
             headerBlurView.setBackground(app.exteraless.appearance.PlateStyle.header(headerBlurView,
-                    app.exteraless.appearance.PlateStyle.factory(glass.frostedFactory, glass.factory), resourcesProvider));
+                    app.exteraless.features.BuiltInFeatures.headerPlateBlur()
+                            ? app.exteraless.appearance.PlateStyle.factory(glass.frostedFactory, glass.factory) : null,
+                    resourcesProvider));
         } else headerBlurView.setBackground(glass.createActionBarFadeDrawable(headerBlurView));
         contentView.addView(headerBlurView, contentView.indexOfChild(avatarContainer2), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         glassEngine.addScrolledView(listView);
@@ -15046,6 +15048,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     TextCell textCell = (TextCell) holder.itemView;
                     textCell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                     textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
+                    boolean channelAction = expressiveProfile != null && ChatObject.isChannel(currentChat)
+                            && (position == subscribersRow || position == administratorsRow
+                            || position == channelBalanceRow || position == settingsRow);
+                    if (channelAction) {
+                        textCell.setBackground(Theme.createInsetRoundRectDrawable(
+                                app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider),
+                                dp(16), 0, dp(2), 0, dp(2)));
+                    } else {
+                        textCell.setBackground(null);
+                    }
                     if (position == settingsTimerRow) {
                         TLRPC.EncryptedChat encryptedChat = getMessagesController().getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
                         String value;

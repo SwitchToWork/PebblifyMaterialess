@@ -2018,7 +2018,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 availableWidth = Math.max(availableWidth, 0);
 
                 if (((fromBottom && i == 0) || (!fromBottom && i == 1)) && overlayTitleAnimation && titleAnimationRunning) {
-                    titleTextView[i].setTextSize(glassMode ? 17 : !AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 18 : 20);
+                    titleTextView[i].setTextSize(centerTitleAndGlass && separateGlassButtons ? 21 : glassMode ? 17 : !AndroidUtilities.isTablet() && getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 18 : 20);
                 } else {
                     if (titleTextView[0] != null && titleTextView[0].getVisibility() != GONE && subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
                         if (titleTextView[i] != null) {
@@ -3037,21 +3037,27 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         // видимый левый край плашки = правый край круга «назад» + gapLeft (-p на тень)
         final int stretchedLeft = edgeMargin - p + (hasBackButton ? s + gapLeft : additionalTextLeft);
 
-        if (separate && glassDrawable == null && supportsHolidayImage && !titleOverlayShown
-                && titlesContainer != null && titlesContainer.getVisibility() == VISIBLE
+        if (separateStyle && supportsHolidayImage && !titleOverlayShown
+                && titlesContainer != null && (titlesContainer.getVisibility() == VISIBLE || searchFactor > 0f)
                 && titleTextView[0] != null && "materialless".equalsIgnoreCase(String.valueOf(titleTextView[0].getText()))) {
             int left = stretchedLeft;
             int right = separateCount > 0 ? separateMinLeft + p - gapRight : getWidth() - edgeMargin + p;
             if (titleSearchRight >= left) right = Math.max(right, titleSearchRight);
-            if (right > left) drawSolidShape(canvas, left, t, right, b, p, titlesContainer.getAlpha());
+            right = Math.max(left, searchPlateRight(right, getWidth() - edgeMargin + p));
+            if (right > left) drawSolidShape(canvas, left, t, right, b, p, Math.max(searchFactor, titlesContainer.getAlpha()));
         }
         if (!selecting && glassDrawable != null && drawGlassMiddlePill && !glassOnlyBack && drawGlassTitle && !hideGlassPills) {
             if (centerTitleAndGlass && titleTextView[0] != null && titleTextView[0].getVisibility() == View.VISIBLE) {
-                int titleWidth = (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(48);
-                int titleLeft = (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX());
+                int availableLeft = Math.max(0, stretchedLeft);
+                int availableRight = Math.max(availableLeft, Math.min(getWidth(), stretchedRight));
+                int titleWidth = Math.min(availableRight - availableLeft,
+                        (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(32));
+                int titleLeft = Math.max(availableLeft, Math.min(availableRight - titleWidth,
+                        (getWidth() - titleWidth) / 2 + Math.round(titleTextView[0].getTranslationX())));
                 glassDrawable.setBounds(titleLeft, t, titleLeft + titleWidth, b);
                 if (!doNotDrawCenterGlass) {
-                    glassDrawable.draw(canvas);
+                    if (separateStyle) drawSolidShape(canvas, titleLeft, t, titleLeft + titleWidth, b, p, 1f);
+                    else glassDrawable.draw(canvas);
                 }
             } else {
                 final int menuWidthWithPadding = menuWidth + ((hasForcedMenuWidth || hasForcedMenuMinWidth) ? (menuWidth > 0 ? p : 0) : (int) (p * animatorHasMenuItems.getFloatValue()));

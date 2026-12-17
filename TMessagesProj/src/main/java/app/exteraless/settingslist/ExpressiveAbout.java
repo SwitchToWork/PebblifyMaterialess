@@ -293,8 +293,11 @@ public final class ExpressiveAbout {
         }
 
         // строки
-        for (Row row : rows) {
-            row.surface.setBackground(round(surface, 24));
+        for (int i = 0; i < rows.size(); i++) {
+            Row row = rows.get(i);
+            row.surface.setBackground(row.value.getVisibility() == View.VISIBLE
+                    ? ExpressiveStyle.shape(surface, i == 0 ? 24 : 6, i == 3 ? 24 : 6) : round(surface, 24));
+            row.value.setBackground(round(ExpressiveStyle.mix(surface, text, .10f), 18));
             row.title.setTextColor(text);
             row.sub.setTextColor(textVar);
             row.value.setTextColor(valueColor);
@@ -372,10 +375,11 @@ public final class ExpressiveAbout {
 
         row.value = text(15, true, 1);
         if (url == null) {
-            row.value.setMaxLines(Integer.MAX_VALUE);
-            row.value.setEllipsize(null);
-            column.addView(row.value, ll(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(6), 0, 0));
+            row.value.setMaxWidth(dp(104));
+            row.value.setGravity(Gravity.CENTER);
+            row.value.setPadding(dp(10), dp(5), dp(10), dp(5));
+            line.addView(row.value, ll(ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(6), 0, 0, 0));
         } else {
             row.value.setVisibility(View.GONE);
         }

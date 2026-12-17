@@ -63,6 +63,21 @@ public class AppIconsActivity extends BaseFragment {
 
     private static final int REQUEST_CUSTOM_ICON = 5217;
     private static final int TYPE_CUSTOM = 1;
+    private static final int ICON_SECTION = 6100;
+    private static final String[] ICON_FAMILIES = {"", "MATERIALLESS", "EXTERALESS", "EXTERAGRAM", "AYUGRAM", "CHERRYGRAM"};
+    private int iconSection;
+
+    private void updateIconSection() {
+        icons.clear();
+        String family = ICON_FAMILIES[iconSection];
+        for (LauncherIcon icon : AppIcons.available(currentAccount)) {
+            if (icon.name().startsWith(family)) icons.add(icon);
+        }
+        if (listView != null) {
+            listView.getAdapter().notifyDataSetChanged();
+            listView.scrollToPosition(0);
+        }
+    }
 
     private ContentView contentView;
     private AppIconHeroView heroView;
@@ -90,8 +105,8 @@ public class AppIconsActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
-        icons.clear();
-        icons.addAll(AppIcons.available(currentAccount));
+        listView = null;
+        updateIconSection();
         changing = customDirty = false;
         appliedIcon = previewIcon = AppIcons.current();
         customSelected = CustomAppIcon.isApplied(context);
@@ -105,11 +120,19 @@ public class AppIconsActivity extends BaseFragment {
         actionBar.setAddToContainer(false);
         actionBar.setItemsColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText), false);
         actionBar.setItemsBackgroundColor(getThemedColor(Theme.key_listSelector), false);
+        var categories = actionBar.createMenu().addItem(ICON_SECTION, R.drawable.ic_ab_other);
+        String[] names = {FloatingDockConfig.tr("Все иконки", "All icons"), "materialless", "exteraless", "exteragram", "ayugram", "cherrygram"};
+        for (int i = 0; i < names.length; i++) {
+            categories.addSubItem(ICON_SECTION + 1 + i, R.drawable.msg_customize, names[i]);
+        }
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
                     finishFragment();
+                } else if (id > ICON_SECTION && id <= ICON_SECTION + ICON_FAMILIES.length) {
+                    iconSection = id - ICON_SECTION - 1;
+                    updateIconSection();
                 }
             }
         });

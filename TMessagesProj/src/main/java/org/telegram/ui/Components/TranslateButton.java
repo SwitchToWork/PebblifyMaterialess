@@ -204,7 +204,10 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
         appliedSelectorColor = selector;
         appliedCloseColor = close;
         textView.setTextColor(Theme.getColor(Theme.key_chat_addContact, resourcesProvider));
-        textView.setBackground(Theme.createInsetRoundRectDrawable(Theme.getColor(Theme.key_chat_addContact, resourcesProvider) & 0x19ffffff, dp(15), dp(3)));
+        int translateFill = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()
+                ? app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider)
+                : Theme.getColor(Theme.key_chat_addContact, resourcesProvider) & 0x19ffffff;
+        textView.setBackground(Theme.createInsetRoundRectDrawable(translateFill, dp(15), dp(3)));
         menuView.setBackground(glassMenu
                 ? Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), 1, dp(23))
                 : Theme.createCircleSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), 0, 0));

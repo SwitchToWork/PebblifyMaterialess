@@ -1,5 +1,7 @@
 package app.exteraless.settings;
 
+import app.exteraless.settingslist.ExpressiveStyle;
+
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -153,6 +155,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         fragmentView = contentView;
 
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        simpleActionBar.setSettingsTitlePlate(true);
         simpleActionBar.setTitle(tr("Обновление", "Update"));
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -251,8 +254,8 @@ public class MateriallessUpdateActivity extends BaseFragment {
             final int hours = GitHubUpdater.AUTO_HOURS[i];
             final TextView chip = text(context, 15, true, 2);
             chip.setGravity(Gravity.CENTER);
-            chip.setMinHeight(dp(48));
-            chip.setPadding(dp(2), dp(8), dp(2), dp(8));
+            chip.setMinHeight(dp(30));
+            chip.setPadding(dp(3), dp(4), dp(3), dp(4));
             chip.setText(hours == 0 ? tr("Выкл", "Off") : hours == 24 ? tr("Сутки", "Day") : hours + tr(" ч", " h"));
             chip.setOnClickListener(v -> {
                 GitHubUpdater.setAutoHours(hours);
@@ -262,7 +265,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
             chip.setContentDescription(hours == 0 ? tr("Автопроверка выключена", "Automatic checks off")
                     : hours == 24 ? tr("Раз в сутки", "Every day") : hours + tr(" ч", " h"));
             chips[i] = chip;
-            chipRow.addView(chip, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, i == 0 ? 0 : dp(6), 0, 0, 0));
+            chipRow.addView(chip, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, i == 0 ? 0 : dp(6), 0, 0, 0));
         }
         content.addView(autoCard, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
@@ -550,11 +553,12 @@ public class MateriallessUpdateActivity extends BaseFragment {
         final int[] bases = {primary, tertiary, rotate(primary, 110f)};
         for (int i = 0; i < infoRows.length; i++) {
             final int c = blend(surface, bases[i], dark ? 0.45f : 0.25f);
-            infoRows[i].view.setBackground(round(surface, 24));
+            infoRows[i].view.setBackground(ExpressiveStyle.shape(surface, i == 0 ? 24 : 6, i == infoRows.length - 1 ? 24 : 6));
             infoRows[i].badge.setColors(c, on(c));
             infoRows[i].title.setTextColor(text);
             infoRows[i].sub.setTextColor(textVar);
             infoRows[i].value.setTextColor(valueColor);
+            infoRows[i].value.setBackground(round(blend(surface, text, .10f), 18));
         }
 
         // автопроверка
@@ -697,9 +701,10 @@ public class MateriallessUpdateActivity extends BaseFragment {
             }
             column.addView(sub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
             value = text(context, 16, true, 1);
-            value.setMaxLines(Integer.MAX_VALUE);
-            value.setEllipsize(null);
-            column.addView(value, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(6), 0, 0));
+            value.setMaxWidth(dp(104));
+            value.setGravity(Gravity.CENTER);
+            value.setPadding(dp(10), dp(5), dp(10), dp(5));
+            view.addView(value, ll(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(6), 0, 0, 0));
         }
     }
 
