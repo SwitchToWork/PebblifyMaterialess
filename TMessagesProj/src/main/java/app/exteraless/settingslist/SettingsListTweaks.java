@@ -49,10 +49,10 @@ public final class SettingsListTweaks {
 
     /** В Expressive-режиме materialless и плагины доступны в компактных плитках. */
     private static final int[][] GROUPS_EXPRESSIVE = {
-            {ID_CHANGELOG, 7, -1, ID_PLUGINS, 100},
             {0, 1, 3, 8},
-            {2, 10, 101},
-            {5, 6, 9},
+            {2, 101, 5, 6, 7},
+            {10, 9},
+            {ID_CHANGELOG, -1, ID_PLUGINS, 100},
             {ID_PREMIUM, ID_STARS, ID_TON, ID_WALLET, ID_BUSINESS, ID_GIFT},
             {4, 17, 18, 23, 19},
             {24, 26, 20, 21, 22},
@@ -105,10 +105,11 @@ public final class SettingsListTweaks {
             list = applyDebloat(list);
         }
         rememberKnown(list);
-        if (MslConfig.regroup()) {
+        boolean regroup = MslConfig.regroup();
+        if (regroup) {
             list = applyRegroup(list);
         }
-        applyCustomOrder(list);
+        if (!expressiveOn() || !regroup) applyCustomOrder(list);
         list = app.exteraless.features.BuiltInFeatures.expressiveSettings()
                 ? applyExpressiveSections(list) : applySectionsOfThree(list);
         list = cleanShadows(list);
@@ -242,6 +243,7 @@ public final class SettingsListTweaks {
             } else if (group[0] == 24 && containsId(part, 20)) {
                 out.add(UItem.asHeader(LocaleController.getString(R.string.SettingsDebug)));
             }
+            if (expressiveOn()) applyCustomOrder(part);
             out.addAll(part);
             wroteGroup = true;
         }
@@ -365,11 +367,11 @@ public final class SettingsListTweaks {
     private static String groupTitle(int group) {
         if (expressiveOn()) {
             switch (group) {
-                case 0: return app.exteraless.appearance.FloatingDockConfig.tr("Клиент", "Client");
-                case 1: return app.exteraless.appearance.FloatingDockConfig.tr("Аккаунт и защита", "Account and security");
-                case 2: return app.exteraless.appearance.FloatingDockConfig.tr("Чаты", "Chats");
-                case 3: return app.exteraless.appearance.FloatingDockConfig.tr("Уведомления и данные", "Notifications and data");
-                case 4: return "Telegram";
+                case 0: return app.exteraless.appearance.FloatingDockConfig.tr("Аккаунт и безопасность", "Account and security");
+                case 1: return app.exteraless.appearance.FloatingDockConfig.tr("Чаты и память", "Chats and storage");
+                case 2: return app.exteraless.appearance.FloatingDockConfig.tr("Язык и энергопотребление", "Language and power");
+                case 3: return app.exteraless.appearance.FloatingDockConfig.tr("Клиент", "Client");
+                case 4: return app.exteraless.appearance.FloatingDockConfig.tr("Подписки и кошелёк", "Subscriptions and wallet");
                 case 5: return LocaleController.getString(R.string.SettingsHelp);
                 default: return LocaleController.getString(R.string.SettingsDebug);
             }
@@ -387,7 +389,7 @@ public final class SettingsListTweaks {
 
     /** Тонкий зазор между карточками одной группы (вместо стандартной тени высотой ~12dp). */
     private static UItem gap() {
-        return UItem.asCustomShadow(new View(ApplicationLoader.applicationContext), 5);
+        return UItem.asCustomShadow(new View(ApplicationLoader.applicationContext), 2);
     }
 
     private static int groupOf(int id) {

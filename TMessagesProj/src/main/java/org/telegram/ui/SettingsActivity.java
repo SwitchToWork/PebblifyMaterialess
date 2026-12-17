@@ -675,6 +675,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         // как в шапке чата: у каждой кнопки своя сплошная подложка, отступы по краям одинаковые
         simpleActionBar.setSolidButtons(expressive != null);
         simpleActionBar.setSettingsTitlePlate(expressive != null);
+        simpleActionBar.setMergeTitleAndSearch(expressive != null);
         if (searchItem != null && listView != null) {
             updateActionBarVisible(true, false);
         }
@@ -1114,7 +1115,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top, IconBackgroundColors.BLUE.bottom, R.drawable.settings_account, getString(R.string.SettingsAccount), getString(R.string.SettingsAccountInfo)));
         items.add(SettingCell.Factory.of(2, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_chat, getString(R.string.SettingsChat), getString(R.string.SettingsChatInfo)));
-        if (NaConfig.INSTANCE.getShowStickersRowToplevel().Bool()) {
+        if (expressive != null || NaConfig.INSTANCE.getShowStickersRowToplevel().Bool()) {
             items.add(SettingCell.Factory.of(101, 0xFFF38B31, 0xFFE26314, R.drawable.msg_premium_stickers, getString(R.string.StickersName), getString(R.string.StickersNameInfo2)));
         }
         items.add(SettingCell.Factory.of(3, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_privacy, getString(R.string.SettingsPrivacySecurity), getString(R.string.SettingsPrivacySecurityInfo)));

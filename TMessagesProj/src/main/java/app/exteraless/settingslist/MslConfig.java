@@ -65,7 +65,7 @@ public final class MslConfig {
     }
 
     public static boolean regroup() {
-        return bool(KEY_REGROUP, false);
+        return bool(KEY_REGROUP, app.exteraless.features.BuiltInFeatures.expressiveSettings());
     }
 
     public static boolean dividers() {

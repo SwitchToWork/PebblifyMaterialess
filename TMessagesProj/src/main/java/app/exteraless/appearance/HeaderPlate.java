@@ -69,12 +69,35 @@ public final class HeaderPlate extends View {
         invalidate();
     }
 
+    private final android.graphics.drawable.GradientDrawable dim =
+            new android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[] {0x66000000, 0x00000000});
+
+    private void drawDim(Canvas canvas, int top, int bottom, boolean bottomEdge) {
+        dim.setOrientation(bottomEdge
+                ? android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP
+                : android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);
+        dim.setBounds(0, top, getWidth(), bottom);
+        dim.draw(canvas);
+    }
+
+    private boolean drawBackdrop = true;
+
+    public void setDrawBackdrop(boolean draw) {
+        drawBackdrop = draw;
+        invalidate();
+    }
+
     @Override
     protected void onDraw(Canvas canvas) {
         final int w = getWidth();
-        if (roundedTop ? !app.exteraless.features.BuiltInFeatures.bottomSurface()
-                : !app.exteraless.features.BuiltInFeatures.headerSurface()) return;
+        if (!drawBackdrop) return;
         if (w <= 0 || plateBottom <= 0) {
+            return;
+        }
+        if (roundedTop ? !BuiltInFeatures.bottomSurface() : !BuiltInFeatures.headerSurface()) {
+            drawDim(canvas, 0, (int) Math.ceil(plateBottom), roundedTop);
             return;
         }
         final float r = roundedTop ? org.telegram.messenger.AndroidUtilities.dp(28) + ChatHeaderUiHelper.getEdgeMargin()

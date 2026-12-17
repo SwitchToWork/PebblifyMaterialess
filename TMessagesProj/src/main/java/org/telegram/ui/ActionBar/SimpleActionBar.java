@@ -200,6 +200,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                 if (!(item instanceof SimpleActionBarMenuItem) || item.getVisibility() != VISIBLE || item.getWidth() <= 0 || item.getAlpha() <= 0f) {
                     continue;
                 }
+                if (mergeTitleAndSearch && settingsTitlePlate && item == searchItem && a == 0f) continue;
                 final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
                 final float sc = Math.min(1f, item.getScaleX());
                 drawSolidCircle(canvas, cx, rowCy, half * sc, half * sc, item.getAlpha() * (1f - s) * (1f - a));
@@ -442,8 +443,13 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
         if (settingsTitlePlate && getSearchFactor() < 1f && getActionModeFactor() == 0f) {
             SimpleTextView title = titleLayout.titleViews[0];
-            float halfWidth = title == null ? 0 : getWidth() / 2f - settingsTitleInset;
-            drawSolidCircle(canvas, titleLayout.getX() + titleLayout.getWidth() / 2f,
+            float left = settingsTitleInset;
+            float right = getWidth() - settingsTitleInset;
+            if (mergeTitleAndSearch && menu != null && searchItem != null && searchItem.getWidth() > 0) {
+                right = menu.getX() + searchItem.getX() + searchItem.getWidth() / 2f + dp(23);
+            }
+            float halfWidth = title == null ? 0 : (right - left) / 2f;
+            drawSolidCircle(canvas, (left + right) / 2f,
                     getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f,
                     halfWidth, dp(23), 1f - getSearchFactor());
         }
@@ -649,6 +655,14 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     /** The centered title keeps this far from both edges, e.g. clear of a custom child at the right (a balance). */
     private boolean settingsTitlePlate;
     private int settingsTitleInset;
+    private boolean mergeTitleAndSearch;
+
+    public void setMergeTitleAndSearch(boolean value) {
+        if (mergeTitleAndSearch == value) return;
+        mergeTitleAndSearch = value;
+        requestLayout();
+        invalidate();
+    }
 
     public void setSettingsTitlePlate(boolean value) {
         if (settingsTitlePlate == value) return;
@@ -691,7 +705,13 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             titleSide = settingsTitleInset + dp(10);
         }
         titleLayout.setSideInset(titleSide);
-        setMargins(titleLayout, 0, rowTop, 0);
+        if (settingsTitlePlate && mergeTitleAndSearch && searchItem != null) {
+            settingsTitleInset = solidEdge() + (hasBack ? dp(46) + app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap() : 0);
+            titleLayout.setSideInset(dp(12));
+            setMargins(titleLayout, settingsTitleInset, rowTop, (int) menuWidth + solidEdge());
+        } else {
+            setMargins(titleLayout, 0, rowTop, 0);
+        }
         titleLayout.getLayoutParams().height = rowHeight;
 
         if (menu != null) {

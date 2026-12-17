@@ -5005,6 +5005,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             headerPlate = new app.exteraless.appearance.HeaderPlate(context,
                     app.exteraless.appearance.PlateStyle.factory(iBlur3FactoryFrostedLiquidGlass, iBlur3FactoryLiquidGlass));
             headerPlate.setFillAlpha(0.88f);
+            headerPlate.setDrawBackdrop(false);
             contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         }
         topBubblesFadeView = new DialogsActivityTopBubblesFadeView(context);

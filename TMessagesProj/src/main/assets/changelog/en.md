@@ -6,6 +6,10 @@
 - **App icons** Browse five icon families. Restored the original materialless launcher and settings tile icon.
 
 **Changed**
+- **Settings** The title and search share one pill. Settings are grouped by task, including Account and security and Chats and storage.
+- **Updates and About** Cards have tighter gaps. About has a more compact introduction and grouped links and credits.
+- **Chat list** Removed the common backdrop behind the top buttons. Chats use a subtle edge fade when a panel backdrop is disabled.
+- **Headers and profile** Restored the background in Plugins, About and Changelog. Aligned the Gram button below the profile actions.
 - **Panel backgrounds** Hide the header and bottom bar backgrounds independently while keeping their buttons.
 - **Update prompt** Release notes use changelog cards with Later, Update and Skip version below.
 - **Chat list** Cards align with the edges of the header buttons. Selected cards get a lighter fill and animated rounding. Reorder handles have a clear background.

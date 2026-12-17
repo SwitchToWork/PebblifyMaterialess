@@ -53,20 +53,25 @@ public final class PlateStyle {
     }
 
     public static Drawable header(View host, BlurredBackgroundDrawableViewFactory factory, Theme.ResourcesProvider colors) {
+        return header(host, factory, colors, false);
+    }
+
+    public static Drawable header(View host, BlurredBackgroundDrawableViewFactory factory,
+                                  Theme.ResourcesProvider colors, boolean opaque) {
         PlateStyle plate = new PlateStyle(host, factory);
         return new Drawable() {
             private int alpha = 255;
             @Override public void draw(Canvas canvas) {
-                if (alpha == 0 || !BuiltInFeatures.headerSurface()) return;
+                if (alpha == 0 || (!opaque && !BuiltInFeatures.headerSurface())) return;
                 int save = alpha < 255 ? canvas.saveLayerAlpha(getBounds().left, getBounds().top,
                         getBounds().right, getBounds().bottom, alpha) : -1;
                 try {
-                    if (factory == null) {
+                    if (opaque || factory == null) {
                         // Standalone bars are above the fragment. Fill both corners with the page background.
                         paintCorners(canvas, getBounds(), Theme.getColor(Theme.key_windowBackgroundGray, colors));
                     }
                     plate.draw(canvas, getBounds().left, getBounds().top, getBounds().right, getBounds().bottom,
-                            0, ChatHeaderUiHelper.getPlateBottomRadius(), Theme.getColor(Theme.key_windowBackgroundWhite, colors), 211, BuiltInFeatures.headerPlateBlur());
+                            0, ChatHeaderUiHelper.getPlateBottomRadius(), Theme.getColor(Theme.key_windowBackgroundWhite, colors), opaque ? 255 : 211, !opaque && BuiltInFeatures.headerPlateBlur());
                 } finally {
                     if (save != -1) canvas.restoreToCount(save);
                 }

@@ -66,10 +66,8 @@ public final class ExpressiveAbout {
     public static final String URL_RELEASES = URL_SOURCE + "/releases";
 
     // ------------------------------------------------------------------ высоты блоков, dp
-    private static final int H_HERO = 144;
     private static final int H_ROW = 64;
     private static final int H_ROW_TALL = 72;
-    private static final int H_TILES = 112;
     private static final int H_GAP = 24;
 
     private final Context context;
@@ -82,7 +80,7 @@ public final class ExpressiveAbout {
     private final ArrayList<Badge> badges = new ArrayList<>();
     private final ArrayList<Integer> tones = new ArrayList<>();
     private final ArrayList<Row> rows = new ArrayList<>();
-    private final ArrayList<Tile> tiles = new ArrayList<>();
+    private boolean firstRowInSection;
 
     /** @deprecated The title is now in the action bar. Kept for existing plugins. */
     @Deprecated public final FrameLayout titleBlock;
@@ -91,9 +89,6 @@ public final class ExpressiveAbout {
     private final FrameLayout heroSurface;
     private final TextView heroName;
     private final TextView heroTagline;
-    private final TextView pillVersion;
-    private final TextView pillTelegram;
-    private final TextView pillApi;
     private final Badge heroBadge;
 
     private final TextView versionValue;
@@ -117,21 +112,21 @@ public final class ExpressiveAbout {
         heroBlock = new FrameLayout(context);
         heroSurface = new FrameLayout(context);
         heroBlock.addView(heroSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                 Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
+                 Gravity.TOP, dp(12), dp(1), dp(12), dp(1)));
 
         final LinearLayout heroContent = new LinearLayout(context);
         heroContent.setOrientation(LinearLayout.VERTICAL);
-        heroContent.setPadding(dp(16), dp(16), dp(16), dp(16));
-        heroContent.setMinimumHeight(dp(H_HERO - 8));
+        heroContent.setPadding(dp(22), dp(22), dp(22), dp(22));
         heroSurface.addView(heroContent, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, 0, 0, 0, 0));
         final LinearLayout heroHeader = new LinearLayout(context);
         heroHeader.setOrientation(LinearLayout.HORIZONTAL);
+        heroHeader.setGravity(Gravity.CENTER_VERTICAL);
         heroContent.addView(heroHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
         heroBadge = badge(R.drawable.msg_info, 8, 0.06f, 0);
         heroHeader.setGravity(Gravity.CENTER_VERTICAL);
-        heroHeader.addView(heroBadge.view, ll(dp(60), dp(60), 0, 0, 0, dp(12), 0));
+        heroHeader.addView(heroBadge.view, ll(dp(72), dp(72), 0, 0, 0, dp(18), 0));
         final LinearLayout heroText = new LinearLayout(context);
         heroText.setOrientation(LinearLayout.VERTICAL);
         heroHeader.addView(heroText, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
@@ -140,29 +135,10 @@ public final class ExpressiveAbout {
         heroName.setText("materialless");
         heroText.addView(heroName, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
-        heroTagline = text(13, false, 4);
+        heroTagline = text(15, false, 4);
         heroTagline.setText(tr("Современный и быстрый клиент Telegram для Android",
                 "A modern, fast Telegram client for Android"));
         heroText.addView(heroTagline, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(6), 0, 0));
-
-        pillVersion = pill(15, true);
-        pillVersion.setText("v0");
-        pillVersion.setMaxLines(Integer.MAX_VALUE);
-        pillVersion.setEllipsize(null);
-        heroContent.addView(pillVersion, ll(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(16), 0, 0));
-
-        final LinearLayout pills = new LinearLayout(context);
-        pills.setOrientation(LinearLayout.HORIZONTAL);
-        pills.setBaselineAligned(false);
-        heroContent.addView(pills, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(6), 0, 0));
-
-        pillTelegram = pill(14, false);
-        pillTelegram.setText("Telegram API");
-        pills.addView(pillTelegram, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, 0, 0, dp(6), 0));
-        pillApi = pill(14, false);
-        pillApi.setText("Python SDK");
-        pills.addView(pillApi, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, 0, 0, 0, 0));
 
         add(heroBlock, LayoutHelper.WRAP_CONTENT);
 
@@ -200,16 +176,14 @@ public final class ExpressiveAbout {
 
         // ------------------------------------------------------------ проект
         header(tr("Проект", "Project"));
-        tilesRow(
-                tile(R.drawable.msg_link, 6, 0.10f, 0,
-                        tr("Исходный код", "Source code"), tr("Открытый код на GitHub", "Open source on GitHub"), URL_SOURCE),
-                tile(R.drawable.msg_share, 8, 0.07f, 1,
-                        tr("Официальный канал", "Official channel"), tr("Новости, опросы и релизы", "News, polls and releases"), URL_CHANNEL));
-        tilesRow(
-                tile(R.drawable.settings_folders, 5, 0.12f, 2,
-                         tr("Сообщить об ошибке", "Report a bug"), "GitHub Issues", URL_ISSUES),
-                tile(R.drawable.msg_language, 6, 0.10f, 0,
-                         tr("Обновления", "Releases"), tr("APK и заметки к версиям", "APKs and release notes"), URL_RELEASES));
+        row(R.drawable.msg_link, 6, 0.10f, 0,
+                tr("Исходный код", "Source code"), "GitHub", URL_SOURCE, H_ROW, -1);
+        row(R.drawable.msg_share, 8, 0.07f, 1,
+                tr("Официальный канал", "Official channel"), tr("Новости и опросы", "News and polls"), URL_CHANNEL, H_ROW, -1);
+        row(R.drawable.settings_folders, 5, 0.12f, 2,
+                tr("Сообщить об ошибке", "Report a bug"), "GitHub Issues", URL_ISSUES, H_ROW, -1);
+        row(R.drawable.msg_language, 6, 0.10f, 0,
+                tr("Обновления", "Releases"), tr("APK и журнал изменений", "APKs and release notes"), URL_RELEASES, H_ROW, -1);
 
         // ------------------------------------------------------------ разработчики
         header(tr("Разработчики и благодарности", "Developers and credits"));
@@ -234,9 +208,6 @@ public final class ExpressiveAbout {
     }
 
     public void setVersions(CharSequence appVersion, CharSequence telegramLayer, CharSequence pluginsApi, CharSequence build) {
-        pillVersion.setText(appVersion);
-        pillTelegram.setText("API " + telegramLayer);
-        pillApi.setText("SDK " + pluginsApi);
         versionValue.setText(appVersion);
         telegramValue.setText(telegramLayer);
         pluginsValue.setText(pluginsApi);
@@ -277,15 +248,6 @@ public final class ExpressiveAbout {
         final int heroBadgeColor = dark ? blend(heroBg, 0xFFFFFFFF, 0.45f) : primary;
         heroBadge.setColors(heroBadgeColor, on(heroBadgeColor));
 
-        final int pillMain = dark ? blend(primary, 0xFFFFFFFF, 0.35f) : primary;
-        pillVersion.setBackground(round(pillMain, 20));
-        pillVersion.setTextColor(on(pillMain));
-        final int pillRest = blend(heroBg, 0xFF000000, 0.20f);
-        pillTelegram.setBackground(round(pillRest, 20));
-        pillTelegram.setTextColor(on(pillRest));
-        pillApi.setBackground(round(pillRest, 20));
-        pillApi.setTextColor(on(pillRest));
-
         // заголовки секций
         final int headerColor = blend(textVar, primary, dark ? 0.55f : 0.35f);
         for (TextView header : headers) {
@@ -295,19 +257,14 @@ public final class ExpressiveAbout {
         // строки
         for (int i = 0; i < rows.size(); i++) {
             Row row = rows.get(i);
-            row.surface.setBackground(row.value.getVisibility() == View.VISIBLE
-                    ? ExpressiveStyle.shape(surface, i == 0 ? 24 : 6, i == 3 ? 24 : 6) : round(surface, 24));
+            boolean last = i + 1 == rows.size() || rows.get(i + 1).first;
+            GradientDrawable shape = ExpressiveStyle.shape(surface, row.first ? 24 : 6, last ? 24 : 6);
+            row.surface.setBackground(row.arrow == null ? shape : ExpressiveStyle.ripple(shape, text));
+            if (row.arrow != null) tint(row.arrow, textVar);
             row.value.setBackground(round(ExpressiveStyle.mix(surface, text, .10f), 18));
             row.title.setTextColor(text);
             row.sub.setTextColor(textVar);
             row.value.setTextColor(valueColor);
-        }
-
-        // плитки
-        for (Tile tile : tiles) {
-            tile.surface.setBackground(round(surface, 24));
-            tile.title.setTextColor(text);
-            tile.sub.setTextColor(textVar);
         }
 
         // «печеньки»
@@ -327,6 +284,7 @@ public final class ExpressiveAbout {
     }
 
     private void header(CharSequence title) {
+        firstRowInSection = true;
         final FrameLayout block = new FrameLayout(context);
         final TextView view = text(14, true, 2);
         block.setMinimumHeight(dp(46));
@@ -341,10 +299,12 @@ public final class ExpressiveAbout {
     private Row row(int iconRes, int lobes, float amp, int tone, CharSequence title, CharSequence sub,
                     String url, int heightDp, int valueTopDp) {
         final Row row = new Row();
+        row.first = firstRowInSection;
+        firstRowInSection = false;
         final FrameLayout block = new FrameLayout(context);
         row.surface = new FrameLayout(context);
         block.addView(row.surface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
+                Gravity.TOP, dp(12), dp(1), dp(12), dp(1)));
 
         final LinearLayout line = new LinearLayout(context);
         line.setOrientation(LinearLayout.HORIZONTAL);
@@ -382,6 +342,10 @@ public final class ExpressiveAbout {
                     ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(6), 0, 0, 0));
         } else {
             row.value.setVisibility(View.GONE);
+            row.arrow = new ImageView(context);
+            row.arrow.setImageResource(R.drawable.msg_arrowright);
+            row.arrow.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            line.addView(row.arrow, ll(dp(24), dp(24), 0, dp(8), 0, 0, 0));
         }
 
         if (url != null) {
@@ -392,56 +356,6 @@ public final class ExpressiveAbout {
         rows.add(row);
         add(block, LayoutHelper.WRAP_CONTENT);
         return row;
-    }
-
-    private Tile tile(int iconRes, int lobes, float amp, int tone, CharSequence title, CharSequence sub, String url) {
-        final Tile tile = new Tile();
-        tile.surface = new FrameLayout(context);
-
-        final LinearLayout column = new LinearLayout(context);
-        column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(dp(16), dp(16), dp(16), dp(16));
-        column.setMinimumHeight(dp(H_TILES - 8));
-        tile.surface.addView(column, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP, 0, 0, 0, 0));
-
-        tile.badge = badge(iconRes, lobes, amp, tone);
-        column.addView(tile.badge.view, ll(dp(48), dp(48), 0, 0, 0, 0, 0));
-        column.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), 0, 0, 0, 0, 0));
-
-        tile.title = text(16, true, 3);
-        tile.title.setText(title);
-        column.addView(tile.title, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
-
-        tile.sub = text(13, false, 4);
-        tile.sub.setText(sub);
-        column.addView(tile.sub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
-
-        if (url != null) {
-            tile.surface.setOnClickListener(v -> actions.openUrl(url));
-        }
-        ScaleStateListAnimator.apply(tile.surface);
-
-        tiles.add(tile);
-        return tile;
-    }
-
-    private void tilesRow(Tile left, Tile right) {
-        final FrameLayout block = new FrameLayout(context);
-        final LinearLayout line = new LinearLayout(context);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-        block.addView(line, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP, 0, 0, 0, 0));
-        line.addView(left.surface, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(12), dp(4), dp(4), dp(4)));
-        line.addView(right.surface, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(4), dp(4), dp(12), dp(4)));
-        add(block, LayoutHelper.WRAP_CONTENT);
-    }
-
-    private TextView pill(float sp, boolean bold) {
-        final TextView view = text(sp, bold, 2);
-        view.setGravity(Gravity.CENTER);
-        view.setPadding(dp(10), dp(7), dp(10), dp(7));
-        return view;
     }
 
     private Badge badge(int iconRes, int lobes, float amp, int tone) {
@@ -546,18 +460,13 @@ public final class ExpressiveAbout {
     }
 
     private static final class Row {
+        boolean first;
+        ImageView arrow;
         FrameLayout surface;
         Badge badge;
         TextView title;
         TextView sub;
         TextView value;
-    }
-
-    private static final class Tile {
-        FrameLayout surface;
-        Badge badge;
-        TextView title;
-        TextView sub;
     }
 
     // ---------------------------------------------------------------- фигуры

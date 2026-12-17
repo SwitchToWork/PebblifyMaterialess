@@ -230,7 +230,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         infoRows[1] = new Row(context, 4, 0.12f, tr("Версия API", "API version"), tr("Слой Telegram API", "Telegram API layer"));
         infoRows[2] = new Row(context, 6, 0.10f, tr("Номер сборки", "Build number"), null);
         for (int i = 0; i < infoRows.length; i++) {
-            content.addView(infoRows[i].view, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, i == 0 ? 0 : dp(6), 0, 0));
+            content.addView(infoRows[i].view, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, i == 0 ? 0 : dp(2), 0, 0));
         }
         infoRows[0].value.setText(BuildVars.BUILD_VERSION_STRING);
         infoRows[1].value.setText(String.valueOf(TLRPC.LAYER));
