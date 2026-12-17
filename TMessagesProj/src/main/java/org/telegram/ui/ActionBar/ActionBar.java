@@ -2825,6 +2825,14 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return Theme.getColor(key, resourcesProvider);
     }
 
+    private boolean drawBlurBackdrop = true;
+
+    public void setDrawBlurBackdrop(boolean draw) {
+        if (drawBlurBackdrop == draw) return;
+        drawBlurBackdrop = draw;
+        invalidate();
+    }
+
     public void setDrawBlurBackground(SizeNotifierFrameLayout contentView) {
         blurredBackground = true;
         this.contentView = contentView;
@@ -3188,7 +3196,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             glassDrawableMenu.draw(canvas);
         }
 
-        if (blurredBackground && actionBarColor != Color.TRANSPARENT) {
+        if (blurredBackground && drawBlurBackdrop && actionBarColor != Color.TRANSPARENT) {
             rectTmp.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
             blurScrimPaint.setColor(actionBarColor);
             if (adaptiveBackground) {
@@ -3539,7 +3547,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     // --- Spring Animation ---
     public void onDrawCrossfadeBackground(Canvas canvas) {
-        if (blurredBackground && actionBarColor != Color.TRANSPARENT) {
+        if (blurredBackground && drawBlurBackdrop && actionBarColor != Color.TRANSPARENT) {
             rectTmp.set(0, 0, getMeasuredWidth(), getMeasuredHeight());
             blurScrimPaint.setColor(actionBarColor);
             contentView.drawBlurRect(canvas, getY(), rectTmp, blurScrimPaint, true);

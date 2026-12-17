@@ -1129,9 +1129,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     actionBarSearchPaint.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
                     blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                     drawBlurRect(canvas, 0, blurBounds, actionBarSearchPaint, true);
-                } else if (headerPlate != null && searchAnimationProgress == 0f) {
-                    // шапку рисует HeaderPlate
-                } else {
+                } else if (searchAnimationProgress > 0f || (!headerPlateOn && !onlySelect)) {
                     blurBounds.set(0, Math.max(0, top), getMeasuredWidth(), top + actionBarHeight - dp(2 * searchAnimationProgress));
                     drawBlurRect(canvas, 0, blurBounds, actionBarDefaultPaint, true);
                 }
@@ -5758,6 +5756,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             showSearch(false, false, false);
         }
         actionBar.setDrawBlurBackground(contentView);
+        // Keep blur capture for the controls and action mode without painting a full-width strip.
+        actionBar.setDrawBlurBackdrop(!headerPlateOn && !onlySelect);
 
         rightSlidingDialogContainer = new RightSlidingDialogContainer(context) {
 

@@ -2251,6 +2251,22 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         private CheckBoxCell syncContactsBox;
         private CheckBoxCell testBackendCheckBox;
 
+        private void addPhoneOption(CheckBoxCell cell) {
+            if (LoginTheme.isActive()) {
+                addView(cell, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52, Gravity.TOP, 0, 8, 0, 0));
+                stylePhoneOption(cell);
+            } else {
+                addView(cell, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT,
+                        Gravity.LEFT | Gravity.TOP, 16, 0, 16 + (LocaleController.isRTL && AndroidUtilities.isSmallScreen() ? 56 : 0), 0));
+            }
+        }
+
+        private void stylePhoneOption(CheckBoxCell cell) {
+            if (!LoginTheme.isActive()) return;
+            applyLoginPlate(cell, 18);
+            cell.setPaddingRelative(dp(16), 0, dp(12), 0);
+        }
+
         @CountryState
         private int countryState = COUNTRY_STATE_NOT_SET_OR_VALID;
         private CountrySelectActivity.Country currentCountry;
@@ -2752,12 +2768,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (activityMode == MODE_LOGIN) {
                 syncContactsBox = new CheckBoxCell(context, 2);
                 syncContactsBox.setText(getString("SyncContacts", R.string.SyncContacts), "", syncContacts, false);
-                if (LoginTheme.isActive()) {
-                    addView(syncContactsBox, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 52, Gravity.LEFT | Gravity.TOP, 0, 8, 0, 0));
-                    applyLoginPlate(syncContactsBox, 18);
-                } else {
-                    addView(syncContactsBox, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, 16, 0, 16 + (LocaleController.isRTL && AndroidUtilities.isSmallScreen() ? 56 : 0), 0));
-                }
+                addPhoneOption(syncContactsBox);
                 bottomMargin -= 24;
                 syncContactsBox.setOnClickListener(v -> {
                     if (getParentActivity() == null) {
@@ -2778,7 +2789,7 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (allowTestBackend && activityMode == MODE_LOGIN) {
                 testBackendCheckBox = new CheckBoxCell(context, 2);
                 testBackendCheckBox.setText(getString(R.string.TestBackend), "", testBackend = getConnectionsManager().isTestBackend(), false);
-                addView(testBackendCheckBox, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT | Gravity.TOP, 16, 0, 16 + (LocaleController.isRTL && AndroidUtilities.isSmallScreen() ? 56 : 0), 0));
+                addPhoneOption(testBackendCheckBox);
                 bottomMargin -= 24;
                 testBackendCheckBox.setOnClickListener(v -> {
                     if (getParentActivity() == null) {
@@ -3017,11 +3028,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (syncContactsBox != null) {
                 syncContactsBox.setSquareCheckBoxColor(Theme.key_checkboxSquareUnchecked, Theme.key_checkboxSquareBackground, Theme.key_checkboxSquareCheck);
                 syncContactsBox.updateTextColor();
-                applyLoginPlate(syncContactsBox, 18);
+                stylePhoneOption(syncContactsBox);
             }
             if (testBackendCheckBox != null) {
                 testBackendCheckBox.setSquareCheckBoxColor(Theme.key_checkboxSquareUnchecked, Theme.key_checkboxSquareBackground, Theme.key_checkboxSquareCheck);
                 testBackendCheckBox.updateTextColor();
+                stylePhoneOption(testBackendCheckBox);
             }
 
             phoneOutlineView.updateColor();

@@ -72,7 +72,7 @@ public final class HeaderPlate extends View {
     private final android.graphics.drawable.GradientDrawable dim =
             new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[] {0x66000000, 0x00000000});
+                    new int[] {0xD9000000, 0xA6000000, 0x00000000});
 
     private void drawDim(Canvas canvas, int top, int bottom, boolean bottomEdge) {
         dim.setOrientation(bottomEdge

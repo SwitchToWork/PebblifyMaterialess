@@ -7,8 +7,8 @@
 
 **Changed**
 - **Settings** The title and search share one pill. Settings are grouped by task, including Account and security and Chats and storage.
-- **Updates and About** Cards have tighter gaps. About uses the update status card proportions and groups links and credits.
-- **Chat list** Removed the common backdrop behind the top buttons. Chats use a subtle edge fade when a panel backdrop is disabled.
+- **Updates and About** Cards have tighter gaps. About uses the update status card proportions, with aligned link arrows and a four-tile project grid.
+- **Chat list** Removed the remaining backdrop behind the top buttons. Chat headers and the composer use a stronger edge fade when their backdrops are disabled. The composer no longer draws a second input background.
 - **Headers and profile** Restored the background in Plugins, About and Changelog. Aligned the Gram button below the profile actions.
 - **Panel backgrounds** Hide the header and bottom bar backgrounds independently while keeping their buttons.
 - **Update prompt** Release notes use changelog cards with Later, Update and Skip version below.
@@ -19,6 +19,7 @@
 - **Plugins** Other header buttons hide while search is open.
 
 **Fixed**
+- **Registration** Aligned the contact sync checkbox and added a background for the test server option.
 - **Fonts and plugins** Fixed crashes when opening Fonts and starting a plugin search.
 - **Profiles** Reserved more space for collapsed profile actions and separated media selection buttons.
 - **Settings** Wider title backgrounds and restored title and spacing in Privacy and history.

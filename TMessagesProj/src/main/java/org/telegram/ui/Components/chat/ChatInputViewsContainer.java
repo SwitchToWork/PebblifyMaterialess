@@ -289,7 +289,14 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     /* Render */
 
     private final android.graphics.drawable.GradientDrawable bottomDim = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, new int[] {0x66000000, 0x00000000});
+            android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, new int[] {0xE6000000, 0xB3000000, 0x00000000});
+    private boolean composerEdgeDim;
+
+    public void setComposerEdgeDim(boolean enabled) {
+        composerEdgeDim = enabled;
+        invalidate();
+    }
+
     private final Rect tmpRect = new Rect();
     private final RectF tmpRectF = new RectF();
 
@@ -316,11 +323,14 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
         blurredBackgroundDrawable.setBounds(tmpRect);
         // materialless: пока работает своя подложка панели ввода, родной «остров» ввода не рисуем
         final boolean drawSurface = drawInputBackground && app.exteraless.features.BuiltInFeatures.bottomSurface();
-        final boolean drawNativeIsland = drawInputBackground && (!drawSurface || !app.exteraless.appearance.InputPlate.enabled());
-        if (drawInputBackground && !drawSurface) {
+        final boolean drawNativeIsland = drawInputBackground && !app.exteraless.appearance.InputPlate.enabled();
+        if (composerEdgeDim && drawInputBackground && !drawSurface) {
             int bottom = getHeight() - Math.round(imeBottomInset);
-            bottomDim.setBounds(0, Math.max(0, tmpRect.top - dp(16)), getWidth(), bottom);
-            bottomDim.draw(canvas);
+            int top = Math.max(0, tmpRect.top - dp(36));
+            if (top < bottom) {
+                bottomDim.setBounds(0, top, getWidth(), bottom);
+                bottomDim.draw(canvas);
+            }
         }
         if (drawSurface && !drawNativeIsland && actionPlate != null && actionPlateVisibility > 0) {
             int top = actionPlateTop();

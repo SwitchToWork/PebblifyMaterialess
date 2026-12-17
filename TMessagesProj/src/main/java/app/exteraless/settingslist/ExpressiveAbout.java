@@ -25,6 +25,7 @@ import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.ScaleStateListAnimator;
@@ -68,6 +69,7 @@ public final class ExpressiveAbout {
     // ------------------------------------------------------------------ высоты блоков, dp
     private static final int H_ROW = 64;
     private static final int H_ROW_TALL = 72;
+    private static final int H_TILES = 112;
     private static final int H_GAP = 24;
 
     private final Context context;
@@ -80,6 +82,7 @@ public final class ExpressiveAbout {
     private final ArrayList<Badge> badges = new ArrayList<>();
     private final ArrayList<Integer> tones = new ArrayList<>();
     private final ArrayList<Row> rows = new ArrayList<>();
+    private final ArrayList<Tile> tiles = new ArrayList<>();
     private boolean firstRowInSection;
 
     /** @deprecated The title is now in the action bar. Kept for existing plugins. */
@@ -181,14 +184,16 @@ public final class ExpressiveAbout {
 
         // ------------------------------------------------------------ проект
         header(tr("Проект", "Project"));
-        row(R.drawable.msg_link, 6, 0.10f, 0,
-                tr("Исходный код", "Source code"), "GitHub", URL_SOURCE, H_ROW, -1);
-        row(R.drawable.msg_share, 8, 0.07f, 1,
-                tr("Официальный канал", "Official channel"), tr("Новости и опросы", "News and polls"), URL_CHANNEL, H_ROW, -1);
-        row(R.drawable.settings_folders, 5, 0.12f, 2,
-                tr("Сообщить об ошибке", "Report a bug"), "GitHub Issues", URL_ISSUES, H_ROW, -1);
-        row(R.drawable.msg_language, 6, 0.10f, 0,
-                tr("Обновления", "Releases"), tr("APK и журнал изменений", "APKs and release notes"), URL_RELEASES, H_ROW, -1);
+        tilesRow(
+                tile(R.drawable.msg_link, 6, 0.10f, 0,
+                        tr("Исходный код", "Source code"), tr("Открытый код на GitHub", "Open source on GitHub"), URL_SOURCE),
+                tile(R.drawable.msg_share, 8, 0.07f, 1,
+                        tr("Официальный канал", "Official channel"), tr("Новости, опросы и релизы", "News, polls and releases"), URL_CHANNEL));
+        tilesRow(
+                tile(R.drawable.settings_folders, 5, 0.12f, 2,
+                         tr("Сообщить об ошибке", "Report a bug"), "GitHub Issues", URL_ISSUES),
+                tile(R.drawable.msg_language, 6, 0.10f, 0,
+                         tr("Обновления", "Releases"), tr("APK и заметки к версиям", "APKs and release notes"), URL_RELEASES));
 
         // ------------------------------------------------------------ разработчики
         header(tr("Разработчики и благодарности", "Developers and credits"));
@@ -274,6 +279,13 @@ public final class ExpressiveAbout {
             row.value.setTextColor(valueColor);
         }
 
+        // плитки
+        for (Tile tile : tiles) {
+            tile.surface.setBackground(round(surface, 24));
+            tile.title.setTextColor(text);
+            tile.sub.setTextColor(textVar);
+        }
+
         // «печеньки»
         for (int i = 0; i < badges.size(); i++) {
             if (badges.get(i) == heroBadge) continue;
@@ -352,7 +364,11 @@ public final class ExpressiveAbout {
             row.arrow = new ImageView(context);
             row.arrow.setImageResource(R.drawable.msg_arrowright);
             row.arrow.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            line.addView(row.arrow, ll(dp(24), dp(24), 0, dp(8), 0, 0, 0));
+            row.arrow.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            row.arrow.setScaleX(LocaleController.isRTL ? -1f : 1f);
+            line.setPaddingRelative(dp(12), dp(12), dp(44), dp(12));
+            row.surface.addView(row.arrow, fl(dp(24), dp(24), Gravity.END | Gravity.CENTER_VERTICAL,
+                    0, 0, dp(12), 0));
         }
 
         if (url != null) {
@@ -363,6 +379,49 @@ public final class ExpressiveAbout {
         rows.add(row);
         add(block, LayoutHelper.WRAP_CONTENT);
         return row;
+    }
+
+    private Tile tile(int iconRes, int lobes, float amp, int tone, CharSequence title, CharSequence sub, String url) {
+        final Tile tile = new Tile();
+        tile.surface = new FrameLayout(context);
+
+        final LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setPadding(dp(16), dp(16), dp(16), dp(16));
+        column.setMinimumHeight(dp(H_TILES - 8));
+        tile.surface.addView(column, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP, 0, 0, 0, 0));
+
+        tile.badge = badge(iconRes, lobes, amp, tone);
+        column.addView(tile.badge.view, ll(dp(48), dp(48), 0, 0, 0, 0, 0));
+        column.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), 0, 0, 0, 0, 0));
+
+        tile.title = text(16, true, 3);
+        tile.title.setText(title);
+        column.addView(tile.title, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+
+        tile.sub = text(13, false, 4);
+        tile.sub.setText(sub);
+        column.addView(tile.sub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
+
+        if (url != null) {
+            tile.surface.setOnClickListener(v -> actions.openUrl(url));
+        }
+        ScaleStateListAnimator.apply(tile.surface);
+
+        tiles.add(tile);
+        return tile;
+    }
+
+    private void tilesRow(Tile left, Tile right) {
+        final FrameLayout block = new FrameLayout(context);
+        final LinearLayout line = new LinearLayout(context);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        block.addView(line, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP, 0, 0, 0, 0));
+        line.addView(left.surface, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(12), dp(1), dp(1), dp(1)));
+        line.addView(right.surface, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(1), dp(1), dp(12), dp(1)));
+        add(block, LayoutHelper.WRAP_CONTENT);
     }
 
     private Badge badge(int iconRes, int lobes, float amp, int tone) {
@@ -474,6 +533,13 @@ public final class ExpressiveAbout {
         TextView title;
         TextView sub;
         TextView value;
+    }
+
+    private static final class Tile {
+        FrameLayout surface;
+        Badge badge;
+        TextView title;
+        TextView sub;
     }
 
     // ---------------------------------------------------------------- фигуры
