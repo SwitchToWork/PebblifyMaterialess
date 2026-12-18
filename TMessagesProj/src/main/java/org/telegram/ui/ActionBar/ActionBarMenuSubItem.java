@@ -54,6 +54,9 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
     private boolean iconColorSet; // imageView filter mode is SRC_IN until setIconColor applies one
     private android.graphics.ColorFilter appliedIconFilter;
     private Drawable appliedSelectorBackground;
+    private boolean expressivePopupItem;
+    private int expressiveSurfaceColor;
+    private android.graphics.Typeface originalPopupTypeface;
 
     int selectorRad = 12;
     boolean top;
@@ -483,9 +486,50 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         updateBackground();
     }
 
+    private boolean isExpressivePopup() {
+        if (!app.exteraless.features.BuiltInFeatures.expressiveSettings()) return false;
+        android.view.ViewParent parent = getParent();
+        while (parent instanceof View) {
+            if (parent instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout) return true;
+            parent = parent.getParent();
+        }
+        return false;
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        boolean expressive = isExpressivePopup() && getBackground() == appliedSelectorBackground;
+        if (expressivePopupItem == expressive) return;
+        expressivePopupItem = expressive;
+        if (expressive) {
+            originalPopupTypeface = textView.getTypeface();
+            textView.setTypeface(AndroidUtilities.bold());
+        } else if (originalPopupTypeface != null) {
+            textView.setTypeface(originalPopupTypeface);
+            originalPopupTypeface = null;
+        }
+        if (getBackground() == appliedSelectorBackground) updateBackground();
+    }
+
     public void updateBackground() {
-        setBackground(appliedSelectorBackground = Theme.createRadSelectorDrawable(selectorColor, top ? selectorRad : 0, bottom ? selectorRad : 0));
-        // exteraGram: «вдавливание» пункта меню при нажатии (exteraGram — UIUtil.applyScaleStateListAnimator(this, ..., 0.04f, 1.5f))
+        if (expressivePopupItem) {
+            int base = getThemedColor(Theme.key_actionBarDefaultSubmenuBackground) | 0xff000000;
+            int accent = getThemedColor(Theme.key_featuredStickers_addButton);
+            int color = app.exteraless.settingslist.ExpressiveStyle.mix(base, accent, .10f) | 0xff000000;
+            expressiveSurfaceColor = color;
+            int topRadius = top ? 18 : 6;
+            int bottomRadius = bottom ? 18 : 6;
+            Drawable surface = app.exteraless.settingslist.ExpressiveStyle.shape(color, topRadius, bottomRadius);
+            Drawable inset = new android.graphics.drawable.InsetDrawable(surface, dp(4), dp(1), dp(4), dp(1));
+            int left = getPaddingLeft(), topPadding = getPaddingTop(), right = getPaddingRight(), bottomPadding = getPaddingBottom();
+            setBackground(appliedSelectorBackground = new android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(selectorColor), inset, null));
+            setPadding(left, topPadding, right, bottomPadding);
+        } else {
+            setBackground(appliedSelectorBackground = Theme.createRadSelectorDrawable(
+                    selectorColor, top ? selectorRad : 0, bottom ? selectorRad : 0));
+        }
         app.exteraless.utils.UIUtil.applyScaleStateListAnimator(this, 0.04f, 1.5f);
     }
 
@@ -536,6 +580,12 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
                 }
                 themedSelectorColor = color;
             }
+            if (expressivePopupItem && getBackground() == appliedSelectorBackground) {
+                int base = getThemedColor(Theme.key_actionBarDefaultSubmenuBackground) | 0xff000000;
+                int accent = getThemedColor(Theme.key_featuredStickers_addButton);
+                int surface = app.exteraless.settingslist.ExpressiveStyle.mix(base, accent, .10f) | 0xff000000;
+                if (surface != expressiveSurfaceColor) updateBackground();
+            }
         } catch (Exception e) {
             FileLog.e(e);
         }
@@ -546,5 +596,9 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         if (textColorKey >= 0) colors.add(textColorKey);
         if (iconColorKey >= 0) colors.add(iconColorKey);
         if (selectorColorKey >= 0) colors.add(selectorColorKey);
+        if (expressivePopupItem) {
+            colors.add(Theme.key_actionBarDefaultSubmenuBackground);
+            colors.add(Theme.key_featuredStickers_addButton);
+        }
     }
 }

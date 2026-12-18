@@ -5,6 +5,13 @@ public class ScrollAppearanceTest {
         static long now = 1000;
         static long uptimeMillis() { return now; }
     }
+    static class BuiltInFeatures {
+        static int speed = 100, distance = 100, scale = 100, bounce = 50;
+        static int scrollAppearSpeed() { return speed; }
+        static int scrollAppearDistance() { return distance; }
+        static int scrollAppearScale() { return scale; }
+        static int scrollAppearBounce() { return bounce; }
+    }
     static class AndroidUtilities {
         static int dp(int value) { return value; }
     }
@@ -90,5 +97,19 @@ public class ScrollAppearanceTest {
         expect(slow.blurRadius(2000) == 0 && fast.blurRadius(2000) == 22, "Blur follows speed and is capped");
         expect(fast.blurRadius(2080) < fast.blurRadius(2000) && fast.blurRadius(2500) == 0,
                 "Blur smoothly returns to sharp after the last scroll");
+
+        BuiltInFeatures.distance = 0;
+        BuiltInFeatures.scale = 0;
+        BuiltInFeatures.speed = 150;
+        BuiltInFeatures.bounce = 0;
+        var custom = new ScrollMotion();
+        var sample = new View(470, 534);
+        custom.attached(sample);
+        custom.scroll(100, 500);
+        var customized = custom.frame(list, sample, 2000);
+        expect(customized.offset == 0 && customized.scale == 1, "Distance and scale sliders change real entrances");
+        expect(custom.frame(list, sample, 2230) == null, "Speed control advances the spring");
+        expect(ScrollMotion.springProgress(250, ScrollMotion.dampingFor(0)) < 1f, "No bounce uses critical damping");
+        expect(ScrollMotion.springProgress(250, ScrollMotion.dampingFor(100)) > 1f, "More bounce overshoots");
     }
 }

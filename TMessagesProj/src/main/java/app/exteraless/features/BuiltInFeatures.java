@@ -76,6 +76,10 @@ public final class BuiltInFeatures {
     public static final String SCROLL_APPEAR = "scroll_appear";
     public static final String SCROLL_BLUR = "scroll_blur";
     public static final String SCROLL_BLUR_STRENGTH = "scroll_blur_strength";
+    public static final String SCROLL_APPEAR_SPEED = "scroll_appear_speed";
+    public static final String SCROLL_APPEAR_DISTANCE = "scroll_appear_distance";
+    public static final String SCROLL_APPEAR_SCALE = "scroll_appear_scale";
+    public static final String SCROLL_APPEAR_BOUNCE = "scroll_appear_bounce";
     public static final String LARGE_CARDS = "large_settings_cards";
     public static final String GARLAND = "selection_garland";
     public static final String SEARCH_LEFT = "dialogs_search_left";
@@ -101,6 +105,10 @@ public final class BuiltInFeatures {
     public static boolean scrollAppear() { return bool(SCROLL_APPEAR, true); }
     public static boolean scrollBlur() { return bool(SCROLL_BLUR, true); }
     public static int scrollBlurStrength() { return Math.max(0, Math.min(2, integer(SCROLL_BLUR_STRENGTH, 1))); }
+    public static int scrollAppearSpeed() { return Math.max(50, Math.min(150, integer(SCROLL_APPEAR_SPEED, 100))); }
+    public static int scrollAppearDistance() { return Math.max(0, Math.min(150, integer(SCROLL_APPEAR_DISTANCE, 100))); }
+    public static int scrollAppearScale() { return Math.max(0, Math.min(150, integer(SCROLL_APPEAR_SCALE, 100))); }
+    public static int scrollAppearBounce() { return Math.max(0, Math.min(100, integer(SCROLL_APPEAR_BOUNCE, 50))); }
 
     /** Скорость исчезновения заставки: 0 быстро, 1 обычно, 2 медленно. */
     public static final String SPLASH_SPEED = "splash_speed";

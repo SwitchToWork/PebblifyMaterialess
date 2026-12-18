@@ -136,6 +136,9 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     BuiltInFeatures::materialMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, !BuiltInFeatures.materialMotion()));
             toggle("scrollAppear", tr("Появление карточек при прокрутке", "Card appearance on scroll"), R.drawable.msg_list,
                     BuiltInFeatures::scrollAppear, () -> BuiltInFeatures.setBool(BuiltInFeatures.SCROLL_APPEAR, !BuiltInFeatures.scrollAppear()));
+            link("scrollAnimationEditor", tr("Редактор анимаций списков", "List animation editor"),
+                    tr("Скорость, масштаб, смещение и пружина", "Speed, scale, travel and spring"), R.drawable.msg_speed,
+                    () -> presentFragment(new ScrollAnimationSettingsActivity()));
             if (android.os.Build.VERSION.SDK_INT >= 31) {
                 toggle("scrollBlur", tr("Размытие при прокрутке", "Motion blur on scroll"), R.drawable.msg_list,
                         BuiltInFeatures::scrollBlur, () -> BuiltInFeatures.setBool(BuiltInFeatures.SCROLL_BLUR, !BuiltInFeatures.scrollBlur()));

@@ -10768,7 +10768,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             needTimerImage = type != 0;
             needStarImage = type != 0;
             updateStar();
-            if (preferences.getBoolean("view_animations", true)) {
+            if (preferences.getBoolean("view_animations", true)
+                    && (!app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                        || app.exteraless.appearance.MaterialMotion.enabled())) {
                 playProfileAnimation = type;
             } else if (type == 2) {
                 expandPhoto = true;
@@ -10913,9 +10915,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             updateMusicPosition();
         }
 
-        listView.setAlpha(progress);
-
-        listView.setTranslationX(dp(48) - dp(48) * progress);
+        if (expressiveProfile != null) {
+            float contentProgress = Math.max(0f, Math.min(1f, (progress - .10f) / .90f));
+            listView.setAlpha(contentProgress);
+            listView.setTranslationX(dp(18) * (1f - progress));
+        } else {
+            listView.setAlpha(progress);
+            listView.setTranslationX(dp(48) * (1f - progress));
+        }
 
         int color;
         if (playProfileAnimation == 2 && avatarColor != 0) {
@@ -11049,7 +11056,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             updateStar();
         }
         final AnimatorSet animatorSet = new AnimatorSet();
-        animatorSet.setDuration(playProfileAnimation == 2 ? 250 : 180);
+        final boolean expressiveTransition = expressiveProfile != null
+                && app.exteraless.appearance.MaterialMotion.enabled();
+        animatorSet.setDuration(expressiveTransition
+                ? (isOpen ? (playProfileAnimation == 2 ? 330 : 290) : 240)
+                : (playProfileAnimation == 2 ? 250 : 180));
         listView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         // no stand-in for the chat's menu in the old action bar: the glass header comes in with the transition
 
@@ -11175,7 +11186,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (avatarContainer != null) {
                     prevAvatarTranslation = computePreviousAvatarX(avatarContainer);
                 }
-                if (avatarContainer != null && avatarContainer.getSubtitleTextView() instanceof SimpleTextView && ((SimpleTextView) avatarContainer.getSubtitleTextView()).getLeftDrawable() != null || avatarContainer.statusMadeShorter[0] || isPreviousTopicsSubtitleDifferent(avatarContainer)) {
+                if (avatarContainer != null && ((avatarContainer.getSubtitleTextView() instanceof SimpleTextView subtitle
+                        && subtitle.getLeftDrawable() != null) || avatarContainer.statusMadeShorter[0]
+                        || isPreviousTopicsSubtitleDifferent(avatarContainer))) {
                     transitionOnlineText = avatarContainer.getSubtitleTextView();
                     transitionOnlineTextOffsetX = getTransitionOnlineTextOffsetX();
                     avatarContainer2.invalidate();
@@ -11267,8 +11280,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             boolean crossfadeOnlineText = false;
             BaseFragment previousFragment = parentLayout.getFragmentStack().size() > 1 ? parentLayout.getFragmentStack().get(parentLayout.getFragmentStack().size() - 2) : null;
-            if (previousFragment instanceof ChatActivity) {
-                ChatAvatarContainer avatarContainer = ((ChatActivity) previousFragment).getAvatarContainer();
+            if (previousFragment instanceof ChatActivity chat && chat.getAvatarContainer() != null) {
+                ChatAvatarContainer avatarContainer = chat.getAvatarContainer();
                 AndroidUtilities.doOnPreDraw(avatarContainer, () -> {
                     prevAvatarTranslation = ViewPositionWatcher.computeXCoordinateInParent(avatarContainer.avatarImageView, (ViewGroup) previousFragment.fragmentView);
                     fixAvatarImageInCenter();
@@ -11314,8 +11327,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         animatorSet.playTogether(valueAnimator);
 
         ActionBarMenuItem prevCallItem = null;
-        if (callToActionItem != null && previousTransitionFragment != null) {
-            ActionBarMenu prevMenu = previousTransitionFragment.getActionBar().menu;
+        if (callToActionItem != null && previousActionBar != null) {
+            ActionBarMenu prevMenu = previousActionBar.menu;
             if (prevMenu != null) {
                 prevCallItem = prevMenu.getItem(32);
                 if (prevCallItem != null && prevCallItem.getVisibility() == View.VISIBLE) {
@@ -11346,6 +11359,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 avatarImage.setProgressToExpand(0);
                 listView.setLayerType(View.LAYER_TYPE_NONE, null);
+                if (isOpen && expressiveTransition) {
+                    listView.setAlpha(1f);
+                    listView.setTranslationX(0f);
+                }
                 if (animatingItem != null) {
                     ActionBarMenu menu = actionBar.createMenu();
                     menu.clearItems();
@@ -11369,7 +11386,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 fragmentView.invalidate();
             }
         });
-        animatorSet.setInterpolator(playProfileAnimation == 2 ? CubicBezierInterpolator.DEFAULT : new DecelerateInterpolator());
+        animatorSet.setInterpolator(expressiveTransition
+                ? (isOpen ? CubicBezierInterpolator.Emphasized : CubicBezierInterpolator.EmphasizedAccelerate)
+                : (playProfileAnimation == 2 ? CubicBezierInterpolator.DEFAULT : new DecelerateInterpolator()));
 
         AndroidUtilities.runOnUIThread(animatorSet::start, 50);
         return animatorSet;

@@ -1,0 +1,198 @@
+package app.exteraless.settings;
+
+import static org.telegram.messenger.AndroidUtilities.dp;
+
+import android.content.Context;
+import android.content.res.ColorStateList;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.Components.RecyclerListView;
+
+import java.util.ArrayList;
+import java.util.function.IntSupplier;
+import java.util.function.IntFunction;
+
+import app.exteraless.appearance.FloatingDockConfig;
+import app.exteraless.features.BuiltInFeatures;
+import app.exteraless.settingslist.ExpressiveStyle;
+
+/** A real scrollable preview uses the same appearance motion as the chat and settings lists. */
+public final class ScrollAnimationSettingsActivity extends BaseFragment {
+    private final ArrayList<Runnable> refreshControls = new ArrayList<>();
+    private ExpressiveStyle colors;
+
+    private static String tr(String ru, String en) {
+        return FloatingDockConfig.tr(ru, en);
+    }
+
+    @Override
+    public View createView(Context context) {
+        refreshControls.clear();
+        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        actionBar.setTitle(tr("Анимации списков", "List animations"));
+        applyStandaloneSettingsHeader();
+        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+            @Override
+            public void onItemClick(int id) {
+                if (id == -1) finishFragment();
+            }
+        });
+
+        colors = new ExpressiveStyle(getResourceProvider());
+        FrameLayout root = new FrameLayout(context);
+        root.setBackgroundColor(colors.canvas);
+        ScrollView scroll = new ScrollView(context);
+        scroll.setFillViewport(true);
+        scroll.setClipToPadding(false);
+        root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(dp(14), dp(12), dp(14), dp(20));
+        scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
+
+        TextView heading = ExpressiveStyle.label(context, tr("Прокрутите для предпросмотра", "Scroll to preview"), 16, colors.primary, true);
+        heading.setPadding(dp(8), 0, dp(8), dp(8));
+        content.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+        content.addView(createPreview(context), new LinearLayout.LayoutParams(-1, dp(224)));
+
+        addSlider(content, tr("Скорость", "Speed"), 50, 150, BuiltInFeatures.SCROLL_APPEAR_SPEED,
+                BuiltInFeatures::scrollAppearSpeed);
+        addSlider(content, tr("Смещение", "Travel"), 0, 150, BuiltInFeatures.SCROLL_APPEAR_DISTANCE,
+                BuiltInFeatures::scrollAppearDistance);
+        addSlider(content, tr("Масштаб", "Scale"), 0, 150, BuiltInFeatures.SCROLL_APPEAR_SCALE,
+                BuiltInFeatures::scrollAppearScale);
+        addSlider(content, tr("Пружина", "Spring"), 0, 100, BuiltInFeatures.SCROLL_APPEAR_BOUNCE,
+                BuiltInFeatures::scrollAppearBounce);
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            String[] strengths = {tr("Мягкое", "Soft"), tr("Обычное", "Normal"), tr("Сильное", "Strong")};
+            addSlider(content, tr("Размытие в движении", "Motion blur"), 0, 2, BuiltInFeatures.SCROLL_BLUR_STRENGTH,
+                    BuiltInFeatures::scrollBlurStrength, index -> strengths[index]);
+        }
+
+        TextView reset = ExpressiveStyle.label(context, tr("Сбросить параметры анимации", "Reset animation controls"),
+                16, ExpressiveStyle.ink(colors.primary), true);
+        reset.setGravity(Gravity.CENTER);
+        reset.setBackground(ExpressiveStyle.button(colors.primary, 28, 0));
+        reset.setOnClickListener(v -> {
+            BuiltInFeatures.setInt(BuiltInFeatures.SCROLL_APPEAR_SPEED, 100);
+            BuiltInFeatures.setInt(BuiltInFeatures.SCROLL_APPEAR_DISTANCE, 100);
+            BuiltInFeatures.setInt(BuiltInFeatures.SCROLL_APPEAR_SCALE, 100);
+            BuiltInFeatures.setInt(BuiltInFeatures.SCROLL_APPEAR_BOUNCE, 50);
+            BuiltInFeatures.setInt(BuiltInFeatures.SCROLL_BLUR_STRENGTH, 1);
+            for (Runnable refresh : refreshControls) refresh.run();
+        });
+        LinearLayout.LayoutParams resetParams = new LinearLayout.LayoutParams(-1, dp(52));
+        resetParams.topMargin = dp(12);
+        content.addView(reset, resetParams);
+        return fragmentView = root;
+    }
+
+    private RecyclerListView createPreview(Context context) {
+        RecyclerListView preview = new RecyclerListView(context) {
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent event) {
+                if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                } else if (event.getActionMasked() == MotionEvent.ACTION_UP || event.getActionMasked() == MotionEvent.ACTION_CANCEL) {
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                }
+                return super.dispatchTouchEvent(event);
+            }
+        };
+        preview.setLayoutManager(new LinearLayoutManager(context));
+        preview.setVerticalScrollBarEnabled(false);
+        preview.setPadding(dp(6), dp(6), dp(6), dp(6));
+        preview.setBackground(ExpressiveStyle.shape(colors.canvas, 24, 24));
+        String[] names = {tr("Избранное", "Saved Messages"), tr("Друзья", "Friends"), tr("Обсуждения", "Discussions"),
+                tr("Музыка", "Music"), tr("Фотографии", "Photos"), tr("Новые сообщения", "New messages"),
+                tr("Профиль", "Profile"), tr("Настройки", "Settings"), tr("Архив", "Archive"), tr("Контакты", "Contacts"),
+                tr("Каналы", "Channels"), tr("Группы", "Groups")};
+        preview.setAdapter(new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            @Override
+            public int getItemCount() { return names.length; }
+
+            @NonNull
+            @Override
+            public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+                TextView label = ExpressiveStyle.label(context, "", 17, colors.text, true);
+                label.setGravity(Gravity.CENTER_VERTICAL);
+                label.setPadding(dp(18), 0, dp(18), 0);
+                label.setBackground(ExpressiveStyle.shape(colors.hero, 20, 20));
+                RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(-1, dp(54));
+                params.topMargin = params.bottomMargin = dp(3);
+                label.setLayoutParams(params);
+                return new RecyclerListView.Holder(label);
+            }
+
+            @Override
+            public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
+                ((TextView) holder.itemView).setText(names[position]);
+            }
+        });
+        return preview;
+    }
+
+    private void addSlider(LinearLayout content, String label, int min, int max,
+                           String key, IntSupplier current) {
+        addSlider(content, label, min, max, key, current, value -> value + "%");
+    }
+
+    private void addSlider(LinearLayout content, String label, int min, int max,
+                           String key, IntSupplier current, IntFunction<String> format) {
+        Context context = content.getContext();
+        LinearLayout card = new LinearLayout(context);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(18), dp(12), dp(18), dp(10));
+        card.setBackground(ExpressiveStyle.shape(colors.surface, 22, 22));
+        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
+        cardParams.topMargin = dp(8);
+        content.addView(card, cardParams);
+        LinearLayout title = new LinearLayout(context);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = ExpressiveStyle.label(context, label, 16, colors.text, true);
+        title.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView value = ExpressiveStyle.label(context, "", 15, colors.primary, true);
+        title.addView(value, new LinearLayout.LayoutParams(-2, -2));
+        card.addView(title);
+        SeekBar slider = new SeekBar(context);
+        slider.setMax(max - min);
+        slider.setProgressTintList(ColorStateList.valueOf(colors.primary));
+        slider.setProgressBackgroundTintList(ColorStateList.valueOf(colors.outline));
+        slider.setThumbTintList(ColorStateList.valueOf(colors.primary));
+        slider.setContentDescription(label);
+        card.addView(slider, new LinearLayout.LayoutParams(-1, dp(42)));
+        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                int selected = min + progress;
+                value.setText(format.apply(selected));
+                if (fromUser) BuiltInFeatures.setInt(key, selected);
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
+        Runnable refresh = () -> {
+            int stored = Math.max(min, Math.min(max, current.getAsInt()));
+            slider.setProgress(stored - min);
+            value.setText(format.apply(stored));
+        };
+        refreshControls.add(refresh);
+        refresh.run();
+    }
+}

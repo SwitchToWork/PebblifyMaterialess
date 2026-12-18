@@ -77,6 +77,7 @@ public class SettingsNavigationTest {
     static class MaterialSettingsListActivity extends Fragment {}
     static class OpenExteraChatsActivity extends Fragment { static final int SCREEN_MENUS=1,SCREEN_MEDIA=2,SCREEN_HIDING=3;OpenExteraChatsActivity(){}OpenExteraChatsActivity(int p){page=p;} }
     static class MessageMotionSettingsActivity extends Fragment {}
+    static class ScrollAnimationSettingsActivity extends Fragment {}
     static class QuickStickersSettingsActivity extends Fragment {}
     static class InAppNotificationsSettingsActivity extends Fragment {}
     static class OpenExteraGeneralActivity extends Fragment { String row;void scrollToRow(String k,Object o){row=k;} }
@@ -121,6 +122,7 @@ public class SettingsNavigationTest {
             expect(appearance.find(key).checked.getAsBoolean(),key+" enabled");
             appearance.open(key); expect(!appearance.find(key).checked.getAsBoolean(),key+" disabled");
         }
+        expect(appearance.open("scrollAnimationEditor") instanceof ScrollAnimationSettingsActivity, "animation editor route");
         expect(appearance.find("scrollAppear").checked.getAsBoolean(), "scroll appearance is enabled by default");
         appearance.open("scrollAppear");
         expect(!BuiltInFeatures.scrollAppear(), "scroll appearance can be disabled independently");

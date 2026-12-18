@@ -1,3 +1,15 @@
+## 1.8.2
+**Added**
+- **List animation editor** A live scrollable preview with adjustable speed, travel, scale, spring and motion blur intensity, plus a reset to defaults.
+
+**Changed**
+- **Context menus** Standard popup menu actions use tonal segmented surfaces and rounded press feedback when Material 3 Expressive is enabled.
+- **Chat and profile transitions** Refined timing, easing and the profile content reveal when opening and returning.
+
+**Fixed**
+- **Composer** Updated the remaining top-space calculation for multiline input and reply controls.
+- **Profiles** Guard transitions when the previous chat header has no avatar container.
+
 ## 1.8.1
 **Added**
 - **Motion blur** List content blurs vertically during fast scrolling. The blur follows the scroll speed, fades away when stopped and can be disabled independently (Android 12+).

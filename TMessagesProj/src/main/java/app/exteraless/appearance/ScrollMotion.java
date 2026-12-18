@@ -5,15 +5,15 @@ import android.view.View;
 
 import org.telegram.messenger.AndroidUtilities;
 
+import app.exteraless.features.BuiltInFeatures;
+
 import java.util.IdentityHashMap;
 
 /** Draw-only entrance motion. RecyclerView keeps ownership of item position and selection. */
 public final class ScrollMotion {
     private static final int CHAT_DURATION = 175;
     private static final int ENTER_DURATION = 650;
-    private static final float DAMPING = .62f;
     private static final double FREQUENCY = Math.sqrt(300);
-    private static final double DAMPED_FREQUENCY = FREQUENCY * Math.sqrt(1 - DAMPING * DAMPING);
 
     public static final class Frame {
         public final float offset, scale, alpha;
@@ -30,7 +30,7 @@ public final class ScrollMotion {
         long startedAt = -1;
         int direction;
         float intensity;
-        float springRate;
+        float springRate, damping, shiftMultiplier, scaleMultiplier;
         long lastFrameTime = -1;
         Frame lastFrame;
     }
@@ -115,13 +115,21 @@ public final class ScrollMotion {
     }
 
     /** Solution of a damped spring with zero initial velocity and final position 1. */
-    static float springProgress(long elapsedMillis) {
+    static float dampingFor(int bounce) {
+        float centered = (Math.max(0, Math.min(100, bounce)) - 50) / 50f;
+        return .62f - centered * (centered < 0f ? .38f : .16f);
+    }
+
+    static float springProgress(long elapsedMillis, float damping) {
         if (elapsedMillis >= ENTER_DURATION) return 1f;
         double seconds = Math.max(0, elapsedMillis) / 1000.0;
-        double angle = DAMPED_FREQUENCY * seconds;
-        double friction = Math.exp(-DAMPING * FREQUENCY * seconds);
+        double friction = Math.exp(-damping * FREQUENCY * seconds);
+        // Critical damping removes the overshoot, while retaining a smooth start.
+        if (damping >= .999f) return (float) (1 - friction * (1 + FREQUENCY * seconds));
+        double oscillation = FREQUENCY * Math.sqrt(1 - damping * damping);
+        double angle = oscillation * seconds;
         return (float) (1 - friction * (Math.cos(angle)
-                + DAMPING * FREQUENCY / DAMPED_FREQUENCY * Math.sin(angle)));
+                + damping * FREQUENCY / oscillation * Math.sin(angle)));
     }
 
     public Frame frame(View list, View child, long drawingTime) {
@@ -152,7 +160,10 @@ public final class ScrollMotion {
             entrance.startedAt = now;
             entrance.direction = direction;
             entrance.intensity = intensityAt(now);
-            entrance.springRate = .85f + 1.15f * entrance.intensity;
+            entrance.springRate = (.85f + 1.15f * entrance.intensity) * BuiltInFeatures.scrollAppearSpeed() / 100f;
+            entrance.damping = dampingFor(BuiltInFeatures.scrollAppearBounce());
+            entrance.shiftMultiplier = BuiltInFeatures.scrollAppearDistance() / 100f;
+            entrance.scaleMultiplier = BuiltInFeatures.scrollAppearScale() / 100f;
         }
 
         long elapsed = Math.round((now - entrance.startedAt) * entrance.springRate);
@@ -162,11 +173,11 @@ public final class ScrollMotion {
         }
         // A section background and its row use exactly the same sample within a rendering frame.
         if (entrance.lastFrameTime == now) return entrance.lastFrame;
-        float progress = springProgress(elapsed);
+        float progress = springProgress(elapsed, entrance.damping);
         entrance.lastFrameTime = now;
-        float startScale = .98f - .16f * entrance.intensity;
+        float startScale = 1f - (.02f + .16f * entrance.intensity) * entrance.scaleMultiplier;
         float startAlpha = .85f * (1f - entrance.intensity);
-        float shift = AndroidUtilities.dp(12) + AndroidUtilities.dp(60) * entrance.intensity;
+        float shift = (AndroidUtilities.dp(12) + AndroidUtilities.dp(60) * entrance.intensity) * entrance.shiftMultiplier;
         entrance.lastFrame = new Frame(
                 shift * (1f - progress) * entrance.direction,
                 startScale + (1f - startScale) * progress,

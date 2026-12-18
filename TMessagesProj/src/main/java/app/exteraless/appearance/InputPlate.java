@@ -1535,8 +1535,9 @@ public final class InputPlate {
         }
         if (need >= 0f) {
             try {
-                int contTop = posInView(view, st.cont).top;
-                float pillTop = pillTop(s, cy, contTop, topButtonsShown(st) ? 1f : 0f);
+                int measured = Math.max(AndroidUtilities.dp(44), st.cont.getHeight());
+                float pillTop = pillTop(s, cy, measured, singleLineHeight(view, st, measured),
+                        topButtonsShown(st) ? 1f : 0f);
                 want = Math.max(0, Math.round(st.topRoom + need - pillTop));
             } catch (Throwable e) {
                 FileLog.e(e);

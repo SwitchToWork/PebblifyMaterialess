@@ -25,7 +25,7 @@ idea {
 def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
 def commitId = System.getenv('COMMIT_ID')
 def shortCommit = commitId?.take(7) ?: ''
-def appVersionName = '1.8.1'
+def appVersionName = '1.8.2'
 // Count every main-line interval in which the current base version was active.
 // Returning to a previous base version resumes its revision numbering.
 def appSubVersion = 1
@@ -55,7 +55,7 @@ try {
     appSubVersion = Math.max(1, total)
 } catch (Exception ignored) {}
 def verName = "${appVersionName}${shortCommit ? "-${shortCommit}" : ''}"
-def verCode = 1333
+def verCode = 1334
 
 def releaseVersionLabel = "${appVersionName} v${appSubVersion}"
 tasks.register('writeReleaseMetadata') {

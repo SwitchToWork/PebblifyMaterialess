@@ -168,6 +168,9 @@ class MateriallessUpdaterTests(unittest.TestCase):
         from java_source import java_block
         plate = (JAVA / "app/exteraless/appearance/InputPlate.java").read_text(encoding="utf-8")
         enter = (JAVA / "org/telegram/ui/Components/ChatActivityEnterView.java").read_text(encoding="utf-8")
+        for signature in ("private static void updatePlateTop(", "private static void adjustTopViewRoom("):
+            method = java_block(plate, signature)
+            self.assertIn("singleLineHeight(view, st, measured)", method)
         methods = [java_block(plate, "private static float pillTop("),
                    java_block(plate, "private static float scale("),
                    java_block(plate, "private static float rightX("),
@@ -191,6 +194,25 @@ class MateriallessUpdaterTests(unittest.TestCase):
         motion = source[source.index("public final class ScrollMotion"):].replace("public final class ScrollMotion", "static final class ScrollMotion", 1)
         harness = (ROOT / "tests/updater/ScrollAppearanceTest.java").read_text(encoding="utf-8")
         self.run_java("ScrollAppearanceTest", harness.replace("// PRODUCTION_MOTION", motion))
+
+    def test_expressive_popup_style_preserves_custom_backgrounds_and_theme_colors(self):
+        from java_source import java_block
+        source = (JAVA / "org/telegram/ui/ActionBar/ActionBarMenuSubItem.java").read_text(encoding="utf-8")
+        attach = java_block(source, "protected void onAttachedToWindow(")
+        background = java_block(source, "public void updateBackground(")
+        self.assertIn("getBackground() == appliedSelectorBackground", attach)
+        self.assertIn("isExpressivePopup()", attach)
+        self.assertIn("ExpressiveStyle.shape", background)
+        self.assertIn("ColorStateList.valueOf(selectorColor)", background)
+        self.assertIn("Theme.createRadSelectorDrawable", background)
+
+    def test_expressive_profile_content_restores_final_alpha_and_offset(self):
+        source = (JAVA / "org/telegram/ui/ProfileActivity.java").read_text(encoding="utf-8")
+        start = source.index("        if (expressiveProfile != null) {\n            float contentProgress")
+        end = source.index("\n        int color;", start)
+        motion = source[start:end]
+        harness = (ROOT / "tests/updater/ProfileTransitionMotionTest.java").read_text(encoding="utf-8")
+        self.run_java("ProfileTransitionMotionTest", harness.replace("// PRODUCTION_TRANSITION", motion))
 
     def test_motion_blur_frame_lifecycle(self):
         source = (JAVA / "app/exteraless/appearance/ScrollBlur.java").read_text(encoding="utf-8")

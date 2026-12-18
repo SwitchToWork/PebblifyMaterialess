@@ -310,6 +310,10 @@ class BuiltInFeatures {
     static boolean materialMotion(){return animated;}
     static boolean scrollAppear(){return true;}
     static boolean scrollBlur(){return true;}
+    static int scrollAppearSpeed(){return 100;}
+    static int scrollAppearDistance(){return 100;}
+    static int scrollAppearScale(){return 100;}
+    static int scrollAppearBounce(){return 50;}
     static boolean garland(){return lights;}
 }
 class ApplicationLoader {static android.content.Context applicationContext;}
