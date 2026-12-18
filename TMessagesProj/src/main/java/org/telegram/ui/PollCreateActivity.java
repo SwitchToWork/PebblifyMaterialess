@@ -519,7 +519,15 @@ public class PollCreateActivity extends BaseFragment implements NotificationCent
         });
 
         ActionBarMenu menu = actionBar.createMenu();
-        doneItem = menu.addItem(done_button, todo ? getString(onlyAdding ? R.string.TodoAddTasksButton : R.string.TodoEditTasksButton) : getString(R.string.Create).toUpperCase());
+        final CharSequence doneLabel = todo ? getString(onlyAdding ? R.string.TodoAddTasksButton : R.string.TodoEditTasksButton)
+                : getString(R.string.Create).toUpperCase();
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            doneItem = menu.addItem(done_button, R.drawable.ic_ab_done);
+            doneItem.setContentDescription(doneLabel);
+            applyStandaloneSettingsHeader();
+        } else {
+            doneItem = menu.addItem(done_button, doneLabel);
+        }
 
         listAdapter = new ListAdapter(context);
 
@@ -677,6 +685,9 @@ public class PollCreateActivity extends BaseFragment implements NotificationCent
         itemAnimator.setDelayAnimations(false);
         itemAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
         itemAnimator.setDurations(350);
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            listView.setSettingsSections();
+        }
         listView.setItemAnimator(itemAnimator);
         listView.setVerticalScrollBarEnabled(false);
         ((DefaultItemAnimator) listView.getItemAnimator()).setDelayAnimations(false);
@@ -1555,7 +1566,11 @@ public class PollCreateActivity extends BaseFragment implements NotificationCent
                 case 2: {
                     TextInfoPrivacyCell cell = (TextInfoPrivacyCell) holder.itemView;
                     cell.setFixedSize(0);
-                    ThemeBind.themedBackground(cell, mContext, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow);
+                    if (listView.hasMaterialSettings()) {
+                        cell.setBackground(null);
+                    } else {
+                        ThemeBind.themedBackground(cell, mContext, R.drawable.greydivider_bottom, Theme.key_windowBackgroundGrayShadow);
+                    }
                     if (position == solutionInfoRow) {
                         cell.setText(getString(R.string.AddAnExplanationInfo));
                     } else if (position == settingsSectionRow) {
@@ -1692,6 +1707,7 @@ public class PollCreateActivity extends BaseFragment implements NotificationCent
                     break;
                 case 1:
                     view = new ShadowSectionCell(mContext);
+                    if (listView.hasMaterialSettings()) view.setBackground(null);
                     break;
                 case 2:
                     view = new TextInfoPrivacyCell(mContext);

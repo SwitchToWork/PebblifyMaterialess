@@ -283,6 +283,13 @@ class MateriallessUpdaterTests(unittest.TestCase):
         self.run_java("ComposerActionStateTest", source,
                       JAVA / "app/exteraless/components/ComposerActionState.java")
 
+    def test_material_settings_search_wraps_labels_without_overlap(self):
+        from java_source import java_block
+        source = (JAVA / "org/telegram/ui/Cells/SettingsSearchCell.java").read_text(encoding="utf-8")
+        measure = java_block(source, "protected void onMeasure(")
+        harness = (ROOT / "tests/updater/SettingsSearchLayoutTest.java").read_text(encoding="utf-8")
+        self.run_java("SettingsSearchLayoutTest", harness.replace("// PRODUCTION_MEASURE", measure))
+
     def test_settings_search_resolves_resource_aliases(self):
         source = (JAVA / "tw/nekomimi/nekogram/helpers/SettingsHelper.java").read_text(encoding="utf-8")
         start = source.index("    private static String rowTitle(")

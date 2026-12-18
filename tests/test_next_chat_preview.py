@@ -13,7 +13,7 @@ DRAWABLE = Path(__file__).resolve().parents[1] / "TMessagesProj/src/main/java/or
 @unittest.skipUnless(shutil.which("java"), "JDK required")
 class NextChatPreviewTest(unittest.TestCase):
     def test_preview_selects_unread_channel_within_its_account(self):
-        selector = java_block(DRAWABLE.read_text(), "static TLRPC.Dialog getNextUnreadDialog(int account,")
+        selector = java_block(DRAWABLE.read_text(encoding="utf-8"), "static TLRPC.Dialog getNextUnreadDialog(int account,")
         harness = """
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -100,8 +100,8 @@ class NextChatPreviewTest {
             subprocess.run(["java", "-ea", str(path)], check=True)
 
     def test_fast_release_and_cancelled_classic_transition(self):
-        chat = DRAWABLE.with_name("ChatActivity.java").read_text()
-        drawable = DRAWABLE.read_text()
+        chat = DRAWABLE.with_name("ChatActivity.java").read_text(encoding="utf-8")
+        drawable = DRAWABLE.read_text(encoding="utf-8")
         chat_methods = "\n".join(java_block(chat, signature) for signature in (
             "private boolean canPullToNextChat()", "private void prepareNextChatPreview()",
             "private void finishNextChatGesture(boolean",

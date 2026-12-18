@@ -37,6 +37,7 @@ public class SettingsSearchCell extends FrameLayout {
     private ImageView imageView;
     private boolean needDivider;
     private int left;
+    private boolean materialMultiline;
 
     public static class VerticalImageSpan extends ImageSpan {
 
@@ -111,16 +112,53 @@ public class SettingsSearchCell extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        if (org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
-            int height = AndroidUtilities.dp(org.telegram.ui.Components.RecyclerListView.settingsRowHeight(this, 64));
-            float shift = (height - AndroidUtilities.dp(64)) / 2f;
-            textView.setTranslationY(shift);
-            valueTextView.setTranslationY(shift);
-            super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
-            return;
+        final boolean material = RecyclerListView.isMaterialSettingsRow(this);
+        if (materialMultiline != material) {
+            materialMultiline = material;
+            textView.setSingleLine(!material);
+            textView.setMaxLines(material ? 2 : 1);
+            textView.setEllipsize(TextUtils.TruncateAt.END);
+            valueTextView.setSingleLine(!material);
+            valueTextView.setMaxLines(material ? 2 : 1);
+            valueTextView.setEllipsize(material ? TextUtils.TruncateAt.END : null);
         }
-        super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(64) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
+
+        final int width = MeasureSpec.getSize(widthMeasureSpec);
+        LayoutParams title = (LayoutParams) textView.getLayoutParams();
+        LayoutParams detail = (LayoutParams) valueTextView.getLayoutParams();
+        final boolean hasDetail = valueTextView.getVisibility() == VISIBLE;
+        if (material) {
+            final int start = AndroidUtilities.dp(imageView.getVisibility() == VISIBLE ? 66 : 16);
+            final int end = AndroidUtilities.dp(16);
+            title.leftMargin = detail.leftMargin = LocaleController.isRTL ? end : start;
+            title.rightMargin = detail.rightMargin = LocaleController.isRTL ? start : end;
+
+            final int available = Math.max(0, width - getPaddingLeft() - getPaddingRight() - start - end);
+            final int labelWidth = MeasureSpec.makeMeasureSpec(available, MeasureSpec.AT_MOST);
+            final int unlimited = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+            textView.measure(labelWidth, unlimited);
+            if (hasDetail) valueTextView.measure(labelWidth, unlimited);
+
+            final int spacing = hasDetail ? AndroidUtilities.dp(4) : 0;
+            final int textHeight = textView.getMeasuredHeight()
+                    + (hasDetail ? valueTextView.getMeasuredHeight() + spacing : 0);
+            final int minHeight = AndroidUtilities.dp(RecyclerListView.settingsRowHeight(this, 64));
+            final int height = Math.max(minHeight, textHeight + AndroidUtilities.dp(20));
+            title.topMargin = (height - textHeight) / 2;
+            detail.topMargin = title.topMargin + textView.getMeasuredHeight() + spacing;
+            super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+        } else {
+            // A recycled result may have previously belonged to a Material settings list.
+            final int start = AndroidUtilities.dp(left == 69 ? 71 : 16);
+            final int end = AndroidUtilities.dp(16);
+            title.leftMargin = detail.leftMargin = LocaleController.isRTL ? end : start;
+            title.rightMargin = detail.rightMargin = LocaleController.isRTL ? start : end;
+            title.topMargin = AndroidUtilities.dp(hasDetail ? 10 : 21);
+            detail.topMargin = AndroidUtilities.dp(33);
+            super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(64) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
+        }
     }
 
     public void setTextAndValueAndIcon(CharSequence text, String[] value, int icon, boolean divider) {

@@ -1,3 +1,12 @@
+## 1.8.1
+**Changed**
+- **Polls and to-do lists** The full-screen editor uses Material 3 Expressive sections, cards and an icon confirmation button.
+- **Country picker** M3E styling is available during login and in other country selection screens, with visually separated country groups.
+- **Settings search** Titles and setting paths can wrap to two lines. Card height adapts to text and font scaling.
+
+**Fixed**
+- **Polls** Avoid dividers overlapping segmented cards and constrain input width in narrow windows.
+
 ## 1.8.0
 **Added**
 - **Next chat preview** Pull up past the end of a channel or topic to see the next unread conversation's name, avatar and unread count. Release when prompted to open it.

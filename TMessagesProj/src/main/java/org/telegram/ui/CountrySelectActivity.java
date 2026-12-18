@@ -121,7 +121,8 @@ public class CountrySelectActivity extends BaseFragment {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(false);
         actionBar.setTitle(LocaleController.getString(R.string.ChooseCountry));
-        if (tw.nekomimi.nekogram.helpers.LoginTheme.isActive()) {
+        final boolean material = RecyclerListView.materialSettingsEnabled();
+        if (!material && tw.nekomimi.nekogram.helpers.LoginTheme.isActive()) {
             actionBar.setCenterTitleAndGlass(true);
             actionBar.setSeparateGlassButtons(true);
             actionBar.doNotDrawCenterGlass = false;
@@ -181,6 +182,7 @@ public class CountrySelectActivity extends BaseFragment {
         actionBar.setSearchTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText), true);
         actionBar.setSearchTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), false);
         actionBar.setSearchCursorColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));
+        if (material) applyStandaloneSettingsHeader();
 
         searching = false;
         searchWas = false;
@@ -198,7 +200,7 @@ public class CountrySelectActivity extends BaseFragment {
 
         listView = new RecyclerListView(context);
         listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_FAST_SCROLL_ONLY);
-        if (tw.nekomimi.nekogram.helpers.LoginTheme.isActive()) {
+        if (material || tw.nekomimi.nekogram.helpers.LoginTheme.isActive()) {
             listView.setSettingsSections();
             listView.setSectionsDrawBackground(true);
         }
@@ -394,6 +396,10 @@ public class CountrySelectActivity extends BaseFragment {
                 default:
                     view = new DividerCell(mContext);
                     view.setPadding(AndroidUtilities.dp(24), AndroidUtilities.dp(8), AndroidUtilities.dp(24), AndroidUtilities.dp(8));
+                    if (RecyclerListView.materialSettingsEnabled()) {
+                        view.setTag(RecyclerListView.TAG_NOT_SECTION);
+                        view.setVisibility(View.INVISIBLE);
+                    }
                     break;
             }
             return new RecyclerListView.Holder(view);

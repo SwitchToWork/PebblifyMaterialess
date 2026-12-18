@@ -350,7 +350,7 @@ public class PollEditTextCell extends FrameLayout implements SuggestEmojiView.An
         } else {
             right = 122;
         }
-        textView.measure(MeasureSpec.makeMeasureSpec(width - getPaddingLeft() - getPaddingRight() - dp(right), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        textView.measure(MeasureSpec.makeMeasureSpec(Math.max(0, width - getPaddingLeft() - getPaddingRight() - dp(right)), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         int h = textView.getMeasuredHeight();
         setMeasuredDimension(width, Math.max(dp(50), textView.getMeasuredHeight()) + (needDivider ? 1 : 0));
         if (textView2 != null && !alwaysShowText2) {
@@ -504,7 +504,7 @@ public class PollEditTextCell extends FrameLayout implements SuggestEmojiView.An
 
     @Override
     protected void onDraw(@NonNull Canvas canvas) {
-        if (needDivider && drawDivider()) {
+        if (needDivider && drawDivider() && !org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
             canvas.drawLine(LocaleController.isRTL ? 0 : dp(moveImageView != null ? 58 : 20), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? dp(moveImageView != null ? 58 : 20) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
         }
     }
