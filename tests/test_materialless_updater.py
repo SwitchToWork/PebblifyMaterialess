@@ -164,6 +164,17 @@ class MateriallessUpdaterTests(unittest.TestCase):
         harness = (ROOT / 'tests/updater/PlayerProfileTest.java').read_text(encoding='utf-8')
         self.run_java('PlayerProfileTest', harness.replace('// METHODS', methods))
 
+    def test_input_plate_tracks_visible_lines_and_fading_buttons(self):
+        from java_source import java_block
+        plate = (JAVA / "app/exteraless/appearance/InputPlate.java").read_text(encoding="utf-8")
+        enter = (JAVA / "org/telegram/ui/Components/ChatActivityEnterView.java").read_text(encoding="utf-8")
+        methods = [java_block(plate, "private static float pillTop("),
+                   java_block(enter, "public float getInputFieldTopOffset(")]
+        for name in ("DIAM", "CENTER_DY", "TOP_BTN_GAP"):
+            methods.append(next(line for line in plate.splitlines() if f"float {name} =" in line))
+        harness = (ROOT / "tests/updater/InputPlateMotionTest.java").read_text(encoding="utf-8")
+        self.run_java("InputPlateMotionTest", harness.replace("// GEOMETRY", "\n".join(methods)))
+
     def test_input_plate_respects_disabled_blur(self):
         source = (JAVA / "app/exteraless/appearance/InputPlate.java").read_text(encoding="utf-8")
         start = source.index("    public static void drawPlate(")

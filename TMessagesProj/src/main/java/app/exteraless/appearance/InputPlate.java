@@ -5,7 +5,7 @@ import android.graphics.Rect;
 import android.view.Gravity;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
+import android.graphics.drawable.DrawableWrapper;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.app.Activity;
@@ -107,17 +107,13 @@ public final class InputPlate {
 
         boolean applied;
         boolean plateTopInit;
-        float plateHeight;
-        long plateFrameTime;
         boolean hasDark;
         int dark;
-        int pillCw = -1;
 
         // подложка с блюром (рисуется в dispatchDraw)
         boolean plateInDraw;
         GradientDrawable plateDrawable;
         int plateTopInset, plateExtra, plateArgb;
-        int dynTop = -1;
         GradientDrawable plateBase;
         PlateDrawable plateView;
         float[] plateRadii;
@@ -135,7 +131,6 @@ public final class InputPlate {
         GradientDrawable aiCircle, richCircle, trashCircle;
         android.graphics.drawable.Drawable trashOrig;
         boolean trashStyled;
-        boolean pillTopBtn;
         Drawable emoOrig;
 
         // раскладка кнопок применена: справа рисуется наш круг
@@ -143,10 +138,9 @@ public final class InputPlate {
         boolean colorsNotified;
         boolean barWatcher;
         float cy;
-        boolean pillValid;
-        int pillW, pillH, pillTop, pillBottom, pillColor;
+        float visiblePillTop;
+        PillDrawable pill;
         int actionExtra;
-        int pillLeft;
         boolean actionVisible;
         /** Сколько px добавлено сверху к отступу контейнера поля, чтобы круги «Ai»/«развернуть» не наезжали на панель ответа. */
         int topRoom;
@@ -723,7 +717,7 @@ public final class InputPlate {
         int topInset = (int) (4 * s0);
         if (isForwardBar(view, st)) {
             topInset -= (int) (FWD_PLATE_UP * s0);
-        } else if (st.dynTop >= 0) {
+        } else if (st.plateTopInit) {
             topInset = st.plateTopInset;
         }
         st.plateBase = d;
@@ -833,7 +827,6 @@ public final class InputPlate {
         att.setBackground(circle);
 
         // «таблетка» строится в place(): ей нужен центр строки кнопок
-        st.pillValid = false;
         cont.setPadding(0, 0, 0, 0);
 
         // панель чуть выше родной: кнопки диаметром DIAM помещаются целиком
@@ -943,52 +936,54 @@ public final class InputPlate {
         }
     }
 
-    /**
-     * «Таблетка»: x 210..870, высота DIAM по центру строки кнопок. Когда текст в несколько строк,
-     * верх растёт вместе с полем, низ остаётся на месте.
-     */
+    // Меняем границы фона без setBackground и повторного измерения поля на каждом кадре.
+    private static final class PillDrawable extends DrawableWrapper {
+        private final Rect pillBounds = new Rect();
+        private final GradientDrawable fill;
+        private int color;
+        private float radius;
+
+        PillDrawable(GradientDrawable fill) {
+            super(fill);
+            this.fill = fill;
+        }
+
+        @Override
+        protected void onBoundsChange(Rect bounds) {
+            // View обновляет границы фона после pre-draw. Сохраняем координаты видимой части.
+            if (pillBounds != null) getDrawable().setBounds(pillBounds);
+        }
+
+        void update(int left, int top, int right, int bottom, int tint, float corner) {
+            if (color != tint || radius != corner) {
+                color = tint;
+                radius = corner;
+                fill.setColor(tint);
+                fill.setCornerRadius(corner);
+            }
+            if (pillBounds.left != left || pillBounds.top != top
+                    || pillBounds.right != right || pillBounds.bottom != bottom) {
+                pillBounds.set(left, top, right, bottom);
+                fill.setBounds(pillBounds);
+                invalidateSelf();
+            }
+        }
+    }
+
     private static void ensurePill(ChatActivityEnterView view, State st, float s) {
         FrameLayout cont = st.cont;
-        if (cont == null) {
-            return;
+        if (cont == null || cont.getWidth() <= 0 || cont.getHeight() <= 0) return;
+        if (st.pill == null) st.pill = new PillDrawable(new GradientDrawable());
+        if (cont.getBackground() != st.pill) {
+            cont.setBackground(st.pill);
+            cont.setPadding(0, 0, 0, 0);
         }
-        int cw = cont.getWidth();
-        int ch = cont.getHeight();
-        if (cw <= 0 || ch <= 0) {
-            return;
-        }
-        float D = DIAM * s;
-        int contTop;
-        try {
-            contTop = posInView(view, cont).top;
-        } catch (Throwable e) {
-            contTop = cont.getTop();
-        }
-        int bottomY = Math.round(st.cy + D / 2f);
-        boolean topBtn = topButtonsShown(st);
-        int topY = Math.round(pillTop(st, s, st.cy, contTop));
-        int insetTop = topY - contTop;
-        int insetBottom = ch - (bottomY - contTop);
+        int contTop = posInView(view, cont).top;
         int left = (int) (210 * s) + st.actionExtra;
-        int right = Math.max(0, (int) (cw - 870 * s));
-        if (st.pillValid && st.pillW == cw && st.pillH == ch && st.pillTop == insetTop
-                && st.pillBottom == insetBottom && st.pillColor == st.dark && st.pillTopBtn == topBtn && st.pillLeft == left) {
-            return;
-        }
-        GradientDrawable pill = new GradientDrawable();
-        pill.setColor(st.dark);
-        pill.setCornerRadius(D / 2f);
-        cont.setBackground(new InsetDrawable(pill, left, insetTop, right, insetBottom));
-        cont.setPadding(0, 0, 0, 0);
-        st.pillValid = true;
-        st.pillW = cw;
-        st.pillH = ch;
-        st.pillTop = insetTop;
-        st.pillBottom = insetBottom;
-        st.pillColor = st.dark;
-        st.pillTopBtn = topBtn;
-        st.pillCw = cw;
-        st.pillLeft = left;
+        int right = Math.min(cont.getWidth(), Math.round(870 * s));
+        float radius = DIAM * s / 2f;
+        st.pill.update(left, Math.round(st.visiblePillTop) - contTop, right,
+                Math.round(st.cy + radius) - contTop, st.dark, radius);
     }
 
     /**
@@ -1082,54 +1077,29 @@ public final class InputPlate {
      * же зазор над «таблеткой», панель ответа или правки (topView) поднимает его над своей верхней кромкой.
      */
     private static void updatePlateTop(ChatActivityEnterView view, State st, float s, float cy) {
-        if (st.plateBase == null || isForwardBar(view, st)) {
-            return;
-        }
         float D = DIAM * s;
         float top = cy - PLATE_R * s;
-        FrameLayout cont = st.cont;
-        if (cont != null && cont.getHeight() > 0) {
-            int contTop;
-            try {
-                contTop = posInView(view, cont).top;
-            } catch (Throwable e) {
-                contTop = cont.getTop();
-            }
-            float pillTop = pillTop(st, s, cy, contTop);
-            top = Math.min(top, pillTop - (PLATE_R * s - D / 2f));
+        st.visiblePillTop = cy - D / 2f;
+        if (st.cont != null && st.cont.getHeight() > 0) {
+            int contTop = posInView(view, st.cont).top;
+            float buttons = Math.max(buttonAlpha(st.ai), buttonAlpha(st.rich));
+            st.visiblePillTop = pillTop(s, cy, contTop + view.getInputFieldTopOffset(), buttons);
+            top = st.visiblePillTop - (PLATE_R * s - D / 2f);
         }
+        if (st.plateBase == null || isForwardBar(view, st)) return;
         View tv = (View) asType(field(view, "topView"), View.class);
         if (tv != null && tv.getVisibility() == View.VISIBLE && tv.getHeight() > 0) {
             top = Math.min(top, tv.getTop() + tv.getTranslationY());
         }
-        int want = Math.max(0, Math.round(top));
-        // Высота отсчитывается от низа панели. При переносе строки меняется и сам view.
-        final int height = view.getHeight();
-        if (height <= 0) return;
-        final float target = height - want;
-        final long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
-        if (!st.plateTopInit || !MaterialMotion.enabled() || Math.abs(target - st.plateHeight) < 1f) {
-            st.plateHeight = target;
-            st.plateTopInit = true;
-        } else if (now > st.plateFrameTime) {
-            long elapsed = Math.min(32L, now - st.plateFrameTime);
-            st.plateHeight += (target - st.plateHeight) * (1f - (float) Math.exp(-elapsed / 45f));
-        }
-        st.plateFrameTime = now;
-        final int shown = Math.max(0, height - Math.round(st.plateHeight));
-        final boolean moving = shown != want;
-        if (shown == st.plateTopInset && want == st.dynTop && !moving) {
-            return;
-        }
-        st.dynTop = want;
-        st.plateTopInset = shown;
+        // При сжатии верх может временно выходить за новые границы панели.
+        int inset = Math.round(top);
+        if (st.plateTopInit && inset == st.plateTopInset) return;
+        st.plateTopInit = true;
+        st.plateTopInset = inset;
         if (st.plateInDraw) {
             view.invalidate();
         } else if (st.plateView != null) {
-            st.plateView.setTopInset(shown);
-        }
-        if (moving) {
-            view.postInvalidateOnAnimation();
+            st.plateView.setTopInset(inset);
         }
     }
 
@@ -1476,13 +1446,16 @@ public final class InputPlate {
     }
 
     /** Верх «таблетки» в координатах view; с кнопками «Ai»/«развернуть» она не ниже двух кругов друг над другом. */
-    private static float pillTop(State st, float s, float cy, int contTop) {
-        float D = DIAM * s;
-        float t = Math.min(cy - D / 2f, contTop + CENTER_DY * s - (D - AndroidUtilities.dp(44)) / 2f);
-        if (topButtonsShown(st)) {
-            t = Math.min(t, cy + D / 2f - (2f * D + TOP_BTN_GAP * s));
-        }
-        return t;
+    private static float buttonAlpha(View button) {
+        return button != null && button.getVisibility() == View.VISIBLE
+                ? clamp(button.getAlpha(), 0f, 1f) : 0f;
+    }
+
+    private static float pillTop(float s, float cy, float fieldTop, float buttons) {
+        float diameter = DIAM * s;
+        float textTop = fieldTop + CENTER_DY * s - (diameter - AndroidUtilities.dp(44)) / 2f;
+        float controlsTop = cy - diameter / 2f - (diameter + TOP_BTN_GAP * s) * buttons;
+        return Math.min(textTop, controlsTop);
     }
 
     /** Кнопки «Ai» и «развернуть» сейчас на экране (поле выросло больше чем на две строки). */
@@ -1503,13 +1476,8 @@ public final class InputPlate {
             return;
         }
         float D = DIAM * s;
-        int contTop;
-        try {
-            contTop = posInView(view, st.cont).top;
-        } catch (Throwable e) {
-            contTop = st.cont != null ? st.cont.getTop() : 0;
-        }
-        float targetY = pillTop(st, s, cy, contTop) + D / 2f;
+        // При затухании верхние кнопки не должны съезжать на нижние.
+        float targetY = Math.min(st.visiblePillTop + D / 2f, cy - D - TOP_BTN_GAP * s);
         float targetX = (right ? RIGHT_CX : 101.5f) * s;
 
         GradientDrawable circle = right ? st.richCircle : st.aiCircle;
@@ -1597,7 +1565,7 @@ public final class InputPlate {
         if (need >= 0f) {
             try {
                 int contTop = posInView(view, st.cont).top;
-                float pillTop = pillTop(st, s, cy, contTop);
+                float pillTop = pillTop(s, cy, contTop, topButtonsShown(st) ? 1f : 0f);
                 want = Math.max(0, Math.round(st.topRoom + need - pillTop));
             } catch (Throwable e) {
                 FileLog.e(e);

@@ -26,7 +26,7 @@ class AndroidUtilities {
     }
 }
 class FileLog {static void e(Throwable e){throw new AssertionError(e);}}
-class BuiltInFeatures {static boolean on=true;static boolean inputPlate(){return on;} static boolean inputPlateBlur(){return false;}}
+class BuiltInFeatures {static boolean on=true;static boolean inputPlate(){return on;} static boolean bottomSurface(){return on;} static boolean inputPlateBlur(){return false;}}
 class MaterialMotion {static boolean animate;static boolean enabled(){return animate;}}
 class ChatHeaderUiHelper {
     static int getButtonIconColor(Theme.ResourcesProvider provider){return 0xfff4dbcb;}
@@ -146,6 +146,7 @@ class ChatActivityEnterView extends FrameLayout {
     }
     LayoutParams slot(int gravity){return new LayoutParams(dp(44),dp(44),gravity|Gravity.BOTTOM);}
     ImageView icon(int res){ImageView v=new ImageView(getContext());v.setImageResource(res);v.setScaleType(ImageView.ScaleType.CENTER);return v;}
+    public float getInputFieldTopOffset(){return 0f;}
     Parent getParentFragment(){return parentFragment;} void onInputPlateApplied(){} float getPlateRecordPillProgress(){return 0;}
     boolean isInScheduleMode(){return false;} boolean isPopupShowing(){return currentPopupContentType!=-1;}
     String getString(String id){return id.equals("BotsMenuTitle")?"Меню":id;}

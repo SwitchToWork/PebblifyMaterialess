@@ -1,0 +1,43 @@
+public class InputPlateMotionTest {
+    static class AndroidUtilities {
+        static int dp(int value) { return value * 3; }
+    }
+
+    float measured, visible;
+    final InputPlateMotionTest animatorInputFieldHeight = this;
+    float getToFactor() { return measured; }
+    float getFactor() { return visible; }
+
+    // GEOMETRY
+
+    float top(float height, float animated, float buttons) {
+        measured = height;
+        visible = animated;
+        // Coordinates relative to the bottom of the composer, density 3.
+        return pillTop(1f, -75f, -height + getInputFieldTopOffset(), buttons);
+    }
+
+    void checkMotion() {
+        for (int height = 132; height <= 432; height++) {
+            float growing = top(432, height, 0);
+            float shrinking = top(132, height, 0);
+            if (growing != shrinking || growing != -height - 13f) {
+                throw new AssertionError("Layout jump at " + height);
+            }
+        }
+        float previous = top(432, 432, 1);
+        for (int frame = 0; frame <= 100; frame++) {
+            float remaining = 1 - frame / 100f;
+            float next = top(132, 132 + 300 * remaining, remaining);
+            if (next < previous || next - previous > 3.01f) throw new AssertionError("Send jump");
+            previous = next;
+        }
+        if (previous != top(132, 132, 0)) throw new AssertionError("Delayed collapse");
+        if (top(252, 252, 1) != -309f) throw new AssertionError("Missing space for controls");
+        if (top(132, 132, 0.01f) < -147f) throw new AssertionError("Transparent controls reserve a row");
+    }
+
+    public static void main(String[] args) {
+        new InputPlateMotionTest().checkMotion();
+    }
+}

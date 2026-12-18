@@ -4161,8 +4161,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                         animatorInputFieldHeight.setDuration(getLineAnimationDuration(ChatListItemAnimator.DEFAULT_DURATION));
                         animatorInputFieldHeight.setStartDelay(0);
                         animatorInputFieldHeight.setInterpolator(getLineAnimationInterpolator(ChatListItemAnimator.DEFAULT_INTERPOLATOR));
+                        animatorInputFieldHeight.animateTo(height);
                     }
-                    animatorInputFieldHeight.animateTo(height);
                 } else {
                     animatorInputFieldHeight.forceFactor(height);
                 }
@@ -20080,6 +20080,11 @@ public class ChatActivityEnterView extends FrameLayout implements
         return topView.getTranslationY();
     }
 
+    /** The measured field already has its final size while its visible top is still moving. */
+    public float getInputFieldTopOffset() {
+        return animatorInputFieldHeight.getToFactor() - animatorInputFieldHeight.getFactor();
+    }
+
     public int getAnimatedTop() {
         return animatedTop;
     }
@@ -20797,7 +20802,9 @@ public class ChatActivityEnterView extends FrameLayout implements
         checkUi_TopViewVisibility();
 
         if (wasHeight > 0 && textFieldContainer.getMeasuredHeight() != wasHeight) {
-            for (int i = 0; i < 2; ++i) {
+            // InputPlate positions these buttons on every pre-draw.
+            final boolean platePositionsButtons = app.exteraless.appearance.InputPlate.styled(this);
+            for (int i = 0; !platePositionsButtons && i < 2; ++i) {
                 final View view = i == 0 ? aiButton : richButton;
                 view.setTranslationY(view.getTranslationY() + textFieldContainer.getMeasuredHeight() - wasHeight);
                 view.animate()
