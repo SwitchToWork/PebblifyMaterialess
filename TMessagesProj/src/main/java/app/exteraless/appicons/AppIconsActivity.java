@@ -688,9 +688,9 @@ public class AppIconsActivity extends BaseFragment {
             buttonContainer.setPadding(0, 0, 0, bottomInset);
 
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-            int height = heroView.getMeasuredHeight();
-            if (height > 0 && height != heroHeight) {
-                heroHeight = height;
+            int measuredHeroHeight = heroView.getMeasuredHeight();
+            if (measuredHeroHeight > 0 && measuredHeroHeight != heroHeight) {
+                heroHeight = measuredHeroHeight;
                 AndroidUtilities.runOnUIThread(AppIconsActivity.this::updateListPadding);
             }
         }

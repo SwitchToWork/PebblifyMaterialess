@@ -10,6 +10,7 @@
 - **Chat and profile transitions** Refined timing, easing and the profile content reveal when opening and returning.
 
 **Fixed**
+- **Chats with topics** Chat cards, avatars, and long unread counts fit inside the sidebar.
 - **Menus** Opening and closing are anchored to the actual button position, including left-aligned and upward-opening menus.
 - **Nested menus** Removed continuous backing surfaces and dividers from segmented pages while preserving custom content backgrounds.
 - **Responsive layout** Long menu labels wrap to two lines, rows adapt to their labels and subtitles, and the landscape icon preview and selector sit side by side.

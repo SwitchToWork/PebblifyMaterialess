@@ -49,6 +49,7 @@ import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.animation.Interpolator;
@@ -4105,6 +4106,13 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     private GradientDrawable archiveFadeGradientDrawable;
     private int archiveFadeGradientDrawableColor;
 
+    private float getCompactRowWidth() {
+        int rightMargin = getLayoutParams() instanceof ViewGroup.MarginLayoutParams
+                ? ((ViewGroup.MarginLayoutParams) getLayoutParams()).rightMargin : 0;
+        int railWidth = dp(RightSlidingDialogContainer.getRightPaddingSize());
+        return Math.max(0, Math.min(getMeasuredWidth(), railWidth - getLeft() - rightMargin));
+    }
+
     @SuppressLint("DrawAllocation")
     @Override
     protected void onDraw(Canvas canvas) {
@@ -4335,8 +4343,11 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             gtx += translationX;
         }
 
+        final boolean inForumRail = rightFragmentOpenedProgress > 0;
+        final float compactWidth = inForumRail ? getCompactRowWidth() : getMeasuredWidth();
+        final float rowWidth = AndroidUtilities.lerp(getMeasuredWidth(), compactWidth, rightFragmentOpenedProgress);
         if (isCardStyle()) {
-            rect.set(0, cardHeaderGap ? dp(4) : 0, getMeasuredWidth(), getMeasuredHeight() - 1);
+            rect.set(0, cardHeaderGap ? dp(4) : 0, rowWidth, getMeasuredHeight() - 1);
             rect.offset(0, -translateY + collapseOffset);
             final float selected = cardSelection.set(cardChecked);
             final int cardColor = app.exteraless.appearance.ChatCardStyle.cardColor(resourcesProvider);
@@ -4349,7 +4360,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
 
         float cornersRadius = dp(8) * cornerProgress;
         if (isSelected) {
-            rect.set(0, 0, getMeasuredWidth(), AndroidUtilities.lerp(getMeasuredHeight(), getCollapsedHeight(), rightFragmentOpenedProgress));
+            rect.set(0, 0, rowWidth, AndroidUtilities.lerp(getMeasuredHeight(), getCollapsedHeight(), rightFragmentOpenedProgress));
             rect.offset(0, -translateY + collapseOffset);
             canvas.drawRoundRect(rect, cornersRadius, cornersRadius, Theme.dialogs_tabletSeletedPaint);
         }
@@ -4900,7 +4911,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 Theme.dialogs_errorDrawable.draw(canvas);
             } else if ((drawCount || drawMention) && drawCount2 || countChangeProgress != 1f || drawReactionMention || reactionsMentionsChangeProgress != 1f || drawPollVotesMention || pollVotesMentionsVisibility > 0) {
                 final boolean drawCounterMuted = isCounterMuted();
-                drawCounter(canvas, drawCounterMuted, countTop, countLeft, countLeftOld, 1f, false);
+                drawCounter(canvas, drawCounterMuted, countTop, countLeft, countLeftOld, 1f, 0);
                 if (drawMention) {
                     Theme.dialogs_countPaint.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
 
@@ -5069,6 +5080,20 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
         }
 
+        final RectF avatarRect = storyParams.originalAvatarRect;
+        float avatarOffsetX = 0f;
+        float avatarScale = 1f;
+        final boolean fitAvatar = inForumRail && avatarRect.width() > 0;
+        if (fitAvatar) {
+            // Keep space for the story ring and the community indicator inside the card.
+            float availableWidth = Math.max(0, compactWidth - dp(8));
+            avatarScale = AndroidUtilities.lerp(1f, Math.min(1f, availableWidth / avatarRect.width()), rightFragmentOpenedProgress);
+            avatarOffsetX = (compactWidth / 2f - avatarRect.centerX()) * rightFragmentOpenedProgress;
+            canvas.save();
+            canvas.translate(avatarOffsetX, 0);
+            canvas.scale(avatarScale, avatarScale, avatarRect.centerX(), avatarRect.centerY());
+        }
+
         if (animatingArchiveAvatar) {
             canvas.save();
             float scale = 1.0f + interpolator.getInterpolation(animatingArchiveAvatarProgress / 170.0f);
@@ -5134,12 +5159,18 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
             }
         }
 
-        if (rightFragmentOpenedProgress > 0 && currentDialogFolderId == 0) {
+        if (fitAvatar) {
+            canvas.restore();
+        }
+
+        if (inForumRail && compactWidth > 0 && currentDialogFolderId == 0) {
             final boolean drawCounterMuted = isCounterMuted();
-            int countLeftLocal = (int) (storyParams.originalAvatarRect.left + storyParams.originalAvatarRect.width() - countWidth - dp(5f));
-            int countLeftOld =  (int) (storyParams.originalAvatarRect.left + storyParams.originalAvatarRect.width() - countWidthOld - dp(5f));
-            int countTop = (int) (avatarImage.getImageY() + storyParams.originalAvatarRect.height() - dp(22));
-            drawCounter(canvas, drawCounterMuted, countTop, countLeftLocal, countLeftOld, rightFragmentOpenedProgress, true);
+            float avatarRight = avatarRect.centerX() + avatarOffsetX + avatarRect.width() * avatarScale / 2f;
+            float avatarBottom = avatarRect.centerY() + avatarRect.height() * avatarScale / 2f;
+            int countRight = Math.round(avatarRight) + dp(4) - dp(BADGE_TEXT_PADDING * 2);
+            int countTop = Math.round(avatarBottom) - dp(22);
+            drawCounter(canvas, drawCounterMuted, countTop, countRight - countWidth, countRight - countWidthOld,
+                    rightFragmentOpenedProgress, compactWidth);
         }
 
         if (collapseOffset != 0) {
@@ -5615,7 +5646,25 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         return needInvalidate;
     }
 
-    private void drawCounter(Canvas canvas, boolean drawCounterMuted, int countTop, int countLeftLocal, int countLeftOld, float globalScale, boolean outline) {
+    private static void transformCounter(Canvas canvas, RectF bounds, float textWidth, float scale, float compactWidth) {
+        float center = bounds.centerX();
+        if (compactWidth > 0) {
+            final float padding = dp(2);
+            // Measure the outline and any text still visible while the badge changes width.
+            final float radius = Math.max(bounds.width() / 2f + padding,
+                    dp(BADGE_TEXT_PADDING) + textWidth - bounds.width() / 2f);
+            scale = Math.min(scale, Math.max(0, compactWidth - padding * 2f) / (radius * 2f));
+            final float inset = padding + radius * scale;
+            final float targetCenter = Math.max(inset, Math.min(compactWidth - inset, center));
+            canvas.translate(targetCenter - center, 0);
+        }
+        if (scale != 1f) {
+            canvas.scale(scale, scale, center, bounds.centerY());
+        }
+    }
+
+    private void drawCounter(Canvas canvas, boolean drawCounterMuted, int countTop, int countLeftLocal, int countLeftOld, float globalScale, float compactWidth) {
+        final boolean outline = compactWidth > 0;
         final boolean drawBubble = isForumCell() || isFolderCell();
         if (drawCount && drawCount2 || countChangeProgress != 1f) {
             final float progressFinal = (unreadCount == 0 && !markUnread) ? 1f - countChangeProgress : countChangeProgress;
@@ -5667,16 +5716,14 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 paint.setAlpha((int) ((1.0f - reorderIconProgress) * fillPaintAlpha));
                 Theme.dialogs_countTextPaint2.setAlpha((int) ((1.0f - reorderIconProgress) * 255));
 
-                int x = countLeftLocal;
-                rect.set(x, countTop, x + countWidth + dp(BADGE_TEXT_PADDING * 2), countTop + dp(BADGE_SIZE));
+                final boolean disappearing = outline && unreadCount == 0 && drawLayout != null;
+                final int x = disappearing ? countLeftOld : countLeftLocal;
+                final int width = disappearing ? countWidthOld : countWidth;
+                rect.set(x, countTop, x + width + dp(BADGE_TEXT_PADDING * 2), countTop + dp(BADGE_SIZE));
 
                 int restoreToCount = canvas.save();
-                if (globalScale != 1f) {
-                    canvas.scale(globalScale, globalScale, rect.centerX(), rect.centerY());
-                }
-                if (progressFinal != 1f) {
-                    canvas.scale(progressFinal, progressFinal, rect.centerX(), rect.centerY());
-                }
+                transformCounter(canvas, rect, drawLayout == null ? 0 : drawLayout.getWidth(),
+                        globalScale * progressFinal, compactWidth);
 
                 if (drawBubble) {
                     if (counterPath == null || counterPathRect == null || !counterPathRect.equals(rect)) {
@@ -5702,7 +5749,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
                 if (drawLayout != null) {
                     canvas.save();
-                    canvas.translate(countLeftLocal + dp(BADGE_TEXT_PADDING), countTop + dpf2(3));
+                    canvas.translate(x + dp(BADGE_TEXT_PADDING), countTop + dpf2(3));
                     drawLayout.draw(canvas);
                     canvas.restore();
                 }
@@ -5729,7 +5776,8 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 }
 
                 canvas.save();
-                canvas.scale(scale * globalScale, scale * globalScale, rect.centerX(), rect.centerY());
+                final float textWidth = Math.max(countWidth, countOldLayout.getWidth());
+                transformCounter(canvas, rect, textWidth, scale * globalScale, compactWidth);
                 if (drawBubble) {
                     if (counterPath == null || counterPathRect == null || !counterPathRect.equals(rect)) {
                         if (counterPathRect == null) {
