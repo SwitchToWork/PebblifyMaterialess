@@ -1,10 +1,16 @@
 ## 1.8.0
+**Added**
+- **Next chat preview** Pull up past the end of a channel or topic to see the next unread conversation's name, avatar and unread count. Release when prompted to open it.
+- **Preview setting** The card is on by default. Switch back to the standard hint under Settings → materialless → Chats and messages → Next chat preview.
+
 **Changed**
+- **Consistent settings** Material 3 and Material 3 Expressive share typography, colors and row sizing across nested settings, notifications and search. Expandable sections reserve space for their arrow and counter.
 - **Settings cards** The Material 3 Expressive layout preview uses actual settings sections and their headings.
 - **Media editor** Tools, video timeline, cover controls and caption surfaces follow the selected theme accent.
 - **Version** The revision automatically starts at v1 for each new base version. CI releases use the same revision as the app.
 
 **Fixed**
+- **Swipe to the next chat** A quick release past the threshold works before the card appears. Short or cancelled swipes, leaving the chat and selecting messages cancel the transition. The next channel is picked within the current account, including folders and the archive.
 - **Chat list** Preserve the visible dialog position when the list is reordered while browsing.
 - **Navigation** Restore interaction with the standard tabs once their animation completes.
 - **Blur** Reuse the gradient mask between frames while its bounds remain unchanged.

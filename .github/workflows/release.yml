@@ -4,10 +4,13 @@ on:
   push:
     branches:
       - main
-    paths-ignore:
-      - '**.md'
-      - '.github/**'
-      - '!.github/workflows/release.yml'
+    paths:
+      - '**'
+      - '!**.md'
+      - '!.github/**'
+      - '.github/workflows/release.yml'
+      - '.github/scripts/release_notes.py'
+      - 'TMessagesProj/src/main/assets/changelog/*.md'
   workflow_dispatch:
     inputs:
       publish:
@@ -131,11 +134,7 @@ jobs:
           TAG="ci-$SHORT"
           VERSION_LABEL=$(cat TMessagesProj/build/release-version.txt)
           NOTES_FILE="$RUNNER_TEMP/ci-notes.txt"
-          if [ -n "$CI_COMMITS_FILE" ] && [ -s "$CI_COMMITS_FILE" ]; then
-            sed 's/^/• /' "$CI_COMMITS_FILE" > "$NOTES_FILE"
-          else
-            printf 'CI build %s\n' "$SHORT" > "$NOTES_FILE"
-          fi
+          python3 .github/scripts/release_notes.py "$VERSION_LABEL" "$SHORT" --commits "$CI_COMMITS_FILE" > "$NOTES_FILE"
           gh release create "$TAG" TMessagesProj/build/outputs/apk/release/materialless-*.apk \
             --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "materialless $VERSION_LABEL · CI $SHORT" --notes-file "$NOTES_FILE"
