@@ -160,7 +160,7 @@ public class AppIconsActivity extends BaseFragment {
         contentView.addView(heroView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
 
         listView = new RecyclerListView(context, getResourceProvider());
-        layoutManager = new GridLayoutManager(context, 4);
+        layoutManager = new GridLayoutManager(context, 1, RecyclerView.HORIZONTAL, false);
         listView.setLayoutManager(layoutManager);
         listView.setAdapter(new Adapter());
         listView.setClipToPadding(false);
@@ -179,13 +179,29 @@ public class AppIconsActivity extends BaseFragment {
                 preview(icons.get(position - 1));
             }
         });
-        listView.addOnScrollListener(new RecyclerView.OnScrollListener() {
-            @Override
-            public void onScrolled(@NonNull RecyclerView recyclerView, int dx, int dy) {
-                updateCollapse();
+        contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 124, Gravity.BOTTOM, 0, 0, 0, 86));
+        heroView.setOnTouchListener(new View.OnTouchListener() {
+            private float downX;
+            @Override public boolean onTouch(View view, android.view.MotionEvent e) {
+                if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+                    downX = e.getX();
+                    return true;
+                }
+                if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
+                    float delta = e.getX() - downX;
+                    if (Math.abs(delta) > AndroidUtilities.dp(36) && !icons.isEmpty()) {
+                        int index = customSelected ? -1 : icons.indexOf(previewIcon);
+                        int next = Math.max(0, Math.min(icons.size() - 1, index + (delta < 0 ? 1 : -1)));
+                        if (next != index) {
+                            preview(icons.get(next));
+                            listView.smoothScrollToPosition(next + 1);
+                        }
+                    }
+                    return true;
+                }
+                return true;
             }
         });
-        contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         button = new ButtonWithCounterView(context, true, getResourceProvider());
         button.setRoundRadius(24);
@@ -524,9 +540,14 @@ public class AppIconsActivity extends BaseFragment {
             return;
         }
         int side = AndroidUtilities.dp(8);
-        int top = heroHeight + AndroidUtilities.dp(10);
-        int bottom = buttonContainer != null && buttonContainer.getHeight() > 0
-                ? buttonContainer.getHeight() : bottomInset + AndroidUtilities.dp(72);
+        int top = AndroidUtilities.dp(4);
+        int bottom = AndroidUtilities.dp(4);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) listView.getLayoutParams();
+        int margin = bottomInset + AndroidUtilities.dp(82);
+        if (lp.bottomMargin != margin) {
+            lp.bottomMargin = margin;
+            listView.setLayoutParams(lp);
+        }
         if (listView.getPaddingTop() != top || listView.getPaddingBottom() != bottom || listView.getPaddingLeft() != side) {
             // список стоял в самом начале (или ещё не разложен): после смены отступа
             // возвращаем его к началу, иначе он открывается прокрученным «с середины»
@@ -536,7 +557,6 @@ public class AppIconsActivity extends BaseFragment {
                 layoutManager.scrollToPositionWithOffset(0, 0);
             }
         }
-        updateCollapse();
     }
 
     private boolean isListAtTop() {
@@ -605,15 +625,12 @@ public class AppIconsActivity extends BaseFragment {
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            heroView.setPadding(0, AndroidUtilities.statusBarHeight + AndroidUtilities.dp(28), 0, AndroidUtilities.dp(40));
-            int available = (int) (MeasureSpec.getSize(heightMeasureSpec) * 0.45f) - AndroidUtilities.statusBarHeight
+            heroView.setPadding(0, AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() + AndroidUtilities.dp(32), 0, AndroidUtilities.dp(24));
+            int available = (int) (MeasureSpec.getSize(heightMeasureSpec) * 0.67f) - AndroidUtilities.statusBarHeight
                     - AndroidUtilities.dp(68) - heroView.getTextBlockHeight();
             heroView.setPreviewSizeDp(Math.max(64, Math.min(AppIconHeroView.PREVIEW_DP, (int) (available / AndroidUtilities.density))));
             buttonContainer.setPadding(0, 0, 0, bottomInset);
-            int span = spanCount(MeasureSpec.getSize(widthMeasureSpec));
-            if (layoutManager.getSpanCount() != span) {
-                layoutManager.setSpanCount(span);
-            }
+
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
             int height = heroView.getMeasuredHeight();
             if (height > 0 && height != heroHeight) {
@@ -625,7 +642,6 @@ public class AppIconsActivity extends BaseFragment {
         @Override
         protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
             super.onLayout(changed, left, top, right, bottom);
-            updateCollapse();
         }
 
         @Override
@@ -655,7 +671,7 @@ public class AppIconsActivity extends BaseFragment {
             }
             float radius = AndroidUtilities.dp(20);
             radii[0] = radii[1] = radii[2] = radii[3] = radius;
-            float top = listView.getY() + heroHeight - collapseRange() * collapse;
+            float top = listView.getY();
             AndroidUtilities.rectTmp.set(0, top, getWidth(), getHeight());
             panelPath.rewind();
             panelPath.addRoundRect(AndroidUtilities.rectTmp, radii, Path.Direction.CW);
@@ -702,11 +718,11 @@ public class AppIconsActivity extends BaseFragment {
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             if (viewType == TYPE_CUSTOM) {
                 CustomCell custom = new CustomCell(parent.getContext());
-                custom.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                custom.setLayoutParams(new RecyclerView.LayoutParams(AndroidUtilities.dp(96), ViewGroup.LayoutParams.WRAP_CONTENT));
                 return new RecyclerListView.Holder(custom);
             }
             AppIconCell cell = new AppIconCell(parent.getContext(), getResourceProvider());
-            cell.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            cell.setLayoutParams(new RecyclerView.LayoutParams(AndroidUtilities.dp(96), ViewGroup.LayoutParams.WRAP_CONTENT));
             return new RecyclerListView.Holder(cell);
         }
 

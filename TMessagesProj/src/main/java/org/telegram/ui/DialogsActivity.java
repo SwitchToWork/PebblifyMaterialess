@@ -565,7 +565,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         @Override public void updateColors() {
             setBackground(Theme.createSimpleSelectorCircleDrawable(dp(46),
-                    Color.TRANSPARENT,
+                    headerPlateOn ? ChatHeaderUiHelper.getButtonFillColor(resourceProvider) : Color.TRANSPARENT,
                     getThemedColor(Theme.key_actionBarDefaultSelector)));
             updateCornerTint();
         }
@@ -1962,8 +1962,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     dialogCell = (DialogCell) view;
                     int position = getChildAdapterPosition(view);
                     dialogCell.setCardLeadingStyle(position == 1 ? hiddenFraction : 0f,
-                            headerPlateOn && app.exteraless.features.BuiltInFeatures.headerPlateBlur()
-                                    && (position == 0 || position == 1 && hiddenFraction >= 1f));
+                            headerPlateOn && (position == 0 || position == 1 && hiddenFraction >= 1f));
                     dialogCell.setRightFragmentOpenedProgress(rightFragmentOpenedProgress);
                     if (AndroidUtilities.isTablet()) {
                         dialogCell.setDialogSelected(dialogCell.getDialogId() == openedDialogId.dialogId);
@@ -2387,7 +2386,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         int diff = (view.getTop() - pTop) + view.getMeasuredHeight();
 
                         long pullingTime = System.currentTimeMillis() - startArchivePullingTime;
-                        if (diff < height || pullingTime < PullForegroundDrawable.minPullingTime) {
+                        if (diff < height * .8f || pullingTime < PullForegroundDrawable.minPullingTime) {
                             disableActionBarScrolling = true;
                             smoothScrollBy(0, diff, CubicBezierInterpolator.EASE_OUT_QUINT);
                             parentPage.archivePullViewState = ARCHIVE_ITEM_STATE_HIDDEN;
@@ -4583,7 +4582,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                                 k = 1f;
                             }
                             long pullingTime = System.currentTimeMillis() - startArchivePullingTime;
-                            boolean canShowInternal = k > PullForegroundDrawable.SNAP_HEIGHT && pullingTime > PullForegroundDrawable.minPullingTime + 20;
+                            boolean canShowInternal = k > PullForegroundDrawable.SNAP_HEIGHT && pullingTime > PullForegroundDrawable.minPullingTime;
                             if (canShowHiddenArchive != canShowInternal) {
                                 canShowHiddenArchive = canShowInternal;
                                 if (viewPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN) {
@@ -5758,7 +5757,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         actionBar.setDrawBlurBackground(contentView);
         // Keep blur capture for the controls and action mode without painting a full-width strip.
         actionBar.setDrawBlurBackdrop(!headerPlateOn && !onlySelect);
-        actionBar.setHideIdleHeaderPills(headerPlateOn || onlySelect);
+        actionBar.setHideIdleHeaderPills(false);
 
         rightSlidingDialogContainer = new RightSlidingDialogContainer(context) {
 
@@ -7144,9 +7143,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         selectedDialogsCountTextView.setTextSize(18);
         selectedDialogsCountTextView.setTypeface(AndroidUtilities.bold());
         selectedDialogsCountTextView.setTextColor(getThemedColor(Theme.key_actionBarActionModeDefaultIcon));
-        actionMode.addView(selectedDialogsCountTextView, LayoutHelper.createLinear(46, LayoutHelper.MATCH_PARENT,
-                Gravity.CENTER_VERTICAL, actionModeCloseView != null ? 8 : 68, 0, 0, 0));
-        actionMode.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1f));
+        actionMode.addView(selectedDialogsCountTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, actionModeCloseView != null ? 8 : 68, 0, 6, 0));
         selectedDialogsCountTextView.setOnTouchListener((v, event) -> true);
 
         pinItem = actionMode.addItemWithWidth(pin, R.drawable.msg_pin, dp(48));
@@ -7155,7 +7152,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         deleteItem = actionMode.addItemWithWidth(delete, R.drawable.msg_delete, dp(48), LocaleController.getString(R.string.Delete));
 
         ActionBarMenuItem otherItem = actionMode.addItemWithWidth(0, R.drawable.ic_ab_other, dp(48), LocaleController.getString(R.string.AccDescrMoreOptions));
-        actionMode.addView(new View(getContext()), LayoutHelper.createLinear(5, LayoutHelper.MATCH_PARENT));
+        actionMode.addView(new View(getContext()), LayoutHelper.createLinear(8, LayoutHelper.MATCH_PARENT));
         archiveItem = otherItem.addSubItem(archive, R.drawable.msg_archive, LocaleController.getString(R.string.Archive));
         pin2Item = otherItem.addSubItem(pin2, R.drawable.msg_pin, LocaleController.getString(R.string.DialogPin));
         addToFolderItem = otherItem.addSubItem(add_to_folder, R.drawable.msg_addfolder, LocaleController.getString(R.string.FilterAddTo));

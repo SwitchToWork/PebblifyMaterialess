@@ -41,6 +41,7 @@ public final class ExpressiveProfile {
     public final CoverArt cover;
     public ExpressiveStyle colors;
     private final Action action;
+    public static final int KEY_LOCAL_NAME = 30;
     private final boolean group;
     private final boolean channel, topic;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -478,7 +479,8 @@ public final class ExpressiveProfile {
                 KEY_STORY, KEY_GIFT, KEY_SHARE, KEY_SET_PHOTO, KEY_EDIT_USERNAME, KEY_SETTINGS, KEY_STOP, KEY_REPORT}) {
             if (has(key) && key != main && !(split && shortcut == key)) tiles.add(key);
         }
-        if ((group || channel) && has(KEY_EDIT_INFO)) tiles.add(KEY_EDIT_INFO);
+        if (has(KEY_EDIT_INFO) && main != KEY_EDIT_INFO) tiles.add(KEY_EDIT_INFO);
+        if (has(KEY_LOCAL_NAME)) tiles.add(KEY_LOCAL_NAME);
         if (has(KEY_LEAVE)) tiles.add(KEY_LEAVE);
         return true;
     }
@@ -594,8 +596,12 @@ public final class ExpressiveProfile {
             case KEY_REPORT:
                 title = tr("Пожаловаться", "Report"); sub = tr("Выбрать причину", "Choose a reason");
                 icon = R.drawable.msg_report; shift = -25; lobes = 8; break;
+            case KEY_LOCAL_NAME:
+                title = tr("Локальное имя", "Local name"); sub = tr("Изменить имя", "Edit name");
+                icon = R.drawable.msg_edit; shift = 58; lobes = 8; break;
             case KEY_EDIT_INFO:
-                title = tr("Изменить", "Edit"); sub = tr("Название и настройки", "Name and settings");
+                title = tr("Изменить", "Edit");
+                sub = group || channel ? tr("Название и настройки", "Name and settings") : tr("Локальное имя", "Local name");
                 icon = R.drawable.msg_edit; shift = 58; lobes = 8; break;
             case KEY_LEAVE:
                 title = tr("Покинуть", "Leave"); sub = channel ? tr("Отписаться", "Leave channel") : tr("Выйти из группы", "Leave group");

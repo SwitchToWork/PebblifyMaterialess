@@ -851,7 +851,11 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 paint.setColor(ColorUtils.blendARGB(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), Color.WHITE, 0.1f));
 
                 float cy = y + AndroidUtilities.dp(12 + 15);
-                if (blurredCircleDrawable != null) {
+                if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+                    paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
+                    rect.set(scrollX - dp(13), cy - dp(24), scrollX + dp(23), cy + dp(24));
+                    canvas.drawRoundRect(rect, dp(18), dp(18), paint);
+                } else if (blurredCircleDrawable != null) {
                     blurredCircleDrawable.setBounds(
                             scrollX + AndroidUtilities.dp(8 - 28),
                             y + AndroidUtilities.dp(12 + 15 - 28),
@@ -864,7 +868,11 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     canvas.drawCircle(scrollX + AndroidUtilities.dp(8), y + AndroidUtilities.dp(12 + 15), AndroidUtilities.dp(24), paint);
                 }
 
-                paint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
+                final boolean expressive = app.exteraless.features.BuiltInFeatures.expressiveSettings();
+                final int arrowColor = expressive
+                        ? (ColorUtils.calculateLuminance(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider)) > .5 ? Color.BLACK : Color.WHITE)
+                        : Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+                paint.setColor(arrowColor);
                 canvas.save();
                 canvas.translate(scrollX + AndroidUtilities.dp(4), y + AndroidUtilities.dp(12 + 15 + 2 + 5) + AndroidUtilities.dp(2) * bubbleProgress);
                 canvas.drawPath(arrowPath, paint);

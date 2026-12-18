@@ -45,6 +45,12 @@ public final class BuiltInFeatures {
     public static final String HEADER_SURFACE = "header_surface";
     public static final String BOTTOM_SURFACE = "bottom_surface";
 
+    public static final String HIDE_VIA_BOT = "hide_via_bot";
+    public static final String HIDE_UNUSED_SETTINGS = "hide_unused_settings";
+
+    public static boolean hideViaBot() { return bool(HIDE_VIA_BOT, false); }
+    public static boolean hideUnusedSettings() { return bool(HIDE_UNUSED_SETTINGS, false); }
+
     public static boolean headerSurface() { return bool(HEADER_SURFACE, true); }
     public static boolean bottomSurface() { return bool(BOTTOM_SURFACE, true); }
 

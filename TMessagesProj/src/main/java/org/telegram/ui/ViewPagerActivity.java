@@ -114,7 +114,10 @@ public abstract class ViewPagerActivity extends BaseFragment {
                     ThemeBind.backgroundColor(fragmentView, Theme.key_windowBackgroundWhite);
                 }
 
-                container.addView(fragmentView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+                container.addView(fragmentView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT,
+                        android.view.Gravity.TOP, 0, 0, 0,
+                        ViewPagerActivity.this instanceof MainTabsActivity && fragment instanceof ChatActivity
+                                ? app.exteraless.appearance.MainTabsUiHelper.getTabsViewHeightDp() : 0));
                 if (fragment.getActionBar() != null && fragment.getActionBar().shouldAddToContainer()) {
                     AndroidUtilities.removeFromParent(fragment.getActionBar());
                     container.addView(fragment.getActionBar());

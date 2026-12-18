@@ -105,6 +105,10 @@ public final class SettingsListTweaks {
         if (listCustomization && MslConfig.anyDebloat()) {
             list = applyDebloat(list);
         }
+        if (expressiveOn() && app.exteraless.features.BuiltInFeatures.hideUnusedSettings()) {
+            list.removeIf(item -> isOption(item) && (item.id == ID_PREMIUM || item.id == ID_STARS
+                    || item.id == ID_TON || item.id == ID_BUSINESS || item.id == ID_GIFT || item.id == ID_WALLET));
+        }
         rememberKnown(list);
         boolean regroup = expressiveOn() || MslConfig.regroup();
         if (regroup) {
@@ -440,8 +444,6 @@ public final class SettingsListTweaks {
                 }
                 out.add(UItem.asHeader(groupTitle(group)));
                 lastGroup = group;
-            } else if (!first) {
-                out.add(gap());
             }
             out.add(it);
             first = false;

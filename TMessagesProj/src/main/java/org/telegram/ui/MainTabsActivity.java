@@ -129,8 +129,30 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     private static final int INDEX_PROFILE = 4;
     private static final int INDEX_FEED = 5;
 
+    private java.util.List<String> dockPagerKeys() {
+        ArrayList<String> keys = new ArrayList<>();
+        if (!MainTabsUiHelper.isFloatingDock()) return keys;
+        for (String key : app.exteraless.appearance.FloatingDockConfig.enabledKeys()) {
+            if ("chats".equals(key) || "saved".equals(key) || "contacts".equals(key)
+                    || "settings".equals(key) || "profile".equals(key) || "calls".equals(key) || "feed".equals(key)) {
+                keys.add(key);
+            }
+        }
+        // Chats are the entry point even if all page buttons have been hidden.
+        if (keys.isEmpty()) keys.add("chats");
+        return keys;
+    }
+
+    private boolean usesDockPager() {
+        return MainTabsUiHelper.isFloatingDock() && dockPagerKeys().contains("chats");
+    }
+
+    private int dockPagePosition(String key, int fallback) {
+        return usesDockPager() ? dockPagerKeys().indexOf(key) : fallback;
+    }
+
     private int indexToPosition(int index) {
-        // return index > 2 ? index - 1 : index;
+        if (usesDockPager()) return dockPagerKeys().indexOf(DOCK_KEYS[index]);
         if (index == INDEX_CHATS) {
             return getPositionChats();
         } else if (index == INDEX_CONTACTS) {
@@ -153,23 +175,23 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private int getPositionChats() {
-        return MainTabsHelper.getChatsPosition();
+        return dockPagePosition("chats", MainTabsHelper.getChatsPosition());
     }
 
     private int getPositionContacts() {
-        return MainTabsHelper.getContactsPosition();
+        return dockPagePosition(isFeedTabEnabled() ? "feed" : "contacts", MainTabsHelper.getContactsPosition());
     }
 
     private int getPositionCallsOrSettings() {
-        return MainTabsHelper.getCallsOrSettingsPosition();
+        return dockPagePosition(MainTabsHelper.isCallsTabShown(currentAccount) ? "calls" : "settings", MainTabsHelper.getCallsOrSettingsPosition());
     }
 
     private int getPositionProfile() {
-        return MainTabsHelper.getProfilePosition();
+        return dockPagePosition("profile", MainTabsHelper.getProfilePosition());
     }
 
     private int getTabsCount() {
-        return MainTabsHelper.getFragmentsCount();
+        return usesDockPager() ? dockPagerKeys().size() : MainTabsHelper.getFragmentsCount();
     }
 
     private static final int ANIMATOR_ID_TABS_VISIBLE = 0;
@@ -781,15 +803,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void openFolder(int folderId) {
-        if (viewPager.getCurrentPosition() == POSITION_CHATS && dialogsActivity != null) {
+        if (viewPager.getCurrentPosition() == getPositionChats() && dialogsActivity != null) {
             dialogsActivity.scrollToFolder(folderId);
         } else {
             if (dialogsActivity == null) {
                 prepareDialogsActivity(null);
             }
             pendingFolderId = folderId;
-            selectTab(POSITION_CHATS, true);
-            viewPager.scrollToPosition(POSITION_CHATS);
+            selectTab(getPositionChats(), true);
+            viewPager.scrollToPosition(getPositionChats());
         }
     }
 
@@ -934,7 +956,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             if (getPositionProfile() >= 0 && currentPosition != getPositionProfile()) {
                 dropFragmentAtPosition(getPositionProfile());
             }
-            if (pendingFolderId != null && currentPosition == POSITION_CHATS && dialogsActivity != null) {
+            if (pendingFolderId != null && currentPosition == getPositionChats() && dialogsActivity != null) {
                 dialogsActivity.scrollToFolder(pendingFolderId);
                 pendingFolderId = null;
             }
@@ -1001,6 +1023,35 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     @Override
     protected BaseFragment createBaseFragmentAt(int position) {
+        if (usesDockPager()) {
+            String key = dockPagerKeys().get(position);
+            Bundle args = new Bundle();
+            args.putBoolean("hasMainTabs", true);
+            switch (key) {
+                case "saved":
+                    args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
+                    return prepareTabFragment(new ChatActivity(args));
+                case "contacts":
+                    args.putBoolean("needPhonebook", true);
+                    args.putBoolean("needFinishFragment", false);
+                    return prepareTabFragment(new ContactsActivity(args));
+                case "feed":
+                    return prepareTabFragment(new FeedActivity(args));
+                case "settings":
+                    return prepareTabFragment(new SettingsActivity(args));
+                case "calls":
+                    args.putBoolean("needFinishFragment", false);
+                    return prepareTabFragment(new CallLogActivity(args));
+                case "profile":
+                    args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
+                    args.putBoolean("my_profile", true);
+                    return prepareTabFragment(new ProfileActivity(args));
+                case "chats":
+                    dialogsActivity = new DialogsActivity(args);
+                    dialogsActivity.setMainTabsActivityController(new MainTabsActivityControllerImpl());
+                    return prepareTabFragment(dialogsActivity);
+            }
+        }
         if (isFeedTabEnabled() && position == getPositionContacts()) {
             Bundle args = new Bundle();
             args.putBoolean("hasMainTabs", true);
@@ -1044,12 +1095,18 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     /* */
 
+    private java.util.List<String> lastDockPages = null;
+
     @Override
     public void clearViews() {
+        java.util.List<String> pages = usesDockPager() ? dockPagerKeys() : java.util.Collections.emptyList();
+        boolean pagesChanged = lastDockPages != null && !lastDockPages.equals(pages);
+        int oldSize = lastDockPages == null ? 0 : lastDockPages.size();
+        lastDockPages = new ArrayList<>(pages);
         final boolean hideContacts = MainTabsHelper.isContactsTabHidden();
         final boolean hideCalls = MainTabsHelper.isCallsTabHidden();
         final boolean hideProfile = MainTabsHelper.isProfileTabHidden();
-        if (hideContacts != lastHideContacts || hideCalls != lastHideCalls
+        if (pagesChanged || hideContacts != lastHideContacts || hideCalls != lastHideCalls
                 || hideProfile != lastHideProfile) {
             if (viewPager != null) {
                 // Ensure ViewPagerFixed is not left with an out-of-range position on rebuild.
@@ -1057,7 +1114,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
 
             // Fragment positions are cached. Drop non-chats fragments to avoid mismatches after layout changes.
-            for (int pos = 1; pos <= 3; pos++) {
+            for (int pos = pagesChanged ? 0 : 1; pos < Math.max(4, Math.max(oldSize, pages.size())); pos++) {
                 dropFragmentAtPosition(pos);
             }
 
@@ -1174,6 +1231,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return false;
         }
         final BaseFragment fragment = getCurrentVisibleFragment();
+        if (usesDockPager() && fragment instanceof ChatActivity) return true;
         if (fragment instanceof TabFragmentDelegate) {
             final TabFragmentDelegate delegate = (TabFragmentDelegate) fragment;
             return delegate.canParentTabsSlide(ev, forward);
@@ -1470,7 +1528,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return;
         }
         int currentPosition = viewPager.getCurrentPosition();
-        if (MainTabsHelper.isContactsTabHidden()) {
+        if (!usesDockPager() && MainTabsHelper.isContactsTabHidden()) {
             final int contactsPosition = getPositionContacts();
             if (isFeedTabEnabled()) {
                 if (currentPosition >= contactsPosition) {
@@ -1482,6 +1540,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 currentPosition--;
             }
         }
+        currentPosition = Math.max(0, Math.min(currentPosition, getTabsCount() - 1));
         clearAllHiddenFragments();
         for (int position = 0; position < getTabsCount() + 1; position++) {
             dropFragmentAtPosition(position);
@@ -1840,12 +1899,17 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
             @Override
             public boolean hasStockTab(String key) {
+                if (usesDockPager()) return dockPagerKeys().contains(key);
                 final int index = dockIndex(key);
                 return index >= 0 && tabs != null && tabs[index] != null && isDockTabVisible(index);
             }
 
             @Override
             public String getSelectedStockKey() {
+                if (usesDockPager() && viewPager != null && viewPager.getCurrentPosition() >= 0
+                        && viewPager.getCurrentPosition() < dockPagerKeys().size()) {
+                    return dockPagerKeys().get(viewPager.getCurrentPosition());
+                }
                 if (tabs == null) {
                     return null;
                 }
@@ -1864,6 +1928,13 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
             @Override
             public boolean clickStockTab(String key) {
+                if (usesDockPager()) {
+                    int position = dockPagerKeys().indexOf(key);
+                    if (position < 0 || viewPager == null || viewPager.isManualScrolling() || viewPager.isTouch()) return false;
+                    selectTab(position, true);
+                    viewPager.scrollToPosition(position);
+                    return true;
+                }
                 final int index = dockIndex(key);
                 return index >= 0 && tabs != null && tabs[index] != null && tabs[index].performClick();
             }

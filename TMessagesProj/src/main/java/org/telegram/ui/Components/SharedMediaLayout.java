@@ -2631,15 +2631,14 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
 
                 private int getSpanSizeInternal(int position) {
-                    final int columnsCount = mediaColumnsCount[isAnyStoryPageType(mediaPage.selectedType) ? 1 : 0];
                     if (mediaPage.listView.getAdapter() == photoVideoAdapter) {
-                        if (photoVideoAdapter.getItemViewType(position) == 2) {
-                            return columnsCount;
+                        if (photoVideoAdapter.getItemViewType(position) == VIEW_TYPE_PHOTOVIDEO_LOADING) {
+                            return mediaPage.layoutManager.getSpanCount();
                         }
                         return 1;
                     } else if (storyAlbums_getTabTypeByStoriesAdapter(mediaPage.listView.getAdapter()) != -1) {
                         if (mediaPage.listView.getAdapter().getItemViewType(position) == 2) {
-                            return columnsCount;
+                            return mediaPage.layoutManager.getSpanCount();
                         }
                         return 1;
                     }

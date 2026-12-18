@@ -8,9 +8,6 @@ import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.DrawableWrapper;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
-import android.app.Activity;
-import android.content.Context;
-import android.content.ContextWrapper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewParent;
@@ -136,7 +133,6 @@ public final class InputPlate {
         // раскладка кнопок применена: справа рисуется наш круг
         boolean layoutOk;
         boolean colorsNotified;
-        boolean barWatcher;
         float cy;
         float visiblePillTop;
         PillDrawable pill;
@@ -152,7 +148,6 @@ public final class InputPlate {
         PorterDuffColorFilter attFilter, emoFilter;
 
         ViewTreeObserver.OnPreDrawListener keeper;
-        ViewTreeObserver.OnWindowFocusChangeListener focus;
         Runnable pending;
     }
 
@@ -178,7 +173,10 @@ public final class InputPlate {
     }
 
     public static boolean enabled() {
-        return BuiltInFeatures.inputPlate();
+        return BuiltInFeatures.inputPlate()
+                && (org.telegram.messenger.ApplicationLoader.applicationContext == null
+                || org.telegram.messenger.ApplicationLoader.applicationContext.getResources().getConfiguration().orientation
+                != android.content.res.Configuration.ORIENTATION_LANDSCAPE);
     }
 
     /** Подложка разложила кнопки в этой панели (не панель пересылки). */
@@ -214,58 +212,6 @@ public final class InputPlate {
         }
         // зазор до последнего сообщения как между сообщениями: на 15 (из 1080) меньше высоты подложки
         return Math.round((EXTRA_TOP - LIST_GAP_TRIM) * view.getWidth() / 1080f);
-    }
-
-    private static Activity activityOf(View view) {
-        Context c = view.getContext();
-        while (c instanceof ContextWrapper) {
-            if (c instanceof Activity) {
-                return (Activity) c;
-            }
-            c = ((ContextWrapper) c).getBaseContext();
-        }
-        return null;
-    }
-
-    /** Системная панель навигации скрыта, пока в чате работает подложка (показывается жестом от края). */
-    private static void setSystemBarHidden(ChatActivityEnterView view, boolean hidden) {
-        try {
-            Activity activity = activityOf(view);
-            if (activity == null || activity.getWindow() == null) {
-                return;
-            }
-            androidx.core.view.WindowInsetsControllerCompat controller =
-                    androidx.core.view.WindowCompat.getInsetsController(activity.getWindow(), activity.getWindow().getDecorView());
-            if (controller == null) {
-                return;
-            }
-            if (hidden) {
-                controller.setSystemBarsBehavior(
-                        androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-                controller.hide(androidx.core.view.WindowInsetsCompat.Type.navigationBars());
-            } else {
-                controller.show(androidx.core.view.WindowInsetsCompat.Type.navigationBars());
-            }
-        } catch (Throwable e) {
-            FileLog.e(e);
-        }
-    }
-
-    /** Один раз за панель: прячет системную панель при показе и возвращает при уходе из чата. */
-    private static void watchSystemBar(ChatActivityEnterView view, State st) {
-        if (st.barWatcher || isForwardBar(view, st)) {
-            return;
-        }
-        st.barWatcher = true;
-        st.focus = hasFocus -> {
-            if (hasFocus && styled(view)) {
-                setSystemBarHidden(view, true);
-            }
-        };
-        if (view.isAttachedToWindow()) {
-            view.getViewTreeObserver().addOnWindowFocusChangeListener(st.focus);
-            setSystemBarHidden(view, true);
-        }
     }
 
     /** Радиус круга кнопки голосовых/отправки в px или -1, если подложка не активна. */
@@ -582,10 +528,8 @@ public final class InputPlate {
     private static void unwatch(ChatActivityEnterView view, State st) {
         ViewTreeObserver observer = view.getViewTreeObserver();
         if (observer.isAlive()) {
-            if (st.focus != null) observer.removeOnWindowFocusChangeListener(st.focus);
             if (st.keeper != null) observer.removeOnPreDrawListener(st.keeper);
         }
-        if (st.barWatcher && view.isAttachedToWindow()) setSystemBarHidden(view, false);
     }
 
     public static void release(ChatActivityEnterView view) {
@@ -605,10 +549,6 @@ public final class InputPlate {
                 @Override public void onViewAttachedToWindow(View v) {
                     State attached = existing(v);
                     if (attached == null || !enabled()) return;
-                    if (attached.focus != null) {
-                        v.getViewTreeObserver().addOnWindowFocusChangeListener(attached.focus);
-                        setSystemBarHidden(view, true);
-                    }
                     if (attached.keeper != null) v.getViewTreeObserver().addOnPreDrawListener(attached.keeper);
                 }
 
@@ -851,7 +791,6 @@ public final class InputPlate {
         st.layoutOk = true;
         tintIcons(view, st, true);
         if (firstLayout) {
-            watchSystemBar(view, st);
             try {
                 if (view.getParentFragment() != null) {
                     view.getParentFragment().refreshInputPlateInset();

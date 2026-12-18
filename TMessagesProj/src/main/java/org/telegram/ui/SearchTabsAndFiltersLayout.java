@@ -37,12 +37,19 @@ public class SearchTabsAndFiltersLayout extends FrameLayout implements Theme.Col
     }
 
     public void setBlurredBackground(BlurredBackgroundDrawable drawable) {
-        setBackground(blurredBackgroundDrawable = drawable);
+        blurredBackgroundDrawable = drawable;
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            setBackground(Theme.createRoundRectDrawable(dp(24), Theme.getColor(Theme.key_windowBackgroundWhite)));
+        } else {
+            setBackground(drawable);
+        }
     }
 
     @Override
     public void updateColors() {
-        if (blurredBackgroundDrawable != null) {
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            setBackground(Theme.createRoundRectDrawable(dp(24), Theme.getColor(Theme.key_windowBackgroundWhite)));
+        } else if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.updateColors();
         }
     }

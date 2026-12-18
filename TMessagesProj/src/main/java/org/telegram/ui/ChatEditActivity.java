@@ -1229,6 +1229,10 @@ public class ChatEditActivity extends BaseFragment implements ImageUpdater.Image
             simpleActionBar.createDoneButton(fake_done_button, getString(R.string.Save));
         }
 
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings() && simpleActionBar.getDoneButton() != null) {
+            simpleActionBar.getDoneButton().useIconShape();
+        }
+
         if (locationCell != null || /*signCell != null ||*/ historyCell != null || typeCell != null || linkedCell != null || forumsCell != null) {
             settingsSectionCell = new TextInfoPrivacyCell(context, 12, resourceProvider);
             if (forumsCell != null) {

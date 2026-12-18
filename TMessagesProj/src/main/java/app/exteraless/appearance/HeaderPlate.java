@@ -72,7 +72,7 @@ public final class HeaderPlate extends View {
     private final android.graphics.drawable.GradientDrawable dim =
             new android.graphics.drawable.GradientDrawable(
                     android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[] {0xD9000000, 0xA6000000, 0x00000000});
+                    new int[] {0x66000000, 0x40000000, 0x00000000});
 
     private void drawDim(Canvas canvas, int top, int bottom, boolean bottomEdge) {
         dim.setOrientation(bottomEdge
@@ -97,6 +97,10 @@ public final class HeaderPlate extends View {
             return;
         }
         if (roundedTop ? !BuiltInFeatures.bottomSurface() : !BuiltInFeatures.headerSurface()) {
+            int save = canvas.saveLayerAlpha(0, 0, w, plateBottom, 36);
+            plate.draw(canvas, 0, 0, w, (int) Math.ceil(plateBottom), 0, 0,
+                    InputPlate.surfaceColor(), 55, true);
+            canvas.restoreToCount(save);
             drawDim(canvas, 0, (int) Math.ceil(plateBottom), roundedTop);
             return;
         }

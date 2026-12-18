@@ -45,6 +45,7 @@ public final class BundledPlugins {
     public static final Entry[] ALL = {HIDE_SHORTCUTS, IN_APP_NOTIFICATIONS, HIDE_VIA_BOT};
 
     public static boolean hideViaBot() {
+        if (app.exteraless.features.BuiltInFeatures.hideViaBot()) return true;
         PluginsController controller = PluginsController.getInstance();
         if (!controller.isEngineEnabled() || controller.isSafeMode()) return false;
         Plugin plugin = controller.getPlugin(HIDE_VIA_BOT.id);

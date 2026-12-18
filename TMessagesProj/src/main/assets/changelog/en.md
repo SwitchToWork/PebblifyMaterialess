@@ -1,14 +1,22 @@
 ## 1.7.9
 **Added**
+- **materialless settings** Switches to hide via bot attribution and additional features in Material 3 Expressive.
 - **Theme accents** Save up to five Monet presets and create new ones with the plus button.
 - **Media selection surfaces** Switch between one shared pill and individual button backgrounds.
 - **Blur controls** Separate switches for the header and composer.
 - **App icons** Browse five icon families. Restored the original materialless launcher and settings tile icon.
 
 **Changed**
+- **Selection** Chat, message and media counters use wider pills with adjusted button spacing.
+- **Composer** Matched the single-line field height to its side buttons and kept system navigation visible. Landscape uses the standard composer.
+- **Blur** A light blur behind the header and composer when the shared backdrop is disabled.
+- **Dock** Swipe order follows enabled dock pages, including Saved Messages.
+- **Settings and profiles** Connected settings cards, a local-name editing tile and an icon for saving channel changes.
+- **App icons** Horizontal icon strip and a larger, color-tinted preview.
+- **Search, attachments and updates** Refreshed search tabs, media actions and the update prompt.
 - **Settings headers** The header uses the same flat background as the General settings page.
-- **Chat selection** Card corners animate to the avatar radius. The close button and selection counters for chats and media have their own backgrounds.
-- **Chat list** Removed the backgrounds behind the title and buttons in the normal browsing state.
+- **Chat selection** Selected card corners animate to the maximum radius. The close button and selection counters for chats and media have their own backgrounds.
+- **Chat list and archive** Restored individual header button and title pills with no shared plate.
 - **Settings** Material 3 Expressive groups settings automatically. Restored the header backgrounds for Plugin Engine, Badges, Fonts, Theme accents, Dock settings and Settings list. Removed the empty pill in Plugins.
 - **Profiles** Group and channel editing is available in a tile next to Leave. A pill fades in behind the name as a profile collapses.
 - **Settings** The title and search share one pill. Settings are grouped by task, including Account and security and Chats and storage.

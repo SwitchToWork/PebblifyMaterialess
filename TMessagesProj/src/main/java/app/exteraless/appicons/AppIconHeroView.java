@@ -17,7 +17,7 @@ import org.telegram.ui.LauncherIconController.LauncherIcon;
 
 public class AppIconHeroView extends LinearLayout {
 
-    public static final int PREVIEW_DP = 128;
+    public static final int PREVIEW_DP = 148;
     private static final int COLLAPSED_DP = 40;
 
     private final Theme.ResourcesProvider resourcesProvider;

@@ -4336,7 +4336,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
 
         if (isCardStyle()) {
-            rect.set(0, cardHeaderGap ? dp(4) : 0, getMeasuredWidth(), getMeasuredHeight() - 1);
+            rect.set(0, cardHeaderGap ? dp(4) : 0, getMeasuredWidth(), getMeasuredHeight() - (cardHeaderGap ? dp(4) : 1));
             rect.offset(0, -translateY + collapseOffset);
             final float selected = cardSelection.set(cardChecked);
             final int cardColor = app.exteraless.appearance.ChatCardStyle.cardColor(resourcesProvider);
@@ -4344,7 +4344,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                     Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider), 0.13f);
             app.exteraless.appearance.ChatCardStyle.drawCard(canvas, rect, cardFirst ? 1f : cardLeadingRoundness,
                     cardLast ? 1f : 0f, ColorUtils.blendARGB(cardColor, selectedColor, selected),
-                    avatarImage.getRoundRadius(), selected);
+                    selected);
         }
 
         float cornersRadius = dp(8) * cornerProgress;

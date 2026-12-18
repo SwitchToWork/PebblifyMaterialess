@@ -109,7 +109,7 @@ public class FloatingDockView extends LinearLayout {
             {"compose", "floatingButton3", "floatingButtonContainer"},
             {"story", "floatingButtonStories", "storiesButton"},
     };
-    private static final String[] STOCK_KEYS = {"chats", "contacts", "calls", "settings", "profile", "feed"};
+    private static final String[] STOCK_KEYS = {"chats", "contacts", "calls", "settings", "profile", "feed", "saved"};
 
     private static final class Slot {
         FrameLayout slot;

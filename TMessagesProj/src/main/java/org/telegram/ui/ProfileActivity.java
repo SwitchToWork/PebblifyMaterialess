@@ -460,6 +460,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private ExpressiveProfile expressiveProfile;
     private View collapsedTitlePlate;
 
+    private boolean hasAliasTile() {
+        return expressiveProfile != null && chatId == 0 && userId != 0 && !myProfile && !isBot
+                && editItemVisible && getContactsController().contactsDict.get(userId) == null;
+    }
+
     private boolean hasChatEditTile() {
         return expressiveProfile != null && chatId != 0 && !isTopic && editItemVisible
                 && currentChat != null
@@ -477,6 +482,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         boolean ongoing = chatId != 0 && getMessagesController().getGroupCall(chatId, false) != null;
         int mask = actionsView.visibleActionsMask();
         if (hasChatEditTile()) mask |= 1 << ProfileActionsView.KEY_EDIT_INFO;
+        if (hasAliasTile()) mask |= 1 << ExpressiveProfile.KEY_LOCAL_NAME;
         if (expressiveProfile.bind(mask, actionsView.notificationsEnabled(), ongoing) && listView != null) {
             lastMeasuredContentWidth = 0;
             RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(Math.max(emptyRow, emptyRow2));
@@ -489,6 +495,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private void onExpressiveAction(int key, View anchor) {
         if (getParentActivity() == null || !anchor.isAttachedToWindow() || actionsView == null) return;
+        if (key == ExpressiveProfile.KEY_LOCAL_NAME && hasAliasTile()) {
+            setUserAlias();
+            return;
+        }
         if (key == ProfileActionsView.KEY_EDIT_INFO && hasChatEditTile()) {
             actionBar.getActionBarMenuOnItemClick().onItemClick(edit_channel);
             return;
@@ -8707,7 +8717,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         final boolean photo = isPulledDown;
         setHeaderItemShown(callItem, profile && !photo && callItemVisible, animated);
         setHeaderItemShown(videoCallItem, profile && !photo && videoCallItemVisible, animated);
-        setHeaderItemShown(editItem, profile && !photo && editItemVisible && !hasChatEditTile(), animated);
+        setHeaderItemShown(editItem, profile && !photo && editItemVisible && !hasChatEditTile() && !hasAliasTile(), animated);
         // the media's ⋮ takes the place of the profile's ⋮ (both the last in the pill): the same button, nothing to animate
         final boolean optionsSwap = sharedMediaLayout != null && sharedMediaLayout.hasSimpleOptions() && !sharedMediaLayout.isReordering();
         setHeaderItemShown(otherItem, profile, animated && !optionsSwap);

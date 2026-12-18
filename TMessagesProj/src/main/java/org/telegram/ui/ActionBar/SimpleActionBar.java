@@ -444,9 +444,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (solidButtons && getActionModeFactor() > 0f && actionModeTitle != null
                 && actionModeTitle.getVisibility() == VISIBLE && !hasActionModeSubtitle()
                 && !android.text.TextUtils.isEmpty(actionModeTitle.getText())) {
-            float textWidth = Math.min(actionModeTitle.width(), actionModeTitle.getWidth());
-            float width = Math.max(dp(46), textWidth + dp(24));
-            float left = actionModeTitle.getX() - dp(12);
+            float left = actionModeTitle.getX() - dp(8);
+            float width = actionModeTitle.getWidth() + dp(8);
             drawSolidCircle(canvas, left + width / 2f, getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f,
                     width / 2f, dp(23), actionModeTitle.getAlpha());
         }
@@ -716,8 +715,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         titleLayout.setSideInset(titleSide);
         if (settingsTitlePlate && mergeTitleAndSearch && searchItem != null) {
             settingsTitleInset = solidEdge() + (hasBack ? dp(46) + app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap() : 0);
-            titleLayout.setSideInset(dp(12));
-            setMargins(titleLayout, settingsTitleInset, rowTop, (int) menuWidth + solidEdge());
+            // Center the name in the whole shared pill, reserving room around the search icon.
+            int right = solidEdge() + Math.max(0, (int) menuWidth - dp(48));
+            int left = settingsTitleInset;
+            titleLayout.setSideInset(dp(46));
+            setMargins(titleLayout, left, rowTop, right);
         } else {
             setMargins(titleLayout, 0, rowTop, 0);
         }
@@ -729,7 +731,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             menu.getLayoutParams().height = rowHeight;
         }
         if (actionMode != null) {
-            setMargins(actionMode, 0, rowTop, dp(10));
+            setMargins(actionMode, 0, rowTop, solidButtons ? Math.max(0, solidEdge() - dp(3)) : dp(10));
             actionMode.getLayoutParams().height = rowHeight;
         }
         if (actionModeTitle != null) {
@@ -741,7 +743,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                 setMargins(actionModeSubtitle, dp(66), rowTop + rowHeight / 2 + dp(1), right);
                 actionModeSubtitle.getLayoutParams().height = dp(18);
             } else {
-                setMargins(actionModeTitle, solidButtons ? solidEdge() + dp(46 + 8 + 12) : dp(66), rowTop, right);
+                actionModeTitle.setGravity((solidButtons ? Gravity.CENTER_HORIZONTAL : Gravity.LEFT) | Gravity.CENTER_VERTICAL);
+                setMargins(actionModeTitle, solidButtons ? solidEdge() + dp(46 + 8 + 8) : dp(66), rowTop, right);
                 actionModeTitle.getLayoutParams().height = rowHeight;
             }
         }

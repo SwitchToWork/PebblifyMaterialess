@@ -4241,7 +4241,7 @@ public class ChatActivity extends BaseFragment implements
         actionBar.setCastShadows(false);
         actionBar.setBackground(null);
         // actionBar.setOccupyStatusBar(false);
-        if (inPreviewMode) {
+        if (inPreviewMode || hasMainTabs) {
             actionBar.setBackButtonDrawable(null);
         } else {
             actionBar.setBackButtonDrawable(new BackDrawable(isReport()));
@@ -11864,7 +11864,7 @@ public class ChatActivity extends BaseFragment implements
                     app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(getResourceProvider())));
         }
         LinearLayout.LayoutParams counterParams = LayoutHelper.createLinear(0, counterPill ? 46 : LayoutHelper.MATCH_PARENT,
-                1.0f, 68, 0, 4, 0);
+                1.0f, counterPill ? 69 : 68, 0, counterPill ? 8 : 4, 0);
         counterParams.gravity = Gravity.CENTER_VERTICAL;
         actionMode.addView(selectedMessagesCountTextView, counterParams);
         actionMode.setOnLayoutListener(actionBar::invalidate);
@@ -12195,6 +12195,8 @@ public class ChatActivity extends BaseFragment implements
         if (app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()) {
             applySearchButtonPlate(searchExpandList);
             applySearchButtonPlate(searchOtherButton);
+            searchExpandList.setGravity(Gravity.CENTER);
+            searchCountText.setGravity(Gravity.CENTER);
         }
 
         if (currentChat != null && (!ChatObject.isChannel(currentChat) || currentChat.megagroup) && chatMode != MODE_SEARCH && !ChatObject.isMonoForum(currentChat)) {

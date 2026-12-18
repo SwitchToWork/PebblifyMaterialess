@@ -53,7 +53,7 @@ public class SimpleActionBarDoneButton extends View implements FactorAnimator.Ta
     private final SimpleActionBar parentBar;
     private final int id;
     private final Style style;
-    private final Shape shape;
+    private Shape shape;
 
     private final Drawable checkDrawable;
     private final CircularProgressDrawable progressDrawable;
@@ -90,6 +90,12 @@ public class SimpleActionBarDoneButton extends View implements FactorAnimator.Ta
 
     public Style getStyle() {
         return style;
+    }
+
+    public void useIconShape() {
+        shape = Shape.ICON;
+        requestLayout();
+        invalidate();
     }
 
     public Shape getShape() {

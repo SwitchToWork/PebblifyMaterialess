@@ -194,7 +194,13 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     NewYearHat::tilted, () -> NewYearHat.setTilted(!NewYearHat.tilted()));
             toggle("selectionGarland", tr("Гирлянда на названии и при выборе чатов", "Title and chat selection lights"), R.drawable.deproko_baseline_lamp_filled_24,
                     BuiltInFeatures::garland, () -> BuiltInFeatures.setBool(BuiltInFeatures.GARLAND, !BuiltInFeatures.garland()));
+            if (BuiltInFeatures.expressiveSettings()) {
+                toggle("hideUnusedSettings", tr("Скрыть дополнительные функции", "Hide extra features"), R.drawable.msg_customize,
+                        BuiltInFeatures::hideUnusedSettings, () -> changePlate(BuiltInFeatures.HIDE_UNUSED_SETTINGS, !BuiltInFeatures.hideUnusedSettings()));
+            }
         } else if (page == PAGE_CHATS) {
+            toggle("hideViaBot", tr("Скрывать отметку через бота", "Hide via bot"), R.drawable.msg_customize,
+                    BuiltInFeatures::hideViaBot, () -> changePlate(BuiltInFeatures.HIDE_VIA_BOT, !BuiltInFeatures.hideViaBot()));
             header("Чаты и сообщения", "Chats and messages");
             link("chats", tr("Поведение чатов", "Chat behavior"),
                     tr("Сообщения, поиск и поле ввода", "Messages, search and composer"), R.drawable.msg_discussion,

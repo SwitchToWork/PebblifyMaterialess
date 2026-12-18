@@ -69,6 +69,8 @@ public class UpdateSheet extends BottomSheet {
         LinearLayout header = new LinearLayout(context);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(16), dp(18), dp(16), dp(18));
+        header.setBackground(Theme.createRoundRectDrawable(dp(28), getThemedColor(Theme.key_graySection)));
 
         ImageView icon = new ImageView(context);
         icon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
@@ -86,7 +88,7 @@ public class UpdateSheet extends BottomSheet {
         titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20);
         titleView.setTypeface(AndroidUtilities.bold());
         titleView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
-        titleView.setSingleLine(true);
+        titleView.setMaxLines(2);
         titleView.setEllipsize(TextUtils.TruncateAt.END);
         titleView.setText(title);
         titles.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
@@ -94,12 +96,12 @@ public class UpdateSheet extends BottomSheet {
         TextView subtitleView = new TextView(context);
         subtitleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
         subtitleView.setTextColor(getThemedColor(Theme.key_dialogTextGray2));
-        subtitleView.setSingleLine(true);
+        subtitleView.setMaxLines(2);
         subtitleView.setEllipsize(TextUtils.TruncateAt.END);
         subtitleView.setText(subtitle);
         titles.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 1, 0, 0));
 
-        header.addView(titles, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        header.addView(titles, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f));
         container.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         ChangelogSections notesView = new ChangelogSections(context);
@@ -124,7 +126,7 @@ public class UpdateSheet extends BottomSheet {
         container.addView(progressView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 4, 2, 0, 2, 12));
 
         LinearLayout buttons = new LinearLayout(context);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setOrientation(LinearLayout.VERTICAL);
 
         secondaryButton = new TextView(context);
         secondaryButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -134,7 +136,6 @@ public class UpdateSheet extends BottomSheet {
         secondaryButton.setGravity(Gravity.CENTER);
         secondaryButton.setText(getString(R.string.OEUpdateLater));
         secondaryButton.setOnClickListener(v -> dismiss());
-        buttons.addView(secondaryButton, LayoutHelper.createLinear(0, 46, 1f, Gravity.NO_GRAVITY, 0, 0, 8, 0));
 
         primaryButton = new TextView(context);
         primaryButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
@@ -151,7 +152,8 @@ public class UpdateSheet extends BottomSheet {
                 delegate.onUpdate(this);
             }
         });
-        buttons.addView(primaryButton, LayoutHelper.createLinear(0, 46, 1f, Gravity.NO_GRAVITY));
+        buttons.addView(primaryButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 52));
+        buttons.addView(secondaryButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46, Gravity.CENTER_HORIZONTAL, 0, 6, 0, 0));
 
         container.addView(buttons, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 

@@ -2774,7 +2774,12 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         BlurredBackgroundDrawable tabsViewBackground = iBlur3FactoryLiquidGlass.create(buttonsRecyclerViewWrapper, BlurredBackgroundProviderImpl.mainTabs(resourcesProvider));
         tabsViewBackground.setRadius(dp(56 / 2f));
         tabsViewBackground.setPadding(dp(7));
-        buttonsRecyclerViewWrapper.setBackground(tabsViewBackground);
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            buttonsRecyclerViewWrapper.setBackground(Theme.createRoundRectDrawable(dp(32),
+                    getThemedColor(Theme.key_windowBackgroundWhite)));
+        } else {
+            buttonsRecyclerViewWrapper.setBackground(tabsViewBackground);
+        }
         buttonsRecyclerView.setPadding(dp(11), dp(11), dp(11), dp(11));
         buttonsRecyclerView.setClipToOutline(true);
         buttonsRecyclerView.setOutlineProvider(ViewOutlineProviderImpl.boundsWithPaddingRoundRect(dp(11), dp(56 / 2f)));
