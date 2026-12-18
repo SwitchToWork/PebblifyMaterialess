@@ -177,6 +177,13 @@ class MateriallessUpdaterTests(unittest.TestCase):
         harness = (ROOT / "tests/updater/InputPlateMotionTest.java").read_text(encoding="utf-8")
         self.run_java("InputPlateMotionTest", harness.replace("// GEOMETRY", "\n".join(methods)))
 
+    def test_chat_scroll_anchor_follows_dialog_moves(self):
+        source = (JAVA / "org/telegram/ui/DialogsActivity.java").read_text(encoding="utf-8")
+        start = source.index("        java.util.function.Function<DiffUtil.DiffResult, Runnable> captureScrollPosition")
+        end = source.index("        Runnable updateListRunnable", start)
+        harness = (ROOT / "tests/updater/DialogScrollAnchorTest.java").read_text(encoding="utf-8")
+        self.run_java("DialogScrollAnchorTest", harness.replace("// PRODUCTION_CAPTURE", source[start:end]))
+
     def test_input_plate_respects_disabled_blur(self):
         source = (JAVA / "app/exteraless/appearance/InputPlate.java").read_text(encoding="utf-8")
         start = source.index("    public static void drawPlate(")

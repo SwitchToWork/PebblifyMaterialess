@@ -139,17 +139,25 @@ public final class PlateStyle {
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(Theme.isCurrentThemeDark() ? 0x30000000 : 0x16ffffff);
             canvas.drawRect(left, top, right, bottom, paint);
-            edgeMask.setShader(new LinearGradient(0, top, 0, bottom,
-                    bottomEdge ? new int[]{0x00000000, 0xff000000, 0xff000000}
-                            : new int[]{0xff000000, 0xff000000, 0x00000000},
-                    bottomEdge ? new float[]{0f, .4f, 1f} : new float[]{0f, .6f, 1f},
-                    Shader.TileMode.CLAMP));
+            if (edgeMaskTop != top || edgeMaskBottom != bottom
+                    || edgeMaskFacesBottom != bottomEdge) {
+                edgeMaskTop = top;
+                edgeMaskBottom = bottom;
+                edgeMaskFacesBottom = bottomEdge;
+                edgeMask.setShader(new LinearGradient(0, top, 0, bottom,
+                        bottomEdge ? new int[]{0x00000000, 0xff000000, 0xff000000}
+                                : new int[]{0xff000000, 0xff000000, 0x00000000},
+                        bottomEdge ? new float[]{0f, .4f, 1f} : new float[]{0f, .6f, 1f},
+                        Shader.TileMode.CLAMP));
+            }
             canvas.drawRect(left, top, right, bottom, edgeMask);
         } finally {
             canvas.restoreToCount(layer);
         }
     }
 
+    private int edgeMaskTop, edgeMaskBottom;
+    private boolean edgeMaskFacesBottom;
     private final Paint edgeMask = new Paint(Paint.ANTI_ALIAS_FLAG);
     {
         edgeMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));

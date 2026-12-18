@@ -102,6 +102,7 @@ import androidx.core.graphics.Insets;
 import androidx.core.math.MathUtils;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import org.telegram.ui.recyclerview.LinearSmoothScrollerCustom;
@@ -420,45 +421,48 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         boolean updating;
 
-        Runnable saveScrollPositionRunnable = () -> {
-            if (listView != null && listView.getScrollState() == RecyclerView.SCROLL_STATE_IDLE && listView.getChildCount() > 0 && listView.getLayoutManager() != null) {
-                boolean hasHiddenArchive = dialogsType == DIALOGS_TYPE_DEFAULT && hasHiddenArchive() && archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN;
-                float tabsTranslation = scrollYOffset;
-                LinearLayoutManager layoutManager = ((LinearLayoutManager) listView.getLayoutManager());
-                View view = null;
-                int position = -1;
-                int top = Integer.MAX_VALUE;
-                for (int i = 0; i < listView.getChildCount(); i++) {
-                    int childPosition = listView.getChildAdapterPosition(listView.getChildAt(i));
-                    View child = listView.getChildAt(i);
-                    if (childPosition != RecyclerListView.NO_POSITION && child != null && child.getTop() < top) {
-                        view = child;
-                        position = childPosition;
-                        top = child.getTop();
-                    }
+        java.util.function.Function<DiffUtil.DiffResult, Runnable> captureScrollPosition = diff -> {
+            if (listView == null || listView.getScrollState() != RecyclerView.SCROLL_STATE_IDLE
+                    || listView.getChildCount() == 0 || !(listView.getLayoutManager() instanceof LinearLayoutManager)) {
+                return null;
+            }
+            boolean hiddenArchive = dialogsType == DIALOGS_TYPE_DEFAULT && hasHiddenArchive()
+                    && archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN;
+            float tabsTranslation = hasStories ? 0 : scrollYOffset;
+            LinearLayoutManager layoutManager = (LinearLayoutManager) listView.getLayoutManager();
+            android.graphics.Rect bounds = new android.graphics.Rect();
+            int firstPosition = hiddenArchive ? 1 : 0;
+            int anchorPosition = RecyclerView.NO_POSITION;
+            int anchorTop = Integer.MAX_VALUE;
+            for (int i = 0; i < listView.getChildCount(); i++) {
+                View child = listView.getChildAt(i);
+                int oldPosition = listView.getChildAdapterPosition(child);
+                if (oldPosition == RecyclerView.NO_POSITION) continue;
+                layoutManager.getDecoratedBoundsWithMargins(child, bounds);
+                int offset = bounds.top - listView.getPaddingTop();
+                // When already at the beginning, show newly arrived dialogs at the top.
+                if (hiddenArchive && oldPosition == 0
+                        && listView.getPaddingTop() - child.getTop() - child.getMeasuredHeight() + tabsTranslation < 0) {
+                    return () -> layoutManager.scrollToPositionWithOffset(1, (int) tabsTranslation);
                 }
-                if (view != null) {
-                    android.graphics.Rect bounds = new android.graphics.Rect();
-                    layoutManager.getDecoratedBoundsWithMargins(view, bounds);
-                    float offset = bounds.top - listView.getPaddingTop();
-                    if (!hasStories) {
-                        //  offset += tabsTranslation;
-                    } else {
-                        tabsTranslation = 0;
-                    }
-                    if (listView.getScrollState() != RecyclerView.SCROLL_STATE_DRAGGING) {
-                        if (hasHiddenArchive && position == 0 && listView.getPaddingTop() - view.getTop() - view.getMeasuredHeight() + tabsTranslation < 0) {
-                            position = 1;
-                            offset = tabsTranslation;
-                        }
-                        layoutManager.scrollToPositionWithOffset(position, (int) offset);
-                    }
+                if (oldPosition == firstPosition && offset >= Math.min(0, (int) tabsTranslation)) {
+                    return () -> layoutManager.scrollToPositionWithOffset(firstPosition, offset);
+                }
+                int newPosition = diff.convertOldPositionToNew(oldPosition);
+                if (newPosition != RecyclerView.NO_POSITION && bounds.bottom > listView.getPaddingTop()
+                        && bounds.top < anchorTop) {
+                    anchorPosition = newPosition;
+                    anchorTop = bounds.top;
                 }
             }
+            if (anchorPosition == RecyclerView.NO_POSITION) return null;
+            final int position = anchorPosition;
+            final int offset = anchorTop - listView.getPaddingTop();
+            return () -> layoutManager.scrollToPositionWithOffset(position, offset);
         };
 
         Runnable updateListRunnable = () -> {
-            dialogsAdapter.updateList(saveScrollPositionRunnable);
+            dialogsAdapter.updateList(captureScrollPosition);
             invalidateScrollY = true;
             listView.updateDialogsOnNextDraw = true;
             updating = false;

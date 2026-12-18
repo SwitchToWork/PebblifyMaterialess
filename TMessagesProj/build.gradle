@@ -25,21 +25,39 @@ idea {
 def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
 def commitId = System.getenv('COMMIT_ID')
 def shortCommit = commitId?.take(7) ?: ''
-def appVersionName = '1.7.9'
-// 1.7.9 v11 was the published 23d692f build. Count subsequent main-line revisions.
-def appSubVersion = 12
-if (appVersionName == '1.7.9') {
-    try {
+def appVersionName = '1.8.0'
+// The commit introducing the current version is revision 1. Count its first-parent successors.
+def appSubVersion = 1
+try {
+    def anchor = providers.exec {
+        workingDir rootProject.projectDir
+        commandLine 'git', 'log', '--first-parent', '-1', '--format=%H', '-S',
+                "def appVersionName = '${appVersionName}'", '--', 'TMessagesProj/build.gradle'
+        ignoreExitValue = true
+    }.standardOutput.asText.get().trim()
+    if (anchor ==~ /[0-9a-f]{40}/) {
         def revisions = providers.exec {
             workingDir rootProject.projectDir
-            commandLine 'git', 'rev-list', '--first-parent', '--count', '23d692f29e4336c3070a48365d904382d15625f3..HEAD'
+            commandLine 'git', 'rev-list', '--first-parent', '--count', "${anchor}..HEAD"
             ignoreExitValue = true
         }.standardOutput.asText.get().trim()
-        if (revisions.isInteger()) appSubVersion = 11 + revisions.toInteger()
-    } catch (Exception ignored) {}
-}
+        if (revisions.isInteger()) appSubVersion = 1 + revisions.toInteger()
+    }
+} catch (Exception ignored) {}
 def verName = "${appVersionName}${shortCommit ? "-${shortCommit}" : ''}"
-def verCode = 1329
+def verCode = 1330
+
+def releaseVersionLabel = "${appVersionName} v${appSubVersion}"
+tasks.register('writeReleaseMetadata') {
+    def versionFile = layout.buildDirectory.file('release-version.txt')
+    inputs.property('versionLabel', releaseVersionLabel)
+    outputs.file(versionFile)
+    doLast {
+        def output = versionFile.get().asFile
+        output.parentFile.mkdirs()
+        output.setText(releaseVersionLabel + '\n', 'UTF-8')
+    }
+}
 
 def officialVer = appVersionName
 def officialCode = APP_VERSION_CODE

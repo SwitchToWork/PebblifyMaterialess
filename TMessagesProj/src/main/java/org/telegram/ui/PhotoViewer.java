@@ -6660,8 +6660,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
         };
         if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
-            int accent = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
-            videoTimelineView.setSelectionColors(ColorUtils.blendARGB(0xffd5daf2, accent, .35f), 0xff30384f);
+            var tones = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider);
+            videoTimelineView.setSelectionColors(tones.primary, tones.hero);
         }
         videoTimelineView.setDelegate(new VideoTimelinePlayView.VideoTimelineViewDelegate() {
 
@@ -6816,8 +6816,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
         };
         if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
-            int accent = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
-            editCoverButton.setSolidStyle(ColorUtils.blendARGB(0xff252936, accent, .45f), 0xfff0f1ff);
+            var tones = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider);
+            editCoverButton.setSolidStyle(tones.hero, tones.text);
         } else {
             editCoverButton.setBlurredBackgroundDrawable(iBlur3FactoryFrostedLiquidGlass.create(editCoverButton)
                 .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider)));
@@ -7033,7 +7033,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         muteButton.setImageDrawable(muteDrawable = new MuteDrawable(parentActivity));
         muteButton.setColorFilter(new PorterDuffColorFilter(0xFFFFFFFF, PorterDuff.Mode.SRC_IN));
         if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
-            muteButton.setBackground(Theme.createRoundRectDrawable(dp(20), 0xff303442));
+            muteButton.setBackground(Theme.createRoundRectDrawable(dp(20), app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider).hero));
         } else {
             muteButton.setBackground(iBlur3FactoryFrostedLiquidGlass.create(muteButton)
                 .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(null))
@@ -7921,8 +7921,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         itemsLayout.setOrientation(LinearLayout.HORIZONTAL);
         itemsLayout.setPadding(dp(2), 0, dp(2), 0);
         final boolean expressiveMediaTools = app.exteraless.features.BuiltInFeatures.expressiveSettings();
+        final var mediaTones = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider);
         if (expressiveMediaTools) {
-            itemsLayout.setBackground(Theme.createRoundRectDrawable(dp(26), 0xff202127));
+            itemsLayout.setBackground(Theme.createRoundRectDrawable(dp(26), mediaTones.surface));
             itemsLayout.setPadding(dp(4), 0, dp(4), 0);
         } else {
             itemsLayout.setBackground(iBlur3FactoryFrostedLiquidGlass.create(itemsLayout)
@@ -7936,7 +7937,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         cropItem = new ImageView(parentActivity);
         cropItem.setScaleType(ImageView.ScaleType.CENTER);
         cropItem.setImageResource(R.drawable.media_crop);
-        cropItem.setBackground(Theme.createInsetRoundRectDrawable(expressiveMediaTools ? 0xff292d39 : 0x10FFFFFF, dp(expressiveMediaTools ? 12 : 22), dp(4), dp(6)));
+        cropItem.setBackground(Theme.createInsetRoundRectDrawable(expressiveMediaTools ? mediaTones.hero : 0x10FFFFFF, dp(expressiveMediaTools ? 12 : 22), dp(4), dp(6)));
         itemsLayout.addView(cropItem, LayoutHelper.createLinear(48, 48));
         cropItem.setOnClickListener(v -> {
             cancelStickerClippingMode();
@@ -7963,7 +7964,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         rotateItem = new ImageView(parentActivity);
         rotateItem.setScaleType(ImageView.ScaleType.CENTER);
         rotateItem.setImageResource(R.drawable.msg_photo_rotate);
-        rotateItem.setBackground(Theme.createInsetRoundRectDrawable(expressiveMediaTools ? 0xff292d39 : 0x10FFFFFF, dp(expressiveMediaTools ? 12 : 22), dp(4), dp(6)));
+        rotateItem.setBackground(Theme.createInsetRoundRectDrawable(expressiveMediaTools ? mediaTones.hero : 0x10FFFFFF, dp(expressiveMediaTools ? 12 : 22), dp(4), dp(6)));
         itemsLayout.addView(rotateItem, LayoutHelper.createLinear(48, 48));
         rotateItem.setOnClickListener(v -> cropRotate(-90));
         rotateItem.setContentDescription(getString("AccDescrRotate", R.string.AccDescrRotate));
@@ -7971,7 +7972,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         mirrorItem = new ImageView(parentActivity);
         mirrorItem.setScaleType(ImageView.ScaleType.CENTER);
         mirrorItem.setImageResource(R.drawable.media_flip);
-        mirrorItem.setBackground(Theme.createInsetRoundRectDrawable(expressiveMediaTools ? 0xff292d39 : 0x10FFFFFF, dp(expressiveMediaTools ? 12 : 22), dp(4), dp(6)));
+        mirrorItem.setBackground(Theme.createInsetRoundRectDrawable(expressiveMediaTools ? mediaTones.hero : 0x10FFFFFF, dp(expressiveMediaTools ? 12 : 22), dp(4), dp(6)));
         itemsLayout.addView(mirrorItem, LayoutHelper.createLinear(48, 48));
         mirrorItem.setOnClickListener(v -> cropMirror());
         mirrorItem.setContentDescription(getString("AccDescrMirror", R.string.AccDescrMirror));
@@ -7979,7 +7980,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         paintItem = new ImageView(parentActivity);
         paintItem.setScaleType(ImageView.ScaleType.CENTER);
         paintItem.setImageResource(R.drawable.media_draw);
-        paintItem.setBackground(Theme.createInsetRoundRectDrawable(expressiveMediaTools ? 0xff292d39 : 0x10FFFFFF, dp(expressiveMediaTools ? 12 : 22), dp(4), dp(6)));
+        paintItem.setBackground(Theme.createInsetRoundRectDrawable(expressiveMediaTools ? mediaTones.hero : 0x10FFFFFF, dp(expressiveMediaTools ? 12 : 22), dp(4), dp(6)));
         itemsLayout.addView(paintItem, LayoutHelper.createLinear(48, 48));
         paintItem.setOnClickListener(v -> {
             cancelStickerClippingMode();
@@ -8005,7 +8006,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
         compressItem = new VideoCompressButton(parentActivity);
         compressItem.setTag(1);
-        compressItem.setBackground(Theme.createInsetRoundRectDrawable(expressiveMediaTools ? ColorUtils.blendARGB(0xff202127, Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider), .45f) : 0x10FFFFFF, dp(22), dp(4), dp(6)));
+        compressItem.setBackground(Theme.createInsetRoundRectDrawable(expressiveMediaTools ? app.exteraless.settingslist.ExpressiveStyle.mix(mediaTones.hero, mediaTones.primary, .24f) : 0x10FFFFFF, dp(22), dp(4), dp(6)));
 
         selectedCompression = selectCompression();
         compressItem.setState(videoConvertSupported && compressionsCount > 1, muteVideo, Math.min(resultWidth, resultHeight));
@@ -8048,7 +8049,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         tuneItem = new ImageView(parentActivity);
         tuneItem.setScaleType(ImageView.ScaleType.CENTER);
         tuneItem.setImageResource(R.drawable.media_settings);
-        tuneItem.setBackground(Theme.createInsetRoundRectDrawable(expressiveMediaTools ? 0xff292d39 : 0x10FFFFFF, dp(expressiveMediaTools ? 12 : 22), dp(4), dp(6)));
+        tuneItem.setBackground(Theme.createInsetRoundRectDrawable(expressiveMediaTools ? mediaTones.hero : 0x10FFFFFF, dp(expressiveMediaTools ? 12 : 22), dp(4), dp(6)));
         itemsLayout.addView(tuneItem, LayoutHelper.createLinear(48, 48));
         tuneItem.setOnClickListener(v -> {
             if (v.getAlpha() < .9f) return;
@@ -10605,6 +10606,21 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
     }
 
     public void updateColors() {
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            var tones = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider);
+            if (videoTimelineView != null) videoTimelineView.setSelectionColors(tones.primary, tones.hero);
+            if (editCoverButton != null) editCoverButton.setSolidStyle(tones.hero, tones.text);
+            if (muteButton != null) muteButton.setBackground(Theme.createRoundRectDrawable(dp(20), tones.hero));
+            if (itemsLayout != null) itemsLayout.setBackground(Theme.createRoundRectDrawable(dp(26), tones.surface));
+            ImageView[] tools = {cropItem, rotateItem, mirrorItem, paintItem, tuneItem};
+            for (ImageView tool : tools) {
+                if (tool != null) tool.setBackground(Theme.createInsetRoundRectDrawable(tones.hero, dp(12), dp(4), dp(6)));
+            }
+            if (compressItem != null) {
+                compressItem.setBackground(Theme.createInsetRoundRectDrawable(
+                        app.exteraless.settingslist.ExpressiveStyle.mix(tones.hero, tones.primary, .24f), dp(22), dp(4), dp(6)));
+            }
+        }
         int color = getThemedColor(Theme.key_chat_editMediaButton);
         if (pickerViewSendButton != null) {
             pickerViewSendButton.updateColors();

@@ -95,7 +95,7 @@ jobs:
           export LOCAL_PROPERTIES="${{ secrets.LOCAL_PROPERTIES }}"
           export BUILD_TIMESTAMP=$(date +%s)
           echo "build_timestamp=$BUILD_TIMESTAMP" >> "$GITHUB_OUTPUT"
-          ./gradlew TMessagesProj:assembleRelease
+          ./gradlew TMessagesProj:assembleRelease TMessagesProj:writeReleaseMetadata
       - name: Upload release APK
         uses: actions/upload-artifact@v7
         with:
@@ -129,8 +129,7 @@ jobs:
         run: |
           SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
           TAG="ci-$SHORT"
-          VERSION=$(sed -n "s/^def appVersionName = '\([^']*\)'/\1/p" TMessagesProj/build.gradle)
-          SUB_VERSION=$((11 + $(git rev-list --first-parent --count 23d692f29e4336c3070a48365d904382d15625f3..HEAD)))
+          VERSION_LABEL=$(cat TMessagesProj/build/release-version.txt)
           NOTES_FILE="$RUNNER_TEMP/ci-notes.txt"
           if [ -n "$CI_COMMITS_FILE" ] && [ -s "$CI_COMMITS_FILE" ]; then
             sed 's/^/• /' "$CI_COMMITS_FILE" > "$NOTES_FILE"
@@ -139,7 +138,7 @@ jobs:
           fi
           gh release create "$TAG" TMessagesProj/build/outputs/apk/release/materialless-*.apk \
             --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "materialless $VERSION v$SUB_VERSION · CI $SHORT" --notes-file "$NOTES_FILE"
+            --title "materialless $VERSION_LABEL · CI $SHORT" --notes-file "$NOTES_FILE"
           gh release list --limit 100 --json tagName,isPrerelease,createdAt \
             -q '[.[] | select(.isPrerelease and (.tagName | startswith("ci-")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
             while read -r old; do

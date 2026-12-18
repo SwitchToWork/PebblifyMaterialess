@@ -20,7 +20,7 @@ public class InputPlateBlurTest {
     static class RectF {float left,top,right,bottom;void set(int l,int t,int r,int b){left=l;top=t;right=r;bottom=b;}}
     static class Path {enum Direction {CW}void addRoundRect(RectF rect,float[] radii,Direction direction){} void rewind(){}}
     static class Shader {enum TileMode{CLAMP}}
-    static class LinearGradient extends Shader {LinearGradient(int x,int y,int x2,int y2,int[] colors,float[] stops,TileMode mode){}}
+    static class LinearGradient extends Shader {static int created; LinearGradient(int x,int y,int x2,int y2,int[] colors,float[] stops,TileMode mode){created++;}}
     static class PorterDuff {enum Mode{DST_IN}}
     static class PorterDuffXfermode {PorterDuffXfermode(PorterDuff.Mode mode){}}
     static class Paint {void setXfermode(PorterDuffXfermode mode){}void setShader(Shader shader){}static int ANTI_ALIAS_FLAG=1;enum Style{STROKE,FILL} Paint(int flags){}int color;void setColor(int c){color=c;}void setStyle(Style s){}void setStrokeWidth(float w){}}
@@ -93,6 +93,11 @@ public class InputPlateBlurTest {
         expect(edgeFactory.glass.draws == 0 && c.depth == 0, "Disabled edge blur");
         edge.drawEdgeBlur(c, 0, 0, 900, 120, false, true);
         expect(edgeFactory.glass.draws == 1 && c.depth == 0, "Edge blur draws and restores the canvas");
+        int masks = LinearGradient.created;
+        edge.drawEdgeBlur(c, 0, 0, 900, 120, false, true);
+        expect(LinearGradient.created == masks, "Reuses an unchanged edge mask");
+        edge.drawEdgeBlur(c, 0, 0, 900, 125, false, true);
+        expect(LinearGradient.created == masks + 1, "Recreates the mask when its height changes");
         System.out.println("Input plate blur setting: all checks passed");
     }
 }

@@ -549,7 +549,7 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
     boolean updateListPending;
     private final static boolean ALLOW_UPDATE_IN_BACKGROUND = BuildVars.DEBUG_PRIVATE_VERSION;
 
-    public void updateList(Runnable saveScrollPosition) {
+    public void updateList(java.util.function.Function<DiffUtil.DiffResult, Runnable> captureScrollPosition) {
         if (isCalculatingDiff) {
             updateListPending = true;
             return;
@@ -585,11 +585,10 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
         if (itemInternals.size() < 50 || !ALLOW_UPDATE_IN_BACKGROUND) {
             DiffUtil.DiffResult result = DiffUtil.calculateDiff(callback);
             isCalculatingDiff = false;
-            if (saveScrollPosition != null) {
-                saveScrollPosition.run();
-            }
+            Runnable restoreScrollPosition = captureScrollPosition == null ? null : captureScrollPosition.apply(result);
             itemInternals = newItems;
             result.dispatchUpdatesTo(this);
+            if (restoreScrollPosition != null) restoreScrollPosition.run();
         } else {
             Utilities.searchQueue.postRunnable(() -> {
                 DiffUtil.DiffResult result = DiffUtil.calculateDiff(callback);
@@ -598,14 +597,13 @@ public class DialogsAdapter extends RecyclerListView.SelectionAdapter implements
                         return;
                     }
                     isCalculatingDiff = false;
-                    if (saveScrollPosition != null) {
-                        saveScrollPosition.run();
-                    }
+                    Runnable restoreScrollPosition = captureScrollPosition == null ? null : captureScrollPosition.apply(result);
                     itemInternals = newItems;
                     result.dispatchUpdatesTo(this);
+                    if (restoreScrollPosition != null) restoreScrollPosition.run();
                     if (updateListPending) {
                         updateListPending = false;
-                        updateList(saveScrollPosition);
+                        updateList(captureScrollPosition);
                     }
                 });
             });

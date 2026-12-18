@@ -414,13 +414,27 @@ public class MaterialSettingsListActivity extends BaseFragment {
             empty.setVisibility(hasItems ? GONE : VISIBLE);
             reset.setVisibility(hasItems ? VISIBLE : GONE);
             final int grayColor = Theme.getColor(Theme.key_windowBackgroundWhiteGrayText);
+            final boolean expressive = BuiltInFeatures.expressiveSettings();
             for (int k = 0; k < total; k++) {
                 final boolean fixed = k < fixedCount;
                 final int index = k - fixedCount;
+                final int group = fixed ? Integer.MIN_VALUE : SettingsListTweaks.groupOf(knownIds.get(index));
                 final int inSection = k % PER_SECTION;
-                final boolean first = inSection == 0;
-                final boolean last = inSection == PER_SECTION - 1 || k == total - 1;
-                if (first && k > 0) {
+                final boolean first = expressive
+                        ? k == 0 || k == fixedCount || (!fixed && SettingsListTweaks.groupOf(knownIds.get(index - 1)) != group)
+                        : inSection == 0;
+                final boolean last = expressive
+                        ? k == total - 1 || k == fixedCount - 1 || (!fixed && SettingsListTweaks.groupOf(knownIds.get(index + 1)) != group)
+                        : inSection == PER_SECTION - 1 || k == total - 1;
+                if (first && expressive && !fixed) {
+                    TextView heading = new TextView(getContext());
+                    heading.setText(group < 0 ? tr("Без раздела", "Ungrouped") : SettingsListTweaks.groupTitle(group));
+                    heading.setTextSize(15);
+                    heading.setTypeface(Typeface.DEFAULT_BOLD);
+                    heading.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText));
+                    heading.setPadding(dp(20), dp(12), dp(20), dp(8));
+                    list.addView(heading, new LinearLayout.LayoutParams(-1, -2));
+                } else if (first && k > 0) {
                     list.addView(new View(getContext()), new LinearLayout.LayoutParams(-1, dp(GAP_DP)));
                 }
 
@@ -432,7 +446,7 @@ public class MaterialSettingsListActivity extends BaseFragment {
                 row.setTag(new boolean[]{first, last});
 
                 TextView tv = rowTitle(getContext(), fixed ? accountTitles.get(k) : knownTitles.get(index));
-                if (!fixed && BuiltInFeatures.expressiveSettings()) {
+                if (!fixed && expressive) {
                     final int itemId = knownIds.get(index);
                     LinearLayout labels = new LinearLayout(getContext());
                     labels.setOrientation(LinearLayout.VERTICAL);
@@ -440,7 +454,6 @@ public class MaterialSettingsListActivity extends BaseFragment {
                     TextView subtitle = new TextView(getContext());
                     subtitle.setTextSize(12);
                     subtitle.setTextColor(grayColor);
-                    int group = SettingsListTweaks.groupOf(itemId);
                     subtitle.setText((MslConfig.isItemHidden(itemId) ? tr("Скрыто · ", "Hidden · ") : "")
                             + (group < 0 ? tr("Без раздела", "Ungrouped") : SettingsListTweaks.groupTitle(group)));
                     labels.addView(subtitle);

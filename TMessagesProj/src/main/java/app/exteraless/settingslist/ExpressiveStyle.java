@@ -30,8 +30,17 @@ public final class ExpressiveStyle {
     private final float[] seed = new float[3];
 
     public ExpressiveStyle(Theme.ResourcesProvider provider) {
-        int background = Theme.getColor(Theme.key_windowBackgroundGray, provider) | 0xff000000;
-        int accent = Theme.getColor(Theme.key_featuredStickers_addButton, provider) | 0xff000000;
+        this(Theme.getColor(Theme.key_windowBackgroundGray, provider), Theme.getColor(Theme.key_featuredStickers_addButton, provider));
+    }
+
+    /** Dark media controls keep captions and icons readable over light and dark photos. */
+    public static ExpressiveStyle media(Theme.ResourcesProvider provider) {
+        return new ExpressiveStyle(0xff141418, Theme.getColor(Theme.key_featuredStickers_addButton, provider));
+    }
+
+    private ExpressiveStyle(int background, int accent) {
+        background |= 0xff000000;
+        accent |= 0xff000000;
         dark = ColorUtils.calculateLuminance(background) < .35;
         ColorUtils.colorToHSL(accent, seed);
         if (seed[1] < .06f) seed[0] = 25;

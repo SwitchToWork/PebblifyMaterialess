@@ -1,3 +1,14 @@
+## 1.8.0
+**Changed**
+- **Settings cards** The Material 3 Expressive layout preview uses actual settings sections and their headings.
+- **Media editor** Tools, video timeline, cover controls and caption surfaces follow the selected theme accent.
+- **Version** The revision automatically starts at v1 for each new base version. CI releases use the same revision as the app.
+
+**Fixed**
+- **Chat list** Preserve the visible dialog position when the list is reordered while browsing.
+- **Navigation** Restore interaction with the standard tabs once their animation completes.
+- **Blur** Reuse the gradient mask between frames while its bounds remain unchanged.
+
 ## 1.7.9
 **Added**
 - **materialless settings** Switches to hide via bot attribution and additional features in Material 3 Expressive.

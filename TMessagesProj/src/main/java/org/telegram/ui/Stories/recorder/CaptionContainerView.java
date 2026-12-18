@@ -541,9 +541,11 @@ public class CaptionContainerView extends FrameLayout {
     protected @Nullable BlurredBackgroundDrawableViewFactory factoryForMentions;
     private BlurredBackgroundDrawable backgroundForCaptionField;
     private boolean expressiveMediaCaption;
+    private int expressiveMediaSurface;
 
     public void setExpressiveMediaCaption(boolean enabled) {
         expressiveMediaCaption = enabled;
+        if (enabled) expressiveMediaSurface = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider).hero;
         invalidate();
     }
 
@@ -1068,7 +1070,7 @@ public class CaptionContainerView extends FrameLayout {
 
         final float r = lerp(dp(21), 0, keyboardT * (1.0f - forceRound()));
         if (expressiveMediaCaption) {
-            backgroundPaint.setColor(0xff242731);
+            backgroundPaint.setColor(expressiveMediaSurface);
             canvas.drawRoundRect(bounds, r, r, backgroundPaint);
         } else if (factoryForMentions != null) {
             if (backgroundForCaptionField == null) {
@@ -1395,6 +1397,10 @@ public class CaptionContainerView extends FrameLayout {
 
     public void updateColors(Theme.ResourcesProvider resourcesProvider) {
         this.resourcesProvider = resourcesProvider;
+        if (expressiveMediaCaption) {
+            expressiveMediaSurface = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider).hero;
+            invalidate();
+        }
         applyButtonCheck.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogFloatingIcon), PorterDuff.Mode.SRC_IN));
         applyButtonDrawable.setBackgroundDrawable(Theme.createCircleDrawable(AndroidUtilities.dp(16), Theme.getColor(Theme.key_chat_editMediaButton, resourcesProvider)));
     }
