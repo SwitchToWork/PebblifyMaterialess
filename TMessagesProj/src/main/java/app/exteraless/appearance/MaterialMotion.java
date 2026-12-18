@@ -28,6 +28,10 @@ public final class MaterialMotion {
         return enabled() && BuiltInFeatures.scrollAppear();
     }
 
+    public static boolean scrollBlur() {
+        return enabled() && BuiltInFeatures.scrollBlur();
+    }
+
     public static boolean expressive() {
         return BuiltInFeatures.expressiveSettings() && enabled();
     }

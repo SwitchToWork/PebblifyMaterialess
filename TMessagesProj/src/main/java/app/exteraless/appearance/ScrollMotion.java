@@ -29,6 +29,8 @@ public final class ScrollMotion {
         final long attachedAt = SystemClock.uptimeMillis();
         long startedAt = -1;
         int direction;
+        float intensity;
+        float springRate;
         long lastFrameTime = -1;
         Frame lastFrame;
     }
@@ -37,6 +39,7 @@ public final class ScrollMotion {
     private int direction;
     private float travel;
     private int lastDistance;
+    private float velocity;
     private long lastScroll;
 
     public void attached(View child) {
@@ -58,19 +61,34 @@ public final class ScrollMotion {
             return;
         }
         int nextDirection = dy > 0 ? 1 : -1;
-        if (direction != nextDirection) travel = 0;
-        direction = nextDirection;
         long now = SystemClock.uptimeMillis();
+        long elapsed = lastScroll == 0 ? 16 : now - lastScroll;
+        float measured = Math.abs(dy) * 1000f / Math.max(8, Math.min(64, elapsed));
+        measured = Math.min(measured, AndroidUtilities.dp(12000));
+        if (direction != nextDirection || elapsed > 120 || lastScroll == 0) {
+            velocity = measured;
+            travel = 0;
+        } else {
+            // Smooth event timing without assuming a particular display refresh rate.
+            float weight = (float) (1 - Math.exp(-Math.max(8, elapsed) / 42.0));
+            velocity += (measured - velocity) * weight;
+        }
+        direction = nextDirection;
         float cap = AndroidUtilities.dp(5);
         travel = Math.max(-cap, Math.min(cap, travel * decay(now - lastScroll) * .68f + dy * .12f));
         lastDistance = Math.abs(dy);
         lastScroll = now;
     }
 
-    public void clear() {
+    public void clearEntrances() {
         entering.clear();
+    }
+
+    public void clear() {
+        clearEntrances();
         direction = 0;
         travel = 0;
+        velocity = 0;
         lastDistance = 0;
         lastScroll = 0;
     }
@@ -78,6 +96,22 @@ public final class ScrollMotion {
     static float decay(long elapsed) {
         float t = 1f - Math.max(0f, Math.min(1f, elapsed / (float) CHAT_DURATION));
         return t * t * t;
+    }
+
+    private float speedAt(long now) {
+        return velocity * (float) Math.exp(-Math.max(0, now - lastScroll) / 75.0);
+    }
+
+    private float intensityAt(long now) {
+        float slow = AndroidUtilities.dp(140);
+        float fast = AndroidUtilities.dp(2400);
+        return Math.max(0f, Math.min(1f, (speedAt(now) - slow) / Math.max(1f, fast - slow)));
+    }
+
+    /** Radius in physical pixels: slow scrolling stays sharp and stopped content fades back to sharp. */
+    public int blurRadius(long now) {
+        float distancePerFrame = speedAt(now) / 60f;
+        return Math.round(Math.max(0f, Math.min(22f, (distancePerFrame - 4f) * .45f)));
     }
 
     /** Solution of a damped spring with zero initial velocity and final position 1. */
@@ -117,9 +151,11 @@ public final class ScrollMotion {
             }
             entrance.startedAt = now;
             entrance.direction = direction;
+            entrance.intensity = intensityAt(now);
+            entrance.springRate = .85f + 1.15f * entrance.intensity;
         }
 
-        long elapsed = now - entrance.startedAt;
+        long elapsed = Math.round((now - entrance.startedAt) * entrance.springRate);
         if (elapsed >= ENTER_DURATION) {
             detached(child);
             return null;
@@ -128,10 +164,13 @@ public final class ScrollMotion {
         if (entrance.lastFrameTime == now) return entrance.lastFrame;
         float progress = springProgress(elapsed);
         entrance.lastFrameTime = now;
+        float startScale = .98f - .16f * entrance.intensity;
+        float startAlpha = .85f * (1f - entrance.intensity);
+        float shift = AndroidUtilities.dp(12) + AndroidUtilities.dp(60) * entrance.intensity;
         entrance.lastFrame = new Frame(
-                AndroidUtilities.dp(72) * (1f - progress) * entrance.direction,
-                .82f + .18f * progress,
-                Math.max(0f, Math.min(1f, progress * 1.25f)));
+                shift * (1f - progress) * entrance.direction,
+                startScale + (1f - startScale) * progress,
+                startAlpha + (1f - startAlpha) * Math.max(0f, Math.min(1f, progress * 1.25f)));
         list.postInvalidateOnAnimation();
         return entrance.lastFrame;
     }

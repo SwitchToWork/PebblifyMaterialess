@@ -309,6 +309,7 @@ class BuiltInFeatures {
     static boolean expressiveSettings(){return enabled;}
     static boolean materialMotion(){return animated;}
     static boolean scrollAppear(){return true;}
+    static boolean scrollBlur(){return true;}
     static boolean garland(){return lights;}
 }
 class ApplicationLoader {static android.content.Context applicationContext;}

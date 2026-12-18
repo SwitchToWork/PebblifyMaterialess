@@ -132,6 +132,10 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     BuiltInFeatures::materialMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, !BuiltInFeatures.materialMotion()));
             toggle("scrollAppear", tr("Появление карточек при прокрутке", "Card appearance on scroll"), R.drawable.msg_list,
                     BuiltInFeatures::scrollAppear, () -> BuiltInFeatures.setBool(BuiltInFeatures.SCROLL_APPEAR, !BuiltInFeatures.scrollAppear()));
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                toggle("scrollBlur", tr("Размытие при прокрутке", "Motion blur on scroll"), R.drawable.msg_list,
+                        BuiltInFeatures::scrollBlur, () -> BuiltInFeatures.setBool(BuiltInFeatures.SCROLL_BLUR, !BuiltInFeatures.scrollBlur()));
+            }
             toggle("newLoginDesign", tr("Новый дизайн входа", "New login design"), R.drawable.msg_customize,
                     () -> NaConfig.INSTANCE.getNewLoginDesign().Bool(),
                     () -> NaConfig.INSTANCE.getNewLoginDesign().toggleConfigBool());

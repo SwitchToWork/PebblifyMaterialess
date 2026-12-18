@@ -45,10 +45,10 @@ public class ScrollAppearanceTest {
         SystemClock.now = 1030;
         motion.scroll(30, 500);
         var start = motion.frame(list, bottom, 1030);
-        expect(start != null && start.offset == 72 && start.scale == .82f && start.alpha == 0, "Enter from bottom");
+        expect(start != null && start.offset > 0 && start.scale < 1 && start.alpha < 1, "Enter from bottom");
         expect(motion.frame(list, bottom, 1030) == start, "Surface and content share one frame");
         var mid = motion.frame(list, bottom, 1130);
-        expect(mid.alpha > 0 && mid.scale > .82f && mid.offset < 72, "Fade, scale, and slide together");
+        expect(mid.alpha > start.alpha && mid.scale > start.scale && mid.offset < start.offset, "Fade, scale, and slide together");
         var bounce = motion.frame(list, bottom, 1270);
         expect(bounce.scale > 1 && bounce.offset < 0 && bounce.alpha == 1, "Soft spring overshoot");
 
@@ -57,7 +57,7 @@ public class ScrollAppearanceTest {
         motion.attached(top);
         motion.scroll(-30, 500);
         var reverse = motion.frame(list, top, 1300);
-        expect(reverse.offset == -72 && reverse.scale == .82f, "Enter from top after reversal");
+        expect(reverse.offset < 0 && reverse.scale < 1, "Enter from top after reversal");
         expect(motion.frame(list, bottom, 1300) != null, "Prior entrance settles independently");
         expect(motion.frame(list, bottom, 1700) == null, "Completed animation stops");
         top.translationX = 12;
@@ -71,5 +71,24 @@ public class ScrollAppearanceTest {
         expect(motion.frame(list, late, 1500) == null, "Data-only insert does not trigger appearance");
         motion.clear();
         expect(motion.chat(list) == 0, "Clearing restores chat rendering");
+
+        SystemClock.now = 2000;
+        var slow = new ScrollMotion();
+        var gentle = new View(470, 534);
+        slow.attached(gentle);
+        slow.scroll(1, 500);
+        var slowFrame = slow.frame(list, gentle, 2000);
+        var fast = new ScrollMotion();
+        var strong = new View(470, 534);
+        fast.attached(strong);
+        fast.scroll(100, 500);
+        var fastFrame = fast.frame(list, strong, 2000);
+        expect(slowFrame.offset < fastFrame.offset && slowFrame.scale > fastFrame.scale
+                && slowFrame.alpha > fastFrame.alpha, "Slow entries are gentler");
+        expect(fast.frame(list, strong, 2340) == null && slow.frame(list, gentle, 2340) != null,
+                "Fast entries settle sooner");
+        expect(slow.blurRadius(2000) == 0 && fast.blurRadius(2000) == 22, "Blur follows speed and is capped");
+        expect(fast.blurRadius(2080) < fast.blurRadius(2000) && fast.blurRadius(2500) == 0,
+                "Blur smoothly returns to sharp after the last scroll");
     }
 }

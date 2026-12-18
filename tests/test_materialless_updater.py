@@ -183,6 +183,13 @@ class MateriallessUpdaterTests(unittest.TestCase):
         harness = (ROOT / "tests/updater/ScrollAppearanceTest.java").read_text(encoding="utf-8")
         self.run_java("ScrollAppearanceTest", harness.replace("// PRODUCTION_MOTION", motion))
 
+    def test_motion_blur_frame_lifecycle(self):
+        source = (JAVA / "app/exteraless/appearance/ScrollBlur.java").read_text(encoding="utf-8")
+        blur = source[source.index("public final class ScrollBlur"):].replace("public final class ScrollBlur", "static final class ScrollBlur", 1)
+        blur = blur.replace("@RequiresApi(31)", "")
+        harness = (ROOT / "tests/updater/ScrollBlurLifecycleTest.java").read_text(encoding="utf-8")
+        self.run_java("ScrollBlurLifecycleTest", harness.replace("// PRODUCTION_BLUR", blur))
+
     def test_chat_scroll_anchor_follows_dialog_moves(self):
         source = (JAVA / "org/telegram/ui/DialogsActivity.java").read_text(encoding="utf-8")
         start = source.index("        java.util.function.Function<DiffUtil.DiffResult, Runnable> captureScrollPosition")

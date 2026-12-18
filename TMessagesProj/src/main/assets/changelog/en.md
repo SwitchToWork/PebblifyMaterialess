@@ -1,6 +1,7 @@
 ## 1.8.0
 **Added**
-- **Card appearance** New cards slide in from the edge, scale up and fade in with a soft spring as you scroll chats, settings and other lists. Disable the effect in appearance settings if desired.
+- **Motion blur** List content blurs vertically during fast scrolling. The blur follows the scroll speed, fades away when stopped and can be disabled independently (Android 12+).
+- **Card appearance** New cards slide in from the edge, scale up and fade in with a soft spring as you scroll chats, settings and other lists. Slow scrolling uses a gentler entrance; fast scrolling makes it stronger and shorter. Disable the effect in appearance settings if desired.
 - **Next chat preview** Pull up past the end of a channel or topic to see the next unread conversation's name, avatar and unread count. Release when prompted to open it.
 - **Preview setting** The card is on by default. Switch back to the standard hint under Settings → materialless → Chats and messages → Next chat preview.
 
