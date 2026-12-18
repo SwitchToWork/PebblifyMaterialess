@@ -37,7 +37,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          fetch-depth: 1
+          fetch-depth: 0
           submodules: recursive
       - name: Set up JDK
         uses: actions/setup-java@v5
@@ -129,6 +129,8 @@ jobs:
         run: |
           SHORT=$(echo "$GITHUB_SHA" | cut -c1-7)
           TAG="ci-$SHORT"
+          VERSION=$(sed -n "s/^def appVersionName = '\([^']*\)'/\1/p" TMessagesProj/build.gradle)
+          SUB_VERSION=$((11 + $(git rev-list --first-parent --count 23d692f29e4336c3070a48365d904382d15625f3..HEAD)))
           NOTES_FILE="$RUNNER_TEMP/ci-notes.txt"
           if [ -n "$CI_COMMITS_FILE" ] && [ -s "$CI_COMMITS_FILE" ]; then
             sed 's/^/• /' "$CI_COMMITS_FILE" > "$NOTES_FILE"
@@ -137,7 +139,7 @@ jobs:
           fi
           gh release create "$TAG" TMessagesProj/build/outputs/apk/release/materialless-*.apk \
             --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "materialless CI $SHORT" --notes-file "$NOTES_FILE"
+            --title "materialless $VERSION v$SUB_VERSION · CI $SHORT" --notes-file "$NOTES_FILE"
           gh release list --limit 100 --json tagName,isPrerelease,createdAt \
             -q '[.[] | select(.isPrerelease and (.tagName | startswith("ci-")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
             while read -r old; do

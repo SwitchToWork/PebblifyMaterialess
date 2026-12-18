@@ -540,6 +540,12 @@ public class CaptionContainerView extends FrameLayout {
 
     protected @Nullable BlurredBackgroundDrawableViewFactory factoryForMentions;
     private BlurredBackgroundDrawable backgroundForCaptionField;
+    private boolean expressiveMediaCaption;
+
+    public void setExpressiveMediaCaption(boolean enabled) {
+        expressiveMediaCaption = enabled;
+        invalidate();
+    }
 
     public void setBlurredBackgroundDrawableForMentions(BlurredBackgroundDrawableViewFactory factoryForMentions) {
         this.factoryForMentions = factoryForMentions;
@@ -1061,7 +1067,10 @@ public class CaptionContainerView extends FrameLayout {
         canvas.scale(s, s, bounds.centerX(), bounds.centerY());
 
         final float r = lerp(dp(21), 0, keyboardT * (1.0f - forceRound()));
-        if (factoryForMentions != null) {
+        if (expressiveMediaCaption) {
+            backgroundPaint.setColor(0xff242731);
+            canvas.drawRoundRect(bounds, r, r, backgroundPaint);
+        } else if (factoryForMentions != null) {
             if (backgroundForCaptionField == null) {
                 backgroundForCaptionField = factoryForMentions.create(this)
                     .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider))

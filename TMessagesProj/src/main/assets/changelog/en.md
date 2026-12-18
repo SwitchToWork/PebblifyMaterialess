@@ -7,8 +7,11 @@
 - **App icons** Browse five icon families. Restored the original materialless launcher and settings tile icon.
 
 **Changed**
+- **Settings** Preview Material 3 Expressive cards and manually change their section, order and visibility.
+- **Attachments and media** The active category expands to reveal its label. Media editing and sending tools use Material 3 surfaces.
+- **Updates** The revision number within each release appears in update settings, About and the changelog heading.
 - **Selection** Chat, message and media counters use wider pills with adjusted button spacing.
-- **Composer** Matched the single-line field height to its side buttons and kept system navigation visible. Landscape uses the standard composer.
+- **Composer** Matched the single-line field height to its side buttons and kept system navigation visible. The custom composer adapts to landscape.
 - **Blur** A light blur behind the header and composer when the shared backdrop is disabled.
 - **Dock** Swipe order follows enabled dock pages, including Saved Messages.
 - **Settings and profiles** Connected settings cards, a local-name editing tile and an icon for saving channel changes.
@@ -32,6 +35,11 @@
 - **Plugins** Other header buttons hide while search is open.
 
 **Fixed**
+- **Chat list** Restore the scroll position using decorated card bounds and reduce the extra gap below the first card.
+- **Chats** A light edge blur fades out behind the header and composer. The dock is hidden in Saved Messages.
+- **Profiles** Guard chat row updates after closing profile editing.
+- **Sign-in** Refresh system navigation colors on theme changes and allow longer dialog actions.
+- **Settings search** Result cards fill the available width.
 - **Registration** Aligned the contact sync checkbox and added a background for the test server option.
 - **Fonts and plugins** Fixed crashes when opening Fonts and starting a plugin search.
 - **Profiles** Reserved more space for collapsed profile actions and separated media selection buttons.

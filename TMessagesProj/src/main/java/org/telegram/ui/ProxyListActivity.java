@@ -400,6 +400,11 @@ public class ProxyListActivity extends BaseFragment implements NotificationCente
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
         simpleActionBar.setTitle(getString(R.string.ProxySettings));
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                || tw.nekomimi.nekogram.helpers.LoginTheme.isActive()) {
+            simpleActionBar.setSolidButtons(true);
+            simpleActionBar.setSettingsTitlePlate(true);
+        }
         if (parentLayout != null && parentLayout.isLayersLayout()) {
             simpleActionBar.setOccupyStatusBar(false);
         }

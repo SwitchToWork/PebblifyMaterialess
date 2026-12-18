@@ -214,6 +214,10 @@ public final class GitHubUpdater {
         }
 
         public String displayVersion() {
+            if (name != null) {
+                Matcher revision = Pattern.compile("\\b(\\d+\\.\\d+\\.\\d+) v(\\d+)\\b").matcher(name);
+                if (revision.find()) return revision.group();
+            }
             if (tag != null && tag.startsWith("ci-")) {
                 // тег ci-<коммит>: версию берём из имени файла или названия релиза
                 int[] v = version(apkName, name);

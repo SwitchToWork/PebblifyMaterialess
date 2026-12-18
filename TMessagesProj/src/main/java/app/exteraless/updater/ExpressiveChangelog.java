@@ -209,7 +209,7 @@ final class ExpressiveChangelog extends FrameLayout {
     private void bind(boolean animate) {
         String version = versions.get(page);
         boolean russian = tr("ru", "en").equals("ru");
-        subtitle.setText(tr("Версия ", "Version ") + version + ChangelogEntries.date(version, russian));
+        subtitle.setText(tr("Версия ", "Version ") + org.telegram.messenger.BuildVars.displayVersion(version) + ChangelogEntries.date(version, russian));
         number.setText(version);
         stamp.change(page, animate);
         for (int i = 0; i < tabs.getChildCount(); i++) {

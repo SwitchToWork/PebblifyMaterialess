@@ -55,6 +55,30 @@ public final class MslConfig {
         prefs().edit().putString(key, value == null ? "" : value).apply();
     }
 
+    public static int itemGroup(int id, int fallback) {
+        return prefs().getInt("group_" + id, fallback);
+    }
+
+    public static void setItemGroup(int id, int group) {
+        prefs().edit().putInt("group_" + id, group).apply();
+    }
+
+    public static boolean isItemHidden(int id) {
+        return bool("hidden_" + id, false);
+    }
+
+    public static void setItemHidden(int id, boolean hidden) {
+        setBool("hidden_" + id, hidden);
+    }
+
+    public static void resetItemLayout() {
+        SharedPreferences.Editor editor = prefs().edit().remove(KEY_ORDER);
+        for (String key : prefs().getAll().keySet()) {
+            if (key.startsWith("group_") || key.startsWith("hidden_")) editor.remove(key);
+        }
+        editor.apply();
+    }
+
     public static boolean enabled() {
         return bool(KEY_ENABLED, true);
     }

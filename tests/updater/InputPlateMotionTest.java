@@ -39,5 +39,18 @@ public class InputPlateMotionTest {
 
     public static void main(String[] args) {
         new InputPlateMotionTest().checkMotion();
+        float portrait = scale(1080);
+        float landscape = scale(2354);
+        if (portrait != 1f || DIAM * landscape > AndroidUtilities.dp(53)) {
+            throw new AssertionError("Composer controls must have a bounded diameter");
+        }
+        float leftButton = 102f * landscape;
+        float rightButton = rightX(2354, landscape, 978f);
+        if (Math.abs(leftButton - (2354 - rightButton)) > .01f) {
+            throw new AssertionError("Side buttons must stay aligned to opposite edges");
+        }
+        if (rightX(2354, landscape, 870f) - 210f * landscape < 1600f) {
+            throw new AssertionError("Landscape composer must occupy the available width");
+        }
     }
 }

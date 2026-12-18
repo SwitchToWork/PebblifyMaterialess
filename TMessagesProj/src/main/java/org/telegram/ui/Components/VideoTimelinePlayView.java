@@ -104,6 +104,12 @@ public class VideoTimelinePlayView extends View {
         exclusionRects.add(exclustionRect);
     }
 
+    public void setSelectionColors(int frameColor, int handleColor) {
+        whitePaint.setColor(frameColor);
+        handlePaint.setColor(handleColor);
+        invalidate();
+    }
+
     public float getProgress() {
         return playProgress;
     }

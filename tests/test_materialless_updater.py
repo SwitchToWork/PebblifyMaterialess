@@ -169,6 +169,8 @@ class MateriallessUpdaterTests(unittest.TestCase):
         plate = (JAVA / "app/exteraless/appearance/InputPlate.java").read_text(encoding="utf-8")
         enter = (JAVA / "org/telegram/ui/Components/ChatActivityEnterView.java").read_text(encoding="utf-8")
         methods = [java_block(plate, "private static float pillTop("),
+                   java_block(plate, "private static float scale("),
+                   java_block(plate, "private static float rightX("),
                    java_block(enter, "public float getInputFieldTopOffset(")]
         for name in ("DIAM", "CENTER_DY", "TOP_BTN_GAP"):
             methods.append(next(line for line in plate.splitlines() if f"float {name} =" in line))

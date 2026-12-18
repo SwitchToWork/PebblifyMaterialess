@@ -69,20 +69,13 @@ public final class HeaderPlate extends View {
         invalidate();
     }
 
-    private final android.graphics.drawable.GradientDrawable dim =
-            new android.graphics.drawable.GradientDrawable(
-                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                    new int[] {0x66000000, 0x40000000, 0x00000000});
-
-    private void drawDim(Canvas canvas, int top, int bottom, boolean bottomEdge) {
-        dim.setOrientation(bottomEdge
-                ? android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP
-                : android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM);
-        dim.setBounds(0, top, getWidth(), bottom);
-        dim.draw(canvas);
-    }
-
     private boolean drawBackdrop = true;
+    private boolean edgeOnly;
+
+    public void setEdgeOnly(boolean value) {
+        edgeOnly = value;
+        invalidate();
+    }
 
     public void setDrawBackdrop(boolean draw) {
         drawBackdrop = draw;
@@ -96,12 +89,9 @@ public final class HeaderPlate extends View {
         if (w <= 0 || plateBottom <= 0) {
             return;
         }
-        if (roundedTop ? !BuiltInFeatures.bottomSurface() : !BuiltInFeatures.headerSurface()) {
-            int save = canvas.saveLayerAlpha(0, 0, w, plateBottom, 36);
-            plate.draw(canvas, 0, 0, w, (int) Math.ceil(plateBottom), 0, 0,
-                    InputPlate.surfaceColor(), 55, true);
-            canvas.restoreToCount(save);
-            drawDim(canvas, 0, (int) Math.ceil(plateBottom), roundedTop);
+        if (edgeOnly || (roundedTop ? !BuiltInFeatures.bottomSurface() : !BuiltInFeatures.headerSurface())) {
+            plate.drawEdgeBlur(canvas, 0, 0, w, (int) Math.ceil(plateBottom), roundedTop,
+                    roundedTop ? BuiltInFeatures.inputPlateBlur() : BuiltInFeatures.headerPlateBlur());
             return;
         }
         final float r = roundedTop ? org.telegram.messenger.AndroidUtilities.dp(28) + ChatHeaderUiHelper.getEdgeMargin()

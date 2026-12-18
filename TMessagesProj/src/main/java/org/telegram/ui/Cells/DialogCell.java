@@ -4336,7 +4336,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         }
 
         if (isCardStyle()) {
-            rect.set(0, cardHeaderGap ? dp(4) : 0, getMeasuredWidth(), getMeasuredHeight() - (cardHeaderGap ? dp(4) : 1));
+            rect.set(0, cardHeaderGap ? dp(4) : 0, getMeasuredWidth(), getMeasuredHeight() - 1);
             rect.offset(0, -translateY + collapseOffset);
             final float selected = cardSelection.set(cardChecked);
             final int cardColor = app.exteraless.appearance.ChatCardStyle.cardColor(resourcesProvider);

@@ -26,6 +26,18 @@ def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
 def commitId = System.getenv('COMMIT_ID')
 def shortCommit = commitId?.take(7) ?: ''
 def appVersionName = '1.7.9'
+// 1.7.9 v11 was the published 23d692f build. Count subsequent main-line revisions.
+def appSubVersion = 12
+if (appVersionName == '1.7.9') {
+    try {
+        def revisions = providers.exec {
+            workingDir rootProject.projectDir
+            commandLine 'git', 'rev-list', '--first-parent', '--count', '23d692f29e4336c3070a48365d904382d15625f3..HEAD'
+            ignoreExitValue = true
+        }.standardOutput.asText.get().trim()
+        if (revisions.isInteger()) appSubVersion = 11 + revisions.toInteger()
+    } catch (Exception ignored) {}
+}
 def verName = "${appVersionName}${shortCommit ? "-${shortCommit}" : ''}"
 def verCode = 1329
 
@@ -180,6 +192,7 @@ android {
         manifestPlaceholders += [MAPS_API_KEY: mapsKey, GLYPH_API_KEY: glyphKey]
 
         buildConfigField 'String', 'BUILD_VERSION_STRING', '"' + appVersionName + '"'
+        buildConfigField 'int', 'BUILD_SUB_VERSION', appSubVersion.toString()
         buildConfigField 'String', 'BUILD_COMMIT_ID', '"' + shortCommit + '"'
         buildConfigField 'String', 'OFFICIAL_VERSION', '"' + officialVer + '"'
         buildConfigField 'int', 'OFFICIAL_VERSION_CODE', officialCode + ''

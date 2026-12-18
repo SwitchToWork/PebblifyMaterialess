@@ -144,6 +144,7 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     private boolean skipDrawSelector;
     private boolean mainTabMaterial3;
     private boolean mainTabFloating;
+    private boolean expressiveAttach;
     private float floatingIconShiftX;
 
     public boolean isFloatingTab() {
@@ -231,7 +232,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
                 paintCounterBackground.setColor(MainTabsUiHelper.getMainTabSelectedIndicatorColor(colorSelected, alpha));
                 r = tmpRectF.height() / 2f;
             } else {
-                paintCounterBackground.setColor(Theme.multAlpha(colorSelected, (mainTabFloating ? 0.16f : 0.09f) * alpha));
+                paintCounterBackground.setColor(expressiveAttach
+                        ? Theme.multAlpha(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider), alpha)
+                        : Theme.multAlpha(colorSelected, (mainTabFloating ? 0.16f : 0.09f) * alpha));
                 if (mainTabFloating) {
                     tmpRectF.set(0, dp(5), viewWidth, getHeight() - dp(5));
                 } else {
@@ -593,6 +596,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         tab.colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
         tab.colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
         tab.colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            tab.expressiveAttach = true;
+            tab.setTextSizeDp(14);
+            tab.textView.setPadding(0, 0, 0, 0);
+            tab.colorSelected = Theme.getColor(Theme.key_featuredStickers_buttonText, resourcesProvider);
+            tab.colorSelectedText = tab.colorSelected;
+            tab.applyMainTabsFloating();
+        }
         tab.applyColors();
         return tab;
     }
@@ -610,6 +621,14 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         tab.colorDefault = Theme.getColor(Theme.key_glass_tabUnselected, resourcesProvider);
         tab.colorSelected = Theme.getColor(Theme.key_glass_tabSelected, resourcesProvider);
         tab.colorSelectedText = Theme.getColor(Theme.key_glass_tabSelectedText, resourcesProvider);
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            tab.expressiveAttach = true;
+            tab.setTextSizeDp(14);
+            tab.textView.setPadding(0, 0, 0, 0);
+            tab.colorSelected = Theme.getColor(Theme.key_featuredStickers_buttonText, resourcesProvider);
+            tab.colorSelectedText = tab.colorSelected;
+            tab.applyMainTabsFloating();
+        }
         tab.applyColors();
         return tab;
     }
@@ -627,6 +646,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
     }
 
     public float measureAttachTabWidth() {
+        if (expressiveAttach) {
+            return dp(48) + Math.min(dp(112), measureTextWidth() + dp(8)) * getSelectedFactor();
+        }
         final float textWidth = measureTextWidth();
         final float padding = lerp(dpf2(16), dp(8), MathUtils.clamp((textWidth - dp(40)) / dp(16), 0, 1));
         return Math.min(dp(84), (int) (textWidth + padding * 2));
@@ -794,6 +816,10 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
     public void setText(CharSequence text) {
         textView.setText(text);
+        if (expressiveAttach) {
+            setContentDescription(text);
+            updateFloatingContent();
+        }
     }
 
 
@@ -811,7 +837,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
 
         backupImageView.setRoundRadius(0);
         backupImageView.setSize(dp(24), dp(24));
-        backupImageView.setLayoutParams(LayoutHelper.createFrame(24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 4, 0, 0));
+        backupImageView.setLayoutParams(expressiveAttach ? LayoutHelper.createFrame(24, 24, Gravity.CENTER)
+                : LayoutHelper.createFrame(24, 24, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 4, 0, 0));
+        if (expressiveAttach) updateFloatingContent();
         needUpdateBackupViewColor = true;
         checkPlayAnimation(false);
         applyColors();
@@ -835,7 +863,9 @@ public class GlassTabView extends FrameLayout implements MainTabsLayout.Tab, Fac
         backupImageView.setForUserOrChat(user, avatarDrawable);
         backupImageView.setSize(-1, -1);
         backupImageView.setRoundRadius(dp(11.33f));
-        backupImageView.setLayoutParams(LayoutHelper.createFrame(22, 22, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 5, 0, 0));
+        backupImageView.setLayoutParams(expressiveAttach ? LayoutHelper.createFrame(22, 22, Gravity.CENTER)
+                : LayoutHelper.createFrame(22, 22, Gravity.CENTER_HORIZONTAL | Gravity.TOP, 0, 5, 0, 0));
+        if (expressiveAttach) updateFloatingContent();
         backupImageView.setColorFilter(null);
         needUpdateBackupViewColor = false;
         invalidate();

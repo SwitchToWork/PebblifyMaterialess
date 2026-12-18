@@ -3,6 +3,7 @@ import java.util.*;
 public class AboutModeTest {
     static class BuiltInFeatures { static boolean expressive;static boolean expressiveSettings(){return expressive;} }
     static class FloatingDockConfig { static String tr(String ru,String en){return en;} }
+    static class BuildVars { static String displayVersion(){return "1.7.9 v12";} }
     static class BuildConfig { static String VERSION_NAME="1.7.4";static int VERSION_CODE=1324; }
     static class PluginsConstants { static String SDK_VERSION="1.4.6.5"; }
     static class TLRPC { static int LAYER=234; }
@@ -39,6 +40,7 @@ public class AboutModeTest {
         if(screen.about!=null)throw new AssertionError("Disabled Expressive must use standard About");
         ArrayList<UItem> items=new ArrayList<>();screen.fillItems(items,null);
         if(!"materialless".equals(items.get(0).title))throw new AssertionError("Wrong client name");
+        if(!"1.7.9 v12".equals(screen.find(items,-101).value))throw new AssertionError("Wrong displayed revision");
         if(!"1324".equals(screen.find(items,-102).value))throw new AssertionError("Wrong build code");
         if(!"1.4.6.5".equals(screen.find(items,-104).value))throw new AssertionError("Wrong plugin API");
         if(screen.find(items,-102).enabled)throw new AssertionError("Build information must not look like a dead action");

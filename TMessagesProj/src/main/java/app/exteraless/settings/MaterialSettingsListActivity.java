@@ -35,6 +35,7 @@ import java.util.List;
 import app.exteraless.appearance.AppearanceConfig;
 import app.exteraless.appearance.FloatingDockConfig;
 import app.exteraless.settingslist.MslConfig;
+import app.exteraless.features.BuiltInFeatures;
 import app.exteraless.settingslist.SettingsListTweaks;
 
 /**
@@ -74,7 +75,7 @@ public class MaterialSettingsListActivity extends BaseFragment {
         rows.clear();
         add(T_HEADER, null, tr("Вид списка", "List style"), null);
         add(T_VALUE, "style", tr("Вид списка", "List style"), null);
-        if (!app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+        if (!BuiltInFeatures.expressiveSettings()) {
             add(T_SWITCH, MslConfig.KEY_REGROUP, tr("Перегруппировать настройки", "Reorder options"),
                     tr("Пункты собираются в группы по смыслу", "Items are collected into logical groups"));
         }
@@ -88,8 +89,8 @@ public class MaterialSettingsListActivity extends BaseFragment {
 
         add(T_HEADER, null, tr("Порядок кнопок", "Items order"), null);
         add(T_ORDER, null, null, null);
-        add(T_INFO, null, tr("Зажми ручку справа и тяни вверх или вниз.",
-                "Hold the handle on the right and drag up or down."), null);
+        add(T_INFO, null, tr("Зажми ручку справа и перетащи карточку. Нажми на карточку, чтобы сменить раздел или скрыть её.",
+                "Drag the handle to move a card. Tap a card to change its section or hide it."), null);
 
         add(T_HEADER, null, tr("Убрать мусор", "Remove clutter"), null);
         add(T_SWITCH, MslConfig.DEBLOAT_PREMIUM, LocaleController.getString(R.string.TelegramPremium), null);
@@ -245,8 +246,21 @@ public class MaterialSettingsListActivity extends BaseFragment {
             outIds.set(slots.get(k), ids.get(sortedIdx.get(k)));
             outTitles.set(slots.get(k), titles.get(sortedIdx.get(k)));
         }
-        knownIds.addAll(outIds);
-        knownTitles.addAll(outTitles);
+        if (BuiltInFeatures.expressiveSettings()) {
+            ArrayList<Integer> positions = new ArrayList<>();
+            for (int i = 0; i < outIds.size(); i++) positions.add(i);
+            positions.sort(java.util.Comparator.comparingInt(i -> {
+                int group = SettingsListTweaks.groupOf(outIds.get(i));
+                return group < 0 ? Integer.MAX_VALUE : group;
+            }));
+            for (int i : positions) {
+                knownIds.add(outIds.get(i));
+                knownTitles.add(outTitles.get(i));
+            }
+        } else {
+            knownIds.addAll(outIds);
+            knownTitles.addAll(outTitles);
+        }
     }
 
     private static int indexOf(int[] arr, int v) {
@@ -339,14 +353,14 @@ public class MaterialSettingsListActivity extends BaseFragment {
             column.addView(list, new LinearLayout.LayoutParams(-1, -2));
 
             reset = new TextView(context);
-            reset.setText(tr("Сбросить порядок", "Reset order"));
+            reset.setText(tr("Сбросить расположение и скрытие", "Reset card layout and visibility"));
             reset.setTextSize(16);
             reset.setTypeface(Typeface.DEFAULT_BOLD);
             reset.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText));
             reset.setGravity(Gravity.CENTER);
             reset.setPadding(0, dp(12), 0, dp(12));
             reset.setOnClickListener(v -> {
-                MslConfig.setStr(MslConfig.KEY_ORDER, "");
+                MslConfig.resetItemLayout();
                 loadOrderedKnown();
                 bindItems();
             });
@@ -418,7 +432,24 @@ public class MaterialSettingsListActivity extends BaseFragment {
                 row.setTag(new boolean[]{first, last});
 
                 TextView tv = rowTitle(getContext(), fixed ? accountTitles.get(k) : knownTitles.get(index));
-                row.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
+                if (!fixed && BuiltInFeatures.expressiveSettings()) {
+                    final int itemId = knownIds.get(index);
+                    LinearLayout labels = new LinearLayout(getContext());
+                    labels.setOrientation(LinearLayout.VERTICAL);
+                    labels.addView(tv);
+                    TextView subtitle = new TextView(getContext());
+                    subtitle.setTextSize(12);
+                    subtitle.setTextColor(grayColor);
+                    int group = SettingsListTweaks.groupOf(itemId);
+                    subtitle.setText((MslConfig.isItemHidden(itemId) ? tr("Скрыто · ", "Hidden · ") : "")
+                            + (group < 0 ? tr("Без раздела", "Ungrouped") : SettingsListTweaks.groupTitle(group)));
+                    labels.addView(subtitle);
+                    labels.setAlpha(MslConfig.isItemHidden(itemId) ? .55f : 1f);
+                    row.addView(labels, new LinearLayout.LayoutParams(0, -2, 1f));
+                    labels.setOnClickListener(v -> showCardOptions(itemId, knownTitles.get(index)));
+                } else {
+                    row.addView(tv, new LinearLayout.LayoutParams(0, -2, 1f));
+                }
 
                 if (fixed) {
                     TextView note = new TextView(getContext());
@@ -467,6 +498,28 @@ public class MaterialSettingsListActivity extends BaseFragment {
                 list.addView(row, rowParams);
                 rowViews.add(row);
             }
+        }
+
+        private void showCardOptions(int itemId, String title) {
+            int groups = SettingsListTweaks.groupCount();
+            String[] options = new String[groups + 2];
+            for (int i = 0; i < groups; i++) options[i] = SettingsListTweaks.groupTitle(i);
+            options[groups] = tr("Раздел по умолчанию", "Default section");
+            options[groups + 1] = MslConfig.isItemHidden(itemId) ? tr("Показать карточку", "Show card")
+                    : tr("Скрыть карточку", "Hide card");
+            AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity());
+            builder.setTitle(title);
+            builder.setItems(options, (dialog, which) -> {
+                if (which == groups + 1) {
+                    MslConfig.setItemHidden(itemId, !MslConfig.isItemHidden(itemId));
+                } else {
+                    MslConfig.setItemGroup(itemId, which == groups ? -1 : which);
+                }
+                loadOrderedKnown();
+                bindItems();
+            });
+            builder.setNegativeButton(tr("Закрыть", "Close"), null);
+            showDialog(builder.create());
         }
 
         /** Верх строки пункта с номером i (без учёта сдвигов), с учётом промежутков между разделами. */
@@ -518,6 +571,9 @@ public class MaterialSettingsListActivity extends BaseFragment {
             final int from = drag, to = target;
             drag = -1;
             if (commit && from != to) {
+                if (BuiltInFeatures.expressiveSettings()) {
+                    MslConfig.setItemGroup(knownIds.get(from), SettingsListTweaks.groupOf(knownIds.get(to)));
+                }
                 Integer id = knownIds.remove(from);
                 String title = knownTitles.remove(from);
                 knownIds.add(to, id);

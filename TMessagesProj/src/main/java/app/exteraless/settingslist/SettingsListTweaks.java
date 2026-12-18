@@ -110,6 +110,9 @@ public final class SettingsListTweaks {
                     || item.id == ID_TON || item.id == ID_BUSINESS || item.id == ID_GIFT || item.id == ID_WALLET));
         }
         rememberKnown(list);
+        if (expressiveOn()) {
+            list.removeIf(item -> isOption(item) && MslConfig.isItemHidden(item.id));
+        }
         boolean regroup = expressiveOn() || MslConfig.regroup();
         if (regroup) {
             list = applyRegroup(list);
@@ -231,11 +234,25 @@ public final class SettingsListTweaks {
         }
         List<UItem> out = new ArrayList<>(head);
         boolean wroteGroup = false;
-        for (int[] group : groups()) {
+        int[][] sectionGroups = groups();
+        for (int groupIndex = 0; groupIndex < sectionGroups.length; groupIndex++) {
+            int[] group = sectionGroups[groupIndex];
             List<UItem> part = new ArrayList<>();
             for (int id : group) {
+                if (expressiveOn() && groupOf(id) != groupIndex) continue;
                 UItem it = options.remove(id);
                 if (it != null) part.add(it);
+            }
+            if (expressiveOn()) {
+                final int currentGroup = groupIndex;
+                java.util.Iterator<Map.Entry<Integer, UItem>> iterator = options.entrySet().iterator();
+                while (iterator.hasNext()) {
+                    Map.Entry<Integer, UItem> entry = iterator.next();
+                    if (groupOf(entry.getKey()) == currentGroup) {
+                        part.add(entry.getValue());
+                        iterator.remove();
+                    }
+                }
             }
             if (part.isEmpty()) {
                 continue;
@@ -248,7 +265,7 @@ public final class SettingsListTweaks {
             } else if (group[0] == 24 && containsId(part, 20)) {
                 out.add(UItem.asHeader(LocaleController.getString(R.string.SettingsDebug)));
             }
-            if (expressiveOn() && MslConfig.enabled()) applyCustomOrder(part);
+            if (expressiveOn()) applyCustomOrder(part);
             out.addAll(part);
             wroteGroup = true;
         }
@@ -369,7 +386,7 @@ public final class SettingsListTweaks {
     }
 
     // ------------------------------------------------------------------ Expressive: карточка на пункт
-    private static String groupTitle(int group) {
+    public static String groupTitle(int group) {
         if (expressiveOn()) {
             switch (group) {
                 case 0: return app.exteraless.appearance.FloatingDockConfig.tr("Аккаунт и безопасность", "Account and security");
@@ -392,13 +409,21 @@ public final class SettingsListTweaks {
         }
     }
 
+    public static int groupCount() {
+        return groups().length;
+    }
+
     /** Тонкий зазор между карточками одной группы (вместо стандартной тени высотой ~12dp). */
     private static UItem gap() {
         return UItem.asCustomShadow(new View(ApplicationLoader.applicationContext), 2);
     }
 
-    private static int groupOf(int id) {
+    public static int groupOf(int id) {
         final int[][] groups = groups();
+        if (expressiveOn()) {
+            int custom = MslConfig.itemGroup(id, -1);
+            if (custom >= 0 && custom < groups.length) return custom;
+        }
         for (int g = 0; g < groups.length; g++) {
             for (int v : groups[g]) {
                 if (v == id) return g;

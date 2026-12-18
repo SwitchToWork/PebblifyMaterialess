@@ -438,7 +438,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
                 if (view != null) {
-                    float offset = view.getTop() - listView.getPaddingTop();
+                    android.graphics.Rect bounds = new android.graphics.Rect();
+                    layoutManager.getDecoratedBoundsWithMargins(view, bounds);
+                    float offset = bounds.top - listView.getPaddingTop();
                     if (!hasStories) {
                         //  offset += tabsTranslation;
                     } else {
@@ -2198,7 +2200,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     holder = parentPage.listView.findViewHolderForLayoutPosition(pos);
                 }
                 if (holder != null) {
-                    int top = holder.itemView.getTop();
+                    android.graphics.Rect bounds = new android.graphics.Rect();
+                    parentPage.layoutManager.getDecoratedBoundsWithMargins(holder.itemView, bounds);
+                    int top = bounds.top;
                     if (parentPage.dialogsType == DIALOGS_TYPE_DEFAULT && hasHiddenArchive() && parentPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN) {
                         pos = Math.max(1, pos);
                     }

@@ -5,6 +5,10 @@ import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.LinearGradient;
+import android.graphics.Shader;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.PixelFormat;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
@@ -110,6 +114,45 @@ public final class PlateStyle {
             opacity = 132;
         }
         return ColorUtils.setAlphaComponent(color, blurred ? Math.max(0, Math.min(255, opacity)) : 255);
+    }
+
+    /** Faded chat-edge blur. The source stays visible and there is no plate fill or border. */
+    public void drawEdgeBlur(Canvas canvas, int left, int top, int right, int bottom, boolean bottomEdge, boolean blurEnabled) {
+        if (right <= left || bottom <= top) return;
+        int layer = canvas.saveLayer(left, top, right, bottom, null);
+        try {
+            if (blurEnabled && glass != null && GlassEngine.getCurrentGlassSettings().isBlurEnabled
+                    && Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()) {
+                glass.setLiquidGlassEffectAllowed(false);
+                glass.setRadius(0);
+                glass.setBounds(left, top, right, bottom);
+                int blurLayer = canvas.saveLayerAlpha(left, top, right, bottom, 105);
+                try {
+                    glass.draw(canvas);
+                } catch (RuntimeException e) {
+                    FileLog.e(e);
+                } finally {
+                    canvas.restoreToCount(blurLayer);
+                }
+                lastMode = -1;
+            }
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Theme.isCurrentThemeDark() ? 0x30000000 : 0x16ffffff);
+            canvas.drawRect(left, top, right, bottom, paint);
+            edgeMask.setShader(new LinearGradient(0, top, 0, bottom,
+                    bottomEdge ? new int[]{0x00000000, 0xff000000, 0xff000000}
+                            : new int[]{0xff000000, 0xff000000, 0x00000000},
+                    bottomEdge ? new float[]{0f, .4f, 1f} : new float[]{0f, .6f, 1f},
+                    Shader.TileMode.CLAMP));
+            canvas.drawRect(left, top, right, bottom, edgeMask);
+        } finally {
+            canvas.restoreToCount(layer);
+        }
+    }
+
+    private final Paint edgeMask = new Paint(Paint.ANTI_ALIAS_FLAG);
+    {
+        edgeMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
     }
 
     public void draw(Canvas canvas, int l, int t, int r, int b, float topRadius, float bottomRadius,

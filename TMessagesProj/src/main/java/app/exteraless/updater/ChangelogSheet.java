@@ -91,7 +91,7 @@ public class ChangelogSheet extends Dialog {
     }
 
     private String versionLabel(int i) {
-        return FloatingDockConfig.tr("Версия ", "Version ") + pageVersions.get(i);
+        return FloatingDockConfig.tr("Версия ", "Version ") + org.telegram.messenger.BuildVars.displayVersion(pageVersions.get(i));
     }
 
     private void setNotesText(String text) {

@@ -121,6 +121,13 @@ public class CountrySelectActivity extends BaseFragment {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(false);
         actionBar.setTitle(LocaleController.getString(R.string.ChooseCountry));
+        if (tw.nekomimi.nekogram.helpers.LoginTheme.isActive()) {
+            actionBar.setCenterTitleAndGlass(true);
+            actionBar.setSeparateGlassButtons(true);
+            actionBar.doNotDrawCenterGlass = false;
+            actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
+                    org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
+        }
 
         ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite);
         ThemeBind.actionBarItemsColor(actionBar, Theme.key_windowBackgroundWhiteBlackText, false);
@@ -191,6 +198,10 @@ public class CountrySelectActivity extends BaseFragment {
 
         listView = new RecyclerListView(context);
         listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_FAST_SCROLL_ONLY);
+        if (tw.nekomimi.nekogram.helpers.LoginTheme.isActive()) {
+            listView.setSettingsSections();
+            listView.setSectionsDrawBackground(true);
+        }
         listView.setEmptyView(emptyView);
         listView.setVerticalScrollBarEnabled(false);
         listView.setFastScrollEnabled(RecyclerListView.FastScroll.LETTER_TYPE);

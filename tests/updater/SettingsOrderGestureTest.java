@@ -1,6 +1,14 @@
 import java.util.*;
 
 public class SettingsOrderGestureTest {
+    static class BuiltInFeatures { static boolean expressiveSettings() { return true; } }
+    static class SettingsListTweaks { static int groupOf(int id) { return id / 10; } }
+    static class MslConfig {
+        static int moves;
+        static int lastId, lastGroup;
+        static void setItemGroup(int id, int group) { moves++; lastId = id; lastGroup = group; }
+    }
+
     static class Parent {
         boolean intercepted;
         void requestDisallowInterceptTouchEvent(boolean value) { intercepted = value; }
@@ -59,11 +67,13 @@ public class SettingsOrderGestureTest {
         check(canceled.knownIds.equals(Arrays.asList(10, 20, 30)) && canceled.saved == 0,
                 "Canceled drag persisted a new settings order");
         check(!handle.parent.intercepted, "Canceled drag kept parent scrolling disabled");
+        check(MslConfig.moves == 0, "Canceled drag changed the section");
         SettingsOrderGestureTest committed = new SettingsOrderGestureTest();
         committed.gesture(MotionEvent.ACTION_UP, 1000);
         check(committed.knownIds.equals(Arrays.asList(20, 30, 10)) && committed.saved == 1,
                 "Released drag did not persist the clamped target");
         check(committed.knownTitles.equals(Arrays.asList("B", "C", "A")), "Titles no longer match IDs");
+        check(MslConfig.moves == 1 && MslConfig.lastId == 10 && MslConfig.lastGroup == 3, "Released drag must move the card to the target section");
         SettingsOrderGestureTest unchanged = new SettingsOrderGestureTest();
         unchanged.gesture(MotionEvent.ACTION_UP, 100);
         check(unchanged.saved == 0, "Stationary drag wrote an unchanged order");

@@ -1030,7 +1030,11 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             switch (key) {
                 case "saved":
                     args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
-                    return prepareTabFragment(new ChatActivity(args));
+                    ChatActivity saved = new ChatActivity(args);
+                    saved.setEmbeddedBackAction(() -> {
+                        if (viewPager != null) viewPager.scrollToPosition(getPositionChats());
+                    });
+                    return prepareTabFragment(saved);
                 case "contacts":
                     args.putBoolean("needPhonebook", true);
                     args.putBoolean("needFinishFragment", false);
@@ -1137,6 +1141,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (dockView != null) {
             dockView.onStockChanged();
         }
+        checkUi_tabsPosition();
     }
 
     public void setGestureSelectedOverride(float animatedPosition, boolean allow) {
@@ -1478,7 +1483,12 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
 
     private void checkUi_tabsPosition() {
         checkUi_miniPlayer();
-        if (tabsView == null) return;
+        if (tabsView == null || tabsViewWrapper == null || updateLayoutWrapper == null) return;
+        int savedPosition = usesDockPager() ? dockPagerKeys().indexOf("saved") : -1;
+        boolean saved = savedPosition >= 0 && viewPager != null
+                && viewPager.getCurrentPosition() == savedPosition;
+        tabsViewWrapper.setVisibility(saved ? View.GONE : View.VISIBLE);
+        if (saved) return;
         if (NaConfig.INSTANCE.getHideBottomNavigationBar().Bool()) {
             tabsView.setVisibility(View.GONE);
             return;

@@ -38,6 +38,19 @@ public class EditCoverButton extends View {
     private final RectF imageBounds = new RectF();
 
     private BlurredBackgroundDrawable blurredBackgroundDrawable;
+    private Integer solidColor;
+    private int contentColor = 0xffffffff;
+    private final Paint solidPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    public void setSolidStyle(int color, int foreground) {
+        solidColor = color;
+        contentColor = foreground;
+        solidPaint.setColor(color);
+        if (arrowDrawable != null) {
+            arrowDrawable.setColorFilter(new PorterDuffColorFilter(foreground, PorterDuff.Mode.SRC_IN));
+        }
+        invalidate();
+    }
 
     public EditCoverButton(Context context, CharSequence text, boolean withArrow) {
         super(context);
@@ -117,13 +130,15 @@ public class EditCoverButton extends View {
         final boolean hasImage = imageReceiver.hasBitmapImage();
         final int leftPadding = (hasImage ? dp(30.33f) : dp(11.33f));
         final int width = leftPadding + (int) Math.ceil(text.getCurrentWidth()) + dp(19);
-        final int height = dp(24);
+        final int height = dp(solidColor == null ? 24 : 32);
         final int left = (getWidth() - width) / 2, cy = getHeight() / 2, top = cy - height / 2;
 
         bounds.set(left, top, left + width, top + height);
         bounds.inset(-dp(4), -dp(4));
 
-        if (blurredBackgroundDrawable != null) {
+        if (solidColor != null) {
+            canvas.drawRoundRect(bounds.left, bounds.top, bounds.right, bounds.bottom, bounds.height() / 2f, bounds.height() / 2f, solidPaint);
+        } else if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.setBounds(bounds);
             blurredBackgroundDrawable.draw(canvas);
         }
@@ -134,10 +149,12 @@ public class EditCoverButton extends View {
             imageReceiver.draw(canvas);
         }
 
-        text.draw(canvas, left + leftPadding, cy, 0xFFFFFFFF, 1.0f);
+        text.draw(canvas, left + leftPadding, cy, contentColor, 1.0f);
 
-        arrowDrawable.setBounds(left + width - dp(17), cy - dp(6), left + width - dp(5), cy + dp(6));
-        arrowDrawable.draw(canvas);
+        if (arrowDrawable != null) {
+            arrowDrawable.setBounds(left + width - dp(17), cy - dp(6), left + width - dp(5), cy + dp(6));
+            arrowDrawable.draw(canvas);
+        }
     }
 
     @Override

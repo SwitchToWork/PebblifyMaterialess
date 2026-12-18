@@ -876,6 +876,11 @@ public class ChatActivity extends BaseFragment implements
 
     private FeedChatIntegration feedIntegration;
     private boolean hasMainTabs;
+    private Runnable embeddedBackAction;
+
+    public void setEmbeddedBackAction(Runnable action) {
+        embeddedBackAction = action;
+    }
     private Runnable glassSourceInvalidationCallback;
     private final Runnable loadNextNewerFeedPage = () -> {
         if (!isFinished) {
@@ -4241,7 +4246,7 @@ public class ChatActivity extends BaseFragment implements
         actionBar.setCastShadows(false);
         actionBar.setBackground(null);
         // actionBar.setOccupyStatusBar(false);
-        if (inPreviewMode || hasMainTabs) {
+        if (inPreviewMode || hasMainTabs && embeddedBackAction == null) {
             actionBar.setBackButtonDrawable(null);
         } else {
             actionBar.setBackButtonDrawable(new BackDrawable(isReport()));
@@ -4271,7 +4276,8 @@ public class ChatActivity extends BaseFragment implements
                             return;
                         }
                         if (!checkRecordLocked(true, true)) {
-                            finishFragment();
+                            if (embeddedBackAction != null) embeddedBackAction.run();
+                            else finishFragment();
                         }
                     }
                 } else if (id == view_as_topics) {
@@ -8660,10 +8666,11 @@ public class ChatActivity extends BaseFragment implements
             // берём «матовый» источник (как подложка под клавиатурой): у стеклянного блюр почти не виден
             headerPlate = new app.exteraless.appearance.HeaderPlate(context,
                     app.exteraless.appearance.PlateStyle.factory(glassBackgroundDrawableFactoryFrosted, glassBackgroundDrawableFactory));
+            headerPlate.setEdgeOnly(true);
             contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             topPanelLayout.hideBackground = true;
             // в стиле отдельных кнопок подложки кнопок рисуются поверх общей подложки шапки
-            actionBar.hideGlassPills = !app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+            actionBar.hideGlassPills = false;
         }
         contentView.addView(topPanelLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
 
@@ -13426,7 +13433,7 @@ public class ChatActivity extends BaseFragment implements
             return 48;
         }
         final int w = replyPlateWidth();
-        final float margin = 32f * w / 1080f;
+        final float margin = app.exteraless.appearance.InputPlate.circleDiameterPx(w) * 32f / 140f;
         final float d = app.exteraless.appearance.InputPlate.circleDiameterPx(w);
         return Math.max(48, (int) Math.ceil((margin + d) / AndroidUtilities.density) + 3);
     }
@@ -13436,7 +13443,7 @@ public class ChatActivity extends BaseFragment implements
         if (!app.exteraless.appearance.InputPlate.enabled()) {
             return 52;
         }
-        return Math.max(52, (int) Math.ceil(210f * replyPlateWidth() / 1080f / AndroidUtilities.density));
+        return Math.max(52, (int) Math.ceil(app.exteraless.appearance.InputPlate.circleDiameterPx(replyPlateWidth()) * 1.5f / AndroidUtilities.density));
     }
 
     /** Круглые подложки под ↶ и ✕ в панели ответа: тот же размер и цвет, что у кругов панели ввода, отступы сверху и по бокам равны. */
@@ -13446,7 +13453,7 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         final int w = replyPlateWidth();
-        final float s = w / 1080f;
+        final float s = app.exteraless.appearance.InputPlate.circleDiameterPx(w) / 140f;
         final int size = Math.round(app.exteraless.appearance.InputPlate.circleDiameterPx(w));
         final int top = Math.round(32f * s);
         boolean metricsChanged = false;
@@ -39241,7 +39248,7 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void updateVisibleRows(boolean suppressUpdateMessageObject) {
-        if (chatListView == null) {
+        if (chatListView == null || chatAdapter == null || actionBar == null) {
             return;
         }
         int lastVisibleItem = RecyclerView.NO_POSITION;

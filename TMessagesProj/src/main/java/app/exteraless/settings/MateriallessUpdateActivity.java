@@ -232,7 +232,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         for (int i = 0; i < infoRows.length; i++) {
             content.addView(infoRows[i].view, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, i == 0 ? 0 : dp(2), 0, 0));
         }
-        infoRows[0].value.setText(BuildVars.BUILD_VERSION_STRING);
+        infoRows[0].value.setText(BuildVars.displayVersion());
         infoRows[1].value.setText(String.valueOf(TLRPC.LAYER));
         infoRows[2].value.setText(buildNumber(context));
 
@@ -472,7 +472,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         final GitHubUpdater.Release release = GitHubUpdater.available();
         final boolean failed = GitHubUpdater.lastCheckFailed();
         downloadPercent = GitHubUpdater.downloadPercent();
-        final String current = "v" + BuildVars.BUILD_VERSION_STRING;
+        final String current = BuildVars.displayVersion();
         final boolean dark = Theme.isCurrentThemeDark();
 
         final int bg = getThemedColor(Theme.key_windowBackgroundGray);

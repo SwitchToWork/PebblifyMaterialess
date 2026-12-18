@@ -9,6 +9,9 @@ public class InputPlateBlurTest {
         int depth, color, strokes;
         boolean hardware = true;
         int save(){return ++depth;}
+        int saveLayer(int l,int t,int r,int b,Paint paint){return save();}
+        int saveLayerAlpha(int l,int t,int r,int b,int alpha){return save();}
+        void drawRect(int l,int t,int r,int b,Paint paint){color=paint.color;}
         void restoreToCount(int to){if(to>depth)throw new AssertionError(); depth=to-1;}
         void clipPath(Path path){} void drawPaint(Paint paint){color=paint.color;}
         void drawPath(Path path, Paint paint){strokes++;}
@@ -16,7 +19,11 @@ public class InputPlateBlurTest {
     }
     static class RectF {float left,top,right,bottom;void set(int l,int t,int r,int b){left=l;top=t;right=r;bottom=b;}}
     static class Path {enum Direction {CW}void addRoundRect(RectF rect,float[] radii,Direction direction){} void rewind(){}}
-    static class Paint {static int ANTI_ALIAS_FLAG=1;enum Style{STROKE,FILL} Paint(int flags){}int color;void setColor(int c){color=c;}void setStyle(Style s){}void setStrokeWidth(float w){}}
+    static class Shader {enum TileMode{CLAMP}}
+    static class LinearGradient extends Shader {LinearGradient(int x,int y,int x2,int y2,int[] colors,float[] stops,TileMode mode){}}
+    static class PorterDuff {enum Mode{DST_IN}}
+    static class PorterDuffXfermode {PorterDuffXfermode(PorterDuff.Mode mode){}}
+    static class Paint {void setXfermode(PorterDuffXfermode mode){}void setShader(Shader shader){}static int ANTI_ALIAS_FLAG=1;enum Style{STROKE,FILL} Paint(int flags){}int color;void setColor(int c){color=c;}void setStyle(Style s){}void setStrokeWidth(float w){}}
     static class Color {static final int WHITE=-1,BLACK=0xff000000;}
     static class ColorUtils {static int blendARGB(int a,int b,float t){return a+1;}static int setAlphaComponent(int c,int a){return a<<24|c&0xffffff;}}
     static class Build {static class VERSION{static int SDK_INT=37;}}
@@ -80,6 +87,12 @@ public class InputPlateBlurTest {
         expect(normal.glass.draws==2&&c.color>>>24==213,"new factory after failure");
         normal.glass.display=false;drawPlate(view,c);
         expect(c.depth==0&&c.color>>>24==255,"static source");
+        var edgeFactory = new BlurredBackgroundDrawableViewFactory();
+        PlateStyle edge = new PlateStyle(view, edgeFactory);
+        edge.drawEdgeBlur(c, 0, 0, 900, 120, true, false);
+        expect(edgeFactory.glass.draws == 0 && c.depth == 0, "Disabled edge blur");
+        edge.drawEdgeBlur(c, 0, 0, 900, 120, false, true);
+        expect(edgeFactory.glass.draws == 1 && c.depth == 0, "Edge blur draws and restores the canvas");
         System.out.println("Input plate blur setting: all checks passed");
     }
 }

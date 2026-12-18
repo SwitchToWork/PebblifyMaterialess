@@ -288,8 +288,6 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
     /* Render */
 
-    private final android.graphics.drawable.GradientDrawable bottomDim = new android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, new int[] {0x66000000, 0x40000000, 0x00000000});
     private boolean composerEdgeDim;
 
     public void setComposerEdgeDim(boolean enabled) {
@@ -322,20 +320,15 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
 
         blurredBackgroundDrawable.setBounds(tmpRect);
         // materialless: пока работает своя подложка панели ввода, родной «остров» ввода не рисуем
-        final boolean drawSurface = drawInputBackground && app.exteraless.features.BuiltInFeatures.bottomSurface();
+        final boolean drawSurface = drawInputBackground && !composerEdgeDim
+                && app.exteraless.features.BuiltInFeatures.bottomSurface();
         final boolean drawNativeIsland = drawInputBackground && !app.exteraless.appearance.InputPlate.enabled();
         if (composerEdgeDim && drawInputBackground && !drawSurface) {
             int bottom = getHeight() - Math.round(imeBottomInset);
             int top = Math.max(0, tmpRect.top - dp(36));
-            if (top < bottom) {
-                if (actionPlate != null) {
-                    int save = canvas.saveLayerAlpha(0, top, getWidth(), bottom, 36);
-                    actionPlate.draw(canvas, 0, top, getWidth(), bottom, 0, 0,
-                            app.exteraless.appearance.InputPlate.surfaceColor(), 55, true);
-                    canvas.restoreToCount(save);
-                }
-                bottomDim.setBounds(0, top, getWidth(), bottom);
-                bottomDim.draw(canvas);
+            if (top < bottom && actionPlate != null) {
+                actionPlate.drawEdgeBlur(canvas, 0, top, getWidth(), bottom, true,
+                        app.exteraless.features.BuiltInFeatures.inputPlateBlur());
             }
         }
         if (drawSurface && !drawNativeIsland && actionPlate != null && actionPlateVisibility > 0) {

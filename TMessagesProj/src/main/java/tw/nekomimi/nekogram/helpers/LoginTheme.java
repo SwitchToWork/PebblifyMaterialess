@@ -111,6 +111,11 @@ public class LoginTheme {
         SparseIntArray m = new SparseIntArray();
         m.put(Theme.key_windowBackgroundWhite, SURFACE);
         m.put(Theme.key_dialogBackground, CONTAINER_HIGH);
+        m.put(Theme.key_windowBackgroundGray, SURFACE);
+        m.put(Theme.key_actionBarDefault, SURFACE);
+        m.put(Theme.key_actionBarDefaultTitle, ON_SURFACE);
+        m.put(Theme.key_actionBarDefaultIcon, ON_SURFACE);
+        m.put(Theme.key_dialogButton, PRIMARY);
         m.put(Theme.key_windowBackgroundWhiteBlackText, ON_SURFACE);
         m.put(Theme.key_dialogTextBlack, ON_SURFACE);
         m.put(Theme.key_windowBackgroundWhiteGrayText, ON_SURFACE_VARIANT);

@@ -8,6 +8,7 @@ import android.widget.FrameLayout;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.BuildConfig;
+import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.TLRPC;
@@ -99,7 +100,7 @@ public class MateriallessAboutActivity extends BaseFragment {
             about.addTo(items);
         } else {
             items.add(UItem.asHeader("materialless"));
-            items.add(UItem.asButton(-101, FloatingDockConfig.tr("Версия", "Version"), BuildConfig.VERSION_NAME).setEnabled(false));
+            items.add(UItem.asButton(-101, FloatingDockConfig.tr("Версия", "Version"), BuildVars.displayVersion()).setEnabled(false));
             items.add(UItem.asButton(-102, FloatingDockConfig.tr("Сборка", "Build"), String.valueOf(BuildConfig.VERSION_CODE)).setEnabled(false));
             items.add(UItem.asButton(-103, "Telegram API", String.valueOf(TLRPC.LAYER)).setEnabled(false));
             items.add(UItem.asButton(-104, FloatingDockConfig.tr("API плагинов", "Plugins API"), PluginsConstants.SDK_VERSION).setEnabled(false));
@@ -122,7 +123,7 @@ public class MateriallessAboutActivity extends BaseFragment {
         if (about == null) {
             return;
         }
-        about.setVersions("v" + BuildConfig.VERSION_NAME, String.valueOf(TLRPC.LAYER),
+        about.setVersions(BuildVars.displayVersion(), String.valueOf(TLRPC.LAYER),
                 PluginsConstants.SDK_VERSION, String.valueOf(BuildConfig.VERSION_CODE));
     }
 

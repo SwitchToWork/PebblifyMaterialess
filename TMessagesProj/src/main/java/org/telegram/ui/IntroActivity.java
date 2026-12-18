@@ -1229,6 +1229,7 @@ public class IntroActivity extends BaseFragment implements NotificationCenter.No
                 AndroidUtilities.runOnUIThread(reloadGlTexturesRunnable, 100);
             }
             applyLoginDesign();
+            if (LoginTheme.isEnabled()) checkSystemBarColors();
         } catch (Exception e) {
             FileLog.e(e);
         }

@@ -173,10 +173,15 @@ public final class InputPlate {
     }
 
     public static boolean enabled() {
-        return BuiltInFeatures.inputPlate()
-                && (org.telegram.messenger.ApplicationLoader.applicationContext == null
-                || org.telegram.messenger.ApplicationLoader.applicationContext.getResources().getConfiguration().orientation
-                != android.content.res.Configuration.ORIENTATION_LANDSCAPE);
+        return BuiltInFeatures.inputPlate();
+    }
+
+    private static float scale(int width) {
+        return Math.min(Math.max(1, width), AndroidUtilities.dp(400)) / 1080f;
+    }
+
+    private static float rightX(int width, float scale, float coordinate) {
+        return width - (1080f - coordinate) * scale;
     }
 
     /** Подложка разложила кнопки в этой панели (не панель пересылки). */
@@ -199,7 +204,7 @@ public final class InputPlate {
         if (st != null && topButtonsShown(st)) {
             return view.getMeasuredHeight();
         }
-        return Math.round(48f * view.getWidth() / 1080f);
+        return Math.round(48f * scale(view.getWidth()));
     }
 
     /**
@@ -211,7 +216,7 @@ public final class InputPlate {
             return 0;
         }
         // зазор до последнего сообщения как между сообщениями: на 15 (из 1080) меньше высоты подложки
-        return Math.round((EXTRA_TOP - LIST_GAP_TRIM) * view.getWidth() / 1080f);
+        return Math.round((EXTRA_TOP - LIST_GAP_TRIM) * scale(view.getWidth()));
     }
 
     /** Радиус круга кнопки голосовых/отправки в px или -1, если подложка не активна. */
@@ -219,7 +224,7 @@ public final class InputPlate {
         if (!styled(view) || view.getWidth() <= 0) {
             return -1f;
         }
-        return DIAM * (view.getWidth() / 1080f) / 2f;
+        return DIAM * scale(view.getWidth()) / 2f;
     }
 
     /** Цвет значка на круге справа: тёмный оттенок цвета кнопки. */
@@ -239,10 +244,10 @@ public final class InputPlate {
         if (st == null) {
             return false;
         }
-        final float s = view.getWidth() / 1080f;
+        final float s = scale(view.getWidth());
         final int[] a = new int[2];
         view.getLocationOnScreen(a);
-        out[0] = a[0] + RIGHT_CX * s;
+        out[0] = a[0] + rightX(view.getWidth(), s, RIGHT_CX);
         out[1] = a[1] + st.cy;
         return true;
     }
@@ -256,7 +261,7 @@ public final class InputPlate {
         if (st == null) {
             return false;
         }
-        final float s = view.getWidth() / 1080f;
+        final float s = scale(view.getWidth());
         final int[] a = new int[2];
         view.getLocationOnScreen(a);
         out[0] = a[0] + (1080f - RIGHT_CX) * s;
@@ -266,7 +271,7 @@ public final class InputPlate {
 
     /** Диаметр круглых кнопок панели в px при ширине панели {@code viewWidth}. */
     public static float circleDiameterPx(int viewWidth) {
-        return DIAM * (viewWidth / 1080f);
+        return DIAM * scale(viewWidth);
     }
 
     /** Цвет круглой подложки кнопок (как под скрепкой): затемнённый цвет подложки панели. */
@@ -625,7 +630,7 @@ public final class InputPlate {
 
     private static void applyInternal(ChatActivityEnterView view) {
         State st = state(view);
-        float s0 = Math.max(view.getWidth(), 1) / 1080f;
+        float s0 = scale(view.getWidth());
         float top = TOP_LIKE_BUTTONS ? 102f * s0 : AndroidUtilities.dp(TOP_RADIUS_DP);
         float bottom = 0f;
 
@@ -662,7 +667,7 @@ public final class InputPlate {
         }
         st.plateBase = d;
         st.plateExtra = extra;
-        if (!BuiltInFeatures.bottomSurface()) {
+        if (!BuiltInFeatures.bottomSurface() || (view.getParentFragment() != null && !isForwardBar(view, st))) {
             view.setBackground(null);
             st.plateInDraw = false;
             st.plateView = null;
@@ -732,7 +737,7 @@ public final class InputPlate {
         if (cont == null || emo == null) {
             return;
         }
-        float s = view.getWidth() / 1080f;
+        float s = scale(view.getWidth());
         int dark = ChatHeaderUiHelper.getButtonFillColor(view.getPlateResourcesProvider()) | 0xff000000;
 
         // панель выбора чата для пересылки: только подложка, кнопки не трогаем
@@ -919,7 +924,7 @@ public final class InputPlate {
         }
         int contTop = posInView(view, cont).top;
         int left = (int) (210 * s) + st.actionExtra;
-        int right = Math.min(cont.getWidth(), Math.round(870 * s));
+        int right = Math.min(cont.getWidth(), Math.round(rightX(view.getWidth(), s, 870)));
         float radius = DIAM * s / 2f;
         st.pill.update(left, Math.round(st.visiblePillTop) - contTop, right,
                 Math.round(st.cy + radius) - contTop, st.dark, radius);
@@ -1078,7 +1083,7 @@ public final class InputPlate {
         }
         float ncx = r.left + sc.getWidth() - AndroidUtilities.dp(22);
         float ncy = r.top + sc.getHeight() - AndroidUtilities.dp(22);
-        float tx = RIGHT_CX * s - ncx;
+        float tx = rightX(view.getWidth(), s, RIGHT_CX) - ncx;
         float ty = cy - ncy;
         if (Math.abs(sc.getTranslationX() - tx) > 0.1f) {
             sc.setTranslationX(tx);
@@ -1136,7 +1141,7 @@ public final class InputPlate {
         if (att == null || emo == null || view.getWidth() <= 0) {
             return;
         }
-        float s = view.getWidth() / 1080f;
+        float s = scale(view.getWidth());
         float D = DIAM * s;
 
         if (noAttach(view, st)) {
@@ -1241,7 +1246,7 @@ public final class InputPlate {
         }
 
         // колокольчик (канал): своя тёмная подложка-круг над подложкой панели, вне «таблетки»
-        float rightEdge = 848f;
+        float rightEdge = rightX(view.getWidth(), s, 848f) / s;
         ImageView bell = st.bell;
         if (bell != null && !busy && !st.actionVisible) {
             try {
@@ -1267,7 +1272,7 @@ public final class InputPlate {
                     float bellCy = st.plateTopInset > 0
                             ? st.plateTopInset - AndroidUtilities.dp(8) - D / 2f
                             : cy;
-                    snapCenter(view, bell, 789f * s, bellCy, 0.5f, false);
+                    snapCenter(view, bell, rightX(view.getWidth(), s, 789f), bellCy, 0.5f, false);
                 }
             } catch (Throwable e) {
                 FileLog.e(e);
@@ -1301,7 +1306,7 @@ public final class InputPlate {
         if (view == null || view.getWidth() <= 0) {
             return 0f;
         }
-        return (PLATE_R - DIAM / 2f) * view.getWidth() / 1080f;
+        return (PLATE_R - DIAM / 2f) * scale(view.getWidth());
     }
 
     /**
@@ -1366,7 +1371,7 @@ public final class InputPlate {
         try {
             final Rect pr = posInView(view, panel);
             final int left = Math.round(210f * s - pr.left);
-            final int right = Math.round(pr.right - 870f * s);
+            final int right = Math.round(pr.right - rightX(view.getWidth(), s, 870f));
             final int h = Math.round(D);
             final int bottom = Math.round(pr.bottom - (cy + D / 2f));
             final FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) track.getLayoutParams();
@@ -1417,7 +1422,7 @@ public final class InputPlate {
         float D = DIAM * s;
         // При затухании верхние кнопки не должны съезжать на нижние.
         float targetY = Math.min(st.visiblePillTop + D / 2f, cy - D - TOP_BTN_GAP * s);
-        float targetX = (right ? RIGHT_CX : 101.5f) * s;
+        float targetX = right ? rightX(view.getWidth(), s, RIGHT_CX) : 101.5f * s;
 
         GradientDrawable circle = right ? st.richCircle : st.aiCircle;
         if (circle == null) {
@@ -1455,11 +1460,11 @@ public final class InputPlate {
     /** Keep Telegram's keyboard, gift and paid-message controls inside their parent's touch bounds. */
     private static float placeTrailingActions(ChatActivityEnterView view, State st, float s, float cy) {
         final LinearLayout group = st.al;
-        float edge = 848f;
+        float edge = rightX(view.getWidth(), s, 848f) / s;
         if (group == null || group.getVisibility() != View.VISIBLE) return edge;
         if (group.getWidth() > 0) {
             final float gap = Math.max(0, (DIAM / 2f - 1.5f) * s - st.emo.getWidth() / 2f);
-            final float right = 870f * s - gap;
+            final float right = rightX(view.getWidth(), s, 870f) - gap;
             final Rect bounds = posInView(view, group);
             group.setTranslationX(right - bounds.right);
             group.setTranslationY(cy - bounds.exactCenterY());
@@ -1585,7 +1590,7 @@ public final class InputPlate {
             edit.setTranslationX(262f * s - edit.getLeft());
             edit.setTranslationY(emo.getTranslationY() - 4f * s);
             try {
-                fitEdit(st, edit, s, 848f, 262f);
+                fitEdit(st, edit, s, rightX(view.getWidth(), s, 848f) / s, 262f);
             } catch (Throwable e) {
                 FileLog.e(e);
             }
@@ -1624,7 +1629,7 @@ public final class InputPlate {
                 Rect r = posInView(view, done);
                 float ncx = r.left + done.getWidth() - AndroidUtilities.dp(22);
                 float ncy = r.top + done.getHeight() - AndroidUtilities.dp(22);
-                done.setTranslationX(RIGHT_CX * s - ncx);
+                done.setTranslationX(rightX(view.getWidth(), s, RIGHT_CX) - ncx);
                 done.setTranslationY(cy - ncy);
             } catch (Throwable e) {
                 FileLog.e(e);
