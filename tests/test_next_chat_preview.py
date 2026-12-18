@@ -98,3 +98,130 @@ class NextChatPreviewTest {
             path = Path(directory) / "NextChatPreviewTest.java"
             path.write_text(harness.replace("// SELECTOR", selector))
             subprocess.run(["java", "-ea", str(path)], check=True)
+
+    def test_fast_release_and_cancelled_classic_transition(self):
+        chat = DRAWABLE.with_name("ChatActivity.java").read_text()
+        drawable = DRAWABLE.read_text()
+        chat_methods = "\n".join(java_block(chat, signature) for signature in (
+            "private void prepareNextChatPreview()", "private void finishNextChatGesture(boolean",
+        ))
+        drawable_methods = "\n".join(java_block(drawable, signature) for signature in (
+            "private void cancelReleaseAnimation()", "public void runOnAnimationFinish(Runnable",
+            "public void reset()",
+        ))
+        harness = """
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Consumer;
+
+class NextChatGestureTest {
+    static int dp(int dp) { return dp; }
+    static class View { void invalidate() {} }
+    static class Animator {
+        final List<AnimatorListenerAdapter> listeners = new ArrayList<>();
+        void removeAllListeners() { listeners.clear(); }
+        void cancel() { end(); }
+        void end() {
+            for (var listener : List.copyOf(listeners)) listener.onAnimationEnd(this);
+        }
+        void addListener(AnimatorListenerAdapter listener) { listeners.add(listener); }
+        void setDuration(int duration) {}
+        void setInterpolator(Object interpolator) {}
+        void start() {}
+    }
+    static class AnimatorListenerAdapter { public void onAnimationEnd(Animator animation) {} }
+    static class AnimatorSet extends Animator {
+        void playTogether(Animator... animations) {}
+        void playSequentially(Animator... animations) {}
+    }
+    static class ValueAnimator extends Animator {
+        static ValueAnimator ofFloat(float from, float to) { return new ValueAnimator(); }
+        void addUpdateListener(Consumer<ValueAnimator> update) {}
+        float getAnimatedValue() { return 1f; }
+        void setFloatValues(float from, float to) {}
+        void setStartDelay(int delay) {}
+    }
+    static class CubicBezierInterpolator { static final Object DEFAULT = new Object(); }
+    static class ChatListItemAnimator {
+        static final int DEFAULT_DURATION = 200;
+        static final Object DEFAULT_INTERPOLATOR = new Object();
+    }
+    static class ChatPullingDownDrawable {
+        View fragmentView, parentView;
+        AnimatorSet showReleaseAnimator;
+        float lastProgress, swipeToReleaseProgress, bounceProgress, checkProgress;
+        long lastShowingReleaseTime;
+        boolean animateSwipeToRelease, animateCheck, emptyStub, prepared, classic, prefetched;
+        ChatPullingDownDrawable(int account, View view, long dialog, int folder, int filter, long topic, Object theme) {
+            fragmentView = view;
+        }
+        boolean animationIsRunning() { return classic; }
+        void onAttach() {}
+        void updateTopic() { prepared = true; }
+        void updateDialog() { prepared = prefetched = true; }
+        void updateDialog(Object channel) { updateDialog(); }
+        void cancelPrefetch() { prefetched = false; }
+        // DRAWABLE_METHODS
+    }
+
+    ChatPullingDownDrawable pullingDownDrawable;
+    boolean openingNextChat, isTopic, sheetOpen;
+    int currentAccount, dialogFolderId, dialogFilterId, opened, retracts;
+    long dialog_id;
+    float pullingDownOffset;
+    View fragmentView = new View();
+    Object themeDelegate;
+    List<Object> nextChannels;
+    long getTopicId() { return 0; }
+    boolean isLastFragment() { return true; }
+    boolean hasShownSheet() { return sheetOpen; }
+    boolean canPullToNextChat() { return true; }
+    void animateToNextChat(ChatPullingDownDrawable target) {
+        assert target.prepared;
+        opened++;
+    }
+    ValueAnimator pullDownAnimator(float from, float to, int duration, Object interpolator) {
+        return new ValueAnimator();
+    }
+    void startPullDownSettle(Animator animator) { retracts++; }
+    final Hint animatorPullingDownContainerVisibility = new Hint();
+    static class Hint { void setValue(boolean show, boolean animate) {} }
+    // CHAT_METHODS
+
+    public static void main(String[] args) {
+        var chat = new NextChatGestureTest();
+        chat.prepareNextChatPreview();
+        chat.pullingDownOffset = 110;
+        chat.finishNextChatGesture(true);
+        assert chat.opened == 1 : "release must work before the first draw";
+        chat.finishNextChatGesture(false);
+        assert chat.opened == 1 && chat.retracts == 1 : "cancel never navigates";
+        chat.pullingDownOffset = 109;
+        chat.finishNextChatGesture(true);
+        assert chat.opened == 1 && chat.retracts == 2 : "short pull retracts";
+
+        chat.pullingDownOffset = 110;
+        chat.sheetOpen = true;
+        chat.finishNextChatGesture(true);
+        assert chat.opened == 1 && chat.retracts == 3 : "dialogs block navigation";
+        chat.sheetOpen = false;
+        chat.pullingDownDrawable.classic = true;
+        chat.finishNextChatGesture(true);
+        var drawable = chat.pullingDownDrawable;
+        assert drawable.animateSwipeToRelease : "the next draw must not replace the completion animation";
+        var cancelled = drawable.showReleaseAnimator;
+        drawable.reset();
+        cancelled.end();
+        assert chat.opened == 1 && !drawable.prefetched : "reset cancels the callback and prefetch";
+        chat.prepareNextChatPreview();
+        chat.finishNextChatGesture(true);
+        drawable.showReleaseAnimator.end();
+        assert chat.opened == 2 && drawable.showReleaseAnimator == null;
+    }
+}
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "NextChatGestureTest.java"
+            path.write_text(harness.replace("// CHAT_METHODS", chat_methods)
+                            .replace("// DRAWABLE_METHODS", drawable_methods))
+            subprocess.run(["java", "-ea", str(path)], check=True)

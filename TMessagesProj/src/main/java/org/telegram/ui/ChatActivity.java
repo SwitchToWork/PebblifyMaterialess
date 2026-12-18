@@ -1381,6 +1381,7 @@ public class ChatActivity extends BaseFragment implements
     private float pullingDownOffset, pullingBottomOffset;
     private ChatPullingDownDrawable pullingDownDrawable;
     private Animator pullingDownBackAnimator;
+    private boolean openingNextChat;
     private boolean fromPullingDownTransition;
     private boolean toPullingDownTransition;
     private ChatActivity pullingDownAnimateToActivity;
@@ -5916,73 +5917,16 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             public boolean onTouchEvent(MotionEvent e) {
+                final int action = e.getActionMasked();
+                if (pullingDownOffset > 0 && (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
+                    finishNextChatGesture(action == MotionEvent.ACTION_UP);
+                }
                 if (scrimOptionsShown) {
                     return false;
                 }
                 textSelectionHelper.checkSelectionCancel(e);
-                if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                if (action == MotionEvent.ACTION_DOWN) {
                     scrollByTouch = true;
-                }
-                if (chatsHelper.allowSwipeToNext(isTopic) && pullingDownOffset != 0 && (e.getAction() == MotionEvent.ACTION_UP || e.getAction() == MotionEvent.ACTION_CANCEL)) {
-                    float progress = Math.min(1f, pullingDownOffset / AndroidUtilities.dp(110));
-                    if (e.getAction() == MotionEvent.ACTION_UP && progress == 1 && pullingDownDrawable != null && !pullingDownDrawable.emptyStub) {
-                        if (pullingDownDrawable.animationIsRunning()) {
-                            ValueAnimator animator = ValueAnimator.ofFloat(pullingDownOffset, pullingDownOffset + AndroidUtilities.dp(8));
-                            pullingDownBackAnimator = animator;
-                            animator.addUpdateListener(valueAnimator -> {
-                                pullingDownOffset = (float) valueAnimator.getAnimatedValue();
-                                chatListView.invalidate();
-                            });
-                            animator.setDuration(200);
-                            animator.setInterpolator(CubicBezierInterpolator.DEFAULT);
-                            animator.start();
-                            pullingDownDrawable.runOnAnimationFinish(() -> {
-                                animateToNextChat();
-                            });
-                        } else {
-                            animateToNextChat();
-                        }
-                    } else {
-                        if (pullingDownDrawable != null && pullingDownDrawable.emptyStub && (System.currentTimeMillis() - pullingDownDrawable.lastShowingReleaseTime) < 500 && pullingDownDrawable.animateSwipeToRelease) {
-                            AnimatorSet animatorSet = new AnimatorSet();
-                            pullingDownBackAnimator = animatorSet;
-                            if (pullingDownDrawable != null) {
-                                animatorPullingDownContainerVisibility.setValue(false, true);
-                            }
-                            ValueAnimator animator = ValueAnimator.ofFloat(pullingDownOffset, AndroidUtilities.dp(111));
-                            animator.addUpdateListener(valueAnimator -> {
-                                pullingDownOffset = (float) valueAnimator.getAnimatedValue();
-                                chatListView.invalidate();
-                            });
-                            animator.setDuration(400);
-                            animator.setInterpolator(CubicBezierInterpolator.DEFAULT);
-
-                            ValueAnimator animator2 = ValueAnimator.ofFloat(AndroidUtilities.dp(111), 0);
-                            animator2.addUpdateListener(valueAnimator -> {
-                                pullingDownOffset = (float) valueAnimator.getAnimatedValue();
-                                chatListView.invalidate();
-                            });
-                            animator2.setStartDelay(600);
-                            animator2.setDuration(ChatListItemAnimator.DEFAULT_DURATION);
-                            animator2.setInterpolator(ChatListItemAnimator.DEFAULT_INTERPOLATOR);
-
-                            animatorSet.playSequentially(animator, animator2);
-                            animatorSet.start();
-                        } else {
-                            ValueAnimator animator = ValueAnimator.ofFloat(pullingDownOffset, 0);
-                            pullingDownBackAnimator = animator;
-                            if (pullingDownDrawable != null) {
-                                animatorPullingDownContainerVisibility.setValue(false, true);
-                            }
-                            animator.addUpdateListener(valueAnimator -> {
-                                pullingDownOffset = (float) valueAnimator.getAnimatedValue();
-                                chatListView.invalidate();
-                            });
-                            animator.setDuration(ChatListItemAnimator.DEFAULT_DURATION);
-                            animator.setInterpolator(ChatListItemAnimator.DEFAULT_INTERPOLATOR);
-                            animator.start();
-                        }
-                    }
                 }
                 if (isFastScrollAnimationRunning()) {
                     return false;
@@ -6065,7 +6009,7 @@ public class ChatActivity extends BaseFragment implements
                     drawReplyButton(c);
                 }
 
-                if (chatsHelper.allowSwipeToNext(isTopic) && pullingDownOffset != 0 && !isInPreviewMode() && !isInsideContainer && chatMode != MODE_SAVED && chatMode != MODE_SCHEDULED) {
+                if (pullingDownOffset > 0 && pullingDownDrawable != null) {
                     c.save();
                     float transitionOffset = 0;
                     if (pullingDownAnimateProgress != 0) {
@@ -6076,18 +6020,6 @@ public class ChatActivity extends BaseFragment implements
                         ) * pullingDownAnimateProgress;
                     }
 
-                    if (pullingDownDrawable == null) {
-                        pullingDownDrawable = new ChatPullingDownDrawable(currentAccount, fragmentView, dialog_id, dialogFolderId, dialogFilterId, getTopicId(), themeDelegate);
-                        pullingDownDrawable.progressToBottomPanel = animatorPullingDownContainerVisibility.getFloatValue();
-                        if (nextChannels != null && !nextChannels.isEmpty()) {
-                            pullingDownDrawable.updateDialog(nextChannels.get(0));
-                        } else if (isTopic) {
-                            pullingDownDrawable.updateTopic();
-                        } else {
-                            pullingDownDrawable.updateDialog();
-                        }
-                        pullingDownDrawable.onAttach();
-                    }
                     pullingDownDrawable.setWidth(getMeasuredWidth() - (isSideMenued() ? dp(SIDE_MENU_WIDTH) : 0));
                     float progress = Math.min(1f, pullingDownOffset / AndroidUtilities.dp(110));
                     float previewX = isSideMenued() ? lerp(dp(32), dp(SIDE_MENU_WIDTH), getSideMenuAlpha()) : 0f;
@@ -6115,8 +6047,6 @@ public class ChatActivity extends BaseFragment implements
                         pullingDownDrawable.draw(c, chatListView, progress, 1f - pullingDownAnimateProgress);
                         c.restore();
                     }
-                } else if (pullingDownDrawable != null) {
-                    pullingDownDrawable.reset();
                 }
             }
 
@@ -7479,15 +7409,10 @@ public class ChatActivity extends BaseFragment implements
 
             @Override
             public int scrollVerticallyBy(int dy, RecyclerView.Recycler recycler, RecyclerView.State state) {
-                if (chatsHelper.allowSwipeToNext(isTopic) && dy < 0 && pullingDownOffset != 0) {
-                    pullingDownOffset += dy;
-                    if (pullingDownOffset < 0) {
-                        dy = (int) pullingDownOffset;
-                        pullingDownOffset = 0;
-                        chatListView.invalidate();
-                    } else {
-                        dy = 0;
-                    }
+                if (dy < 0 && pullingDownOffset > 0 && !openingNextChat) {
+                    final float remaining = pullingDownOffset + dy;
+                    dy = (int) Math.min(0, remaining);
+                    updatePullDownOffset(Math.max(0, remaining));
                 }
 
                 int n = chatListView.getChildCount();
@@ -7509,20 +7434,11 @@ public class ChatActivity extends BaseFragment implements
                 if (!foundTopView) {
                     scrolled = super.scrollVerticallyBy(dy, recycler, state);
                 }
-                final boolean allowPullingDownScroll = !isInPollAddOptionMode() && !hasSelectedMessages() && chatsHelper.allowSwipeToNext(isTopic);
-                if (allowPullingDownScroll && dy > 0 && scrolled == 0 && (ChatObject.isChannel(currentChat) && !currentChat.megagroup || isTopic && !UserObject.isBotForum(currentUser)) && chatMode != MODE_SAVED && chatMode != MODE_WELCOME_MESSAGES && chatMode != MODE_SCHEDULED && chatListView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING && !chatListView.isFastScrollAnimationRunning() && !chatListView.isMultiselect() && !isReport()) {
-                    if (pullingDownOffset == 0 && pullingDownDrawable != null) {
-                        if (nextChannels != null && !nextChannels.isEmpty()) {
-                            pullingDownDrawable.updateDialog(nextChannels.get(0));
-                        } else if (isTopic) {
-                            pullingDownDrawable.updateTopic();
-                        } else {
-                            pullingDownDrawable.updateDialog();
-                        }
-                    }
-                    if (pullingDownBackAnimator != null) {
-                        pullingDownBackAnimator.removeAllListeners();
-                        pullingDownBackAnimator.cancel();
+                if (dy > 0 && scrolled == 0 && canPullToNextChat()
+                        && chatListView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING) {
+                    cancelPullDownSettle();
+                    if (pullingDownOffset == 0) {
+                        prepareNextChatPreview();
                     }
 
                     float k;
@@ -7536,16 +7452,13 @@ public class ChatActivity extends BaseFragment implements
                         k = 0.05f;
                     }
 
-                    pullingDownOffset += dy * k;
-                    ReactionsEffectOverlay.onScrolled((int) (dy * k));
-                    chatListView.invalidate();
-                }
-                if (pullingDownOffset == 0) {
-                    chatListView.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
+                    float delta = Math.max(0, Math.min(dy * k, dp(160) - pullingDownOffset));
+                    updatePullDownOffset(pullingDownOffset + delta);
+                    ReactionsEffectOverlay.onScrolled((int) delta);
                 } else {
-                    chatListView.setOverScrollMode(View.OVER_SCROLL_NEVER);
+                    updatePullDownOverscroll();
                 }
-                if (pullingDownDrawable != null) {
+                if (pullingDownDrawable != null && !openingNextChat) {
                     boolean showLegacyHint = !pullingDownDrawable.showsPreviewCard()
                             && pullingDownOffset > 0 && chatListView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING;
                     animatorPullingDownContainerVisibility.setValue(showLegacyHint, true);
@@ -12947,9 +12860,109 @@ public class ChatActivity extends BaseFragment implements
         fragmentView.requestLayout();
     }
 
-    private void animateToNextChat() {
+    private boolean canPullToNextChat() {
+        return !paused && !finishing && !openingNextChat && chatMode == MODE_DEFAULT
+                && !isInPreviewMode() && !isInsideContainer && !isReport()
+                && !scrimOptionsShown && !actionBar.isSearchFieldVisible()
+                && !isInPollAddOptionMode() && !hasSelectedMessages()
+                && !chatListView.isFastScrollAnimationRunning() && !chatListView.isMultiselect()
+                && chatsHelper.allowSwipeToNext(isTopic)
+                && (ChatObject.isChannel(currentChat) && !currentChat.megagroup
+                    || isTopic && !UserObject.isBotForum(currentUser));
+    }
+
+    private void prepareNextChatPreview() {
+        if (pullingDownDrawable == null) {
+            pullingDownDrawable = new ChatPullingDownDrawable(currentAccount, fragmentView, dialog_id,
+                    dialogFolderId, dialogFilterId, getTopicId(), themeDelegate);
+            pullingDownDrawable.onAttach();
+        }
+        pullingDownDrawable.reset();
+        if (isTopic) {
+            pullingDownDrawable.updateTopic();
+        } else if (nextChannels != null && !nextChannels.isEmpty()) {
+            pullingDownDrawable.updateDialog(nextChannels.get(0));
+        } else {
+            pullingDownDrawable.updateDialog();
+        }
+    }
+
+    private void finishNextChatGesture(boolean released) {
+        if (openingNextChat) return;
         final ChatPullingDownDrawable target = pullingDownDrawable;
-        if (target == null || finishing || !isLastFragment() || hasShownSheet()) {
+        if (released && pullingDownOffset >= dp(110) && target != null && !target.emptyStub
+                && canPullToNextChat() && isLastFragment() && !hasShownSheet()) {
+            if (target.animationIsRunning()) {
+                startPullDownSettle(pullDownAnimator(pullingDownOffset, pullingDownOffset + dp(8),
+                        200, CubicBezierInterpolator.DEFAULT));
+                target.runOnAnimationFinish(() -> animateToNextChat(target));
+            } else {
+                animateToNextChat(target);
+            }
+            return;
+        }
+
+        animatorPullingDownContainerVisibility.setValue(false, true);
+        ValueAnimator retract = pullDownAnimator(pullingDownOffset, 0,
+                ChatListItemAnimator.DEFAULT_DURATION, ChatListItemAnimator.DEFAULT_INTERPOLATOR);
+        if (released && target != null && target.emptyStub && target.animateSwipeToRelease
+                && System.currentTimeMillis() - target.lastShowingReleaseTime < 500) {
+            AnimatorSet noMoreChats = new AnimatorSet();
+            retract.setFloatValues(dp(111), 0);
+            retract.setStartDelay(600);
+            noMoreChats.playSequentially(pullDownAnimator(pullingDownOffset, dp(111),
+                    400, CubicBezierInterpolator.DEFAULT), retract);
+            startPullDownSettle(noMoreChats);
+        } else {
+            startPullDownSettle(retract);
+        }
+    }
+
+    private ValueAnimator pullDownAnimator(float from, float to, long duration,
+                                            android.animation.TimeInterpolator interpolator) {
+        ValueAnimator animator = ValueAnimator.ofFloat(from, to);
+        animator.setDuration(duration);
+        animator.setInterpolator(interpolator);
+        animator.addUpdateListener(value -> updatePullDownOffset((float) value.getAnimatedValue()));
+        return animator;
+    }
+
+    private void startPullDownSettle(Animator animator) {
+        cancelPullDownSettle();
+        pullingDownBackAnimator = animator;
+        animator.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (pullingDownBackAnimator == animation) pullingDownBackAnimator = null;
+            }
+        });
+        animator.start();
+    }
+
+    private void cancelPullDownSettle() {
+        if (pullingDownBackAnimator != null) {
+            Animator animator = pullingDownBackAnimator;
+            pullingDownBackAnimator = null;
+            animator.cancel();
+        }
+    }
+
+    private void updatePullDownOffset(float offset) {
+        pullingDownOffset = offset;
+        if (offset == 0 && pullingDownDrawable != null) pullingDownDrawable.reset();
+        updatePullDownOverscroll();
+        if (chatListView != null) chatListView.invalidate();
+    }
+
+    private void updatePullDownOverscroll() {
+        if (chatListView == null) return;
+        int mode = pullingDownOffset > 0 ? View.OVER_SCROLL_NEVER : View.OVER_SCROLL_ALWAYS;
+        if (chatListView.getOverScrollMode() != mode) chatListView.setOverScrollMode(mode);
+    }
+
+    private void animateToNextChat(ChatPullingDownDrawable target) {
+        if (target != pullingDownDrawable || !canPullToNextChat()
+                || !chatListView.isAttachedToWindow() || !isLastFragment() || hasShownSheet()) {
             retractNextChatPreview();
             return;
         }
@@ -12987,25 +13000,20 @@ public class ChatActivity extends BaseFragment implements
 
         chatActivity.setCurrentAccount(currentAccount);
         chatActivity.setPullingDownTransition(true);
+        cancelPullDownSettle();
+        openingNextChat = true;
         replacingChatActivity = true;
         if (!presentFragment(chatActivity, true)) {
+            openingNextChat = false;
             replacingChatActivity = false;
             retractNextChatPreview();
         }
     }
 
     private void retractNextChatPreview() {
-        if (pullingDownBackAnimator != null) {
-            pullingDownBackAnimator.removeAllListeners();
-            pullingDownBackAnimator.cancel();
-            pullingDownBackAnimator = null;
-        }
-        pullingDownOffset = 0;
+        cancelPullDownSettle();
+        updatePullDownOffset(0);
         animatorPullingDownContainerVisibility.setValue(false, true);
-        if (chatListView != null) {
-            chatListView.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
-            chatListView.invalidate();
-        }
     }
 
     private ArrayList<TLRPC.Chat> nextChannels;
@@ -20254,6 +20262,8 @@ public class ChatActivity extends BaseFragment implements
         protected void onDetachedFromWindow() {
             super.onDetachedFromWindow();
             adjustPanLayoutHelper.onDetach();
+            if (pullingDownDrawable != null || pullingDownOffset > 0) retractNextChatPreview();
+            openingNextChat = false;
             if (pullingDownDrawable != null) {
                 pullingDownDrawable.onDetach();
                 pullingDownDrawable = null;
@@ -20270,6 +20280,9 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public boolean dispatchTouchEvent(MotionEvent ev) {
+            if (ev.getActionMasked() == MotionEvent.ACTION_DOWN && !openingNextChat && pullingDownOffset > 0) {
+                retractNextChatPreview();
+            }
             if (messageMetricsView != null) {
                 messageMetricsView.setIsUserActive();
             }
@@ -33647,10 +33660,8 @@ public class ChatActivity extends BaseFragment implements
         updateTitle(false);
         showGigagroupConvertAlert();
 
-        if (pullingDownOffset != 0) {
-            pullingDownOffset = 0;
-            chatListView.invalidate();
-        }
+        openingNextChat = false;
+        if (pullingDownOffset != 0) retractNextChatPreview();
 
         flagSecure.attach();
 
@@ -33724,6 +33735,7 @@ public class ChatActivity extends BaseFragment implements
     public void onPause() {
         super.onPause();
         app.exteraless.features.QuickStickers.close(); // materialless: веер не висит после ухода из чата
+        if (!openingNextChat && pullingDownOffset > 0) retractNextChatPreview();
         scrolling = false;
         if (scrimPopupWindow != null) {
             scrimPopupWindow.setPauseNotifications(false);

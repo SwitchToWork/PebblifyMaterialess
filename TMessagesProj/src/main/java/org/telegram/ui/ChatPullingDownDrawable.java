@@ -77,7 +77,7 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
     TLRPC.TL_forumTopic nextTopic;
     private long lastWidthTopicId = 0L;
 
-    AnimatorSet showReleaseAnimator;
+    private AnimatorSet showReleaseAnimator;
 
     float swipeToReleaseProgress;
     float bounceProgress;
@@ -95,7 +95,6 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
     boolean recommendedChannel;
     boolean drawFolderBackground;
     private final boolean isTopic;
-    Runnable onAnimationFinishRunnable;
     public long nextDialogId;
     View parentView;
 
@@ -118,6 +117,7 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
     private int previewBackground, previewAccent;
     private StaticLayout previewTitle, previewPullHint, previewReleaseHint;
     private int unreadCount;
+    private Runnable cancelPrefetchedMessages;
     private boolean layoutDirty = true;
 
     public boolean showsPreviewCard() {
@@ -157,6 +157,18 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
         xRefPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.CLEAR));
     }
 
+    private void prefetch(long dialogId) {
+        cancelPrefetch();
+        cancelPrefetchedMessages = MessagesController.getInstance(currentAccount).ensureMessagesLoaded(dialogId, 0, null);
+    }
+
+    private void cancelPrefetch() {
+        if (cancelPrefetchedMessages != null) {
+            cancelPrefetchedMessages.run();
+            cancelPrefetchedMessages = null;
+        }
+    }
+
     public void updateDialog(TLRPC.Chat chat) {
         if (chat == null) {
             updateDialog();
@@ -173,7 +185,7 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
         AvatarDrawable avatarDrawable = new AvatarDrawable();
         avatarDrawable.setInfo(currentAccount, nextChat);
         imageReceiver.setImage(ImageLocation.getForChat(nextChat, ImageLocation.TYPE_SMALL), "50_50", avatarDrawable, null, UserConfig.getInstance(currentAccount).getCurrentUser(), 0);
-        MessagesController.getInstance(currentAccount).ensureMessagesLoaded(-chat.id, 0, null);
+        prefetch(nextDialogId);
 
         TLRPC.Dialog dialog = MessagesController.getInstance(currentAccount).getDialog(-chat.id);
         final int count = dialog == null ? 0 : dialog.unread_count;
@@ -201,7 +213,7 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
             AvatarDrawable avatarDrawable = new AvatarDrawable();
             avatarDrawable.setInfo(currentAccount, nextChat);
             imageReceiver.setImage(ImageLocation.getForChat(nextChat, ImageLocation.TYPE_SMALL), "50_50", avatarDrawable, null, UserConfig.getInstance(currentAccount).getCurrentUser(), 0);
-            MessagesController.getInstance(currentAccount).ensureMessagesLoaded(dialog.id, 0, null);
+            prefetch(dialog.id);
             final int count = dialog.unread_count;
             setUnreadCount(count, false);
         } else {
@@ -709,11 +721,16 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
         }
     }
 
-    private void showReleaseState(boolean show, View parent) {
+    private void cancelReleaseAnimation() {
         if (showReleaseAnimator != null) {
             showReleaseAnimator.removeAllListeners();
             showReleaseAnimator.cancel();
+            showReleaseAnimator = null;
         }
+    }
+
+    private void showReleaseState(boolean show, View parent) {
+        cancelReleaseAnimation();
         if (show) {
             ValueAnimator out = ValueAnimator.ofFloat(swipeToReleaseProgress, 1f);
             out.addUpdateListener(animation -> {
@@ -762,10 +779,7 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
                     swipeToReleaseProgress = 1f;
                     parent.invalidate();
                     fragmentView.invalidate();
-                    if (onAnimationFinishRunnable != null) {
-                        onAnimationFinishRunnable.run();
-                        onAnimationFinishRunnable = null;
-                    }
+                    showReleaseAnimator = null;
                 }
             });
 
@@ -810,6 +824,7 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
     }
 
     public void onDetach() {
+        reset();
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.updateInterfaces);
         imageReceiver.onDetachedFromWindow();
         if (animatedEmojiDrawable != null && parentView != null) {
@@ -987,11 +1002,9 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
     }
 
     public void runOnAnimationFinish(Runnable runnable) {
-        if (showReleaseAnimator != null) {
-            showReleaseAnimator.removeAllListeners();
-            showReleaseAnimator.cancel();
-        }
-        onAnimationFinishRunnable = runnable;
+        cancelReleaseAnimation();
+        // The finger can lift before draw() has switched the classic hint to its release state.
+        animateSwipeToRelease = true;
         showReleaseAnimator = new AnimatorSet();
 
         ValueAnimator out = ValueAnimator.ofFloat(swipeToReleaseProgress, 1f);
@@ -1018,10 +1031,8 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
                     parentView.invalidate();
                 }
                 fragmentView.invalidate();
-                if (onAnimationFinishRunnable != null) {
-                    onAnimationFinishRunnable.run();
-                    onAnimationFinishRunnable = null;
-                }
+                showReleaseAnimator = null;
+                runnable.run();
             }
         });
         showReleaseAnimator.playTogether(out, bounceOut);
@@ -1031,9 +1042,10 @@ public class ChatPullingDownDrawable implements NotificationCenter.NotificationC
     }
 
     public void reset() {
-        if (showPreviewCard) lastProgress = 0f;
-        checkProgress = 0;
-        animateCheck = false;
+        cancelReleaseAnimation();
+        cancelPrefetch();
+        lastProgress = swipeToReleaseProgress = bounceProgress = checkProgress = 0f;
+        animateSwipeToRelease = animateCheck = false;
     }
 
     private int getThemedColor(int key) {
