@@ -395,7 +395,7 @@ public class NotificationsSoundActivity extends BaseFragment implements ChatAtta
         FrameLayout frameLayout = containerView;
 
         listView = new RecyclerListView(context);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         adapter = new Adapter();

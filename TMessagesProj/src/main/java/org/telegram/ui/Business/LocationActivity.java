@@ -249,7 +249,7 @@ public class LocationActivity extends BaseFragment implements NotificationCenter
         updateMapPreview();
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, null);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
         listView.adapter.setApplyBackground(false);
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));

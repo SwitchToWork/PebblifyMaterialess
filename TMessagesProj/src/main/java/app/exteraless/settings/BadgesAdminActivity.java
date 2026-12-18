@@ -75,7 +75,7 @@ public class BadgesAdminActivity extends BaseFragment {
         final FrameLayout content = new FrameLayout(context);
         content.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
         listView = new UniversalRecyclerView(this, this::fillItems, this::onItemClick, (item, view, position, x, y) -> false);
-        listView.setSections();
+        listView.setSettingsSections();
         content.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         if (!applyStandaloneSettingsHeader()) {
             actionBar.setAdaptiveBackground(listView);

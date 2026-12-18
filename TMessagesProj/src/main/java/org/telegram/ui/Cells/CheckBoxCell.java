@@ -551,7 +551,7 @@ public class CheckBoxCell extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (needDivider) {
+        if (needDivider && !org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
             int offset = dp(isCheckboxRound() ? 60 : 20) + (int) Math.abs(textView.getTranslationX());
             if (currentType == TYPE_CHECK_BOX_USER) {
                 offset += dp(39);

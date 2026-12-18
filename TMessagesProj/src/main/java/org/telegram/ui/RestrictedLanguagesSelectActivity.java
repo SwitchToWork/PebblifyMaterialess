@@ -234,7 +234,7 @@ public class RestrictedLanguagesSelectActivity extends BaseFragment implements N
         emptyView.setShowAtCenter(true);
 
         listView = new RecyclerListView(context);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setEmptyView(emptyView);
         listView.setSectionsDrawBackground(true);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));

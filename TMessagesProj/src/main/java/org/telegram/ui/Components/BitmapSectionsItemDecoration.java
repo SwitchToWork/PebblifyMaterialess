@@ -146,11 +146,19 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
         if (position == RecyclerView.NO_POSITION) return;
         if (position == 0) outRect.top = enableTopPadding ? padding : AndroidUtilities.dp(4);
         if (position == adapter.getItemCount() - 1) outRect.bottom = padding;
+        if (parent.hasMaterialSettings() && position > 0 && isSectionPosition(position - 1)) {
+            outRect.top += AndroidUtilities.dp(2);
+        }
     }
 
     @Override
     public void onDraw(@NonNull Canvas canvas, @NonNull RecyclerView recyclerView, @NonNull RecyclerView.State state) {
         if (recyclerView != parent) return;
+        if (parent.hasMaterialSettings()) {
+            canvas.drawColor(parent.getSectionsBackgroundColorForDecoration());
+            parent.drawSectionsBackgrounds(canvas);
+            return;
+        }
         updateBackgroundColor();
         if (!drawBackground) {
             drawSectionsBackgrounds(canvas);
@@ -190,6 +198,10 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
         canvas.save();
         try {
             canvas.clipRect(position);
+            if (parent.hasMaterialSettings()) {
+                parent.drawSectionsBackgrounds(canvas);
+                return;
+            }
             capturingSections = true;
             drawSectionsBackgrounds(canvas);
         } finally {
@@ -660,7 +672,7 @@ public class BitmapSectionsItemDecoration extends RecyclerView.ItemDecoration im
 
     @Override
     public void onDrawOver(@NonNull Canvas canvas, @NonNull RecyclerView recyclerView, @NonNull RecyclerView.State state) {
-        if (recyclerView != parent || radius <= 0.0f) return;
+        if (recyclerView != parent || radius <= 0.0f || parent.hasMaterialSettings()) return;
         updateBackgroundColor();
         ensureBitmaps();
         collectingCornerVertices = drawBackground && drawingMode == RecyclerListView.SectionsDrawingMode.DRAW_VERTICES;

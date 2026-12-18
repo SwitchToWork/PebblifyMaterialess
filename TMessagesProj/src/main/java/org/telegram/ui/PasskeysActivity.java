@@ -90,7 +90,7 @@ public class PasskeysActivity extends BaseFragment {
 
         FrameLayout contentView = new FrameLayout(context);
         listView = new UniversalRecyclerView(this, this::fillItems, this::onItemClick, null);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
         listView.adapter.setApplyBackground(false);
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));

@@ -66,7 +66,7 @@ public class AudioRecorderSettingsActivity extends BaseFragment {
 
         listView = new RecyclerListView(context);
         listView.setSectionsDrawBackground(true);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setLayoutManager(new LinearLayoutManager(context));
         listView.setVerticalScrollBarEnabled(false);
         listView.setAdapter(adapter = new ListAdapter(context));

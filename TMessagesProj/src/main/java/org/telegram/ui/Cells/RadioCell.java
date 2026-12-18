@@ -125,7 +125,7 @@ public class RadioCell extends FrameLayout {
     }
     @Override
     protected void onDraw(Canvas canvas) {
-        if (needDivider) {
+        if (needDivider && !org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
             canvas.drawLine(0, getMeasuredHeight() - 1, getMeasuredWidth(), getMeasuredHeight() - 1, Theme.dividerPaint);
         }
     }

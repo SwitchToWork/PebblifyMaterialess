@@ -76,7 +76,7 @@ public class TopicsNotifySettingsFragments extends BaseFragment {
         });
         simpleActionBar.setTitle(LocaleController.getString(R.string.NotificationsExceptions));
         recyclerListView = new RecyclerListView(context);
-        recyclerListView.setSections();
+        recyclerListView.setSettingsSections();
         recyclerListView.setSectionsDrawBackground(true);
         DefaultItemAnimator defaultItemAnimator = new DefaultItemAnimator();
         defaultItemAnimator.setDelayAnimations(false);

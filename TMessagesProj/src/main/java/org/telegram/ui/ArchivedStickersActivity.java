@@ -139,7 +139,7 @@ public class ArchivedStickersActivity extends BaseFragment implements Notificati
         listView.setFocusable(true);
         listView.setEmptyView(emptyView);
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
 
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));

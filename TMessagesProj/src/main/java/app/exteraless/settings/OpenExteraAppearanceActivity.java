@@ -598,7 +598,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private void onSectionRadiusChanged(int value) {
         AppearanceConfig.sectionRadius.setConfigInt(value);
         if (listView != null) {
-            listView.setSections(AndroidUtilities.dp(12), AndroidUtilities.dp(value), true);
+            listView.setSettingsSections(true);
             listView.invalidate();
             listView.invalidateItemDecorations();
         }

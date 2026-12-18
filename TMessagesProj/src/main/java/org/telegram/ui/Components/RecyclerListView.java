@@ -2549,6 +2549,20 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     @Override
     public void onChildAttachedToWindow(View child) {
+        if (materialSettings) {
+            if (child instanceof HeaderCell header) {
+                header.setTextColor(settingsPalette().primary);
+            } else if (child instanceof tw.nekomimi.nekogram.ui.cells.HeaderCell header && header.getTextView() != null) {
+                header.setTextColor(settingsPalette().primary);
+            } else if (child instanceof org.telegram.ui.Cells.TextDetailSettingsCell detail) {
+                detail.applyMaterialSettingsStyle(settingsPalette());
+            }
+            // Only remove the stock solid fill. Custom controls own their ripples and previews.
+            if (child.getBackground() instanceof android.graphics.drawable.ColorDrawable fill
+                    && fill.getColor() == Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider)) {
+                child.setBackground(null);
+            }
+        }
         if (materialScroll != null && !unifiedChatMotion && scrollingByUser) materialScroll.attached(child);
         if (getAdapter() instanceof SelectionAdapter) {
             ViewHolder holder = findContainingViewHolder(child);
@@ -2756,7 +2770,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     private void drawSelector(Canvas canvas) {
-        if (sectionsItemDecoration != null) {
+        if (sectionsItemDecoration != null || materialSettings) {
             canvas.save();
             clipChild(canvas, selectorView);
             selectorDrawable.draw(canvas);
@@ -2774,12 +2788,12 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (offset != 0) {
             int save = canvas.save();
             try {
-                if (sectionsItemDecoration != null) clipChild(canvas, child);
+                if (sectionsItemDecoration != null || materialSettings) clipChild(canvas, child);
                 canvas.translate(0, offset);
                 return super.drawChild(canvas, child, drawingTime);
             } finally { canvas.restoreToCount(save); }
         }
-        if (sectionsItemDecoration != null && !ignoreClipChild) {
+        if ((sectionsItemDecoration != null || materialSettings) && !ignoreClipChild) {
             canvas.save();
             clipChild(canvas, child);
             boolean r = super.drawChild(canvas, child, drawingTime);
@@ -3501,6 +3515,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     public void disableSections() {
+        materialSettings = false;
         ThemeBind.listSelectorColor(this, Theme.key_listSelector, resourcesProvider);
         bitmapSectionsDrawBackground = false;
         this.isSectionView = null;
@@ -3601,11 +3616,62 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
     }
 
-    /**
-     * Радиус карточек-секций берётся из настроек внешнего вида openExtera, чтобы слайдер
-     * «Радиус секций» действовал на всех экранах, а не только на наших. Значение по
-     * умолчанию (20 dp) повторяет exteraGram, 0 даёт стоковые острые углы.
-     */
+    private boolean materialSettings;
+    private app.exteraless.settingslist.ExpressiveStyle settingsColors;
+    private int settingsBackground, settingsAccent;
+
+    /** Explicit opt-in keeps sectioned lists in chats, contacts and search independent. */
+    public void setSettingsSections() {
+        setSettingsSections(false);
+    }
+
+    public static boolean materialSettingsEnabled() {
+        return app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                || app.exteraless.appearance.M3ListItems.enabled();
+    }
+
+    public void setSettingsSections(boolean topPadding) {
+        materialSettings = materialSettingsEnabled();
+        if (!materialSettings) {
+            setSections(topPadding);
+            return;
+        }
+        setSections(dp(14), dp(app.exteraless.appearance.AppearanceConfig.sectionRadius()), topPadding);
+    }
+
+    public static boolean isMaterialSettingsRow(View view) {
+        return view.getParent() instanceof RecyclerListView list && list.hasMaterialSettings();
+    }
+
+    public static int settingsRowHeight(View view, int heightDp) {
+        if (isMaterialSettingsRow(view)) {
+            boolean large = app.exteraless.features.BuiltInFeatures.largeCards();
+            if (heightDp == 50) return large ? 76 : 60;
+            if (heightDp == 64) return large ? 84 : 72;
+        }
+        return heightDp == 64 ? app.exteraless.appearance.M3ListItems.detailRowHeight(heightDp)
+                : app.exteraless.appearance.M3ListItems.rowHeight(heightDp);
+    }
+
+    public boolean hasMaterialSettings() {
+        return materialSettings;
+    }
+
+    protected boolean separateSectionHeaders() {
+        return materialSettings || app.exteraless.appearance.AppearanceConfig.sectionsSeparatedHeaders();
+    }
+
+    private app.exteraless.settingslist.ExpressiveStyle settingsPalette() {
+        int background = Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider);
+        int accent = Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider);
+        if (settingsColors == null || background != settingsBackground || accent != settingsAccent) {
+            settingsBackground = background;
+            settingsAccent = accent;
+            settingsColors = new app.exteraless.settingslist.ExpressiveStyle(resourcesProvider);
+        }
+        return settingsColors;
+    }
+
     public void setSections() {
         setSections(dp(12), dp(app.exteraless.appearance.AppearanceConfig.sectionRadius()), false);
     }
@@ -3620,7 +3686,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                         view instanceof FiltersSetupActivity.HintInnerCell || view instanceof GraySectionCell ||
                         view instanceof CollapseTextCell)
                         && !((view instanceof HeaderCell || view instanceof tw.nekomimi.nekogram.ui.cells.HeaderCell)
-                                && app.exteraless.appearance.AppearanceConfig.sectionsSeparatedHeaders())
+                                && separateSectionHeaders())
                         && !Objects.equals(view.getTag(), TAG_NOT_SECTION);
         final Pair<Utilities.CallbackReturn<View, Boolean>, Utilities.CallbackReturn<Integer, Boolean>> callbacks =
                 cachedIsViewTypeShadow(this, isSectionView);
@@ -3702,10 +3768,11 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     int getSectionColorForDecoration() {
-        return Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        return materialSettings ? settingsPalette().surface : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
     }
 
     int getSectionsBackgroundColorForDecoration() {
+        if (materialSettings) return settingsPalette().canvas;
         return ColorUtils.setAlphaComponent(Theme.getColor(bitmapSectionsBackgroundColorKey, resourcesProvider), 0xFF);
     }
 
@@ -3768,6 +3835,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         @Override
         public void onDraw(@NonNull Canvas c, @NonNull RecyclerView parent, @NonNull State state) {
             if (parent instanceof RecyclerListView) {
+                if (this.parent.hasMaterialSettings()) c.drawColor(this.parent.getSectionsBackgroundColorForDecoration());
                 ((RecyclerListView) parent).drawSectionsBackgrounds(c);
             }
         }
@@ -3804,6 +3872,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
      * общей карточкой.
      */
     private boolean useSegmentedSections() {
+        if (materialSettings) return true;
         return segmentedSectionsEnabled
                 && sectionsItemDecoration != null
                 && (app.exteraless.appearance.AppearanceConfig.dividerStyle()
@@ -3813,7 +3882,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     /** Внутренний угол сегмента: у exteraGram min(радиус секции, 4dp). */
     private float segmentInnerRadius() {
-        return Math.min(sectionRadius, dp(4));
+        return Math.min(sectionRadius, dp(materialSettings ? 6 : 4));
     }
 
     private void drawSectionBackground(
@@ -3843,7 +3912,11 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     private void drawSectionBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
-        drawSectionBackground.run(canvas, rect, topRadius, bottomRadius, alpha);
+        if (materialSettings) {
+            drawSectionFill(canvas, rect, topRadius, bottomRadius, alpha, settingsPalette().surface);
+        } else {
+            drawSectionBackground.run(canvas, rect, topRadius, bottomRadius, alpha);
+        }
     }
 
     /**
@@ -3857,11 +3930,16 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (position == NO_POSITION) return false;
         final int neighbor = position + delta;
         if (neighbor < 0 || neighbor >= getAdapter().getItemCount()) return false;
+        if (materialSettings) {
+            // Custom and transparent items may share the same adapter type.
+            View adjacent = getLayoutManager() == null ? null : getLayoutManager().findViewByPosition(neighbor);
+            if (adjacent != null) return isVisualSectionItem(adjacent);
+        }
         return isViewTypeSection.run(getAdapter().getItemViewType(neighbor));
     }
 
     private boolean setSegmentedSectionRect(View child, RectF rect) {
-        if (child == null || sectionsItemDecoration == null) return false;
+        if (child == null || !hasSections()) return false;
         float bottomMargin = 0;
         if (child instanceof JoinToSendSettingsView) {
             bottomMargin = ((JoinToSendSettingsView) child).getBottomInfoMargin();
@@ -3903,13 +3981,13 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     private void drawSegmentedSectionsBackgrounds(Canvas canvas) {
-        if (sectionsItemDecoration == null) return;
+        if (!hasSections()) return;
         for (int i = 0; i < getChildCount(); ++i) {
             final View child = getChildAt(i);
             if (
                 child == emptyView ||
                 child.getVisibility() != View.VISIBLE || child.getAlpha() <= 0 ||
-                !sectionsItemDecoration.isSectionItem.run(child) ||
+                !isVisualSectionItem(child) ||
                 isInsideForcedSection(getChildAdapterPosition(child))
             ) continue;
             drawSegmentedSectionBackground(canvas, child);
@@ -3955,13 +4033,14 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         return false;
     }
     public void drawSectionsBackgrounds(Canvas canvas) {
-        if (drawSectionBackground == null || sectionsItemDecoration == null) return;
+        if (drawSectionBackground == null || !hasSections() || (sectionsItemDecoration == null && !materialSettings)) return;
         drawSectionsBackgroundsInternal(canvas);
     }
 
     private void drawSectionsBackgroundsInternal(Canvas canvas) {
-
-        if (isAnimating()) {
+        if (materialSettings) {
+            drawSegmentedSectionsBackgrounds(canvas);
+        } else if (isAnimating()) {
             if (sections == null) {
                 sections = new ArrayList<>();
             }
@@ -4061,9 +4140,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
                 if (from < to) {
                     AndroidUtilities.rectTmp.set(
-                        getPaddingLeft() + sectionsItemDecoration.padding,
+                        getPaddingLeft() + sectionPadding,
                         from,
-                        getWidth() - getPaddingRight() - sectionsItemDecoration.padding,
+                        getWidth() - getPaddingRight() - sectionPadding,
                         to
                     );
                     drawSectionBackgroundRect(canvas, AndroidUtilities.rectTmp, sectionRadius, sectionRadius, 1.0f);
@@ -4077,8 +4156,12 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private final static Path sectionBackgroundPath = new Path();
     private final static float[] radii = new float[8];
     public static void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, Theme.ResourcesProvider resourcesProvider) {
+        drawSectionFill(canvas, rect, topRadius, bottomRadius, alpha, Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider));
+    }
+
+    private static void drawSectionFill(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha, int color) {
         sectionBackgroundPaint.setShadowLayer(0, 0, 0, 0);
-        sectionBackgroundPaint.setColor(multAlpha(Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider), alpha));
+        sectionBackgroundPaint.setColor(multAlpha(color, alpha));
         if (topRadius <= 0 && bottomRadius <= 0) {
             canvas.drawRect(rect, sectionBackgroundPaint);
         } else if (topRadius == bottomRadius) {
@@ -4104,7 +4187,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     private void clipChild(Canvas canvas, View child) {
-        if (bitmapSectionsItemDecoration != null || child == null || !shouldClipChildToSection(child) || !sectionsItemDecoration.isSectionItem.run(child) || !isVisualSectionItem(child))
+        if (child == null || !shouldClipChildToSection(child) || !isVisualSectionItem(child)
+                || (materialSettings && isInsideForcedSection(getChildAdapterPosition(child))))
             return;
         if (useSegmentedSections()) {
             clipChildWithSegmentedSection(canvas, child);

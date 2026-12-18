@@ -262,7 +262,7 @@ public class ChangeUsernameActivity extends BaseFragment {
 
         fragmentView = new FrameLayout(context);
         listView = new RecyclerListView(context);
-        listView.setSections();
+        listView.setSettingsSections();
 
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context));
         listView.setAdapter(adapter = new Adapter());

@@ -233,7 +233,7 @@ public class WebBrowserSettings extends UniversalFragment implements Notificatio
             }
             return null;
         });
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
 
         // ((ViewGroup) fragmentView).addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));

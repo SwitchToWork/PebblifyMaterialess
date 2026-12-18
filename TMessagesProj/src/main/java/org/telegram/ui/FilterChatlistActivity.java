@@ -178,7 +178,7 @@ public class FilterChatlistActivity extends BaseFragment {
         };
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
-                listView.setSections();
+                listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
 frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         listView.setAdapter(adapter = new ListAdapter());

@@ -173,7 +173,7 @@ public class PluginsActivity extends BaseFragment {
                         && super.canHighlightChildAt(child, x, y);
             }
         };
-        listView.setSections();
+        listView.setSettingsSections();
         listView.adapter.setApplyBackground(false);
         contentView.addView(listView,
                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));

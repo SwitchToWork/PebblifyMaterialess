@@ -460,7 +460,7 @@ public class UniversalRecyclerView extends RecyclerListView {
                 final int viewType = viewHolder.getItemViewType();
                 if (UniversalAdapter.isShadow(viewType)) return false;
                 if (UniversalAdapter.isHeader(viewType)
-                        && app.exteraless.appearance.AppearanceConfig.sectionsSeparatedHeaders()) {
+                        && separateSectionHeaders()) {
                     return false;
                 }
                 // Элемент, помеченный transparent, не должен получать карточку секции:
@@ -475,7 +475,7 @@ public class UniversalRecyclerView extends RecyclerListView {
             },
             viewType -> !UniversalAdapter.isShadow(viewType)
                     && !(UniversalAdapter.isHeader(viewType)
-                        && app.exteraless.appearance.AppearanceConfig.sectionsSeparatedHeaders()),
+                        && separateSectionHeaders()),
             padding, roundRadius,
             topPadding
         );

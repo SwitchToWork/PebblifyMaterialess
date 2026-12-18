@@ -166,7 +166,7 @@ public class LogoutActivity extends BaseFragment {
                 showLogOutDialog();
             }
         });
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
 
         return fragmentView;

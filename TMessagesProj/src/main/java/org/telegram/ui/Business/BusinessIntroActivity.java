@@ -225,7 +225,7 @@ public class BusinessIntroActivity extends UniversalFragment implements Notifica
 
         super.createView(context);
         contentView.setBackground(null);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
         listView.adapter.setApplyBackground(false);
 

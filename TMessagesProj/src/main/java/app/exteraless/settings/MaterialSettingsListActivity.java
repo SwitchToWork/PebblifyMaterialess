@@ -176,6 +176,11 @@ public class MaterialSettingsListActivity extends BaseFragment {
             AppearanceConfig.m3ListItems.setConfigBool(which == 1);
             AppearanceConfig.invalidateDividerStyle();
             Theme.applyCommonTheme();
+            if (RecyclerListView.materialSettingsEnabled() != listView.hasMaterialSettings()) {
+                if (listView.hasMaterialSettings()) listView.disableSections();
+                else listView.setSettingsSections(true);
+                listView.setAdapter(adapter = new Adapter(listView.getContext()));
+            }
             refresh();
         });
         showDialog(b.create());
@@ -368,6 +373,13 @@ public class MaterialSettingsListActivity extends BaseFragment {
         /** Фон строки раздела: верхние углы скруглены у первой строки, нижние у последней. */
         private GradientDrawable sectionBg(boolean first, boolean last, boolean dragged) {
             GradientDrawable bg = new GradientDrawable();
+            if (listView.hasMaterialSettings()) {
+                var colors = new app.exteraless.settingslist.ExpressiveStyle(getResourceProvider());
+                int outer = AppearanceConfig.sectionRadius();
+                int inner = Math.min(6, outer);
+                return app.exteraless.settingslist.ExpressiveStyle.shape(dragged ? colors.hero : colors.surface,
+                        first ? outer : inner, last ? outer : inner);
+            }
             int color = Theme.getColor(Theme.key_windowBackgroundWhite);
             if (dragged) {
                 color = androidx.core.graphics.ColorUtils.blendARGB(color,
@@ -450,7 +462,9 @@ public class MaterialSettingsListActivity extends BaseFragment {
                     });
                 }
 
-                list.addView(row, new LinearLayout.LayoutParams(-1, dp(ROW_DP)));
+                LinearLayout.LayoutParams rowParams = new LinearLayout.LayoutParams(-1, dp(ROW_DP));
+                if (!first && listView.hasMaterialSettings()) rowParams.topMargin = dp(2);
+                list.addView(row, rowParams);
                 rowViews.add(row);
             }
         }
@@ -539,6 +553,9 @@ public class MaterialSettingsListActivity extends BaseFragment {
         listView.setVerticalScrollBarEnabled(false);
         adapter = new Adapter(context);
         listView.setAdapter(adapter);
+        if (RecyclerListView.materialSettingsEnabled()) {
+            listView.setSettingsSections(true);
+        }
         listView.setOnItemClickListener((view, position) -> {
             if (position >= 0 && position < rows.size()) {
                 onRowClick(view, position);
@@ -587,6 +604,7 @@ public class MaterialSettingsListActivity extends BaseFragment {
                     break;
                 case T_SWITCH:
                     view = new TextCheckCell(context);
+                    if (listView.hasMaterialSettings()) ((TextCheckCell) view).setWrapTitle(true);
                     view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                     break;
                 case T_VALUE:
@@ -595,6 +613,7 @@ public class MaterialSettingsListActivity extends BaseFragment {
                     break;
                 case T_ORDER:
                     view = new OrderCard(context);
+                    view.setTag(RecyclerListView.TAG_NOT_SECTION);
                     break;
                 default:
                     view = new TextInfoPrivacyCell(context);
@@ -607,7 +626,7 @@ public class MaterialSettingsListActivity extends BaseFragment {
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             Row r = rows.get(position);
-            boolean divider = position + 1 < rows.size() && rows.get(position + 1).type != T_INFO
+            boolean divider = !listView.hasMaterialSettings() && position + 1 < rows.size() && rows.get(position + 1).type != T_INFO
                     && rows.get(position + 1).type != T_HEADER && rows.get(position + 1).type != T_ORDER;
             switch (holder.getItemViewType()) {
                 case T_HEADER:
@@ -635,7 +654,7 @@ public class MaterialSettingsListActivity extends BaseFragment {
                 }
                 default:
                     ((TextInfoPrivacyCell) holder.itemView).setText(r.title);
-                    holder.itemView.setBackground(Theme.getThemedDrawable(context, R.drawable.greydivider_bottom,
+                    holder.itemView.setBackground(listView.hasMaterialSettings() ? null : Theme.getThemedDrawable(context, R.drawable.greydivider_bottom,
                             Theme.key_windowBackgroundGrayShadow));
                     break;
             }

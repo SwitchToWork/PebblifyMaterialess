@@ -317,7 +317,7 @@ public class StickersActivity extends BaseFragment implements NotificationCenter
         FrameLayout frameLayout = (FrameLayout) fragmentView;
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setFocusable(true);
         listView.setSectionsDrawBackground(true);
         listView.setTag(7);

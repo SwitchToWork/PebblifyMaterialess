@@ -430,7 +430,7 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
         emptyView.showTextView();
 
         listView = new RecyclerListView(context);
-        listView.setSections();
+        listView.setSettingsSections();
 //        listView.setTranslateSelector(true);
         listView.setEmptyView(emptyView);
         listView.setSectionsDrawBackground(true);

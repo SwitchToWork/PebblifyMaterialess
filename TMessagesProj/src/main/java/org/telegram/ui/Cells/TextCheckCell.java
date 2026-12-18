@@ -182,12 +182,13 @@ public class TextCheckCell extends FrameLayout {
             }
         } else {
             final boolean detail = valueTextView.getVisibility() == VISIBLE;
-            final float shift = detail ? AndroidUtilities.dp(app.exteraless.appearance.M3ListItems.detailRowHeight(64) - 64) / 2f : 0;
+            final int detailHeight = org.telegram.ui.Components.RecyclerListView.settingsRowHeight(this, 64);
+            final float shift = detail ? AndroidUtilities.dp(detailHeight - 64) / 2f : 0;
             textView.setTranslationY(shift);
             valueTextView.setTranslationY(shift);
             final int fixed = AndroidUtilities.dp(detail
-                    ? app.exteraless.appearance.M3ListItems.detailRowHeight(64)
-                    : app.exteraless.appearance.M3ListItems.rowHeight(height));
+                    ? detailHeight
+                    : org.telegram.ui.Components.RecyclerListView.settingsRowHeight(this, height));
             final int width = MeasureSpec.getSize(widthMeasureSpec);
             int wanted = fixed;
             if (detail) {
@@ -556,7 +557,7 @@ public class TextCheckCell extends FrameLayout {
             float animatedRad = rad * animationProgress;
             canvas.drawCircle(cx, cy, animatedRad, animationPaint);
         }
-        if (needDivider) {
+        if (needDivider && !org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
             Paint dividerPaint = resourcesProvider != null ? resourcesProvider.getPaint(Theme.key_paint_divider) : Theme.dividerPaint;
             if (dividerPaint != null) {
                 if (imageView != null) {

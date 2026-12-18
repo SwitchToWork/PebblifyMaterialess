@@ -96,7 +96,7 @@ public class FeaturedStickersActivity extends BaseFragment implements Notificati
         FrameLayout frameLayout = (FrameLayout) fragmentView;
 
         listView = new RecyclerListView(context);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
         listView.setItemAnimator(null);
         listView.setLayoutAnimation(null);

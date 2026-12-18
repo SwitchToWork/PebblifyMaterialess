@@ -581,7 +581,7 @@ public class FilterCreateActivity extends BaseFragment implements NotificationCe
                 return false;
             }
         };
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setVerticalScrollBarEnabled(false);
         listView.setSectionsDrawBackground(true);

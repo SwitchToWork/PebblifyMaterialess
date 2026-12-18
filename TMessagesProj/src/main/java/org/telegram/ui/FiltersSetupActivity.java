@@ -780,7 +780,7 @@ public class FiltersSetupActivity extends BaseFragment implements NotificationCe
                 return !(child instanceof FilterCell) || ((FilterCell) child).getDraggingProgress() <= 0;
             }
         };
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setClipChildren(false);
         DefaultItemAnimator itemAnimator = new DefaultItemAnimator();
         itemAnimator.setDurations(350);

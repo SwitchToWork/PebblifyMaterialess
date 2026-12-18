@@ -1071,6 +1071,9 @@ public class FloatingDockSettingsActivity extends BaseFragment {
         listView.setVerticalScrollBarEnabled(false);
         adapter = new Adapter(context);
         listView.setAdapter(adapter);
+        if (RecyclerListView.materialSettingsEnabled()) {
+            listView.setSettingsSections(true);
+        }
         listView.setOnItemClickListener((view, position) -> {
             if (position >= 0 && position < rows.size()) {
                 onRowClick(rows.get(position), position);
@@ -1121,6 +1124,7 @@ public class FloatingDockSettingsActivity extends BaseFragment {
                     break;
                 case T_SWITCH:
                     view = new TextCheckCell(context);
+                    if (listView.hasMaterialSettings()) ((TextCheckCell) view).setWrapTitle(true);
                     view.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
                     break;
                 case T_VALUE:
@@ -1138,7 +1142,7 @@ public class FloatingDockSettingsActivity extends BaseFragment {
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
             Row r = rows.get(position);
-            boolean divider = position + 1 < rows.size() && rows.get(position + 1).type != T_INFO
+            boolean divider = !listView.hasMaterialSettings() && position + 1 < rows.size() && rows.get(position + 1).type != T_INFO
                     && rows.get(position + 1).type != T_HEADER;
             switch (holder.getItemViewType()) {
                 case T_HEADER:
@@ -1166,7 +1170,7 @@ public class FloatingDockSettingsActivity extends BaseFragment {
                 }
                 default:
                     ((TextInfoPrivacyCell) holder.itemView).setText(r.title);
-                    holder.itemView.setBackground(Theme.getThemedDrawable(context, R.drawable.greydivider_bottom,
+                    holder.itemView.setBackground(listView.hasMaterialSettings() ? null : Theme.getThemedDrawable(context, R.drawable.greydivider_bottom,
                             Theme.key_windowBackgroundGrayShadow));
                     break;
             }

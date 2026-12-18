@@ -402,7 +402,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
         listView.setCaptureSectionsDecoratorAllowed(true);
         listView.adapter.setApplyBackground(false);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
         listView.addItemDecoration(app.exteraless.settingslist.SettingsListTweaks.dividers());
         BaseFragmentSimpleGlass.setListViewParams(listView, 0, 0, dp(12), additionNavigationBarHeight + miniPlayerPadding);
@@ -588,11 +588,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
     /** Приводит экран в соответствие с переключателем Expressive; true, если пришлось пересобрать. */
     private boolean syncExpressive() {
-        if (listView == null || listView.adapter == null
-                || (app.exteraless.features.BuiltInFeatures.expressiveSettings() == (expressive != null)
+        if (listView == null || listView.adapter == null) return false;
+        boolean sectionsChanged = listView.hasMaterialSettings() != RecyclerListView.materialSettingsEnabled();
+        if (!sectionsChanged && (app.exteraless.features.BuiltInFeatures.expressiveSettings() == (expressive != null)
                 && (expressive == null || expressive.largeCards == app.exteraless.features.BuiltInFeatures.largeCards()))) {
             return false;
         }
+        if (sectionsChanged) listView.setSettingsSections();
         setupExpressive(listView.getContext());
         setInfo();
         updateColors();

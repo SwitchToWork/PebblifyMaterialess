@@ -374,7 +374,7 @@ public class TwoStepVerificationActivity extends BaseFragment implements Notific
         frameLayout.addView(emptyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         listView = new RecyclerListView(context);
-        listView.setSections(true);
+        listView.setSettingsSections(true);
         listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false));
         listView.setEmptyView(emptyView);
         listView.setVerticalScrollBarEnabled(false);

@@ -93,7 +93,7 @@ public class BusinessLinksActivity extends UniversalFragment implements Notifica
         simpleActionBar.setTitle(getString(R.string.BusinessLinks));
         contentView.setBackground(null);
 
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
         listView.adapter.setApplyBackground(false);
 

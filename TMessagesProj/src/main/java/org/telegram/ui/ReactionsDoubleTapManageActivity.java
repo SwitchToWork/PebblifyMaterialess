@@ -101,7 +101,7 @@ public class ReactionsDoubleTapManageActivity extends BaseFragment implements No
         final FrameLayout frameLayout = new FrameLayout(context);
 
         listView = new RecyclerListView(context);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
         ((DefaultItemAnimator)listView.getItemAnimator()).setSupportsChangeAnimations(false);
         listView.setLayoutManager(new LinearLayoutManager(context));

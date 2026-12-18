@@ -503,7 +503,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         FrameLayout frameLayout = (FrameLayout) fragmentView;
 
         listView = new RecyclerListView(context);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setItemAnimator(null);
         listView.setSectionsDrawBackground(true);
         listView.setLayoutAnimation(null);

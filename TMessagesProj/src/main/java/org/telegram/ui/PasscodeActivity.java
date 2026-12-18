@@ -304,7 +304,7 @@ public class PasscodeActivity extends BaseFragment implements NotificationCenter
                 simpleActionBar.setTitle(LocaleController.getString(R.string.Passcode));
                 frameLayout.setTag(Theme.key_windowBackgroundGray);
                 listView = new RecyclerListView(context);
-                listView.setSections();
+                listView.setSettingsSections();
                 listView.setSectionsDrawBackground(true);
                 listView.setLayoutManager(new LinearLayoutManager(context, LinearLayoutManager.VERTICAL, false) {
                     @Override

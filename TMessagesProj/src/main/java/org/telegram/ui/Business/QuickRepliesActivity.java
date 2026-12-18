@@ -156,7 +156,7 @@ public class QuickRepliesActivity extends BaseFragment implements NotificationCe
         };
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
         listView.adapter.setApplyBackground(false);
         listView.listenReorder(this::whenReordered);

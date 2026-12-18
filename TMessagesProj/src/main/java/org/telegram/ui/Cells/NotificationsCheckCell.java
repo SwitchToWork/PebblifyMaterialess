@@ -208,7 +208,7 @@ public class NotificationsCheckCell extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (needDivider) {
+        if (needDivider && !org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
             canvas.drawLine(
                 LocaleController.isRTL ? 0 : dp(imageView != null ? 64 : 20),
                 getMeasuredHeight() - 1,

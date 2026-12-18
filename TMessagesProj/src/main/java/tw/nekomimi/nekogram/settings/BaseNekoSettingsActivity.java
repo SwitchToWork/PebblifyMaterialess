@@ -171,7 +171,10 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         // Карточки-секции: штатная геометрия декоратора + радиус из AppearanceConfig.
         // Тень-elevation форсируется в SectionCardRecyclerView.drawBackgroundRect.
         // При sectionRadius == 0 — стоковый плоский вид (карточки визуально отсутствуют).
-        listView.setSections(dp(12), dp(app.exteraless.appearance.AppearanceConfig.sectionRadius()), true);
+        listView.setSettingsSections(true);
+        if (listView.hasMaterialSettings()) {
+            fragmentView.setBackgroundColor(new app.exteraless.settingslist.ExpressiveStyle(getResourceProvider()).canvas);
+        }
         if (!materialHeader) setupAdaptiveBackground();
         return fragmentView;
     }
@@ -534,6 +537,13 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
          */
         protected void applySectionBackground(@NonNull RecyclerView.ViewHolder holder, int position) {
             int viewType = holder.getItemViewType();
+            if (listView.hasMaterialSettings()) {
+                if (isSectionContent(viewType) || viewType == TYPE_HEADER || viewType == TYPE_SHADOW
+                        || viewType == TYPE_INFO_PRIVACY) {
+                    holder.itemView.setBackground(null);
+                }
+                return;
+            }
             if (!isSectionContent(viewType)) {
                 return;
             }
@@ -617,7 +627,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                     // exteraGram: вынесенный заголовок лежит на фоне окна — без белой подложки
                     // и вне карточки. Группировку карточек делает RecyclerListView.setSections
                     // по предикату вью, поэтому исключаем заголовок именно тегом.
-                    if (app.exteraless.appearance.AppearanceConfig.separateHeaders()) {
+                    if (listView.hasMaterialSettings() || app.exteraless.appearance.AppearanceConfig.separateHeaders()) {
                         headerCell.setTag(RecyclerListView.TAG_NOT_SECTION);
                         // Метрики сняты с 12.9.0 на устройстве (420 dpi): контейнер 114px,
                         // сверху 16, текст 90, снизу 8 до карточки; левый отступ 63px.
@@ -767,6 +777,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
             });
 
             RecyclerListView searchListView = new RecyclerListView(parent);
+            if (RecyclerListView.materialSettingsEnabled()) searchListView.setSettingsSections(true);
             searchListView.setOverScrollMode(OVER_SCROLL_NEVER);
             searchListView.setLayoutManager(new LinearLayoutManager(parent, LinearLayoutManager.VERTICAL, false));
 
@@ -811,7 +822,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
                         }
                         titleToSet = ss;
                     }
-                    cell.setTextAndValueAndIcon(titleToSet, path, r.iconResId, position < filtered.size() - 1);
+                    cell.setTextAndValueAndIcon(titleToSet, path, r.iconResId, !searchListView.hasMaterialSettings() && position < filtered.size() - 1);
                 }
 
                 @Override

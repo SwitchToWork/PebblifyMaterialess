@@ -257,7 +257,7 @@ public class UserInfoActivity extends UniversalFragment implements NotificationC
 
         super.createView(context);
         this.listView = super.listView;
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setSectionsDrawBackground(true);
         listView.setClipToPadding(false);
         if (parentLayout != null && parentLayout.isRightLayout()) {

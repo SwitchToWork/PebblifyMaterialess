@@ -122,7 +122,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
         contentView = new FrameLayout(context);
 
         listView = new RecyclerListView(context);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setLayoutManager(layoutManager = new LinearLayoutManager(context));
         listView.setAdapter(adapter = new Adapter());
         listView.setSectionsDrawBackground(true);

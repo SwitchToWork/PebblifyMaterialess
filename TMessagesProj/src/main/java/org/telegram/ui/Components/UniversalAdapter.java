@@ -204,7 +204,9 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
      * со строки под ним.
      */
     private int skipLeadingHeaders(int start, int end) {
-        if (!app.exteraless.appearance.AppearanceConfig.sectionsSeparatedHeaders()) return start;
+        boolean separate = listView != null ? listView.separateSectionHeaders()
+                : app.exteraless.appearance.AppearanceConfig.sectionsSeparatedHeaders();
+        if (!separate) return start;
         int position = start;
         while (position <= end && isHeader(getItemViewType(position))) {
             position++;
@@ -362,7 +364,7 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
     }
 
     public boolean shouldApplyBackground(int viewType) {
-        if (!applyBackground) return false;
+        if (!applyBackground || (listView != null && listView.hasMaterialSettings())) return false;
         if (listView != null && listView.hasSections() && listView.getSectionsDrawBackground()) {
             return false; // the sections under the cells already have this color: no second full layer
         }
@@ -632,6 +634,7 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
     }
 
     private boolean hasDivider(int position) {
+        if (listView != null && listView.hasMaterialSettings()) return false;
         UItem item = getItem(position);
         UItem nextItem = getItem(position + 1);
         if (item == null || nextItem == null || item.hideDivider) return false;

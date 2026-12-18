@@ -1385,7 +1385,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             }
 
         };
-        listView.setSections();
+        listView.setSettingsSections();
         listView.setClipToPadding(false);
         listView.setVerticalScrollBarEnabled(false);
         listView.setLayoutManager(layoutManager = scrollCoordinator.createCommonLayoutManager(context));

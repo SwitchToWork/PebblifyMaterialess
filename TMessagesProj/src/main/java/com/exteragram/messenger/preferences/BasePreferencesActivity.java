@@ -67,12 +67,12 @@ public abstract class BasePreferencesActivity extends BaseFragment {
         contentView.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.adapter.setApplyBackground(false);
         layoutManager = (LinearLayoutManager) listView.getLayoutManager();
         contentView.addView(listView,
                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        actionBar.setAdaptiveBackground(listView);
+        if (!applyStandaloneSettingsHeader()) actionBar.setAdaptiveBackground(listView);
 
         fragmentView = contentView;
         return fragmentView;

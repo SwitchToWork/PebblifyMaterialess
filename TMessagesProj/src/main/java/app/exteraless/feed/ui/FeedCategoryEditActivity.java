@@ -177,12 +177,12 @@ public class FeedCategoryEditActivity extends BaseFragment {
         contentView.setBackgroundColor(background);
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, (item, view, position, x, y) -> false);
-        listView.setSections();
+        listView.setSettingsSections();
         listView.adapter.setApplyBackground(false);
         listView.setClipToPadding(false);
         listView.setPadding(0, 0, 0, AndroidUtilities.dp(72));
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        actionBar.setAdaptiveBackground(listView);
+        if (!applyStandaloneSettingsHeader()) actionBar.setAdaptiveBackground(listView);
 
         ButtonWithCounterView button = new ButtonWithCounterView(context, true, getResourceProvider());
         button.setRound();

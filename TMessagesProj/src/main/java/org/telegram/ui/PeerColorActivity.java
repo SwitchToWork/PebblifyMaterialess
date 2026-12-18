@@ -326,7 +326,7 @@ public class PeerColorActivity extends BaseFragment implements NotificationCente
                 }
             };
             listView.setClipToPadding(false);
-            listView.setSections(true);
+            listView.setSettingsSections(true);
 
             ((DefaultItemAnimator) listView.getItemAnimator()).setSupportsChangeAnimations(false);
             layoutManager = new GridLayoutManager(getContext(), 3);
