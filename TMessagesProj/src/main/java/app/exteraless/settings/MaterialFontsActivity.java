@@ -38,7 +38,7 @@ import app.exteraless.settingslist.ExpressiveStyle;
 
 public final class MaterialFontsActivity extends BaseFragment {
     private static final int PICK_FONT = 7931;
-    private final TextView[] choices = new TextView[InterfaceFonts.LAST_CUSTOM + 1];
+    private final TextView[] choices = new TextView[InterfaceFonts.LAST_FAMILY + 1];
     private final LinearLayout[] customRows = new LinearLayout[3];
     private final ImageView[] deleteButtons = new ImageView[3];
     private ExpressiveStyle colors;
@@ -81,33 +81,16 @@ public final class MaterialFontsActivity extends BaseFragment {
         column.addView(hero, row(MATCH_PARENT, WRAP_CONTENT, 0, 4));
 
         String[] names = {tr("По умолчанию", "Default"), "Roboto", tr("Узкий", "Condensed"),
-                tr("С засечками", "Serif"), tr("Системный", "System"), tr("Мой шрифт", "My font")};
-        for (int i = 0; i < choices.length; i++) {
-            int family = i;
-            String name = i < InterfaceFonts.CUSTOM ? names[i]
-                    : names[InterfaceFonts.CUSTOM] + " " + (i - InterfaceFonts.CUSTOM + 1);
-            TextView choice = choices[i] = label(context, name, 17, colors.text, false);
-            choice.setTag(name);
-            choice.setPaddingRelative(dp(20), dp(12), dp(20), dp(12));
-            choice.setMinHeight(dp(52));
-            choice.setOnClickListener(v -> select(family, true));
-            if (i < InterfaceFonts.CUSTOM) {
-                column.addView(choice, row(MATCH_PARENT, WRAP_CONTENT, 0, i == 0 ? 14 : 3));
-            } else {
-                int slot = i - InterfaceFonts.CUSTOM;
-                LinearLayout customRow = customRows[slot] = new LinearLayout(context);
-                customRow.setGravity(Gravity.CENTER_VERTICAL);
-                column.addView(customRow, row(MATCH_PARENT, WRAP_CONTENT, 0, 3));
-                customRow.addView(choice, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
-                ImageView delete = deleteButtons[slot] = new ImageView(context);
-                delete.setImageResource(R.drawable.msg_delete);
-                delete.setColorFilter(colors.text);
-                delete.setScaleType(ImageView.ScaleType.CENTER);
-                delete.setBackground(ExpressiveStyle.button(colors.surface, 24, 0));
-                delete.setContentDescription(tr("Удалить шрифт", "Delete font") + " " + (slot + 1));
-                delete.setOnClickListener(v -> confirmDelete(family));
-                customRow.addView(delete, new LinearLayout.LayoutParams(dp(48), dp(48)));
-            }
+                tr("С засечками", "Serif"), tr("Системный", "System")};
+        for (int family = 0; family < names.length; family++) {
+            addChoice(context, column, family, names[family]);
+        }
+        for (InterfaceFonts.BundledFont font : InterfaceFonts.BundledFont.values()) {
+            addChoice(context, column, font.id(), font.label);
+        }
+        for (int family = InterfaceFonts.CUSTOM; family <= InterfaceFonts.LAST_CUSTOM; family++) {
+            String name = tr("Мой шрифт", "My font") + " " + (family - InterfaceFonts.CUSTOM + 1);
+            addChoice(context, column, family, name);
         }
         footer = new LinearLayout(context);
         footer.setOrientation(LinearLayout.VERTICAL);
@@ -126,9 +109,35 @@ public final class MaterialFontsActivity extends BaseFragment {
         });
         footer.addView(apply, row(MATCH_PARENT, WRAP_CONTENT, 0, 8));
         if (selection < 0) selection = InterfaceFonts.selected();
-        select(selection >= InterfaceFonts.CUSTOM && faceFor(selection) == null ? InterfaceFonts.DEFAULT : selection, false);
+        select(faceFor(selection) == null ? InterfaceFonts.DEFAULT : selection, false);
         setLoading(loading);
         return fragmentView = frame;
+    }
+
+    private void addChoice(Context context, LinearLayout column, int family, String name) {
+        TextView choice = choices[family] = label(context, name, 17, colors.text, false);
+        choice.setTag(name);
+        choice.setPaddingRelative(dp(20), dp(12), dp(20), dp(12));
+        choice.setMinHeight(dp(52));
+        choice.setOnClickListener(v -> select(family, true));
+        if (!InterfaceFonts.isLocalFamily(family)) {
+            column.addView(choice, row(MATCH_PARENT, WRAP_CONTENT, 0, family == InterfaceFonts.DEFAULT ? 14 : 3));
+            return;
+        }
+
+        int slot = family - InterfaceFonts.CUSTOM;
+        LinearLayout customRow = customRows[slot] = new LinearLayout(context);
+        customRow.setGravity(Gravity.CENTER_VERTICAL);
+        column.addView(customRow, row(MATCH_PARENT, WRAP_CONTENT, 0, 3));
+        customRow.addView(choice, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        ImageView delete = deleteButtons[slot] = new ImageView(context);
+        delete.setImageResource(R.drawable.msg_delete);
+        delete.setColorFilter(colors.text);
+        delete.setScaleType(ImageView.ScaleType.CENTER);
+        delete.setBackground(ExpressiveStyle.button(colors.surface, 24, 0));
+        delete.setContentDescription(tr("Удалить шрифт", "Delete font") + " " + (slot + 1));
+        delete.setOnClickListener(v -> confirmDelete(family));
+        customRow.addView(delete, new LinearLayout.LayoutParams(dp(48), dp(48)));
     }
 
     private TextView button(Context context, String name, int bg) {
@@ -147,7 +156,8 @@ public final class MaterialFontsActivity extends BaseFragment {
             TextView option = choices[i];
             boolean active = i == family;
             Typeface face = i == family ? selectedFace : faceFor(i);
-            if (i >= InterfaceFonts.CUSTOM) {
+            boolean local = InterfaceFonts.isLocalFamily(i);
+            if (local) {
                 int slot = i - InterfaceFonts.CUSTOM;
                 customRows[slot].setVisibility(face == null ? View.GONE : View.VISIBLE);
                 deleteButtons[slot].setVisibility(i == previewSlot ? View.GONE : View.VISIBLE);
@@ -157,9 +167,9 @@ public final class MaterialFontsActivity extends BaseFragment {
             option.setText((active ? "✓  " : "") + option.getTag());
             option.setTypeface(face);
             option.setBackground(ExpressiveStyle.ripple(ExpressiveStyle.shape(active ? colors.hero : colors.surface,
-                    i == 0 ? 24 : 6, i >= InterfaceFonts.CUSTOM ? 24 : 6), colors.text));
+                    i == InterfaceFonts.DEFAULT ? 24 : 6, local || i == InterfaceFonts.LAST_FAMILY ? 24 : 6), colors.text));
         }
-        headline.setTypeface(family >= InterfaceFonts.CUSTOM ? Typeface.create(selectedFace, Typeface.BOLD) : InterfaceFonts.sample(family, true));
+        headline.setTypeface(InterfaceFonts.isLocalFamily(family) ? Typeface.create(selectedFace, Typeface.BOLD) : InterfaceFonts.sample(family, true));
         sample.setTypeface(selectedFace);
         if (animate) {
             MaterialMotion.changed(headline, 5);
@@ -169,7 +179,7 @@ public final class MaterialFontsActivity extends BaseFragment {
     }
 
     private Typeface faceFor(int family) {
-        if (family < InterfaceFonts.CUSTOM) return InterfaceFonts.sample(family, false);
+        if (!InterfaceFonts.isLocalFamily(family)) return InterfaceFonts.sample(family, false);
         return family == previewSlot && preview != null ? preview.face : InterfaceFonts.local(family);
     }
 

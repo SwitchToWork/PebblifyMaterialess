@@ -1,5 +1,6 @@
 ## 1.8.2
 **Added**
+- **Interface fonts** Preview and use Inter, Rubik, Golos Text, Manrope, Montserrat, Nunito, Open Sans, Raleway, Exo 2, Comfortaa, and JetBrains Mono offline.
 - **List animation editor** A live scrollable preview with adjustable speed, travel, scale, spring and motion blur intensity, plus a reset to defaults.
 
 **Changed**
