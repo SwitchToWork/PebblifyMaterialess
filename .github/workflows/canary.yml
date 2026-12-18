@@ -96,9 +96,10 @@ jobs:
           export BUILD_TIMESTAMP=$(date +%s)
           echo "build_timestamp=$BUILD_TIMESTAMP" >> "$GITHUB_OUTPUT"
           ./gradlew TMessagesProj:assembleStaging
-      - name: Upload arm64-v8a Artifact
+      - name: Upload canary APK
         uses: actions/upload-artifact@v7
         with:
-          name: Staging
+          name: materialless-canary
+          if-no-files-found: error
           path: |
-            TMessagesProj/build/outputs/apk/staging/*.apk
+            TMessagesProj/build/outputs/apk/staging/materialless-*.apk

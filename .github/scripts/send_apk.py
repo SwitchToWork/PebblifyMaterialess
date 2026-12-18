@@ -3,9 +3,9 @@ import glob
 import json
 import os
 
-APK_GLOB = "TMessagesProj/build/outputs/apk/release/*.apk"
+APK_GLOB = "TMessagesProj/build/outputs/apk/release/materialless-*.apk"
 CAPTION_LIMIT = 1024
-TITLE = "New CI Build!"
+TITLE = "materialless · CI"
 
 
 def commits():

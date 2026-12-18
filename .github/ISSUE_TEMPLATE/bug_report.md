@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Create a report to help us improve
+about: Report a problem in materialless
 title: ''
 labels: ''
 assignees: ''
@@ -18,7 +18,7 @@ Steps to reproduce the behavior:
 4. See error
 
 **Logcat**
-Settings - click version - "Enable Log", then click "Send Logs" to save the log file, and upload the log file here.
+If available, attach a log from the time of the issue. Remove personal data before posting.
 
 **Expected behavior**
 A clear and concise description of what you expected to happen.
@@ -27,9 +27,9 @@ A clear and concise description of what you expected to happen.
 If applicable, add screenshots to help explain your problem.
 
 **Smartphone (please complete the following information):**
- - Device: [e.g. MI6]
- - OS: [e.g. Android8.1]
- - Version [e.g. 5.15.0]
+ - Device model:
+ - Android version:
+ - materialless version and build (APK filename or CI tag):
 
 **Additional context**
 Add any other context about the problem here.

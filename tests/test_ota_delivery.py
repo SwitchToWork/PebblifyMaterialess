@@ -30,6 +30,8 @@ def test_ota_delivery(tmp_path, monkeypatch, message, expected):
             pass
 
         async def send_document(self, chat, apk, **kwargs):
+            assert kwargs['file_name'] == Path(apk).name
+            assert 'materialless' in kwargs['caption']
             sent.append((chat, Path(apk).name))
             return SimpleNamespace(id=1)
 
@@ -43,6 +45,6 @@ def test_ota_delivery(tmp_path, monkeypatch, message, expected):
             monkeypatch.setenv(key, '1')
         folder = tmp_path / 'TMessagesProj/build/outputs/apk/release'
         folder.mkdir(parents=True)
-        (folder / 'release.apk').write_bytes(b'test')
+        (folder / 'materialless-v1.7.9-abcdef0-1329.apk').write_bytes(b'test')
     runpy.run_path(str(SCRIPT))
-    assert sent == [(1, 'release.apk')] * expected
+    assert sent == [(1, 'materialless-v1.7.9-abcdef0-1329.apk')] * expected

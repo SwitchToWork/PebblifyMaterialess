@@ -51,7 +51,8 @@ materialless — форк [exteraless](https://github.com/exteraless/exteraless)
 ## Установка и обновление
 
 Скачайте APK в [Releases](https://github.com/bodyaga1/materialless/releases).
-Автоматические сборки публикуются с тегами `ci-…` и могут быть помечены как pre-release.
+В разделе **Assets** последней сборки `ci-…` выберите файл `materialless-v…apk`.
+Архивы **Source code** содержат исходный код приложения.
 Для большинства телефонов подходит `arm64-v8a`; универсальный APK содержит обе архитектуры.
 
 Обновление поверх установленной версии требует того же имени пакета и ключа подписи.
@@ -213,6 +214,9 @@ It also includes exteraless plugins, its music player and other inherited featur
 - All client options, including inherited exteraless and AyuGram features, are grouped there by purpose.
   Disable **Appearance and navigation → Material 3 Expressive** to use the standard settings and About screens.
 
+For installation, open [Releases](https://github.com/bodyaga1/materialless/releases) and choose
+`materialless-v…apk` under **Assets** in the newest `ci-…` release.
+
 Build with JDK 21, Python 3.11 and the Android SDK versions listed above.
 Clone `https://github.com/bodyaga1/materialless.git` with recursive submodules.
 Put your Telegram API credentials, SDK path and Python interpreter path in `local.properties`.
@@ -223,7 +227,8 @@ NATIVE_TARGET=arm64-v8a ./gradlew :TMessagesProj:assembleDebug
 ```
 
 Set `NATIVE_TARGET=universal` for both ABIs. `SKIP` is intended for Java/Kotlin compilation checks.
-APKs are written to `TMessagesProj/build/outputs/apk/`.
+
+Local APKs are written to `TMessagesProj/build/outputs/apk/`.
 For your own signing key, configure `KEYSTORE_PASS`, `ALIAS_NAME` and `ALIAS_PASS` and place the
 keystore at `TMessagesProj/release.keystore`. Without it, builds use Android's debug signing key.
 An update must have the same package name and signing key as the installed app.
