@@ -212,6 +212,27 @@ class MateriallessUpdaterTests(unittest.TestCase):
         harness = (ROOT / "tests/updater/DockSelectionLifecycleTest.java").read_text(encoding="utf-8")
         self.run_java("DockSelectionLifecycleTest", harness.replace("// PRODUCTION_SELECTION", selection))
 
+    def test_saved_messages_dock_and_fade_follow_the_other_page(self):
+        from java_source import java_block
+        source = (JAVA / "org/telegram/ui/MainTabsActivity.java").read_text(encoding="utf-8")
+        methods = "\n".join(java_block(source, signature) for signature in (
+            "private float getDockPageTranslation(",
+            "private boolean updateDockPagePosition(",
+            "private void checkUi_fadeView(",
+        ))
+        harness = (ROOT / "tests/updater/SavedDockTransitionTest.java").read_text(encoding="utf-8")
+        self.run_java("SavedDockTransitionTest", harness.replace("// PRODUCTION_DOCK", methods))
+
+    def test_segmented_settings_background_without_legacy_decorator(self):
+        from java_source import java_block
+        source = (JAVA / "org/telegram/ui/Components/RecyclerListView.java").read_text(encoding="utf-8")
+        methods = "\n".join(java_block(source, signature) for signature in (
+            "public boolean hasSections(",
+            "private boolean setSegmentedSectionRect(",
+        ))
+        harness = (ROOT / "tests/updater/SettingsSegmentBoundsTest.java").read_text(encoding="utf-8")
+        self.run_java("SettingsSegmentBoundsTest", harness.replace("// PRODUCTION_BOUNDS", methods))
+
     def test_reset_text_animation_does_not_resume_an_old_frame_loop(self):
         source = (JAVA / "app/exteraless/textanimation/TextAnimationCore.java").read_text(encoding="utf-8")
         reset = source[source.index("    private void resetAnimationState("):source.index("    private void checkWordTriggers(")]

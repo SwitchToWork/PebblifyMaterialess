@@ -944,6 +944,8 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             selectTab(viewPager.getCurrentPosition(), true);
             setGestureSelectedOverride(0, false);
         }
+        updateDockPagePosition();
+        checkUi_fadeView();
         blur3_invalidateBlur();
 
         if (viewPager != null) {
@@ -976,6 +978,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         }
 
+        updateDockPagePosition();
         checkUi_fadeView();
         blur3_invalidateBlur();
         contentView.invalidate();
@@ -1402,9 +1405,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
     }
 
     private void checkUi_fadeView() {
-        if (viewPager == null || fadeView == null || NaConfig.INSTANCE.getHideBottomNavigationBar().Bool()) {
+        if (viewPager == null || fadeView == null) {
             return;
         }
+        final float dockTranslation = getDockPageTranslation();
+        if (Float.isNaN(dockTranslation) || NaConfig.INSTANCE.getHideBottomNavigationBar().Bool()) {
+            fadeView.setVisibility(View.GONE);
+            return;
+        }
+        fadeView.setTranslationX(dockTranslation);
 
         final float animatedPosition = viewPager.getPositionAnimated();
         final float isProfile = 1f - MathUtils.clamp(Math.abs(getPositionProfile() - animatedPosition), 0, 1);
@@ -1481,18 +1490,47 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+    /**
+     * During a Saved Messages transition the dock belongs to the other page.
+     * Moving it with that page keeps both the controls and their bottom fade off Saved Messages.
+     */
+    private float getDockPageTranslation() {
+        if (viewPager == null || !usesDockPager()) return 0f;
+        final int savedPosition = dockPagerKeys().indexOf("saved");
+        if (savedPosition < 0) return 0f;
+
+        final View[] pages = viewPager.getViewPages();
+        final View current = pages[0];
+        final View next = pages[1];
+        final boolean nextVisible = next != null && next.getVisibility() == View.VISIBLE;
+        if (viewPager.getCurrentPosition() == savedPosition) {
+            return nextVisible && viewPager.getNextPosition() != savedPosition
+                    ? next.getTranslationX() : Float.NaN;
+        }
+        if (nextVisible && viewPager.getNextPosition() == savedPosition && current != null) {
+            return current.getTranslationX();
+        }
+        return 0f;
+    }
+
+    private boolean updateDockPagePosition() {
+        if (tabsViewWrapper == null) return false;
+        final float dockTranslation = getDockPageTranslation();
+        final boolean visible = !Float.isNaN(dockTranslation) && !NaConfig.INSTANCE.getHideBottomNavigationBar().Bool();
+        tabsViewWrapper.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (visible) tabsViewWrapper.setTranslationX(dockTranslation);
+        return visible;
+    }
+
     private void checkUi_tabsPosition() {
         checkUi_miniPlayer();
         if (tabsView == null || tabsViewWrapper == null || updateLayoutWrapper == null) return;
-        int savedPosition = usesDockPager() ? dockPagerKeys().indexOf("saved") : -1;
-        boolean saved = savedPosition >= 0 && viewPager != null
-                && viewPager.getCurrentPosition() == savedPosition;
-        tabsViewWrapper.setVisibility(saved ? View.GONE : View.VISIBLE);
-        if (saved) return;
+        final boolean dockVisible = updateDockPagePosition();
         if (NaConfig.INSTANCE.getHideBottomNavigationBar().Bool()) {
             tabsView.setVisibility(View.GONE);
             return;
         }
+        if (!dockVisible) return;
         final boolean isUpdateLayoutVisible = updateLayoutWrapper.isUpdateLayoutVisible();
         final int updateLayoutHeight = isUpdateLayoutVisible ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
         final int normalY = -(updateLayoutHeight);

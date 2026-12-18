@@ -3959,9 +3959,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             bottomMargin = ((JoinToSendSettingsView) child).getBottomInfoMargin();
         }
         rect.set(
-            materialSettings ? getPaddingLeft() + sectionsItemDecoration.padding : child.getX(),
+            materialSettings ? getPaddingLeft() + sectionPadding : child.getX(),
             Math.max(sectionsEdgeTop(), top(child)),
-            materialSettings ? getWidth() - getPaddingRight() - sectionsItemDecoration.padding : child.getX() + child.getWidth(),
+            materialSettings ? getWidth() - getPaddingRight() - sectionPadding : child.getX() + child.getWidth(),
             Math.min(sectionsEdgeBottom(), bottom(child) - bottomMargin)
         );
         return rect.bottom >= rect.top;

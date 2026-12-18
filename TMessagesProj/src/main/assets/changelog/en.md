@@ -35,6 +35,8 @@
 - **Plugins** Other header buttons hide while search is open.
 
 **Fixed**
+- **Settings** Fixed a crash when drawing Material 3 Expressive cards with the bitmap decoration.
+- **Saved Messages** The dock and its fade move with the neighboring page, leaving the composer unobstructed.
 - **Chat list** Restore the scroll position using decorated card bounds and reduce the extra gap below the first card.
 - **Chats** A light edge blur fades out behind the header and composer. The dock is hidden in Saved Messages.
 - **Profiles** Guard chat row updates after closing profile editing.
