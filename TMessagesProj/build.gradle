@@ -25,27 +25,37 @@ idea {
 def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
 def commitId = System.getenv('COMMIT_ID')
 def shortCommit = commitId?.take(7) ?: ''
-def appVersionName = '1.8.0'
-// Resume 1.8.0 after its four already published revisions; other versions start at revision 1.
-def appSubVersion = appVersionName == '1.8.0' ? 5 : 1
+def appVersionName = '1.8.1'
+// Count every main-line interval in which the current base version was active.
+// Returning to a previous base version resumes its revision numbering.
+def appSubVersion = 1
 try {
-    def anchor = providers.exec {
+    def transitions = providers.exec {
         workingDir rootProject.projectDir
-        commandLine 'git', 'log', '--first-parent', '-1', '--format=%H', '-S',
+        commandLine 'git', 'log', '--first-parent', '--reverse', '--format=%H', '-S',
                 "def appVersionName = '${appVersionName}'", '--', 'TMessagesProj/build.gradle'
         ignoreExitValue = true
-    }.standardOutput.asText.get().trim()
-    if (anchor ==~ /[0-9a-f]{40}/) {
+    }.standardOutput.asText.get().readLines().findAll { it ==~ /[0-9a-f]{40}/ }
+
+    int total = 0
+    for (int i = 0; i < transitions.size(); i += 2) {
+        boolean active = i + 1 == transitions.size()
+        def end = active ? 'HEAD' : transitions[i + 1]
         def revisions = providers.exec {
             workingDir rootProject.projectDir
-            commandLine 'git', 'rev-list', '--first-parent', '--count', "${anchor}..HEAD"
+            commandLine 'git', 'rev-list', '--first-parent', '--count', "${transitions[i]}..${end}"
             ignoreExitValue = true
         }.standardOutput.asText.get().trim()
-        if (revisions.isInteger()) appSubVersion += revisions.toInteger()
+        if (!revisions.isInteger()) throw new IllegalStateException('Cannot count release revisions')
+        // The end commit of a closed interval introduces a different version.
+        total += revisions.toInteger() + (active ? 1 : 0)
     }
+    // A version chosen in the working tree has not yet been committed.
+    if (transitions.size() % 2 == 0) total++
+    appSubVersion = Math.max(1, total)
 } catch (Exception ignored) {}
 def verName = "${appVersionName}${shortCommit ? "-${shortCommit}" : ''}"
-def verCode = 1332
+def verCode = 1333
 
 def releaseVersionLabel = "${appVersionName} v${appSubVersion}"
 tasks.register('writeReleaseMetadata') {

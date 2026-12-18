@@ -2,6 +2,7 @@ package app.exteraless.appearance;
 
 import android.graphics.Canvas;
 import android.graphics.Rect;
+import android.text.Layout;
 import android.view.Gravity;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -135,6 +136,7 @@ public final class InputPlate {
         boolean colorsNotified;
         float cy;
         float visiblePillTop;
+        int nativeSingleLineHeight, nativeLineHeight;
         PillDrawable pill;
         int actionExtra;
         boolean actionVisible;
@@ -1025,9 +1027,10 @@ public final class InputPlate {
         float top = cy - PLATE_R * s;
         st.visiblePillTop = cy - D / 2f;
         if (st.cont != null && st.cont.getHeight() > 0) {
-            int contTop = posInView(view, st.cont).top;
             float buttons = Math.max(buttonAlpha(st.ai), buttonAlpha(st.rich));
-            st.visiblePillTop = pillTop(s, cy, contTop + view.getInputFieldTopOffset(), buttons);
+            int measured = Math.max(AndroidUtilities.dp(44), st.cont.getHeight());
+            float visibleHeight = measured - view.getInputFieldTopOffset();
+            st.visiblePillTop = pillTop(s, cy, visibleHeight, singleLineHeight(view, st, measured), buttons);
             top = st.visiblePillTop - (PLATE_R * s - D / 2f);
         }
         if (st.plateBase == null || isForwardBar(view, st)) return;
@@ -1395,11 +1398,35 @@ public final class InputPlate {
                 ? clamp(button.getAlpha(), 0f, 1f) : 0f;
     }
 
-    private static float pillTop(float s, float cy, float fieldTop, float buttons) {
+    private static int singleLineHeight(ChatActivityEnterView view, State st, int measured) {
+        EditText edit = view.getEditField();
+        if (edit == null || edit.getVisibility() != View.VISIBLE) {
+            return Math.max(AndroidUtilities.dp(44), st.nativeSingleLineHeight);
+        }
+        int lineHeight = edit.getLineHeight();
+        if (edit.getLineCount() <= 1) {
+            st.nativeSingleLineHeight = measured;
+            st.nativeLineHeight = lineHeight;
+        } else if (st.nativeSingleLineHeight <= 0 || st.nativeLineHeight != lineHeight) {
+            Layout layout = edit.getLayout();
+            int firstLineHeight = layout != null && layout.getLineCount() > 0
+                    ? layout.getLineBottom(0) - layout.getLineTop(0) : lineHeight;
+            int margins = 0;
+            if (edit.getLayoutParams() instanceof ViewGroup.MarginLayoutParams lp) {
+                margins = lp.topMargin + lp.bottomMargin;
+            }
+            st.nativeSingleLineHeight = Math.max(AndroidUtilities.dp(44),
+                    firstLineHeight + edit.getCompoundPaddingTop() + edit.getCompoundPaddingBottom() + margins);
+            st.nativeLineHeight = lineHeight;
+        }
+        return st.nativeSingleLineHeight;
+    }
+
+    private static float pillTop(float s, float cy, float visibleHeight, float singleLineHeight, float buttons) {
         float diameter = DIAM * s;
-        float textTop = fieldTop + CENTER_DY * s - (diameter - AndroidUtilities.dp(44)) / 2f;
-        float controlsTop = cy - diameter / 2f - (diameter + TOP_BTN_GAP * s) * buttons;
-        return Math.min(textTop, controlsTop);
+        float textExtra = Math.max(0, visibleHeight - singleLineHeight);
+        float controlsExtra = (diameter + TOP_BTN_GAP * s) * buttons;
+        return cy - diameter / 2f - Math.max(textExtra, controlsExtra);
     }
 
     /** Кнопки «Ai» и «развернуть» сейчас на экране (поле выросло больше чем на две строки). */

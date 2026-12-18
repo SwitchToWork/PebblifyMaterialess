@@ -14,7 +14,7 @@ public class InputPlateMotionTest {
         measured = height;
         visible = animated;
         // Coordinates relative to the bottom of the composer, density 3.
-        return pillTop(1f, -75f, -height + getInputFieldTopOffset(), buttons);
+        return pillTop(1f, -75f, height - getInputFieldTopOffset(), 132f, buttons);
     }
 
     void checkMotion() {
@@ -23,6 +23,13 @@ public class InputPlateMotionTest {
             float shrinking = top(132, height, 0);
             if (growing != shrinking || growing != -height - 13f) {
                 throw new AssertionError("Layout jump at " + height);
+            }
+        }
+        // The native one-line height varies with font size and inline-bot hints.
+        for (int nativeHeight : new int[]{132, 141, 168}) {
+            float top = pillTop(1f, -75f, nativeHeight, nativeHeight, 0);
+            if (top != -145f || (-5f - top) != DIAM) {
+                throw new AssertionError("Single-line pill is not the same diameter as the controls");
             }
         }
         float previous = top(432, 432, 1);

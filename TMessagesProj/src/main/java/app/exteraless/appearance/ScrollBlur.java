@@ -8,6 +8,8 @@ import android.view.View;
 
 import androidx.annotation.RequiresApi;
 
+import app.exteraless.features.BuiltInFeatures;
+
 /** Vertical blur of a moving list. No animation callbacks remain once the list is sharp again. */
 public final class ScrollBlur {
     private final View view;
@@ -46,9 +48,14 @@ public final class ScrollBlur {
             clear();
             return;
         }
-        int radius = motion.blurRadius(SystemClock.uptimeMillis());
+        int radius = scaledRadius(motion.blurRadius(SystemClock.uptimeMillis()), BuiltInFeatures.scrollBlurStrength());
         setRadius(radius);
         if (radius > 0) schedule();
+    }
+
+    static int scaledRadius(int radius, int strength) {
+        float multiplier = strength == 0 ? .6f : strength == 2 ? 1.5f : 1f;
+        return Math.max(0, Math.min(33, Math.round(radius * multiplier)));
     }
 
     public void clear() {
@@ -66,7 +73,7 @@ public final class ScrollBlur {
 
     @RequiresApi(31)
     private static final class Effects {
-        private static final RenderEffect[] vertical = new RenderEffect[23];
+        private static final RenderEffect[] vertical = new RenderEffect[34];
 
         static void apply(View view, int radius) {
             if (radius == 0) {

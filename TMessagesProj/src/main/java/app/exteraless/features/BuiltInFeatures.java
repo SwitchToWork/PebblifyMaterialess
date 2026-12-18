@@ -75,6 +75,7 @@ public final class BuiltInFeatures {
     public static final String MATERIAL_MOTION = "material_motion";
     public static final String SCROLL_APPEAR = "scroll_appear";
     public static final String SCROLL_BLUR = "scroll_blur";
+    public static final String SCROLL_BLUR_STRENGTH = "scroll_blur_strength";
     public static final String LARGE_CARDS = "large_settings_cards";
     public static final String GARLAND = "selection_garland";
     public static final String SEARCH_LEFT = "dialogs_search_left";
@@ -99,6 +100,7 @@ public final class BuiltInFeatures {
     public static boolean materialMotion() { return bool(MATERIAL_MOTION, true); }
     public static boolean scrollAppear() { return bool(SCROLL_APPEAR, true); }
     public static boolean scrollBlur() { return bool(SCROLL_BLUR, true); }
+    public static int scrollBlurStrength() { return Math.max(0, Math.min(2, integer(SCROLL_BLUR_STRENGTH, 1))); }
 
     /** Скорость исчезновения заставки: 0 быстро, 1 обычно, 2 медленно. */
     public static final String SPLASH_SPEED = "splash_speed";

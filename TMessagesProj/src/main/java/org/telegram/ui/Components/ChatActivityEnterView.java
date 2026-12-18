@@ -4491,18 +4491,23 @@ public class ChatActivityEnterView extends FrameLayout implements
         textFieldContainer.addView(sendOutlineView, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.BOTTOM | Gravity.RIGHT));
 
         sendButtonContainer = new FrameLayout(context) {
-            private final Paint stickerPlatePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint actionPlatePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            private void drawActionPlate(Canvas canvas, View button, float radius) {
+                if (button == null || button.getVisibility() != VISIBLE || button.getAlpha() <= 0f) return;
+                actionPlatePaint.setColor(app.exteraless.appearance.InputPlate.circleColor());
+                actionPlatePaint.setAlpha(Math.round(255 * button.getAlpha()));
+                float scale = Math.min(button.getScaleX(), button.getScaleY());
+                canvas.drawCircle(button.getX() + button.getWidth() / 2f,
+                        button.getY() + button.getHeight() / 2f, radius * scale, actionPlatePaint);
+            }
 
             @Override
             protected void dispatchDraw(Canvas canvas) {
                 final float radius = app.exteraless.appearance.InputPlate.sendCircleRadius(ChatActivityEnterView.this);
-                if (radius > 0 && expandStickersButton != null && expandStickersButton.getVisibility() == VISIBLE
-                        && expandStickersButton.getAlpha() > 0f) {
-                    stickerPlatePaint.setColor(app.exteraless.appearance.InputPlate.circleColor());
-                    stickerPlatePaint.setAlpha(Math.round(255 * expandStickersButton.getAlpha()));
-                    float scale = Math.min(expandStickersButton.getScaleX(), expandStickersButton.getScaleY());
-                    canvas.drawCircle(expandStickersButton.getX() + expandStickersButton.getWidth() / 2f,
-                            expandStickersButton.getY() + expandStickersButton.getHeight() / 2f, radius * scale, stickerPlatePaint);
+                if (radius > 0) {
+                    drawActionPlate(canvas, expandStickersButton, radius);
+                    drawActionPlate(canvas, cancelBotButton, radius);
                 }
                 super.dispatchDraw(canvas);
             }
@@ -5164,13 +5169,21 @@ public class ChatActivityEnterView extends FrameLayout implements
         audioVideoSendButton.setPadding(padding, padding, padding, padding);
         audioVideoButtonContainer.addView(audioVideoSendButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT));
 
-        cancelBotButton = new ImageView(context);
+        cancelBotButton = new ImageView(context) {
+            @Override
+            public void setAlpha(float alpha) {
+                super.setAlpha(alpha);
+                if (sendButtonContainer != null) sendButtonContainer.invalidate();
+            }
+        };
         cancelBotButton.setVisibility(INVISIBLE);
         cancelBotButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         cancelBotButton.setImageDrawable(progressDrawable = new CloseProgressDrawable2() {
             @Override
             protected int getCurrentColor() {
-                return Theme.getColor(Theme.key_chat_messagePanelCancelInlineBot);
+                return app.exteraless.appearance.InputPlate.styled(ChatActivityEnterView.this)
+                        ? app.exteraless.appearance.InputPlate.circleIconColor()
+                        : getThemedColor(Theme.key_chat_messagePanelCancelInlineBot);
             }
         });
         cancelBotButton.setContentDescription(getString("Cancel", R.string.Cancel));

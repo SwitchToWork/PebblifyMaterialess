@@ -177,6 +177,15 @@ class MateriallessUpdaterTests(unittest.TestCase):
         harness = (ROOT / "tests/updater/InputPlateMotionTest.java").read_text(encoding="utf-8")
         self.run_java("InputPlateMotionTest", harness.replace("// GEOMETRY", "\n".join(methods)))
 
+    def test_inline_bot_uses_composer_action_plate(self):
+        from java_source import java_block
+        enter = (JAVA / "org/telegram/ui/Components/ChatActivityEnterView.java").read_text(encoding="utf-8")
+        container = enter[enter.index("sendButtonContainer = new FrameLayout(context)"):enter.index("sendButtonContainer.setClipChildren(false)")]
+        dispatch = java_block(container, "protected void dispatchDraw(")
+        self.assertIn("drawActionPlate(canvas, expandStickersButton, radius);", dispatch)
+        self.assertIn("drawActionPlate(canvas, cancelBotButton, radius);", dispatch)
+        self.assertIn("app.exteraless.appearance.InputPlate.sendCircleRadius(ChatActivityEnterView.this)", dispatch)
+
     def test_scroll_appearance_spring_and_entry_direction(self):
         source = (JAVA / "app/exteraless/appearance/ScrollMotion.java").read_text(encoding="utf-8")
         motion = source[source.index("public final class ScrollMotion"):].replace("public final class ScrollMotion", "static final class ScrollMotion", 1)

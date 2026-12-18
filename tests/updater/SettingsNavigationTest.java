@@ -51,6 +51,7 @@ public class SettingsNavigationTest {
         static boolean garland(){return bool(GARLAND);} static boolean materialMotion(){return bool(MATERIAL_MOTION);}
         static boolean scrollAppear(){return values.getOrDefault(SCROLL_APPEAR,true);}
         static boolean scrollBlur(){return values.getOrDefault(SCROLL_BLUR,true);}
+        static int scrollBlurStrength(){return 1;}
         static final String NEXT_CHAT_PREVIEW="next_chat_preview";
         static boolean nextChatPreview(){return values.getOrDefault(NEXT_CHAT_PREVIEW, true);}
         static final String EXPRESSIVE_SETTINGS="expressive",INPUT_PLATE="input",INPUT_PLATE_BLUR="blur",HEADER_PLATE="header",HIDE_SHORTCUTS="shortcuts",UNLINKED_STICKERS="unlinked",IN_APP="notifications",HIDE_UNUSED_SETTINGS="unused",HIDE_VIA_BOT="via_bot";
@@ -91,7 +92,7 @@ public class SettingsNavigationTest {
         @Override BaseNekoSettingsActivity getParentLayout(){return null;}
         void changePlate(String key,boolean value){BuiltInFeatures.setBool(key,value);}
         void showRestartHint(){} void chooseSplashSpeed(){}
-        void refreshDesign(){updateRows();} void chooseCardSize(){} void choosePlateStyle(){}
+        void refreshDesign(){updateRows();} void chooseCardSize(){} void choosePlateStyle(){} void chooseScrollBlurStrength(){}
         Row find(String key){for(Row row:rows)if(key.equals(row.key))return row;throw new AssertionError("Missing setting "+key+" on page "+page);}
         Fragment open(String key){opened=null;find(key).action.run();return opened;}
         void verifyRows(){Set<String> seen=new HashSet<>();for(Row row:rows){if(row.key==null)continue;if(!seen.add(row.key))throw new AssertionError("Duplicate key "+row.key);if(row.title==null||row.title.isEmpty()||row.action==null)throw new AssertionError("Unusable setting "+row.key);}}
@@ -126,6 +127,7 @@ public class SettingsNavigationTest {
         appearance.open("scrollAppear");
         expect(BuiltInFeatures.scrollAppear(), "scroll appearance can be restored");
         expect(appearance.find("scrollBlur").checked.getAsBoolean(), "motion blur is enabled by default");
+        expect(appearance.find("scrollBlurStrength").subtitle.equals("Normal"), "motion blur strength defaults to normal");
         appearance.open("scrollBlur");
         expect(!BuiltInFeatures.scrollBlur() && BuiltInFeatures.scrollAppear(), "motion blur is independent");
         expect(appearance.find("chatCards").checked.getAsBoolean(), "chat cards are enabled by default");

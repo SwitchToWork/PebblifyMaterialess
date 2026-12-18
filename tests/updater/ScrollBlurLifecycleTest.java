@@ -1,6 +1,10 @@
 public class ScrollBlurLifecycleTest {
     static class Build { static class VERSION { static int SDK_INT = 37; } }
     static class SystemClock { static long uptimeMillis() { return 1000; } }
+    static class BuiltInFeatures {
+        static int strength = 1;
+        static int scrollBlurStrength() { return strength; }
+    }
     static class MaterialMotion {
         static boolean enabled = true;
         static boolean scrollBlur() { return enabled; }
@@ -55,13 +59,22 @@ public class ScrollBlurLifecycleTest {
         expect(view.effect != null && view.effect.radius == 12 && RenderEffect.created == 1, "Apply directional blur");
         view.drawFrame();
         expect(RenderEffect.created == 1, "Reuse effect at the same radius");
+        BuiltInFeatures.strength = 0;
+        view.drawFrame();
+        expect(view.effect.radius == 7, "Soft intensity");
+        BuiltInFeatures.strength = 2;
+        view.drawFrame();
+        expect(view.effect.radius == 18, "Strong intensity");
+        expect(ScrollBlur.scaledRadius(22, 2) == 33, "Strong intensity is bounded");
+        BuiltInFeatures.strength = 1;
+        int cachedEffects = RenderEffect.created;
         motion.radius = 0;
         view.drawFrame();
         expect(view.effect == null && view.pending == null, "Stop at zero radius");
         motion.radius = 12;
         blur.request(motion);
         view.drawFrame();
-        expect(RenderEffect.created == 1, "Reuse cached radius on the next gesture");
+        expect(RenderEffect.created == cachedEffects, "Reuse cached radius on the next gesture");
         MaterialMotion.enabled = false;
         view.drawFrame();
         expect(view.effect == null && view.pending == null, "Disabled blur clears its layer");

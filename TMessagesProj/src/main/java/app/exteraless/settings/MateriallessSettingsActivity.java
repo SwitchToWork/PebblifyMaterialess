@@ -104,6 +104,10 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
         return new String[]{tr("Компактные", "Compact"), tr("Большие", "Large")};
     }
 
+    private static String[] scrollBlurStrengthNames() {
+        return new String[]{tr("Мягкое", "Soft"), tr("Обычное", "Normal"), tr("Сильное", "Strong")};
+    }
+
     @Override
     protected void updateRows() {
         super.updateRows();
@@ -135,6 +139,8 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
             if (android.os.Build.VERSION.SDK_INT >= 31) {
                 toggle("scrollBlur", tr("Размытие при прокрутке", "Motion blur on scroll"), R.drawable.msg_list,
                         BuiltInFeatures::scrollBlur, () -> BuiltInFeatures.setBool(BuiltInFeatures.SCROLL_BLUR, !BuiltInFeatures.scrollBlur()));
+                link("scrollBlurStrength", tr("Интенсивность размытия в движении", "Motion blur intensity"),
+                        scrollBlurStrengthNames()[BuiltInFeatures.scrollBlurStrength()], R.drawable.msg_list, this::chooseScrollBlurStrength);
             }
             toggle("newLoginDesign", tr("Новый дизайн входа", "New login design"), R.drawable.msg_customize,
                     () -> NaConfig.INSTANCE.getNewLoginDesign().Bool(),
@@ -313,6 +319,15 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
         if (getParentLayout() != null) getParentLayout().rebuildAllFragmentViews(true, true);
         if (listAdapter != null) listAdapter.notifyDataSetChanged();
         if (layoutManager != null && position >= 0) layoutManager.scrollToPositionWithOffset(position, offset);
+    }
+
+    private void chooseScrollBlurStrength() {
+        showDialog(org.telegram.ui.Components.AlertsCreator.createSingleChoiceDialog(getParentActivity(), scrollBlurStrengthNames(),
+                tr("Интенсивность размытия в движении", "Motion blur intensity"), BuiltInFeatures.scrollBlurStrength(), (d, which) -> {
+                    BuiltInFeatures.setInt(BuiltInFeatures.SCROLL_BLUR_STRENGTH, which);
+                    updateRows();
+                    if (listAdapter != null) listAdapter.notifyDataSetChanged();
+                }));
     }
 
     private void chooseCardSize() {
