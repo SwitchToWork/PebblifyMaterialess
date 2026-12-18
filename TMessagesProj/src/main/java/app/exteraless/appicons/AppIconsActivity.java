@@ -585,9 +585,12 @@ public class AppIconsActivity extends BaseFragment {
         if (listView.getPaddingTop() != top || listView.getPaddingBottom() != bottom || listView.getPaddingLeft() != side) {
             // список стоял в самом начале (или ещё не разложен): после смены отступа
             // возвращаем его к началу, иначе он открывается прокрученным «с середины»
+            final boolean empty = listView.getChildCount() == 0;
             final boolean wasAtTop = isListAtTop();
             listView.setPadding(side, top, side, bottom);
-            if (wasAtTop) {
+            if (empty) {
+                layoutManager.scrollToPositionWithOffset(currentPreviewPosition(), 0);
+            } else if (wasAtTop) {
                 layoutManager.scrollToPositionWithOffset(0, 0);
             }
         }
@@ -647,7 +650,7 @@ public class AppIconsActivity extends BaseFragment {
         private final Path panelPath = new Path();
         private final float[] radii = new float[8];
         private int glowColor;
-        private float glowCy;
+        private float glowCy, glowCx;
         private int glowWidth;
         private GradientDrawable topFadeDrawable;
         private int topFadeColor;
@@ -659,10 +662,29 @@ public class AppIconsActivity extends BaseFragment {
 
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            heroView.setPadding(0, AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() + AndroidUtilities.dp(32), 0, AndroidUtilities.dp(24));
-            int available = (int) (MeasureSpec.getSize(heightMeasureSpec) * 0.67f) - AndroidUtilities.statusBarHeight
-                    - AndroidUtilities.dp(68) - heroView.getTextBlockHeight();
-            heroView.setPreviewSizeDp(Math.max(64, Math.min(AppIconHeroView.PREVIEW_DP, (int) (available / AndroidUtilities.density))));
+            int width = MeasureSpec.getSize(widthMeasureSpec);
+            int height = MeasureSpec.getSize(heightMeasureSpec);
+            boolean wide = width > height && width >= AndroidUtilities.dp(560);
+            int header = AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight();
+            int bottomMargin = bottomInset + AndroidUtilities.dp(82);
+            int listHeight = AndroidUtilities.dp(136);
+            int heroWidth = wide ? width / 2 : width;
+            FrameLayout.LayoutParams heroParams = (FrameLayout.LayoutParams) heroView.getLayoutParams();
+            heroParams.width = wide ? heroWidth : LayoutHelper.MATCH_PARENT;
+            heroParams.gravity = Gravity.TOP | Gravity.LEFT;
+            FrameLayout.LayoutParams listParams = (FrameLayout.LayoutParams) listView.getLayoutParams();
+            listParams.width = wide ? width - heroWidth : LayoutHelper.MATCH_PARENT;
+            listParams.height = listHeight;
+            listParams.bottomMargin = bottomMargin;
+            listParams.gravity = Gravity.BOTTOM | Gravity.RIGHT;
+            int topPadding = header + AndroidUtilities.dp(wide ? 8 : 24);
+            int bottomPadding = AndroidUtilities.dp(wide ? 8 : 16);
+            heroView.setPadding(0, topPadding, 0, bottomPadding);
+            int available = height - bottomMargin - (wide ? 0 : listHeight) - topPadding
+                    - bottomPadding - heroView.getTextBlockHeight();
+            int widthLimit = (int) ((heroWidth - AndroidUtilities.dp(44)) / 2.24f);
+            int previewSize = Math.min(available, widthLimit);
+            heroView.setPreviewSizeDp(Math.max(32, Math.min(AppIconHeroView.PREVIEW_DP, (int) (previewSize / AndroidUtilities.density))));
             buttonContainer.setPadding(0, 0, 0, bottomInset);
 
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
@@ -685,12 +707,14 @@ public class AppIconsActivity extends BaseFragment {
                 return;
             }
             float cy = heroView.previewCenterY();
-            if (glowColor != tint || glowWidth != getWidth() || glowCy != cy) {
+            float cx = heroView.getLeft() + heroView.getWidth() * .5f;
+            if (glowColor != tint || glowWidth != getWidth() || glowCy != cy || glowCx != cx) {
                 glowColor = tint;
                 glowWidth = getWidth();
                 glowCy = cy;
-                float radius = Math.max(getWidth(), heroHeight) * 0.9f;
-                glowPaint.setShader(new RadialGradient(getWidth() / 2f, cy, radius,
+                glowCx = cx;
+                float radius = Math.max(heroView.getWidth(), heroHeight) * 0.9f;
+                glowPaint.setShader(new RadialGradient(cx, cy, radius,
                         new int[]{ColorUtils.setAlphaComponent(tint, 200), ColorUtils.setAlphaComponent(tint, 0)},
                         new float[]{0f, 1f}, Shader.TileMode.CLAMP));
             }
@@ -706,7 +730,7 @@ public class AppIconsActivity extends BaseFragment {
             float radius = AndroidUtilities.dp(20);
             radii[0] = radii[1] = radii[2] = radii[3] = radius;
             float top = listView.getY();
-            AndroidUtilities.rectTmp.set(0, top, getWidth(), getHeight());
+            AndroidUtilities.rectTmp.set(child.getLeft(), top, child.getRight(), getHeight());
             panelPath.rewind();
             panelPath.addRoundRect(AndroidUtilities.rectTmp, radii, Path.Direction.CW);
             int white = getThemedColor(Theme.key_windowBackgroundWhite);
@@ -721,7 +745,7 @@ public class AppIconsActivity extends BaseFragment {
                     topFadeDrawable = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                             new int[]{white, ColorUtils.setAlphaComponent(white, 0)});
                 }
-                topFadeDrawable.setBounds(0, (int) top, getWidth(), (int) top + AndroidUtilities.dp(24));
+                topFadeDrawable.setBounds(child.getLeft(), (int) top, child.getRight(), (int) top + AndroidUtilities.dp(24));
                 topFadeDrawable.setAlpha((int) (topFade * 255));
                 topFadeDrawable.draw(canvas);
             }

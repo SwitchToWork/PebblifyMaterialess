@@ -41,6 +41,7 @@ public final class ScrollMotion {
     private int lastDistance;
     private float velocity;
     private long lastScroll;
+    private long lastInvalidation = Long.MIN_VALUE;
 
     public void attached(View child) {
         entering.put(child, new Entrance());
@@ -91,6 +92,7 @@ public final class ScrollMotion {
         velocity = 0;
         lastDistance = 0;
         lastScroll = 0;
+        lastInvalidation = Long.MIN_VALUE;
     }
 
     static float decay(long elapsed) {
@@ -143,15 +145,21 @@ public final class ScrollMotion {
         }
 
         long now = Math.max(drawingTime, lastScroll);
+        int top = list.getPaddingTop();
+        int bottom = list.getHeight() - list.getPaddingBottom();
+        boolean outside = child.getBottom() <= top || child.getTop() >= bottom;
+        if (entrance.startedAt >= 0 && outside) {
+            // Fast flings can carry an active animation past the viewport before recycling it.
+            detached(child);
+            return null;
+        }
         if (entrance.startedAt < 0) {
             // Prefetched rows start only as they cross the viewport edge during real scrolling.
             if (now - lastScroll > CHAT_DURATION || entrance.attachedAt > lastScroll + 32) {
                 detached(child);
                 return null;
             }
-            int top = list.getPaddingTop();
-            int bottom = list.getHeight() - list.getPaddingBottom();
-            if (child.getBottom() <= top || child.getTop() >= bottom) return null;
+            if (outside) return null;
             int edgeDistance = direction > 0 ? bottom - child.getBottom() : child.getTop() - top;
             if (edgeDistance > Math.max(AndroidUtilities.dp(72), lastDistance + AndroidUtilities.dp(16))) {
                 detached(child);
@@ -182,15 +190,22 @@ public final class ScrollMotion {
                 shift * (1f - progress) * entrance.direction,
                 startScale + (1f - startScale) * progress,
                 startAlpha + (1f - startAlpha) * Math.max(0f, Math.min(1f, progress * 1.25f)));
-        list.postInvalidateOnAnimation();
+        invalidateForFrame(list, now);
         return entrance.lastFrame;
+    }
+
+    private void invalidateForFrame(View list, long now) {
+        if (lastInvalidation == now) return;
+        lastInvalidation = now;
+        list.postInvalidateOnAnimation();
     }
 
     /** All layers of a chat, including media groups and avatars, travel together. */
     public float chat(View list) {
-        float delta = travel * decay(SystemClock.uptimeMillis() - lastScroll);
+        long now = SystemClock.uptimeMillis();
+        float delta = travel * decay(now - lastScroll);
         if (Math.abs(delta) < .07f) return 0;
-        list.postInvalidateOnAnimation();
+        invalidateForFrame(list, now);
         return delta;
     }
 }

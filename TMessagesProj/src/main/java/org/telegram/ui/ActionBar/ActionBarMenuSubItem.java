@@ -55,6 +55,7 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
     private android.graphics.ColorFilter appliedIconFilter;
     private Drawable appliedSelectorBackground;
     private boolean expressivePopupItem;
+    private boolean expressiveWrappedLabel;
     private int expressiveSurfaceColor;
     private android.graphics.Typeface originalPopupTypeface;
 
@@ -155,9 +156,51 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(dp(itemHeight), View.MeasureSpec.EXACTLY));
-        if (expandIfMultiline && textView.getLayout().getLineCount() > 1) {
-            super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(dp(itemHeight + 8), View.MeasureSpec.EXACTLY));
+        int height = dp(itemHeight);
+        if (expressivePopupItem && rightIcon != null) {
+            int reserve = rightIcon.getVisibility() == VISIBLE
+                    ? Math.max(dp(24), rightIcon.getLayoutParams().width) + dp(8) : 0;
+            reserveActionSpace(textView, reserve);
+            if (subtextView != null) reserveActionSpace(subtextView, reserve);
+        }
+        super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        if (expressivePopupItem) {
+            // Measure the label independently of the old fixed row height.
+            int textHeight = unconstrainedTextHeight(textView);
+            if (subtextView != null && subtextView.getVisibility() == VISIBLE) {
+                textHeight += unconstrainedTextHeight(subtextView) + dp(2);
+            }
+            height = Math.max(height, textHeight + dp(12));
+        } else if (expandIfMultiline && textView.getLayout() != null && textView.getLayout().getLineCount() > 1) {
+            height = dp(itemHeight + 8);
+        }
+        if (height != getMeasuredHeight()) {
+            super.onMeasure(widthMeasureSpec, View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        }
+    }
+
+    private void reserveActionSpace(TextView label, int reserve) {
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) label.getLayoutParams();
+        if (LocaleController.isRTL) params.leftMargin = reserve;
+        else params.rightMargin = reserve;
+    }
+
+    private int unconstrainedTextHeight(TextView label) {
+        label.measure(MeasureSpec.makeMeasureSpec(label.getMeasuredWidth(), MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        return label.getMeasuredHeight();
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (expressivePopupItem && subtextView != null && subtextView.getVisibility() == VISIBLE) {
+            int textHeight = textView.getMeasuredHeight();
+            int subtextHeight = subtextView.getMeasuredHeight();
+            int y = (getHeight() - textHeight - subtextHeight - dp(2)) / 2;
+            textView.layout(textView.getLeft(), y, textView.getRight(), y + textHeight);
+            y += textHeight + dp(2);
+            subtextView.layout(subtextView.getLeft(), y, subtextView.getRight(), y + subtextHeight);
         }
     }
 
@@ -210,6 +253,8 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         textView.setLayoutParams(layoutParams);
         setPadding(dp(LocaleController.isRTL ? listener != null ? 0 : 8 : 18), 0, dp(LocaleController.isRTL ? 18 : listener != null ? 0 : 8), 0);
         if (icon == 0) {
+            if (LocaleController.isRTL) layoutParams.leftMargin = 0;
+            else layoutParams.rightMargin = 0;
             rightIcon.setVisibility(View.GONE);
         } else {
             rightIcon.setVisibility(View.VISIBLE);
@@ -509,9 +554,19 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         if (expressive) {
             originalPopupTypeface = textView.getTypeface();
             textView.setTypeface(AndroidUtilities.bold());
+            if (textView.getMaxLines() == 1) {
+                expressiveWrappedLabel = true;
+                textView.setSingleLine(false);
+                textView.setMaxLines(2);
+                textView.setEllipsize(TextUtils.TruncateAt.END);
+            }
         } else if (originalPopupTypeface != null) {
             textView.setTypeface(originalPopupTypeface);
             originalPopupTypeface = null;
+            if (expressiveWrappedLabel) {
+                textView.setSingleLine(true);
+                expressiveWrappedLabel = false;
+            }
         }
         if (getBackground() == appliedSelectorBackground) updateBackground();
     }

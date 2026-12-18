@@ -1633,7 +1633,10 @@ public class ItemOptions {
         boolean animateFromHeader = layout instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout
                 && (headerMenuAnimation || (isHeaderMenuAnchor() && app.exteraless.appearance.MaterialMotion.expressive()));
         actionBarPopupWindow.setAnimationStyle(animateFromHeader ? 0 : R.style.PopupContextAnimation);
-        if (animateFromHeader) actionBarPopupWindow.setAnimationEnabled(true);
+        if (animateFromHeader) {
+            actionBarPopupWindow.setAnimationEnabled(true);
+            actionBarPopupWindow.setRevealAnchor(scrimView);
+        }
         if (allowShowingOnTopOfKeyboard) {
             actionBarPopupWindow.setInputMethodMode(ActionBarPopupWindow.INPUT_METHOD_NOT_NEEDED);
             actionBarPopupWindow.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED);

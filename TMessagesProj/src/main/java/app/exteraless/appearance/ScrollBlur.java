@@ -31,6 +31,8 @@ public final class ScrollBlur {
             return;
         }
         this.motion = motion;
+        // Slow scrolling never needs a render effect or a posted frame.
+        if (appliedRadius == 0 && !scheduled && radiusAt(SystemClock.uptimeMillis()) == 0) return;
         schedule();
     }
 
@@ -48,9 +50,13 @@ public final class ScrollBlur {
             clear();
             return;
         }
-        int radius = scaledRadius(motion.blurRadius(SystemClock.uptimeMillis()), BuiltInFeatures.scrollBlurStrength());
+        int radius = radiusAt(SystemClock.uptimeMillis());
         setRadius(radius);
         if (radius > 0) schedule();
+    }
+
+    private int radiusAt(long now) {
+        return scaledRadius(motion.blurRadius(now), BuiltInFeatures.scrollBlurStrength());
     }
 
     static int scaledRadius(int radius, int strength) {
@@ -59,14 +65,14 @@ public final class ScrollBlur {
     }
 
     public void clear() {
-        view.removeCallbacks(frame);
+        if (scheduled) view.removeCallbacks(frame);
         scheduled = false;
         motion = null;
         setRadius(0);
     }
 
     private void setRadius(int radius) {
-        if (appliedRadius == radius) return;
+        if (appliedRadius == radius || (appliedRadius > 0 && radius > 0 && Math.abs(appliedRadius - radius) < 2)) return;
         appliedRadius = radius;
         if (Build.VERSION.SDK_INT >= 31) Effects.apply(view, radius);
     }

@@ -73,6 +73,7 @@ public class ActionBarPopupWindow extends PopupWindow {
     private long outEmptyTime = -1;
     private boolean scaleOut;
     private boolean expressiveHeaderReveal;
+    private View revealAnchor;
 
     static {
         Field f = null;
@@ -452,7 +453,7 @@ public class ActionBarPopupWindow extends PopupWindow {
         Path path;
 
         /** A common surface is only needed when the menu includes custom, unplated content. */
-        private boolean hasOnlyExpressiveActions() {
+        public boolean hasOnlyExpressiveActions() {
             if (!app.exteraless.features.BuiltInFeatures.expressiveSettings()) return false;
             boolean foundAction = false;
             for (int i = 0; i < getItemsCount(); i++) {
@@ -466,7 +467,8 @@ public class ActionBarPopupWindow extends PopupWindow {
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
-            final boolean segmentedOnly = hasOnlyExpressiveActions();
+            final boolean segmentedOnly = hasOnlyExpressiveActions() || swipeBackLayout != null
+                    && swipeBackLayout.transitionProgress >= .999f && swipeBackLayout.hasSegmentedForeground();
             if (swipeBackGravityRight) {
                 setTranslationX(getMeasuredWidth() * (1f - backScaleX));
                 if (topView != null) {
@@ -934,6 +936,34 @@ public class ActionBarPopupWindow extends PopupWindow {
         startAnimation(false);
     }
 
+    public void setRevealAnchor(View anchor) {
+        revealAnchor = anchor;
+    }
+
+    static float anchorPivot(float anchorCenter, float transformedOrigin, float currentPivot, float scale, int size) {
+        float origin = transformedOrigin - currentPivot * (1f - scale);
+        return Math.max(0f, Math.min(size, anchorCenter - origin));
+    }
+
+    private void updateRevealPivot(ViewGroup group, ActionBarPopupWindowLayout content) {
+        View anchor = revealAnchor;
+        if (anchor == null || !anchor.isAttachedToWindow() || !group.isAttachedToWindow() || group.getWidth() == 0) {
+            group.setPivotX(org.telegram.messenger.LocaleController.isRTL ? 0f : group.getMeasuredWidth());
+            group.setPivotY(content != null && content.shownFromBottom ? group.getMeasuredHeight() : 0f);
+            return;
+        }
+        int[] anchorLocation = new int[2];
+        int[] popupLocation = new int[2];
+        anchor.getLocationOnScreen(anchorLocation);
+        group.getLocationOnScreen(popupLocation);
+        float anchorX = anchorLocation[0] + anchor.getWidth() * anchor.getScaleX() * .5f;
+        float anchorY = anchorLocation[1] + anchor.getHeight() * anchor.getScaleY() * .5f;
+        float x = anchorPivot(anchorX, popupLocation[0], group.getPivotX(), group.getScaleX(), group.getWidth());
+        float y = anchorPivot(anchorY, popupLocation[1], group.getPivotY(), group.getScaleY(), group.getHeight());
+        group.setPivotX(x);
+        group.setPivotY(y);
+    }
+
     private void startExpressiveHeaderReveal(ViewGroup group, ActionBarPopupWindowLayout content) {
         expressiveHeaderReveal = true;
         final boolean wasUpdating = content.updateAnimation;
@@ -954,13 +984,21 @@ public class ActionBarPopupWindow extends PopupWindow {
             child.setAlpha(child.isEnabled() ? 1f : .5f);
         }
 
-        group.setPivotX(org.telegram.messenger.LocaleController.isRTL ? 0f : group.getMeasuredWidth());
-        group.setPivotY(content.shownFromBottom ? group.getMeasuredHeight() : 0f);
+        updateRevealPivot(group, content);
         group.setScaleX(.55f);
         group.setScaleY(.55f);
         group.setAlpha(0f);
         AnimatorSet reveal = new AnimatorSet();
         windowAnimatorSet = reveal;
+        // PopupWindow may not have its final screen position until its first layout.
+        group.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+            @Override
+            public boolean onPreDraw() {
+                group.getViewTreeObserver().removeOnPreDrawListener(this);
+                if (windowAnimatorSet == reveal) updateRevealPivot(group, content);
+                return true;
+            }
+        });
         reveal.playTogether(
                 ObjectAnimator.ofFloat(group, View.SCALE_X, 1f),
                 ObjectAnimator.ofFloat(group, View.SCALE_Y, 1f),
@@ -1162,8 +1200,7 @@ public class ActionBarPopupWindow extends PopupWindow {
             } else if (scaleOut || expressiveHeaderReveal) {
                 float target = expressiveHeaderReveal ? .55f : .8f;
                 if (expressiveHeaderReveal) {
-                    viewGroup.setPivotX(org.telegram.messenger.LocaleController.isRTL ? 0f : viewGroup.getMeasuredWidth());
-                    viewGroup.setPivotY(content != null && content.shownFromBottom ? viewGroup.getMeasuredHeight() : 0f);
+                    updateRevealPivot(viewGroup, content);
                 }
                 windowAnimatorSet.playTogether(
                         ObjectAnimator.ofFloat(viewGroup, View.SCALE_Y, target),
@@ -1263,6 +1300,21 @@ public class ActionBarPopupWindow extends PopupWindow {
         public void setDividerVisible(boolean dividerVisible) {
             this.dividerVisible = dividerVisible;
             invalidate();
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            View page = this;
+            android.view.ViewParent parent = getParent();
+            while (parent instanceof View view) {
+                if (view instanceof PopupSwipeBackLayout swipeBack) {
+                    if (swipeBack.isSegmentedPage(page)) return;
+                    break;
+                }
+                page = view;
+                parent = view.getParent();
+            }
+            super.draw(canvas);
         }
 
         @Override

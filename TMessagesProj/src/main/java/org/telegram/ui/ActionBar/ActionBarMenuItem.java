@@ -1093,6 +1093,7 @@ public class ActionBarMenuItem extends FrameLayout {
         }
 
         popupWindow = new ActionBarPopupWindow(container, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
+        popupWindow.setRevealAnchor(anchor != null ? anchor : showSubMenuFrom != null ? showSubMenuFrom : this);
         if (animationEnabled) {
             popupWindow.setAnimationStyle(0);
         } else {

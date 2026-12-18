@@ -209,14 +209,20 @@ class MateriallessUpdaterTests(unittest.TestCase):
     def test_segmented_popup_keeps_backing_only_for_custom_content(self):
         from java_source import java_block
         source = (JAVA / "org/telegram/ui/ActionBar/ActionBarPopupWindow.java").read_text(encoding="utf-8")
-        predicate = java_block(source, "private boolean hasOnlyExpressiveActions(").replace("app.exteraless.features.", "")
+        predicate = java_block(source, "public boolean hasOnlyExpressiveActions(").replace("app.exteraless.features.", "")
+        swipeback = (JAVA / "org/telegram/ui/Components/PopupSwipeBackLayout.java").read_text(encoding="utf-8")
+        nested = java_block(swipeback, "private static boolean hasSegmentedActions(").replace("android.widget.", "").replace("org.telegram.ui.ActionBar.", "").replace("ActionBarPopupWindow.GapView", "GapView")
+        pivot = java_block(source, "static float anchorPivot(")
         harness = (ROOT / "tests/updater/PopupSurfaceTest.java").read_text(encoding="utf-8")
-        self.run_java("PopupSurfaceTest", harness.replace("// PRODUCTION_PREDICATE", predicate))
-        draw = java_block(source[source.index("private boolean hasOnlyExpressiveActions("):], "protected void dispatchDraw(")
+        self.run_java("PopupSurfaceTest", harness.replace("// PRODUCTION_PREDICATE", predicate).replace("// PRODUCTION_NESTED", nested).replace("// PRODUCTION_PIVOT", pivot))
+        draw = java_block(source[source.index("public boolean hasOnlyExpressiveActions("):], "protected void dispatchDraw(")
         self.assertIn("if (!segmentedOnly) backgroundDrawable.draw(canvas)", draw)
         reveal = java_block(source, "private void startExpressiveHeaderReveal(")
-        for property in ("View.SCALE_X", "View.SCALE_Y", "View.ALPHA", "setPivotX", "setPivotY"):
+        for property in ("View.SCALE_X", "View.SCALE_Y", "View.ALPHA", "updateRevealPivot"):
             self.assertIn(property, reveal)
+        position = java_block(source, "private void updateRevealPivot(")
+        for property in ("setPivotX", "setPivotY", "getLocationOnScreen"):
+            self.assertIn(property, position)
 
     def test_expressive_profile_content_restores_final_alpha_and_offset(self):
         source = (JAVA / "org/telegram/ui/ProfileActivity.java").read_text(encoding="utf-8")

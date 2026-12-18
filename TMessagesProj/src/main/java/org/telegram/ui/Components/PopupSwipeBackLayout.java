@@ -142,10 +142,38 @@ public class PopupSwipeBackLayout extends FrameLayout {
         }
     }
 
+    private static boolean hasSegmentedActions(View child) {
+        if (child instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout layout) {
+            return layout.hasOnlyExpressiveActions();
+        }
+        if (child instanceof android.widget.ScrollView scroll && scroll.getChildCount() == 1) {
+            return hasSegmentedActions(scroll.getChildAt(0));
+        }
+        if (!(child instanceof android.widget.LinearLayout rows)) return false;
+        boolean found = false;
+        for (int i = 0; i < rows.getChildCount(); i++) {
+            View row = rows.getChildAt(i);
+            if (row.getVisibility() != VISIBLE || row instanceof ActionBarPopupWindow.GapView) continue;
+            if (!(row instanceof org.telegram.ui.ActionBar.ActionBarMenuSubItem action) || !action.hasExpressiveMenuSurface()) return false;
+            found = true;
+        }
+        return found;
+    }
+
+    public boolean hasSegmentedForeground() {
+        return currentForegroundIndex > 0 && currentForegroundIndex < getChildCount()
+                && isSegmentedPage(getChildAt(currentForegroundIndex));
+    }
+
+    public boolean isSegmentedPage(View child) {
+        return app.exteraless.features.BuiltInFeatures.expressiveSettings() && hasSegmentedActions(child);
+    }
+
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
         int i = indexOfChild(child);
-        if (foregroundOnGlass) {
+        boolean segmented = isSegmentedPage(child);
+        if (foregroundOnGlass || segmented) {
             // the main page is gone by the middle of the slide, so the two never read over each other
             final float alpha = i == 0 ? 1f - Math.min(1f, transitionProgress * 2f) : Math.max(0f, transitionProgress * 2f - 1f);
             if (alpha <= 0) {

@@ -2858,7 +2858,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             try {
                 transformScrollAppearance(canvas, child, frame);
                 if (!ignoreClipChild && (sectionsItemDecoration != null || materialSettings)) clipChild(canvas, child);
-                if (frame.alpha < 1f) {
+                if (frame.alpha < .99f) {
                     canvas.saveLayerAlpha(child.getLeft(), child.getTop(), child.getRight(), child.getBottom(),
                             Math.round(frame.alpha * 255));
                 }

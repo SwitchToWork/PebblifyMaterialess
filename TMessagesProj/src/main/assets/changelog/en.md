@@ -10,6 +10,10 @@
 - **Chat and profile transitions** Refined timing, easing and the profile content reveal when opening and returning.
 
 **Fixed**
+- **Menus** Opening and closing are anchored to the actual button position, including left-aligned and upward-opening menus.
+- **Nested menus** Removed continuous backing surfaces and dividers from segmented pages while preserving custom content backgrounds.
+- **Responsive layout** Long menu labels wrap to two lines, rows adapt to their labels and subtitles, and the landscape icon preview and selector sit side by side.
+- **Scrolling** Reduced motion and blur overhead by stopping offscreen entrances, coalescing redraws, and avoiding unnecessary blur updates at low speeds.
 - **Context menus** Removed the common backdrop behind individual action cards in chat, sticker and other segmented menus.
 - **Landscape mode** Composer side button diameter and pill spacing match the header controls.
 - **Attachments** Cached media can be sent on devices where Android maps the app cache under `/data/data`.

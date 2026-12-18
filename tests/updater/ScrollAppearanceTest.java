@@ -54,6 +54,15 @@ public class ScrollAppearanceTest {
         var start = motion.frame(list, bottom, 1030);
         expect(start != null && start.offset > 0 && start.scale < 1 && start.alpha < 1, "Enter from bottom");
         expect(motion.frame(list, bottom, 1030) == start, "Surface and content share one frame");
+        var another = new View(440, 504);
+        motion.attached(another);
+        int invalidations = list.invalidations;
+        expect(motion.frame(list, another, 1030) != null && list.invalidations == invalidations,
+                "Several entering rows schedule only one invalidation per frame");
+        another.top = -220;
+        another.bottom = -156;
+        expect(motion.frame(list, another, 1040) == null && !motion.hasEntrance(another),
+                "Fling stops animating rows that have already left the viewport");
         var mid = motion.frame(list, bottom, 1130);
         expect(mid.alpha > start.alpha && mid.scale > start.scale && mid.offset < start.offset, "Fade, scale, and slide together");
         var bounce = motion.frame(list, bottom, 1270);
