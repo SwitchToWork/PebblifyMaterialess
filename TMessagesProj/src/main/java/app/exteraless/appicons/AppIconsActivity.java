@@ -75,7 +75,11 @@ public class AppIconsActivity extends BaseFragment {
         }
         if (listView != null) {
             listView.getAdapter().notifyDataSetChanged();
-            listView.scrollToPosition(0);
+            if (!icons.isEmpty() && !customSelected && !icons.contains(previewIcon)) {
+                preview(icons.get(0));
+            }
+            listView.scrollToPosition(currentPreviewPosition());
+            updateHeroNeighbors();
         }
     }
 
@@ -112,6 +116,9 @@ public class AppIconsActivity extends BaseFragment {
         customSelected = CustomAppIcon.isApplied(context);
         final Bitmap startCustom = customSelected ? CustomAppIcon.load(context) : null;
         customSelected = startCustom != null;
+        if (!customSelected && !icons.contains(previewIcon) && !icons.isEmpty()) {
+            previewIcon = icons.get(0);
+        }
         tint = AppIcons.tint(customSelected ? AppIcons.accent(startCustom) : AppIcons.accent(context, previewIcon));
 
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
@@ -189,13 +196,10 @@ public class AppIconsActivity extends BaseFragment {
                 }
                 if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
                     float delta = e.getX() - downX;
-                    if (Math.abs(delta) > AndroidUtilities.dp(36) && !icons.isEmpty()) {
-                        int index = customSelected ? -1 : icons.indexOf(previewIcon);
-                        int next = Math.max(0, Math.min(icons.size() - 1, index + (delta < 0 ? 1 : -1)));
-                        if (next != index) {
-                            preview(icons.get(next));
-                            listView.smoothScrollToPosition(next + 1);
-                        }
+                    if (Math.abs(delta) > AndroidUtilities.dp(36)) {
+                        movePreview(delta < 0 ? 1 : -1);
+                    } else if (Math.abs(delta) < AndroidUtilities.dp(12)) {
+                        movePreview(heroView.neighborDirection(e.getX(), e.getY()));
                     }
                     return true;
                 }
@@ -218,6 +222,7 @@ public class AppIconsActivity extends BaseFragment {
         buttons.addView(resetButton, LayoutHelper.createLinear(0, 48, 1f, 0, 0, 8, 0));
         buttons.addView(button, LayoutHelper.createLinear(0, 48, 1f, 0, 0, 0, 0));
         updateButton(false);
+        listView.scrollToPosition(currentPreviewPosition());
         buttonContainer = new FrameLayout(context);
         buttonContainer.addView(buttons, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.BOTTOM, 16, 12, 16, 12));
         buttonContainer.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> updateListPadding());
@@ -256,6 +261,34 @@ public class AppIconsActivity extends BaseFragment {
     @Override
     public boolean isLightStatusBar() {
         return AndroidUtilities.computePerceivedBrightness(topColor()) > 0.6f;
+    }
+
+    private int currentPreviewPosition() {
+        return customSelected ? 0 : Math.max(0, icons.indexOf(previewIcon) + 1);
+    }
+
+    private void movePreview(int direction) {
+        if (changing) return;
+        int position = currentPreviewPosition();
+        int next = Math.max(0, Math.min(icons.size(), position + direction));
+        if (next == position) return;
+        if (next == 0) {
+            if (getParentActivity() != null && CustomAppIcon.exists(getParentActivity())) selectSavedCustom();
+            else pickCustomIcon();
+        } else {
+            preview(icons.get(next - 1));
+        }
+        if (listView != null) listView.smoothScrollToPosition(next);
+    }
+
+    private void updateHeroNeighbors() {
+        if (heroView == null || getContext() == null) return;
+        int position = currentPreviewPosition();
+        LauncherIcon previous = position > 1 ? icons.get(position - 2) : null;
+        LauncherIcon next = position < icons.size() ? icons.get(position) : null;
+        boolean customOnLeft = position == 1;
+        Bitmap bitmap = customOnLeft ? CustomAppIcon.load(getContext()) : null;
+        heroView.setNeighbors(previous, customOnLeft, bitmap, next);
     }
 
     private void preview(LauncherIcon icon) {
@@ -464,6 +497,7 @@ public class AppIconsActivity extends BaseFragment {
     }
 
     private void updateButton(boolean animated) {
+        updateHeroNeighbors();
         if (button != null) {
             if (customSelected) {
                 button.setText(customDirty ? FloatingDockConfig.tr("Создать ярлык", "Create shortcut")

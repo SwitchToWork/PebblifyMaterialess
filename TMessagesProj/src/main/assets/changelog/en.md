@@ -3,10 +3,14 @@
 - **List animation editor** A live scrollable preview with adjustable speed, travel, scale, spring and motion blur intensity, plus a reset to defaults.
 
 **Changed**
+- **Header menus** Three-dot menus open from the corner with a smooth scale and fade, then collapse back when dismissed.
+- **App icon** The preview is now a carousel with adjacent icons. Swipe or tap the sides to select the previous or next option, including a custom icon.
 - **Context menus** Standard popup menu actions use tonal segmented surfaces and rounded press feedback when Material 3 Expressive is enabled.
 - **Chat and profile transitions** Refined timing, easing and the profile content reveal when opening and returning.
 
 **Fixed**
+- **Context menus** Removed the common backdrop behind individual action cards in chat, sticker and other segmented menus.
+- **Landscape mode** Composer side button diameter and pill spacing match the header controls.
 - **Composer** Updated the remaining top-space calculation for multiline input and reply controls.
 - **Profiles** Guard transitions when the previous chat header has no avatar container.
 

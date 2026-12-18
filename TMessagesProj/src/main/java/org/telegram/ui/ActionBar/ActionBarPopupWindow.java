@@ -72,6 +72,7 @@ public class ActionBarPopupWindow extends PopupWindow {
     private boolean pauseNotifications;
     private long outEmptyTime = -1;
     private boolean scaleOut;
+    private boolean expressiveHeaderReveal;
 
     static {
         Field f = null;
@@ -450,8 +451,22 @@ public class ActionBarPopupWindow extends PopupWindow {
 
         Path path;
 
+        /** A common surface is only needed when the menu includes custom, unplated content. */
+        private boolean hasOnlyExpressiveActions() {
+            if (!app.exteraless.features.BuiltInFeatures.expressiveSettings()) return false;
+            boolean foundAction = false;
+            for (int i = 0; i < getItemsCount(); i++) {
+                View item = getItemAt(i);
+                if (item.getVisibility() != VISIBLE || item instanceof GapView) continue;
+                if (!(item instanceof ActionBarMenuSubItem action) || !action.hasExpressiveMenuSurface()) return false;
+                foundAction = true;
+            }
+            return foundAction;
+        }
+
         @Override
         protected void dispatchDraw(Canvas canvas) {
+            final boolean segmentedOnly = hasOnlyExpressiveActions();
             if (swipeBackGravityRight) {
                 setTranslationX(getMeasuredWidth() * (1f - backScaleX));
                 if (topView != null) {
@@ -471,7 +486,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                 int end = gapEndY - (scrollView == null ? 0 : scrollView.getScrollY());
                 boolean hasGap = false;
                 for (int i = 0; i < linearLayout.getChildCount(); i++) {
-                    if (linearLayout.getChildAt(i) instanceof GapView && linearLayout.getChildAt(i).getVisibility() == View.VISIBLE) {
+                    if (!segmentedOnly && linearLayout.getChildAt(i) instanceof GapView && linearLayout.getChildAt(i).getVisibility() == View.VISIBLE) {
                         hasGap = true;
                         break;
                     }
@@ -531,7 +546,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                         AndroidUtilities.lerp(rect, AndroidUtilities.rectTmp2, reactionsEnterProgress, AndroidUtilities.rectTmp2);
                     }
                     backgroundDrawable.setBounds(AndroidUtilities.rectTmp2);
-                    backgroundDrawable.draw(canvas);
+                    if (!segmentedOnly) backgroundDrawable.draw(canvas);
                     if (clipChildren) {
                         AndroidUtilities.rectTmp2.left += bgPaddings.left;
                         AndroidUtilities.rectTmp2.top += bgPaddings.top;
@@ -919,11 +934,73 @@ public class ActionBarPopupWindow extends PopupWindow {
         startAnimation(false);
     }
 
+    private void startExpressiveHeaderReveal(ViewGroup group, ActionBarPopupWindowLayout content) {
+        expressiveHeaderReveal = true;
+        final boolean wasUpdating = content.updateAnimation;
+        content.updateAnimation = false;
+        content.startAnimationPending = true;
+        if (content.getSwipeBack() != null) {
+            content.getSwipeBack().invalidateTransforms();
+        } else {
+            content.setBackScaleY(1f);
+        }
+        content.setBackAlpha(255);
+        content.setTranslationY(0);
+        content.setAlpha(1f);
+        for (int i = 0; i < content.getItemsCount(); i++) {
+            View child = content.getItemAt(i);
+            if (child instanceof GapView) continue;
+            child.setTranslationY(0f);
+            child.setAlpha(child.isEnabled() ? 1f : .5f);
+        }
+
+        group.setPivotX(org.telegram.messenger.LocaleController.isRTL ? 0f : group.getMeasuredWidth());
+        group.setPivotY(content.shownFromBottom ? group.getMeasuredHeight() : 0f);
+        group.setScaleX(.55f);
+        group.setScaleY(.55f);
+        group.setAlpha(0f);
+        AnimatorSet reveal = new AnimatorSet();
+        windowAnimatorSet = reveal;
+        reveal.playTogether(
+                ObjectAnimator.ofFloat(group, View.SCALE_X, 1f),
+                ObjectAnimator.ofFloat(group, View.SCALE_Y, 1f),
+                ObjectAnimator.ofFloat(group, View.ALPHA, 1f));
+        reveal.setDuration(240);
+        reveal.setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EmphasizedDecelerate);
+        reveal.addListener(new AnimatorListenerAdapter() {
+            private boolean cancelled;
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                cancelled = true;
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (windowAnimatorSet == reveal) windowAnimatorSet = null;
+                content.startAnimationPending = false;
+                content.updateAnimation = wasUpdating;
+                if (!cancelled) {
+                    group.setScaleX(1f);
+                    group.setScaleY(1f);
+                    group.setAlpha(1f);
+                    for (int i = 0; i < content.getItemsCount(); i++) {
+                        View child = content.getItemAt(i);
+                        if (child instanceof ActionBarMenuSubItem item && child.getVisibility() == View.VISIBLE) {
+                            item.onItemShown();
+                        }
+                    }
+                }
+            }
+        });
+        reveal.start();
+    }
+
     public void startAnimation(boolean fromStickersAlert) {
         if (animationEnabled) {
             if (windowAnimatorSet != null) {
                 return;
             }
+            expressiveHeaderReveal = false;
 
             ViewGroup viewGroup = (ViewGroup) getContentView();
             ActionBarPopupWindowLayout content = null;
@@ -937,6 +1014,11 @@ public class ActionBarPopupWindow extends PopupWindow {
                         content.startAnimationPending = true;
                     }
                 }
+            }
+            if (content == null) return;
+            if (!fromStickersAlert && app.exteraless.appearance.MaterialMotion.expressive()) {
+                startExpressiveHeaderReveal(viewGroup, content);
+                return;
             }
             content.setTranslationY(0);
             content.setAlpha(1.0f);
@@ -1053,10 +1135,14 @@ public class ActionBarPopupWindow extends PopupWindow {
         if (animationEnabled && animated) {
             isClosingAnimated = true;
             ViewGroup viewGroup = (ViewGroup) getContentView();
-            ActionBarPopupWindowLayout content = null;
-            for (int i = 0; i < viewGroup.getChildCount(); i++) {
-                if (viewGroup.getChildAt(i) instanceof ActionBarPopupWindowLayout) {
-                    content = (ActionBarPopupWindowLayout) viewGroup.getChildAt(i);
+            ActionBarPopupWindowLayout content = viewGroup instanceof ActionBarPopupWindowLayout
+                    ? (ActionBarPopupWindowLayout) viewGroup : null;
+            if (content == null) {
+                for (int i = 0; i < viewGroup.getChildCount(); i++) {
+                    if (viewGroup.getChildAt(i) instanceof ActionBarPopupWindowLayout layout) {
+                        content = layout;
+                        break;
+                    }
                 }
             }
             if (content != null) {
@@ -1073,12 +1159,20 @@ public class ActionBarPopupWindow extends PopupWindow {
             if (outEmptyTime > 0) {
                 windowAnimatorSet.playTogether(ValueAnimator.ofFloat(0, 1f));
                 windowAnimatorSet.setDuration(outEmptyTime);
-            } else if (scaleOut) {
+            } else if (scaleOut || expressiveHeaderReveal) {
+                float target = expressiveHeaderReveal ? .55f : .8f;
+                if (expressiveHeaderReveal) {
+                    viewGroup.setPivotX(org.telegram.messenger.LocaleController.isRTL ? 0f : viewGroup.getMeasuredWidth());
+                    viewGroup.setPivotY(content != null && content.shownFromBottom ? viewGroup.getMeasuredHeight() : 0f);
+                }
                 windowAnimatorSet.playTogether(
-                        ObjectAnimator.ofFloat(viewGroup, View.SCALE_Y, 0.8f),
-                        ObjectAnimator.ofFloat(viewGroup, View.SCALE_X, 0.8f),
+                        ObjectAnimator.ofFloat(viewGroup, View.SCALE_Y, target),
+                        ObjectAnimator.ofFloat(viewGroup, View.SCALE_X, target),
                         ObjectAnimator.ofFloat(viewGroup, View.ALPHA, 0.0f));
-                windowAnimatorSet.setDuration(dismissAnimationDuration);
+                windowAnimatorSet.setDuration(expressiveHeaderReveal ? 170 : dismissAnimationDuration);
+                if (expressiveHeaderReveal) {
+                    windowAnimatorSet.setInterpolator(org.telegram.ui.Components.CubicBezierInterpolator.EASE_BOTH);
+                }
             } else {
                 windowAnimatorSet.playTogether(
                         ObjectAnimator.ofFloat(viewGroup, View.TRANSLATION_Y, viewGroup.getTranslationY() + dp((content != null && content.shownFromBottom) ? 5 : -5)),
@@ -1096,6 +1190,11 @@ public class ActionBarPopupWindow extends PopupWindow {
                         ActionBarPopupWindow.super.dismiss();
                     } catch (Exception ignore) {
 
+                    }
+                    if (expressiveHeaderReveal) {
+                        viewGroup.setScaleX(1f);
+                        viewGroup.setScaleY(1f);
+                        viewGroup.setAlpha(1f);
                     }
                     unregisterListener();
                     if (pauseNotifications) {

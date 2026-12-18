@@ -48,8 +48,13 @@ public class InputPlateMotionTest {
         new InputPlateMotionTest().checkMotion();
         float portrait = scale(1080);
         float landscape = scale(2354);
-        if (portrait != 1f || DIAM * landscape > AndroidUtilities.dp(53)) {
-            throw new AssertionError("Composer controls must have a bounded diameter");
+        if (Math.abs(DIAM * portrait - AndroidUtilities.dp(46)) > .01f
+                || Math.abs(DIAM * landscape - AndroidUtilities.dp(46)) > .01f) {
+            throw new AssertionError("Composer controls must match the header's 46dp diameter");
+        }
+        float headerTitleLeft = AndroidUtilities.dp(21) / 2 + AndroidUtilities.dp(46) + AndroidUtilities.dp(25) / 2;
+        if (Math.abs(210f * landscape - headerTitleLeft) > 2f) {
+            throw new AssertionError("The landscape composer and title pill must line up");
         }
         float leftButton = 102f * landscape;
         float rightButton = rightX(2354, landscape, 978f);

@@ -328,6 +328,16 @@ public class ItemOptions {
 
     private boolean headerMenuAnimation;
 
+    private boolean isHeaderMenuAnchor() {
+        View anchor = scrimView;
+        while (anchor != null) {
+            if (anchor instanceof org.telegram.ui.ActionBar.ActionBarMenuItem
+                    || anchor instanceof org.telegram.ui.ActionBar.ActionBar) return true;
+            anchor = anchor.getParent() instanceof View parent ? parent : null;
+        }
+        return false;
+    }
+
     public ItemOptions useHeaderMenuAnimation() {
         headerMenuAnimation = true;
         return this;
@@ -1620,7 +1630,8 @@ public class ItemOptions {
         actionBarPopupWindow.setOutsideTouchable(true);
         actionBarPopupWindow.setFocusable(!dontFocus);
         actionBarPopupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        boolean animateFromHeader = headerMenuAnimation && layout instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout;
+        boolean animateFromHeader = layout instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout
+                && (headerMenuAnimation || (isHeaderMenuAnchor() && app.exteraless.appearance.MaterialMotion.expressive()));
         actionBarPopupWindow.setAnimationStyle(animateFromHeader ? 0 : R.style.PopupContextAnimation);
         if (animateFromHeader) actionBarPopupWindow.setAnimationEnabled(true);
         if (allowShowingOnTopOfKeyboard) {

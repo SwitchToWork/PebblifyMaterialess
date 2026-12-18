@@ -179,7 +179,7 @@ public final class InputPlate {
     }
 
     private static float scale(int width) {
-        return Math.min(Math.max(1, width), AndroidUtilities.dp(400)) / 1080f;
+        return Math.min(Math.max(1, width) / 1080f, AndroidUtilities.dp(46) / DIAM);
     }
 
     private static float rightX(int width, float scale, float coordinate) {

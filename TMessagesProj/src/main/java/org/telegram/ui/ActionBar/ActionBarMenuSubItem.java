@@ -486,6 +486,10 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         updateBackground();
     }
 
+    public boolean hasExpressiveMenuSurface() {
+        return expressivePopupItem && getBackground() == appliedSelectorBackground;
+    }
+
     private boolean isExpressivePopup() {
         if (!app.exteraless.features.BuiltInFeatures.expressiveSettings()) return false;
         android.view.ViewParent parent = getParent();

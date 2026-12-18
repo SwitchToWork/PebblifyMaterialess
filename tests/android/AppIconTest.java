@@ -261,6 +261,7 @@ public class AppIconTest extends TestFragment {
     void showDialog(Object d) {}
     String getString(int id) {return "icon";}
     void animateTint(int tint) {}
+    void updateHeroNeighbors() {}
     void refreshCells() {}
     String customTitle() {return "custom";}
     // SCREEN
