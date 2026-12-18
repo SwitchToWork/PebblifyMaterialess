@@ -208,6 +208,8 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
             link("hiding", tr("Скрытие элементов", "Hidden interface elements"),
                     tr("Истории, кнопки и предложения", "Stories, buttons and suggestions"), R.drawable.msg_customize,
                     () -> presentFragment(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_HIDING)));
+            toggle("nextChatPreview", tr("Карточка следующего чата", "Next chat preview"), R.drawable.msg_discussion,
+                    BuiltInFeatures::nextChatPreview, () -> BuiltInFeatures.setBool(BuiltInFeatures.NEXT_CHAT_PREVIEW, !BuiltInFeatures.nextChatPreview()));
             header("Анимации", "Animations");
             toggle("messageMotion", tr("Анимации сообщений", "Message animations"), R.drawable.msg_message,
                     MessageMotion::enabled, () -> BuiltInFeatures.setBool(MessageMotion.ENABLED, !MessageMotion.enabled()));

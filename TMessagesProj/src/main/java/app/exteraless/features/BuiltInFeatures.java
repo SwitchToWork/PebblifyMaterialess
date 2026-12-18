@@ -65,6 +65,7 @@ public final class BuiltInFeatures {
 
     /** Главный экран настроек в стиле Material 3 Expressive (карточка профиля, плитки, баннер). */
     public static final String EXPRESSIVE_SETTINGS = "expressive_settings";
+    public static final String NEXT_CHAT_PREVIEW = "next_chat_preview";
     public static final String MATERIAL_MOTION = "material_motion";
     public static final String LARGE_CARDS = "large_settings_cards";
     public static final String GARLAND = "selection_garland";
@@ -76,6 +77,8 @@ public final class BuiltInFeatures {
         int style = integer(PLATE_STYLE, 0);
         return style >= 0 && style <= 2 ? style : 0;
     }
+
+    public static boolean nextChatPreview() { return bool(NEXT_CHAT_PREVIEW, true); }
 
     public static boolean largeCards() { return bool(LARGE_CARDS, false); }
 

@@ -49,6 +49,8 @@ public class SettingsNavigationTest {
         static boolean largeCards(){return large;} static boolean large;
         static int plateStyle(){return style;} static int style;
         static boolean garland(){return bool(GARLAND);} static boolean materialMotion(){return bool(MATERIAL_MOTION);}
+        static final String NEXT_CHAT_PREVIEW="next_chat_preview";
+        static boolean nextChatPreview(){return values.getOrDefault(NEXT_CHAT_PREVIEW, true);}
         static final String EXPRESSIVE_SETTINGS="expressive",INPUT_PLATE="input",INPUT_PLATE_BLUR="blur",HEADER_PLATE="header",HIDE_SHORTCUTS="shortcuts",UNLINKED_STICKERS="unlinked",IN_APP="notifications";
         static final Map<String,Boolean> values=new HashMap<>();
         static boolean bool(String k){return values.getOrDefault(k,false);}
@@ -125,6 +127,11 @@ public class SettingsNavigationTest {
         expect(appearance.find("chatCards").checked.getAsBoolean(), "switch reads the restored state after rebuilding");
         expect(appearance.open("floatingDockSettings") instanceof FloatingDockSettingsActivity,"disabled dock can still be configured");
         expect(appearance.open("materialSettingsList") instanceof MaterialSettingsListActivity,"disabled list can still be configured");
+        expect(chats.find("nextChatPreview").checked.getAsBoolean(), "next chat preview is on by default");
+        chats.open("nextChatPreview");
+        expect(!BuiltInFeatures.nextChatPreview(), "turning off the card restores the standard preview");
+        chats.open("nextChatPreview");
+        expect(BuiltInFeatures.nextChatPreview(), "the next chat preview can be restored");
         expect(chats.open("chats") instanceof OpenExteraChatsActivity,"original chat options remain reachable");
         expect(chats.open("media").page==OpenExteraChatsActivity.SCREEN_MEDIA,"media route opens its own page");
         expect(chats.open("menus").page==OpenExteraChatsActivity.SCREEN_MENUS,"menu route opens its own page");

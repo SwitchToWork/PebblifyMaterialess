@@ -6070,7 +6070,6 @@ public class ChatActivity extends BaseFragment implements
                         ) * pullingDownAnimateProgress;
                     }
 
-                    c.translate(0, getMeasuredHeight() - blurredViewBottomOffset - transitionOffset);
                     if (pullingDownDrawable == null) {
                         pullingDownDrawable = new ChatPullingDownDrawable(currentAccount, fragmentView, dialog_id, dialogFolderId, dialogFilterId, getTopicId(), themeDelegate);
                         pullingDownDrawable.progressToBottomPanel = animatorPullingDownContainerVisibility.getFloatValue();
@@ -6085,10 +6084,15 @@ public class ChatActivity extends BaseFragment implements
                     }
                     pullingDownDrawable.setWidth(getMeasuredWidth() - (isSideMenued() ? dp(SIDE_MENU_WIDTH) : 0));
                     float progress = Math.min(1f, pullingDownOffset / AndroidUtilities.dp(110));
-                    c.translate(isSideMenued() ? lerp(dp(32), dp(SIDE_MENU_WIDTH), getSideMenuAlpha()) : 0,
-                        -(windowInsetsStateHolder.getAnimatedMaxBottomInset() + dp(10) +
-                        chatInputViewsContainer.getInputBubbleHeight() + getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM)));
-                    pullingDownDrawable.draw(c, chatListView, progress, 1f - pullingDownAnimateProgress);
+                    float previewX = isSideMenued() ? lerp(dp(32), dp(SIDE_MENU_WIDTH), getSideMenuAlpha()) : 0f;
+                    float previewY = getMeasuredHeight() - blurredViewBottomOffset
+                            - windowInsetsStateHolder.getAnimatedMaxBottomInset() - dp(10)
+                            - chatInputViewsContainer.getInputBubbleHeight() - getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM);
+                    final boolean showPreviewCard = pullingDownDrawable.showsPreviewCard();
+                    if (!showPreviewCard) {
+                        c.translate(previewX, previewY - transitionOffset);
+                        pullingDownDrawable.draw(c, chatListView, progress, 1f - pullingDownAnimateProgress);
+                    }
 
                     c.restore();
 
@@ -6096,6 +6100,13 @@ public class ChatActivity extends BaseFragment implements
                         c.saveLayerAlpha(0, 0, pullingDownAnimateToActivity.chatListView.getMeasuredWidth(), pullingDownAnimateToActivity.chatListView.getMeasuredHeight(), (int) (255 * pullingDownAnimateProgress), Canvas.ALL_SAVE_FLAG);
                         c.translate(0, getMeasuredHeight() - pullingDownOffset - transitionOffset);
                         pullingDownAnimateToActivity.chatListView.draw(c);
+                        c.restore();
+                    }
+                    if (showPreviewCard) {
+                        c.save();
+                        // Keep the new history under the preview as it settles toward the composer.
+                        c.translate(previewX, previewY + dp(28) * pullingDownAnimateProgress);
+                        pullingDownDrawable.draw(c, chatListView, progress, 1f - pullingDownAnimateProgress);
                         c.restore();
                     }
                 } else if (pullingDownDrawable != null) {
@@ -7529,7 +7540,9 @@ public class ChatActivity extends BaseFragment implements
                     chatListView.setOverScrollMode(View.OVER_SCROLL_NEVER);
                 }
                 if (pullingDownDrawable != null) {
-                    animatorPullingDownContainerVisibility.setValue(pullingDownOffset > 0 && chatListView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING, true);
+                    boolean showLegacyHint = !pullingDownDrawable.showsPreviewCard()
+                            && pullingDownOffset > 0 && chatListView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING;
+                    animatorPullingDownContainerVisibility.setValue(showLegacyHint, true);
                 }
                 return scrolled;
             }
@@ -12926,39 +12939,63 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private void animateToNextChat() {
-        if (pullingDownDrawable == null) {
+        final ChatPullingDownDrawable target = pullingDownDrawable;
+        if (target == null || finishing || !isLastFragment() || hasShownSheet()) {
+            retractNextChatPreview();
             return;
         }
-        if (isTopic) {
-            if (pullingDownDrawable.getTopic() != null) {
-                addToPulledTopicsMyself();
-                addToPulledDialogs(currentChat, pullingDownDrawable.nextTopic, dialog_id, dialogFolderId, dialogFilterId);
-                Bundle bundle = new Bundle();
-                bundle.putInt("dialog_folder_id", pullingDownDrawable.dialogFolderId);
-                bundle.putInt("dialog_filter_id", pullingDownDrawable.dialogFilterId);
-                bundle.putBoolean("pulled", true);
-                ChatActivity chatActivity = ForumUtilities.getChatActivityForTopic(ChatActivity.this, -dialog_id, pullingDownDrawable.getTopic(), 0, bundle);
-                chatActivity.setPullingDownTransition(true);
-                replacingChatActivity = true;
-                presentFragment(chatActivity, true);
+        Bundle bundle = new Bundle();
+        bundle.putInt("dialog_folder_id", target.dialogFolderId);
+        bundle.putInt("dialog_filter_id", target.dialogFilterId);
+        bundle.putBoolean("pulled", true);
+
+        ChatActivity chatActivity;
+        if (isTopic && target.getTopic() != null) {
+            chatActivity = ForumUtilities.getChatActivityForTopic(this, -dialog_id, target.getTopic(), 0, bundle);
+            if (chatActivity == null) {
+                retractNextChatPreview();
+                return;
             }
-        } else if (pullingDownDrawable.getChatId() != 0) {
-            addToPulledDialogsMyself();
-            addToPulledDialogs(pullingDownDrawable.nextChat, null, pullingDownDrawable.nextDialogId, pullingDownDrawable.dialogFolderId, pullingDownDrawable.dialogFilterId);
-            Bundle bundle = new Bundle();
-            bundle.putLong("chat_id", pullingDownDrawable.getChatId());
-            bundle.putInt("dialog_folder_id", pullingDownDrawable.dialogFolderId);
-            bundle.putInt("dialog_filter_id", pullingDownDrawable.dialogFilterId);
-            bundle.putBoolean("pulled", true);
-            SharedPreferences sharedPreferences = MessagesController.getNotificationsSettings(currentAccount);
-            sharedPreferences.edit().remove("diditem" + pullingDownDrawable.nextDialogId).apply();
-            ChatActivity chatActivity = new ChatActivity(bundle);
+            addToPulledTopicsMyself();
+            addToPulledDialogs(currentChat, target.getTopic(), dialog_id, dialogFolderId, dialogFilterId);
+        } else if (!isTopic && target.getChatId() != 0) {
+            bundle.putLong("chat_id", target.getChatId());
+            if (!getMessagesController().checkCanOpenChat(bundle, this)) {
+                retractNextChatPreview();
+                return;
+            }
+            MessagesController.getNotificationsSettings(currentAccount).edit().remove("diditem" + target.nextDialogId).apply();
+            chatActivity = new ChatActivity(bundle);
             if (nextChannels != null && nextChannels.size() > 1) {
                 chatActivity.setNextChannels(new ArrayList<>(nextChannels.subList(1, nextChannels.size())));
             }
-            chatActivity.setPullingDownTransition(true);
-            replacingChatActivity = true;
-            presentFragment(chatActivity, true);
+            addToPulledDialogsMyself();
+            addToPulledDialogs(target.nextChat, null, target.nextDialogId, target.dialogFolderId, target.dialogFilterId);
+        } else {
+            retractNextChatPreview();
+            return;
+        }
+
+        chatActivity.setCurrentAccount(currentAccount);
+        chatActivity.setPullingDownTransition(true);
+        replacingChatActivity = true;
+        if (!presentFragment(chatActivity, true)) {
+            replacingChatActivity = false;
+            retractNextChatPreview();
+        }
+    }
+
+    private void retractNextChatPreview() {
+        if (pullingDownBackAnimator != null) {
+            pullingDownBackAnimator.removeAllListeners();
+            pullingDownBackAnimator.cancel();
+            pullingDownBackAnimator = null;
+        }
+        pullingDownOffset = 0;
+        animatorPullingDownContainerVisibility.setValue(false, true);
+        if (chatListView != null) {
+            chatListView.setOverScrollMode(View.OVER_SCROLL_ALWAYS);
+            chatListView.invalidate();
         }
     }
 
