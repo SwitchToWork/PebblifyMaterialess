@@ -107,7 +107,8 @@ public final class InputPlate {
 
         boolean applied;
         boolean plateTopInit;
-        float plateTopAnim;
+        float plateHeight;
+        long plateFrameTime;
         boolean hasDark;
         int dark;
         int pillCw = -1;
@@ -723,7 +724,7 @@ public final class InputPlate {
         if (isForwardBar(view, st)) {
             topInset -= (int) (FWD_PLATE_UP * s0);
         } else if (st.dynTop >= 0) {
-            topInset = st.dynTop;
+            topInset = st.plateTopInset;
         }
         st.plateBase = d;
         st.plateExtra = extra;
@@ -1102,16 +1103,20 @@ public final class InputPlate {
             top = Math.min(top, tv.getTop() + tv.getTranslationY());
         }
         int want = Math.max(0, Math.round(top));
-        // верх подложки плавно догоняет цель (раньше прыгал на каждый шаг роста поля)
-        if (!st.plateTopInit) {
+        // Высота отсчитывается от низа панели. При переносе строки меняется и сам view.
+        final int height = view.getHeight();
+        if (height <= 0) return;
+        final float target = height - want;
+        final long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (!st.plateTopInit || !MaterialMotion.enabled() || Math.abs(target - st.plateHeight) < 1f) {
+            st.plateHeight = target;
             st.plateTopInit = true;
-            st.plateTopAnim = want;
-        } else if (Math.abs(want - st.plateTopAnim) < 1.5f || !MaterialMotion.enabled()) {
-            st.plateTopAnim = want;
-        } else {
-            st.plateTopAnim += (want - st.plateTopAnim) * 0.35f;
+        } else if (now > st.plateFrameTime) {
+            long elapsed = Math.min(32L, now - st.plateFrameTime);
+            st.plateHeight += (target - st.plateHeight) * (1f - (float) Math.exp(-elapsed / 45f));
         }
-        final int shown = Math.round(st.plateTopAnim);
+        st.plateFrameTime = now;
+        final int shown = Math.max(0, height - Math.round(st.plateHeight));
         final boolean moving = shown != want;
         if (shown == st.plateTopInset && want == st.dynTop && !moving) {
             return;
@@ -1124,7 +1129,7 @@ public final class InputPlate {
             st.plateView.setTopInset(shown);
         }
         if (moving) {
-            view.invalidate();
+            view.postInvalidateOnAnimation();
         }
     }
 

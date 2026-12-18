@@ -167,6 +167,10 @@ public final class ExpressiveProfile {
 
     /** Interpolate the same eight-lobed outline all the way to the edges of the gallery. */
     public static void avatarMask(Path path, int width, int height, float progress) {
+        avatarMask(path, width, height, progress, 0f);
+    }
+
+    public static void avatarMask(Path path, int width, int height, float progress, float collapse) {
         path.rewind();
         float t = Math.max(0, Math.min(1, progress));
         float x = width * .5f, y = height * .5f;
@@ -175,6 +179,7 @@ public final class ExpressiveProfile {
             float dx = (float) Math.cos(angle), dy = (float) Math.sin(angle);
             float petal = .914f + .086f * (float) Math.cos(8 * angle);
             float edge = 1f / Math.max(Math.abs(dx), Math.abs(dy));
+            petal += (1f - petal) * collapse;
             float scale = petal + (edge - petal) * t;
             if (i == 0) path.moveTo(width, y);
             else path.lineTo(x * (1 + dx * scale), y * (1 + dy * scale));

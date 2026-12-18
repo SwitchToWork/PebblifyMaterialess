@@ -5761,7 +5761,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         avatarImage = new AvatarImageView(context) {
             private final Path mask = new Path();
             private int maskWidth, maskHeight;
-            private float maskProgress = -1;
+            private float maskProgress = -1, maskCollapse = -1;
 
             @Override public void draw(Canvas canvas) {
                 final float frame = ExpressiveProfile.photoFrameProgress(currentExpandAnimatorValue);
@@ -5769,11 +5769,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     super.draw(canvas);
                     return;
                 }
-                if (maskProgress != frame || maskWidth != getWidth() || maskHeight != getHeight()) {
+                if (maskCollapse != pullUpProgress || maskProgress != frame || maskWidth != getWidth() || maskHeight != getHeight()) {
                     maskWidth = getWidth();
                     maskHeight = getHeight();
                     maskProgress = frame;
-                    ExpressiveProfile.avatarMask(mask, maskWidth, maskHeight, maskProgress);
+                    maskCollapse = pullUpProgress;
+                    ExpressiveProfile.avatarMask(mask, maskWidth, maskHeight, maskProgress, maskCollapse);
                 }
                 canvas.save();
                 canvas.clipPath(mask);
@@ -9708,7 +9709,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     giftsView.setCollapseProgress(diff, openAnimationInProgress);
                 }
                 if (expressiveProfile != null) {
-                    avatarScale = lerp(.24f, ExpressiveProfile.avatarSize(listView.getMeasuredWidth()) / (float) dp(100), diff);
+                    final int width = listView.getMeasuredWidth();
+                    final float size = ExpressiveProfile.avatarSize(width);
+                    final float hidden = avatarGooey.getHiddenAvatarSizeDp() / 100f;
+                    avatarScale = lerp(hidden, size / dp(100), diff);
+                    if (!openAnimationInProgress) {
+                        float centerY = avatarGooey.getHiddenAvatarCenterY(-dp(16));
+                        avatarY = lerp(centerY, newTop + dp(144) * .5f, diff) - dp(100) * avatarScale * .5f;
+                        avatarImage.invalidate();
+                    }
                 }
                 final float nameScale = openAnimationInProgress ? AndroidUtilities.lerp(getPreviousHeaderTextScale(PREVIOUS_HEADER_TITLE), 1.12f, diff) : 1.0f + 0.12f * diff;
                 if (expandAnimator == null || !expandAnimator.isRunning()) {
@@ -9716,12 +9725,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     avatarContainer.setScaleY(avatarScale);
                     if (expressiveProfile != null) {
                         float edge = ExpressiveProfile.portraitLeft(listView.getMeasuredWidth(), dp(100) * avatarScale);
-                        avatarX = openAnimationInProgress ? lerp(prevAvatarTranslation, edge, avatarAnimationProgress) : edge;
+                        float centerX = avatarGooey.notchInfo != null
+                                ? avatarGooey.notchInfo.bounds.centerX() : listView.getMeasuredWidth() * .5f;
+                        float hiddenLeft = centerX - dp(100) * avatarScale * .5f;
+                        avatarX = openAnimationInProgress ? lerp(prevAvatarTranslation, edge, avatarAnimationProgress)
+                                : lerp(edge, hiddenLeft, pullUpProgress * pullUpProgress * pullUpProgress);
                         avatarContainer.setTranslationX(avatarX);
                     } else {
                         fixAvatarImageInCenter();
                     }
-                    avatarContainer.setTranslationY((float) Math.ceil(avatarY));
+                    avatarContainer.setTranslationY(expressiveProfile != null ? avatarY : (float) Math.ceil(avatarY));
 //                    if (!openAnimationInProgress) {
 //                        metaball.setVisibility(View.VISIBLE);
 //                        metaball.invalidate();
