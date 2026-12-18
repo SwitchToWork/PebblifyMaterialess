@@ -5,12 +5,16 @@
 **Changed**
 - **Header menus** Three-dot menus open from the corner with a smooth scale and fade, then collapse back when dismissed.
 - **App icon** The preview is now a carousel with adjacent icons. Swipe or tap the sides to select the previous or next option, including a custom icon.
+- **Icons** Updated the Solar and Remix packs from open-source artwork. Solar adds icons for Telegram actions including quotes, stories, and translation.
 - **Context menus** Standard popup menu actions use tonal segmented surfaces and rounded press feedback when Material 3 Expressive is enabled.
 - **Chat and profile transitions** Refined timing, easing and the profile content reveal when opening and returning.
 
 **Fixed**
 - **Context menus** Removed the common backdrop behind individual action cards in chat, sticker and other segmented menus.
 - **Landscape mode** Composer side button diameter and pill spacing match the header controls.
+- **Attachments** Cached media can be sent on devices where Android maps the app cache under `/data/data`.
+- **Group calls** Concurrent participant responses are handled without reusing the same request.
+- **Media and notifications** Reuse smaller image buffers, avoid duplicate thumbnail jobs, and clean up expired notification deferrals after animations.
 - **Composer** Updated the remaining top-space calculation for multiline input and reply controls.
 - **Profiles** Guard transitions when the previous chat header has no avatar container.
 
