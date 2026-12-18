@@ -24,6 +24,10 @@ public final class MaterialMotion {
                 && MessagesController.getGlobalMainSettings().getBoolean("view_animations", true);
     }
 
+    public static boolean scrollAppear() {
+        return enabled() && BuiltInFeatures.scrollAppear();
+    }
+
     public static boolean expressive() {
         return BuiltInFeatures.expressiveSettings() && enabled();
     }

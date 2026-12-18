@@ -130,6 +130,8 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     cardNames()[BuiltInFeatures.largeCards() ? 1 : 0], R.drawable.msg_list, this::chooseCardSize);
             toggle("materialMotion", tr("Анимации Material", "Material animations"), R.drawable.msg_autodelete,
                     BuiltInFeatures::materialMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, !BuiltInFeatures.materialMotion()));
+            toggle("scrollAppear", tr("Появление карточек при прокрутке", "Card appearance on scroll"), R.drawable.msg_list,
+                    BuiltInFeatures::scrollAppear, () -> BuiltInFeatures.setBool(BuiltInFeatures.SCROLL_APPEAR, !BuiltInFeatures.scrollAppear()));
             toggle("newLoginDesign", tr("Новый дизайн входа", "New login design"), R.drawable.msg_customize,
                     () -> NaConfig.INSTANCE.getNewLoginDesign().Bool(),
                     () -> NaConfig.INSTANCE.getNewLoginDesign().toggleConfigBool());

@@ -1587,9 +1587,17 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 }
                 scrollingByUser = newState == SCROLL_STATE_DRAGGING || newState == SCROLL_STATE_SETTLING;
                 if (newState == SCROLL_STATE_DRAGGING) {
-                    materialScroll = getLayoutManager() != null && getLayoutManager().canScrollVertically()
-                            && !getLayoutManager().canScrollHorizontally() && app.exteraless.appearance.MaterialMotion.expressive()
-                            ? new app.exteraless.appearance.ScrollMotion() : null;
+                    boolean verticalList = getLayoutManager() instanceof LinearLayoutManager
+                            && getLayoutManager().canScrollVertically() && !getLayoutManager().canScrollHorizontally()
+                            && (!(getLayoutManager() instanceof androidx.recyclerview.widget.GridLayoutManager grid)
+                                || grid.getSpanCount() == 1);
+                    boolean motion = unifiedChatMotion ? app.exteraless.appearance.MaterialMotion.expressive()
+                            : app.exteraless.appearance.MaterialMotion.scrollAppear();
+                    if (!verticalList || !motion) {
+                        materialScroll = null;
+                    } else if (materialScroll == null) {
+                        materialScroll = new app.exteraless.appearance.ScrollMotion();
+                    }
                 }
                 if (scrollingByUser) {
                     scrolledByUserOnce = true;
@@ -1599,7 +1607,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             @Override
             public void onScrolled(RecyclerView recyclerView, int dx, int dy) {
                 if (materialScroll != null && scrollingByUser) {
-                    if (dx != 0 || isMultiselect() || isFastScrollAnimationRunning() || fastScroll != null && fastScroll.isPressed()) {
+                    if (dx != 0 || isMultiselect() || isFastScrollAnimationRunning() || hasPendingAdapterUpdates()
+                            || fastScroll != null && fastScroll.isPressed()) {
                         materialScroll.clear();
                     } else materialScroll.scroll(dy, getHeight());
                 }
@@ -2577,7 +2586,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     @Override
     public void onChildAttachedToWindow(View child) {
         applySettingsStyle(child);
-        if (materialScroll != null && !unifiedChatMotion && scrollingByUser) materialScroll.attached(child);
+        if (materialScroll != null && !unifiedChatMotion && scrollingByUser && !hasPendingAdapterUpdates()) {
+            materialScroll.attached(child);
+        }
         if (getAdapter() instanceof SelectionAdapter) {
             ViewHolder holder = findContainingViewHolder(child);
             if (holder != null) {
@@ -2796,16 +2807,47 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
 
     private boolean ignoreClipChild;
 
+    private app.exteraless.appearance.ScrollMotion.Frame scrollAppearance(View child) {
+        if (materialScroll == null || unifiedChatMotion || child == null || child == emptyView
+                || !materialScroll.hasEntrance(child)) return null;
+        if (isAnimating() || isMultiselect() || isFastScrollAnimationRunning() || hasPendingAdapterUpdates()
+                || fastScroll != null && fastScroll.isPressed()
+                || !app.exteraless.appearance.MaterialMotion.scrollAppear()) {
+            materialScroll.clear();
+            return null;
+        }
+        // A shared legacy section has no individual surface to animate with its row.
+        if (hasSections() && isVisualSectionItem(child)
+                && (!useSegmentedSections() || isInsideForcedSection(getChildAdapterPosition(child)))) {
+            materialScroll.detached(child);
+            return null;
+        }
+        return materialScroll.frame(this, child, getDrawingTime());
+    }
+
+    private void transformScrollAppearance(Canvas canvas, View child, app.exteraless.appearance.ScrollMotion.Frame frame) {
+        canvas.translate(0, frame.offset);
+        canvas.scale(frame.scale, frame.scale, child.getLeft() + child.getWidth() * .5f,
+                child.getTop() + child.getHeight() * .5f);
+    }
+
     @Override
     public boolean drawChild(Canvas canvas, View child, long drawingTime) {
-        float offset = materialScroll == null || unifiedChatMotion || ignoreClipChild ? 0 : materialScroll.row(this, child);
-        if (offset != 0) {
+        app.exteraless.appearance.ScrollMotion.Frame frame = scrollAppearance(child);
+        if (frame != null) {
+            if (frame.alpha <= 0f) return true;
             int save = canvas.save();
             try {
-                if (sectionsItemDecoration != null || materialSettings) clipChild(canvas, child);
-                canvas.translate(0, offset);
+                transformScrollAppearance(canvas, child, frame);
+                if (!ignoreClipChild && (sectionsItemDecoration != null || materialSettings)) clipChild(canvas, child);
+                if (frame.alpha < 1f) {
+                    canvas.saveLayerAlpha(child.getLeft(), child.getTop(), child.getRight(), child.getBottom(),
+                            Math.round(frame.alpha * 255));
+                }
                 return super.drawChild(canvas, child, drawingTime);
-            } finally { canvas.restoreToCount(save); }
+            } finally {
+                canvas.restoreToCount(save);
+            }
         }
         if ((sectionsItemDecoration != null || materialSettings) && !ignoreClipChild) {
             canvas.save();
@@ -2821,7 +2863,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         if (materialScroll != null && !unifiedChatMotion && (isAnimating() || isMultiselect()
-                || !app.exteraless.appearance.MaterialMotion.expressive())) materialScroll = null;
+                || !app.exteraless.appearance.MaterialMotion.scrollAppear())) materialScroll = null;
         if (itemsEnterAnimator != null) {
             itemsEnterAnimator.dispatchDraw();
         }
@@ -3988,10 +4030,23 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private void drawSegmentedSectionBackground(Canvas canvas, View child) {
         if (child == null || drawSectionBackground == null) return;
         if (!setSegmentedSectionRect(child, AndroidUtilities.rectTmp)) return;
-        drawSectionBackgroundRect(canvas, AndroidUtilities.rectTmp,
-                getSegmentedSectionTopRadius(child, AndroidUtilities.rectTmp),
-                getSegmentedSectionBottomRadius(child, AndroidUtilities.rectTmp),
-                child.getAlpha());
+        app.exteraless.appearance.ScrollMotion.Frame frame = scrollAppearance(child);
+        if (frame == null) {
+            drawSectionBackgroundRect(canvas, AndroidUtilities.rectTmp,
+                    getSegmentedSectionTopRadius(child, AndroidUtilities.rectTmp),
+                    getSegmentedSectionBottomRadius(child, AndroidUtilities.rectTmp), child.getAlpha());
+            return;
+        }
+        if (frame.alpha <= 0f) return;
+        int saved = canvas.save();
+        try {
+            transformScrollAppearance(canvas, child, frame);
+            drawSectionBackgroundRect(canvas, AndroidUtilities.rectTmp,
+                    getSegmentedSectionTopRadius(child, AndroidUtilities.rectTmp),
+                    getSegmentedSectionBottomRadius(child, AndroidUtilities.rectTmp), child.getAlpha() * frame.alpha);
+        } finally {
+            canvas.restoreToCount(saved);
+        }
     }
 
     private void drawSegmentedSectionsBackgrounds(Canvas canvas) {

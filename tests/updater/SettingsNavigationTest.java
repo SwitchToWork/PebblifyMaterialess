@@ -43,12 +43,13 @@ public class SettingsNavigationTest {
     static class NewYearHat { static boolean value,tilt; static boolean enabled(){return value;} static void setEnabled(boolean v){value=v;} static boolean tilted(){return tilt;} static void setTilted(boolean v){tilt=v;} }
     static class MslConfig { static final String KEY_ENABLED="list"; static boolean value; static boolean enabled(){return value;} static void setBool(String k,boolean v){value=v;} }
     static class BuiltInFeatures {
-        static final String MATERIAL_MOTION="material_motion",GARLAND="garland";
+        static final String MATERIAL_MOTION="material_motion",SCROLL_APPEAR="scroll_appear",GARLAND="garland";
         static final String SEARCH_LEFT="dialogs_search_left", GHOST_BUTTON="dialogs_ghost_button";
         static boolean searchLeft(){return bool(SEARCH_LEFT);} static boolean ghostButton(){return bool(GHOST_BUTTON);}
         static boolean largeCards(){return large;} static boolean large;
         static int plateStyle(){return style;} static int style;
         static boolean garland(){return bool(GARLAND);} static boolean materialMotion(){return bool(MATERIAL_MOTION);}
+        static boolean scrollAppear(){return values.getOrDefault(SCROLL_APPEAR,true);}
         static final String NEXT_CHAT_PREVIEW="next_chat_preview";
         static boolean nextChatPreview(){return values.getOrDefault(NEXT_CHAT_PREVIEW, true);}
         static final String EXPRESSIVE_SETTINGS="expressive",INPUT_PLATE="input",INPUT_PLATE_BLUR="blur",HEADER_PLATE="header",HIDE_SHORTCUTS="shortcuts",UNLINKED_STICKERS="unlinked",IN_APP="notifications",HIDE_UNUSED_SETTINGS="unused",HIDE_VIA_BOT="via_bot";
@@ -118,6 +119,11 @@ public class SettingsNavigationTest {
             expect(appearance.find(key).checked.getAsBoolean(),key+" enabled");
             appearance.open(key); expect(!appearance.find(key).checked.getAsBoolean(),key+" disabled");
         }
+        expect(appearance.find("scrollAppear").checked.getAsBoolean(), "scroll appearance is enabled by default");
+        appearance.open("scrollAppear");
+        expect(!BuiltInFeatures.scrollAppear(), "scroll appearance can be disabled independently");
+        appearance.open("scrollAppear");
+        expect(BuiltInFeatures.scrollAppear(), "scroll appearance can be restored");
         expect(appearance.find("chatCards").checked.getAsBoolean(), "chat cards are enabled by default");
         appearance.open("chatCards");
         expect(!ChatCardStyle.enabled(), "switch disables chat cards");

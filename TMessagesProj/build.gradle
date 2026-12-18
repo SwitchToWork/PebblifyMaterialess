@@ -25,9 +25,9 @@ idea {
 def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
 def commitId = System.getenv('COMMIT_ID')
 def shortCommit = commitId?.take(7) ?: ''
-def appVersionName = '1.8.1'
-// The commit introducing the current version is revision 1. Count its first-parent successors.
-def appSubVersion = 1
+def appVersionName = '1.8.0'
+// Resume 1.8.0 after its four already published revisions; other versions start at revision 1.
+def appSubVersion = appVersionName == '1.8.0' ? 5 : 1
 try {
     def anchor = providers.exec {
         workingDir rootProject.projectDir
@@ -41,11 +41,11 @@ try {
             commandLine 'git', 'rev-list', '--first-parent', '--count', "${anchor}..HEAD"
             ignoreExitValue = true
         }.standardOutput.asText.get().trim()
-        if (revisions.isInteger()) appSubVersion = 1 + revisions.toInteger()
+        if (revisions.isInteger()) appSubVersion += revisions.toInteger()
     }
 } catch (Exception ignored) {}
 def verName = "${appVersionName}${shortCommit ? "-${shortCommit}" : ''}"
-def verCode = 1331
+def verCode = 1332
 
 def releaseVersionLabel = "${appVersionName} v${appSubVersion}"
 tasks.register('writeReleaseMetadata') {

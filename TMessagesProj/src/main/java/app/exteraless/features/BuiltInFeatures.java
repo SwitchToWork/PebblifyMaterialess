@@ -73,6 +73,7 @@ public final class BuiltInFeatures {
     public static final String EXPRESSIVE_SETTINGS = "expressive_settings";
     public static final String NEXT_CHAT_PREVIEW = "next_chat_preview";
     public static final String MATERIAL_MOTION = "material_motion";
+    public static final String SCROLL_APPEAR = "scroll_appear";
     public static final String LARGE_CARDS = "large_settings_cards";
     public static final String GARLAND = "selection_garland";
     public static final String SEARCH_LEFT = "dialogs_search_left";
@@ -95,6 +96,7 @@ public final class BuiltInFeatures {
     public static boolean ghostButton() { return bool(GHOST_BUTTON, false); }
 
     public static boolean materialMotion() { return bool(MATERIAL_MOTION, true); }
+    public static boolean scrollAppear() { return bool(SCROLL_APPEAR, true); }
 
     /** Скорость исчезновения заставки: 0 быстро, 1 обычно, 2 медленно. */
     public static final String SPLASH_SPEED = "splash_speed";

@@ -1,24 +1,20 @@
-## 1.8.1
-**Changed**
-- **Polls and to-do lists** The full-screen editor uses Material 3 Expressive sections, cards and an icon confirmation button.
-- **Country picker** M3E styling is available during login and in other country selection screens, with visually separated country groups.
-- **Settings search** Titles and setting paths can wrap to two lines. Card height adapts to text and font scaling.
-
-**Fixed**
-- **Polls** Avoid dividers overlapping segmented cards and constrain input width in narrow windows.
-
 ## 1.8.0
 **Added**
+- **Card appearance** New cards slide in from the edge, scale up and fade in with a soft spring as you scroll chats, settings and other lists. Disable the effect in appearance settings if desired.
 - **Next chat preview** Pull up past the end of a channel or topic to see the next unread conversation's name, avatar and unread count. Release when prompted to open it.
 - **Preview setting** The card is on by default. Switch back to the standard hint under Settings → materialless → Chats and messages → Next chat preview.
 
 **Changed**
+- **Polls and to-do lists** The full-screen editor uses Material 3 Expressive sections, cards and an icon confirmation button.
+- **Country picker** M3E styling is available during login and in other country selection screens, with visually separated country groups.
+- **Settings search** Titles and setting paths can wrap to two lines. Card height adapts to text and font scaling.
 - **Consistent settings** Material 3 and Material 3 Expressive share typography, colors and row sizing across nested settings, notifications and search. Expandable sections reserve space for their arrow and counter.
 - **Settings cards** The Material 3 Expressive layout preview uses actual settings sections and their headings.
 - **Media editor** Tools, video timeline, cover controls and caption surfaces follow the selected theme accent.
 - **Version** The revision automatically starts at v1 for each new base version. CI releases use the same revision as the app.
 
 **Fixed**
+- **Polls** Avoid dividers overlapping segmented cards and constrain input width in narrow windows.
 - **Swipe to the next chat** A quick release past the threshold works before the card appears. Short or cancelled swipes, leaving the chat and selecting messages cancel the transition. The next channel is picked within the current account, including folders and the archive.
 - **Chat list** Preserve the visible dialog position when the list is reordered while browsing.
 - **Navigation** Restore interaction with the standard tabs once their animation completes.
