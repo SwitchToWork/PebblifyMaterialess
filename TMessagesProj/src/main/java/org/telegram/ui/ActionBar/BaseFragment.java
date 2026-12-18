@@ -317,7 +317,8 @@ public abstract class BaseFragment {
             }
 
             if (useFadeDrawableForActionBar() && header != null) {
-                if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+                if (app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                        || (listViewForGlass != null && listViewForGlass.hasMaterialSettings())) {
                     simpleGlass.applyMaterialHeader(header, getResourceProvider());
                 } else {
                     header.setBackground(simpleGlass.createActionBarFadeDrawable(header));
@@ -1576,7 +1577,7 @@ public abstract class BaseFragment {
     private @Nullable BaseFragmentSimpleGlass simpleGlass;
 
     protected boolean applyStandaloneSettingsHeader() {
-        if (!app.exteraless.features.BuiltInFeatures.expressiveSettings()) return false;
+        if (!RecyclerListView.materialSettingsEnabled()) return false;
         actionBar.setCenterTitleAndGlass(true);
         actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
                 org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));

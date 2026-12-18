@@ -111,6 +111,14 @@ public class SettingsSearchCell extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
+            int height = AndroidUtilities.dp(org.telegram.ui.Components.RecyclerListView.settingsRowHeight(this, 64));
+            float shift = (height - AndroidUtilities.dp(64)) / 2f;
+            textView.setTranslationY(shift);
+            valueTextView.setTranslationY(shift);
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+            return;
+        }
         super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(64) + (needDivider ? 1 : 0), MeasureSpec.EXACTLY));
     }
 
@@ -208,7 +216,7 @@ public class SettingsSearchCell extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (needDivider) {
+        if (needDivider && !org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
             canvas.drawLine(LocaleController.isRTL ? 0 : AndroidUtilities.dp(left), getMeasuredHeight() - 1, getMeasuredWidth() - (LocaleController.isRTL ? AndroidUtilities.dp(left) : 0), getMeasuredHeight() - 1, Theme.dividerPaint);
         }
     }

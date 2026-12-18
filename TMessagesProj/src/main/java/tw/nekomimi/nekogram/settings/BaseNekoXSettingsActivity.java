@@ -470,6 +470,9 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
                     a.onBindViewHolder(holder);
                     onBindDefaultViewHolder(holder, position);
                 }
+                if (listView != null && holder.itemView.getParent() == listView) {
+                    listView.applySettingsStyle(holder.itemView);
+                }
             }
         }
 

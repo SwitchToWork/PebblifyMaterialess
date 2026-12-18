@@ -78,6 +78,7 @@ public class TextCheckCell extends FrameLayout {
     private int defaultPaddingDp;
     private Theme.ResourcesProvider resourcesProvider;
     ImageView imageView;
+    boolean colorfulIcon;
     private boolean isRTL;
 
     public static final Property<TextCheckCell, Float> ANIMATION_PROGRESS = new AnimationProperties.FloatProperty<TextCheckCell>("animationProgress") {
@@ -178,6 +179,15 @@ public class TextCheckCell extends FrameLayout {
                 if (valueParams.topMargin != wanted) {
                     valueParams.topMargin = wanted;
                     super.onMeasure(exactWidth, freeHeight);
+                }
+            }
+            if (org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
+                int minimum = AndroidUtilities.dp(org.telegram.ui.Components.RecyclerListView.settingsRowHeight(this, 64));
+                if (getMeasuredHeight() < minimum) {
+                    float shift = (minimum - getMeasuredHeight()) / 2f;
+                    textView.setTranslationY(shift);
+                    valueTextView.setTranslationY(shift);
+                    super.onMeasure(exactWidth, MeasureSpec.makeMeasureSpec(minimum, MeasureSpec.EXACTLY));
                 }
             }
         } else {
@@ -611,6 +621,7 @@ public class TextCheckCell extends FrameLayout {
      * переиспользуются, и без сброса иконка «залипала» бы на соседней строке.
      */
     public void setIcon(int resId) {
+        colorfulIcon = false;
         if (resId == 0) {
             if (imageView != null) {
                 imageView.setVisibility(GONE);
@@ -653,6 +664,7 @@ public class TextCheckCell extends FrameLayout {
     }
 
     public void setColorfullIcon(int color, int resId) {
+        colorfulIcon = true;
         if (imageView == null) {
             imageView = new RLottieImageView(getContext());
             imageView.setScaleType(ImageView.ScaleType.CENTER);

@@ -73,7 +73,8 @@ public class MateriallessAboutActivity extends BaseFragment {
             else if (item.id == 5) Browser.openUrl(getParentActivity(), ExpressiveAbout.URL_FAQ);
             else if (item.id == 6) Browser.openUrl(getParentActivity(), ExpressiveAbout.URL_PRIVACY);
         }, (item, view, position, x, y) -> false);
-        listView.setSections();
+        if (about == null) listView.setSettingsSections();
+        else listView.setSections();
         listView.setSectionsDrawBackground(true);
         listView.setClipToPadding(false);
         // ActionBarLayout measures the fragment below the bar, including the status bar.

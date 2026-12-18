@@ -137,7 +137,7 @@ public class OpenExteraSettingsActivity extends BaseNekoSettingsActivity {
     /** Блюр-подложка NagramX закрывает верх логотипа; у экстеры её нет. */
     @Override
     protected boolean needActionBarBlur() {
-        return app.exteraless.features.BuiltInFeatures.expressiveSettings();
+        return RecyclerListView.materialSettingsEnabled();
     }
 
     @Override

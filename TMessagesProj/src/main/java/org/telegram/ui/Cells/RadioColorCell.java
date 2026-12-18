@@ -73,6 +73,18 @@ public class RadioColorCell extends FrameLayout {
                 heightMeasureSpec
             );
         }
+        if (org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
+            int content = AndroidUtilities.dp(heightDp);
+            boolean detail = text2View.getVisibility() == VISIBLE;
+            if (detail) content += AndroidUtilities.dp(4) + text2View.getMeasuredHeight();
+            int target = Math.max(content, AndroidUtilities.dp(org.telegram.ui.Components.RecyclerListView.settingsRowHeight(this, detail ? 64 : 50)));
+            float shift = (target - content) / 2f;
+            textView.setTranslationY(shift);
+            text2View.setTranslationY(shift);
+            radioButton.setTranslationY(shift);
+            super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(target, MeasureSpec.EXACTLY));
+            return;
+        }
         super.onMeasure(
             MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(heightDp) + (text2View.getVisibility() == View.VISIBLE ? AndroidUtilities.dp(4) + text2View.getMeasuredHeight() : 0), MeasureSpec.EXACTLY)

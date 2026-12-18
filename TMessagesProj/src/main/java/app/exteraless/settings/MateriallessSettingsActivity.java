@@ -340,12 +340,12 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
 
     @Override
     public boolean isActionBarCrossfadeEnabled() {
-        return !BuiltInFeatures.expressiveSettings() && super.isActionBarCrossfadeEnabled();
+        return !RecyclerListView.materialSettingsEnabled() && super.isActionBarCrossfadeEnabled();
     }
 
     @Override
     public View createView(Context context) {
-        material = BuiltInFeatures.expressiveSettings();
+        material = RecyclerListView.materialSettingsEnabled();
         View view = super.createView(context);
         if (material) {
             view.setBackgroundColor(new ExpressiveStyle(getResourceProvider()).canvas);

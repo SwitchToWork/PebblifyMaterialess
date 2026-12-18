@@ -168,6 +168,23 @@ public class TextCheckCell2 extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        if (org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
+            int end = dp(70);
+            if (collapseViewContainer != null && collapseViewContainer.getVisibility() == VISIBLE) {
+                collapseViewContainer.measure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.AT_MOST),
+                        MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+                end = dp(92) + collapseViewContainer.getMeasuredWidth();
+            }
+            LayoutParams title = (LayoutParams) textView.getLayoutParams();
+            if (LocaleController.isRTL) title.leftMargin = end;
+            else title.rightMargin = end;
+            int width = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY);
+            if (isMultiline) super.onMeasure(width, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+            int target = MaterialRowStyle.labelHeight(this, textView, valueTextView, 50, 64,
+                    isMultiline ? getMeasuredHeight() : 0);
+            super.onMeasure(width, MeasureSpec.makeMeasureSpec(target, MeasureSpec.EXACTLY));
+            return;
+        }
         if (isMultiline) {
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         } else {

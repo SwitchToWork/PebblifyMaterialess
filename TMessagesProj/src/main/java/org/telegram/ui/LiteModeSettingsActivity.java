@@ -105,7 +105,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
     public View createView(Context context) {
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        simpleActionBar.setSettingsTitlePlate(app.exteraless.features.BuiltInFeatures.expressiveSettings());
+        simpleActionBar.setSettingsTitlePlate(RecyclerListView.materialSettingsEnabled());
         simpleActionBar.setTitle(LocaleController.getString(R.string.PowerUsage));
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
@@ -214,7 +214,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
 
     @Override
     protected int getSettingsHeaderGap() {
-        return app.exteraless.features.BuiltInFeatures.expressiveSettings() ? AndroidUtilities.dp(12) : 0;
+        return RecyclerListView.materialSettingsEnabled() ? AndroidUtilities.dp(12) : 0;
     }
 
     @Override

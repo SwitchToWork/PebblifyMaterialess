@@ -676,7 +676,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
         // как в шапке чата: у каждой кнопки своя сплошная подложка, отступы по краям одинаковые
         simpleActionBar.setSolidButtons(expressive != null);
-        simpleActionBar.setSettingsTitlePlate(expressive != null);
+        simpleActionBar.setSettingsTitlePlate(RecyclerListView.materialSettingsEnabled());
         simpleActionBar.setMergeTitleAndSearch(expressive != null);
         if (searchItem != null && listView != null) {
             updateActionBarVisible(true, false);
@@ -1828,7 +1828,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             CharSequence subtitle,
             CharSequence value
         ) {
-            expressiveMode = !mini && expressiveOn();
+            expressiveMode = !mini && tonalItems();
             hasBackground = iconColorTop != 0 || iconColorBottom != 0;
             iconLayout.setVisibility(icon != 0 ? View.VISIBLE : View.GONE);
             titleView.setTranslationX(icon == 0 ? dp(2) : 0);

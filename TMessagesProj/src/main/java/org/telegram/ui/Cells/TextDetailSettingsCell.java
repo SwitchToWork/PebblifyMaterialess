@@ -75,14 +75,7 @@ public class TextDetailSettingsCell extends FrameLayout {
         textView.setTypeface(AndroidUtilities.bold());
         textView.setTextColor(colors.text);
         valueTextView.setTextColor(colors.secondary);
-        int size = AndroidUtilities.dp(38);
-        LayoutParams icon = (LayoutParams) imageView.getLayoutParams();
-        icon.width = icon.height = size;
-        icon.leftMargin = icon.rightMargin = AndroidUtilities.dp(14);
-        icon.topMargin = 0;
-        icon.gravity = Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
-        imageView.setBackground(app.exteraless.settingslist.ExpressiveStyle.shape(colors.hero, 19, 19));
-        imageView.setColorFilter(colors.primary);
+        MaterialRowStyle.badge(imageView, colors);
     }
 
     @Override

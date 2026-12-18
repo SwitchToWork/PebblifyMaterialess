@@ -122,7 +122,7 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
-        materialHeader = needActionBarBlur() && app.exteraless.features.BuiltInFeatures.expressiveSettings();
+        materialHeader = needActionBarBlur() && org.telegram.ui.Components.RecyclerListView.materialSettingsEnabled();
         fragmentView = new BlurContentView(context);
         fragmentView.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         SizeNotifierFrameLayout frameLayout = (SizeNotifierFrameLayout) fragmentView;
@@ -524,6 +524,9 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
             var payload = holder.getPayload();
             onBindViewHolder(holder, position, PARTIAL.equals(payload));
             applySectionBackground(holder, position);
+            if (listView != null && holder.itemView.getParent() == listView) {
+                listView.applySettingsStyle(holder.itemView);
+            }
         }
 
         /**

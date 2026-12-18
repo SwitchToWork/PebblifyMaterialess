@@ -143,7 +143,7 @@ public class AppIconsActivity extends BaseFragment {
         glassSource.setColor(topColor());
         actionBar.setupGlass(new BlurredBackgroundDrawableViewFactory(glassSource),
                 BlurredBackgroundProviderImpl.topPanelChatActivity(getResourceProvider()));
-        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+        if (RecyclerListView.materialSettingsEnabled()) {
             actionBar.setTitle(FloatingDockConfig.tr("Иконка приложения", "App icon"));
             actionBar.setCenterTitleAndGlass(true);
             getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());

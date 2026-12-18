@@ -126,7 +126,7 @@ public class TextSettingsCell extends FrameLayout {
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         final int fixed = AndroidUtilities.dp(org.telegram.ui.Components.RecyclerListView.settingsRowHeight(this, 50));
         measureContent(widthMeasureSpec, fixed);
-        if (!wrapText) {
+        if (!wrapText && !org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
             return;
         }
         // Название в neko-ячейках переносится без ограничения по строкам,
@@ -136,6 +136,18 @@ public class TextSettingsCell extends FrameLayout {
         final int wanted = Math.max(fixed, wrappedTitleHeight() + AndroidUtilities.dp(30));
         if (wanted != fixed) {
             measureContent(widthMeasureSpec, wanted);
+        } else if (org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
+            // The free-height pass above replaces the MATCH_PARENT measurement.
+            textView.measure(MeasureSpec.makeMeasureSpec(textView.getMeasuredWidth(), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY));
+        }
+    }
+
+    void styleSettingsRow(app.exteraless.settingslist.ExpressiveStyle colors) {
+        if (!imageViewIsColorful) MaterialRowStyle.badge(imageView, colors);
+        if (!wrapText) {
+            textView.setSingleLine(false);
+            textView.setMaxLines(3);
         }
     }
 
@@ -149,27 +161,36 @@ public class TextSettingsCell extends FrameLayout {
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), cellHeight + (needDivider ? 1 : 0));
 
         int availableWidth = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - AndroidUtilities.dp(34);
-        int width = betterLayout ? availableWidth : availableWidth / 2;
+        final boolean material = org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this);
+        if (material) {
+            MarginLayoutParams label = (MarginLayoutParams) textView.getLayoutParams();
+            availableWidth = Math.max(0, getMeasuredWidth() - getPaddingLeft() - getPaddingRight()
+                    - label.leftMargin - label.rightMargin);
+        }
+        int width = betterLayout && !material ? availableWidth : availableWidth / 2;
         if (valueImageView.getVisibility() == VISIBLE) {
             valueImageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY));
         }
 
         if (imageView.getVisibility() == VISIBLE) {
-            if (imageViewIsColorful) {
+            if (material && !imageViewIsColorful) {
+                int size = MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(38), MeasureSpec.EXACTLY);
+                imageView.measure(size, size);
+            } else if (imageViewIsColorful) {
                 imageView.measure(MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(28), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(28), MeasureSpec.EXACTLY));
             } else {
                 imageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.AT_MOST));
             }
-            if (betterLayout) width -= imageView.getMeasuredWidth() + AndroidUtilities.dp(8);
+            if (betterLayout && !material) width -= imageView.getMeasuredWidth() + AndroidUtilities.dp(8);
         }
 
         if (valueBackupImageView != null) {
             valueBackupImageView.measure(MeasureSpec.makeMeasureSpec(valueBackupImageView.getLayoutParams().height, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(valueBackupImageView.getLayoutParams().width, MeasureSpec.EXACTLY));
-            if (betterLayout) width -= valueBackupImageView.getMeasuredWidth() + AndroidUtilities.dp(8);
+            if (betterLayout && !material) width -= valueBackupImageView.getMeasuredWidth() + AndroidUtilities.dp(8);
         }
         if (valueTextView.getVisibility() == VISIBLE) {
             valueTextView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY));
-            if (betterLayout) {
+            if (betterLayout && !material) {
                 width -= valueTextView.getMeasuredWidth() + AndroidUtilities.dp(8);
             } else {
                 width = availableWidth - valueTextView.getMeasuredWidth() - AndroidUtilities.dp(8);
@@ -185,6 +206,13 @@ public class TextSettingsCell extends FrameLayout {
             }
         } else {
             width = availableWidth;
+        }
+        if (material) {
+            if (valueImageView.getVisibility() == VISIBLE) width -= valueImageView.getMeasuredWidth() + AndroidUtilities.dp(8);
+            if (valueBackupImageView != null && valueBackupImageView.getVisibility() == VISIBLE) {
+                width -= valueBackupImageView.getMeasuredWidth() + AndroidUtilities.dp(8);
+            }
+            width = Math.max(0, width);
         }
         textView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(getMeasuredHeight(), MeasureSpec.EXACTLY));
     }

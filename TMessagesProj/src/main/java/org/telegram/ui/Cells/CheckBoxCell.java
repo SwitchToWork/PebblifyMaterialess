@@ -333,7 +333,12 @@ public class CheckBoxCell extends FrameLayout {
         } else if (isMultiline) {
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
         } else {
-            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(50) + (needDivider ? 1 : 0));
+            if (org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
+                MaterialRowStyle.centerControl(checkBox);
+                setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), org.telegram.messenger.AndroidUtilities.dp(org.telegram.ui.Components.RecyclerListView.settingsRowHeight(this, 50)));
+            } else {
+                setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(50) + (needDivider ? 1 : 0));
+            }
 
             int availableWidth = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - dp(isCheckboxRound() ? 60 : 34);
             if (textAnimated) {
@@ -366,10 +371,10 @@ public class CheckBoxCell extends FrameLayout {
 
         if (click1Container != null) {
             MarginLayoutParams margin = (MarginLayoutParams) click1Container.getLayoutParams();
-            click1Container.measure(MeasureSpec.makeMeasureSpec(width - margin.leftMargin - margin.rightMargin, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(50), MeasureSpec.EXACTLY));
+            click1Container.measure(MeasureSpec.makeMeasureSpec(width - margin.leftMargin - margin.rightMargin, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this) ? getMeasuredHeight() : dp(50), MeasureSpec.EXACTLY));
         }
         if (click2Container != null) {
-            click2Container.measure(MeasureSpec.makeMeasureSpec(dp(56), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(50), MeasureSpec.EXACTLY));
+            click2Container.measure(MeasureSpec.makeMeasureSpec(dp(56), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this) ? getMeasuredHeight() : dp(50), MeasureSpec.EXACTLY));
         }
         if (collapsedArrow != null) {
             collapsedArrow.measure(

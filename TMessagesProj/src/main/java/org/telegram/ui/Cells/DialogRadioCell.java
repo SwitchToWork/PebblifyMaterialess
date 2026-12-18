@@ -113,7 +113,12 @@ public class DialogRadioCell extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(50) + (needDivider ? 1 : 0));
+        if (org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
+            MaterialRowStyle.centerControl(radioButton);
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), org.telegram.messenger.AndroidUtilities.dp(org.telegram.ui.Components.RecyclerListView.settingsRowHeight(this, 50)));
+        } else {
+            setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), dp(50) + (needDivider ? 1 : 0));
+        }
 
         int availableWidth = getMeasuredWidth() - getPaddingLeft() - getPaddingRight() - dp(61 + padding + (valueTextView.getVisibility() == View.VISIBLE ? 12 : 0));
         radioButton.measure(MeasureSpec.makeMeasureSpec(dp(22), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(22), MeasureSpec.EXACTLY));
@@ -182,7 +187,7 @@ public class DialogRadioCell extends FrameLayout {
 
     @Override
     protected void onDraw(Canvas canvas) {
-        if (needDivider) {
+        if (needDivider && !org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)) {
             canvas.drawLine(dp(LocaleController.isRTL ? 0 : padding), getHeight() - 1, getMeasuredWidth() - dp(LocaleController.isRTL ? padding : 0), getHeight() - 1, Theme.dividerPaint);
         }
     }

@@ -52,6 +52,7 @@ public class BotBiometrySettings extends BaseFragment {
         ThemeBind.backgroundColor(contentView, Theme.key_windowBackgroundGray, resourceProvider);
 
         listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
+        if (org.telegram.ui.Components.RecyclerListView.materialSettingsEnabled()) listView.setSettingsSections();
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
         BotBiometry.getBots(getContext(), currentAccount, bots -> {

@@ -187,7 +187,9 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         int width = MeasureSpec.getSize(widthMeasureSpec);
-        int height = dp(app.exteraless.appearance.M3ListItems.rowHeight(heightDp));
+        int height = dp(org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this)
+                ? Math.max(heightDp, org.telegram.ui.Components.RecyclerListView.settingsRowHeight(this, subtitleView.getVisibility() == VISIBLE ? 64 : 50))
+                : app.exteraless.appearance.M3ListItems.rowHeight(heightDp));
 
         if (lastWidth != 0 && lastWidth != width && valueText != null) {
             valueTextView.setText(TextUtils.ellipsize(valueText, valueTextView.getPaint(), AndroidUtilities.displaySize.x / 2.5f, TextUtils.TruncateAt.END), false);
@@ -208,7 +210,10 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
             subtitleView.measure(MeasureSpec.makeMeasureSpec(width - dp(71 + leftPadding) - valueWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(dp(20), MeasureSpec.EXACTLY));
         }
         if (imageView.getVisibility() == VISIBLE) {
-            if (isM3ColorfulIcon()) {
+            if (hasSettingsBadge()) {
+                int size = MeasureSpec.makeMeasureSpec(dp(38), MeasureSpec.EXACTLY);
+                imageView.measure(size, size);
+            } else if (isM3ColorfulIcon()) {
                 imageView.setPadding(dp(6), dp(6), dp(6), dp(6));
                 imageView.setTranslationX(0);
                 imageView.measure(MeasureSpec.makeMeasureSpec(dp(36), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(dp(36), MeasureSpec.EXACTLY));
@@ -295,8 +300,9 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         }
         if (imageView.getVisibility() == VISIBLE) {
             viewTop = dp(heightDp > 50 ? 0 : 2) + (height - imageView.getMeasuredHeight()) / 2 - imageView.getPaddingTop() + dp(1);
-            final int iconLeft = isM3ColorfulIcon() ? 14 : imageLeft;
-            if (isM3ColorfulIcon()) {
+            boolean centered = hasSettingsBadge() || isM3ColorfulIcon();
+            final int iconLeft = centered ? 14 : imageLeft;
+            if (centered) {
                 viewTop = (height - imageView.getMeasuredHeight()) / 2;
             }
             viewLeft = !LocaleController.isRTL ? dp(iconLeft) : width - imageView.getMeasuredWidth() - dp(iconLeft);
@@ -943,13 +949,29 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         return colourful ? 65 : 71;
     }
 
+    private android.graphics.drawable.Drawable settingsBadge;
+
+    void styleSettingsIcon(app.exteraless.settingslist.ExpressiveStyle colors) {
+        if (imageView.getVisibility() != VISIBLE || imageView.getDrawable() == null
+                || (imageView.getBackground() != null && imageView.getBackground() != settingsBadge)
+                || (iconKeyColors && !Integer.valueOf(Theme.key_windowBackgroundWhiteGrayIcon).equals(imageView.getTag()))
+                || imageView.getColorFilter() == null) return;
+        MaterialRowStyle.badge(imageView, colors);
+        settingsBadge = imageView.getBackground();
+    }
+
+    private boolean hasSettingsBadge() {
+        return settingsBadge != null && imageView.getBackground() == settingsBadge;
+    }
+
     private boolean isM3ColorfulIcon() {
         return imageView.getBackground() instanceof SettingsActivity.SettingCell.Background
-                && app.exteraless.appearance.M3ListItems.enabled();
+                && (org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this) || app.exteraless.appearance.M3ListItems.enabled());
     }
 
     private int textOffsetFromImage() {
-        if ((offsetFromImage == 65 || offsetFromImage == 71) && app.exteraless.appearance.M3ListItems.enabled()) {
+        if (hasSettingsBadge()) return 64;
+        if ((offsetFromImage == 65 || offsetFromImage == 71) && (org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this) || app.exteraless.appearance.M3ListItems.enabled())) {
             return 60;
         }
         return offsetFromImage;

@@ -273,7 +273,7 @@ public class StickersActivity extends BaseFragment implements NotificationCenter
         setHasOwnBackground(true);
         simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
         if (currentType == TYPE_IMAGE) {
-            simpleActionBar.setSettingsTitlePlate(app.exteraless.features.BuiltInFeatures.expressiveSettings());
+            simpleActionBar.setSettingsTitlePlate(RecyclerListView.materialSettingsEnabled());
             simpleActionBar.setTitle(getString(R.string.StickersName));
         } else if (currentType == TYPE_MASK) {
             simpleActionBar.setTitle(getString(R.string.Masks));
@@ -341,7 +341,7 @@ public class StickersActivity extends BaseFragment implements NotificationCenter
 
     @Override
     protected int getSettingsHeaderGap() {
-        return app.exteraless.features.BuiltInFeatures.expressiveSettings() ? AndroidUtilities.dp(12) : 0;
+        return RecyclerListView.materialSettingsEnabled() ? AndroidUtilities.dp(12) : 0;
     }
 
     @Override

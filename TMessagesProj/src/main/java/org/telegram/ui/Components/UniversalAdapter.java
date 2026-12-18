@@ -1166,6 +1166,9 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
         if (item.bind != null) {
             item.bind.run(holder.itemView);
         }
+        if (listView != null && holder.itemView.getParent() == listView) {
+            listView.applySettingsStyle(holder.itemView);
+        }
     }
 
     private View findViewByItemObject(Object object) {
@@ -1194,6 +1197,7 @@ public class UniversalAdapter extends AdapterWithDiffUtils {
     public void onViewAttachedToWindow(@NonNull RecyclerView.ViewHolder holder) {
         updateReorder(holder, allowReorder);
         updateColors(holder);
+        if (listView != null) listView.applySettingsStyle(holder.itemView);
     }
 
     /** ColorDrawable filled with a theme color, re-read on draw (follows theme changes) */

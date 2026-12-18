@@ -2547,22 +2547,28 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         return state;
     }
 
+    /** An attached row can be rebound without another attachment, e.g. when expanding a group. */
+    public void applySettingsStyle(View child) {
+        if (!materialSettings) return;
+        if (child instanceof HeaderCell header) {
+            header.setTextColor(settingsPalette().primary);
+        } else if (child instanceof tw.nekomimi.nekogram.ui.cells.HeaderCell header && header.getTextView() != null) {
+            header.setTextColor(settingsPalette().primary);
+        } else if (child instanceof org.telegram.ui.Cells.TextDetailSettingsCell detail) {
+            detail.applyMaterialSettingsStyle(settingsPalette());
+        } else {
+            org.telegram.ui.Cells.MaterialRowStyle.apply(child, settingsPalette(), resourcesProvider);
+        }
+        // Keep custom ripples, destructive actions and previews intact.
+        if (child.getBackground() instanceof android.graphics.drawable.ColorDrawable fill
+                && fill.getColor() == Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider)) {
+            child.setBackground(null);
+        }
+    }
+
     @Override
     public void onChildAttachedToWindow(View child) {
-        if (materialSettings) {
-            if (child instanceof HeaderCell header) {
-                header.setTextColor(settingsPalette().primary);
-            } else if (child instanceof tw.nekomimi.nekogram.ui.cells.HeaderCell header && header.getTextView() != null) {
-                header.setTextColor(settingsPalette().primary);
-            } else if (child instanceof org.telegram.ui.Cells.TextDetailSettingsCell detail) {
-                detail.applyMaterialSettingsStyle(settingsPalette());
-            }
-            // Only remove the stock solid fill. Custom controls own their ripples and previews.
-            if (child.getBackground() instanceof android.graphics.drawable.ColorDrawable fill
-                    && fill.getColor() == Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider)) {
-                child.setBackground(null);
-            }
-        }
+        applySettingsStyle(child);
         if (materialScroll != null && !unifiedChatMotion && scrollingByUser) materialScroll.attached(child);
         if (getAdapter() instanceof SelectionAdapter) {
             ViewHolder holder = findContainingViewHolder(child);

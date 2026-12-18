@@ -177,7 +177,7 @@ public class PluginsActivity extends BaseFragment {
         listView.adapter.setApplyBackground(false);
         contentView.addView(listView,
                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+        if (org.telegram.ui.Components.RecyclerListView.materialSettingsEnabled()) {
             actionBar.setCenterTitleAndGlass(true);
             actionBar.setDrawGlassMiddlePill(false);
             actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
