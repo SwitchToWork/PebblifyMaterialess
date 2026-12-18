@@ -12866,7 +12866,7 @@ public class ChatActivity extends BaseFragment implements
                 && !scrimOptionsShown && !actionBar.isSearchFieldVisible()
                 && !isInPollAddOptionMode() && !hasSelectedMessages()
                 && !chatListView.isFastScrollAnimationRunning() && !chatListView.isMultiselect()
-                && chatsHelper.allowSwipeToNext(isTopic)
+                && ChatsHelper.getInstance(currentAccount).allowSwipeToNext(isTopic)
                 && (ChatObject.isChannel(currentChat) && !currentChat.megagroup
                     || isTopic && !UserObject.isBotForum(currentUser));
     }

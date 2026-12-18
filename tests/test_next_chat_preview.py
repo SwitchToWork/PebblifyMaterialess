@@ -103,7 +103,8 @@ class NextChatPreviewTest {
         chat = DRAWABLE.with_name("ChatActivity.java").read_text()
         drawable = DRAWABLE.read_text()
         chat_methods = "\n".join(java_block(chat, signature) for signature in (
-            "private void prepareNextChatPreview()", "private void finishNextChatGesture(boolean",
+            "private boolean canPullToNextChat()", "private void prepareNextChatPreview()",
+            "private void finishNextChatGesture(boolean",
         ))
         drawable_methods = "\n".join(java_block(drawable, signature) for signature in (
             "private void cancelReleaseAnimation()", "public void runOnAnimationFinish(Runnable",
@@ -175,7 +176,30 @@ class NextChatGestureTest {
     long getTopicId() { return 0; }
     boolean isLastFragment() { return true; }
     boolean hasShownSheet() { return sheetOpen; }
-    boolean canPullToNextChat() { return true; }
+    static final int MODE_DEFAULT = 0;
+    int chatMode = MODE_DEFAULT;
+    boolean paused, finishing, isInsideContainer, scrimOptionsShown, selection;
+    boolean isInPreviewMode() { return false; }
+    boolean isReport() { return false; }
+    boolean isInPollAddOptionMode() { return false; }
+    boolean hasSelectedMessages() { return selection; }
+    final ActionBar actionBar = new ActionBar();
+    final ListView chatListView = new ListView();
+    final Chat currentChat = new Chat();
+    Object currentUser;
+    static class ActionBar { boolean isSearchFieldVisible() { return false; } }
+    static class ListView {
+        boolean isFastScrollAnimationRunning() { return false; }
+        boolean isMultiselect() { return false; }
+    }
+    static class Chat { boolean megagroup; }
+    static class ChatObject { static boolean isChannel(Chat chat) { return true; } }
+    static class UserObject { static boolean isBotForum(Object user) { return false; } }
+    static class ChatsHelper {
+        static boolean allowed = true;
+        static ChatsHelper getInstance(int account) { return new ChatsHelper(); }
+        boolean allowSwipeToNext(boolean topic) { return allowed; }
+    }
     void animateToNextChat(ChatPullingDownDrawable target) {
         assert target.prepared;
         opened++;
@@ -205,6 +229,14 @@ class NextChatGestureTest {
         chat.finishNextChatGesture(true);
         assert chat.opened == 1 && chat.retracts == 3 : "dialogs block navigation";
         chat.sheetOpen = false;
+        chat.selection = true;
+        chat.finishNextChatGesture(true);
+        assert chat.opened == 1 && chat.retracts == 4 : "selection blocks navigation";
+        chat.selection = false;
+        ChatsHelper.allowed = false;
+        chat.finishNextChatGesture(true);
+        assert chat.opened == 1 && chat.retracts == 5 : "the preference blocks navigation";
+        ChatsHelper.allowed = true;
         chat.pullingDownDrawable.classic = true;
         chat.finishNextChatGesture(true);
         var drawable = chat.pullingDownDrawable;
