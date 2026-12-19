@@ -6567,10 +6567,10 @@ public class ChatActivity extends BaseFragment implements
                         if ((scrimView != cell || scrimViewTask != null) && group == null && cell.drawBackgroundInParent()) {
                             canvas.save();
                             canvas.translate(cell.getX(), cell.getY() + cell.getPaddingTop());
-                            if (cell.getScaleX() != 1f) {
+                            if (cell.getScaleX() != 1f || cell.getScaleY() != 1f) {
                                 canvas.scale(
                                     cell.getScaleX(), cell.getScaleY(),
-                                    cell.getPivotX(), (cell.getHeight() >> 1)
+                                    cell.getPivotX(), cell.getPivotY() - cell.getPaddingTop()
                                 );
                             }
                             cell.drawBackgroundInternal(canvas, true);
@@ -12177,7 +12177,9 @@ public class ChatActivity extends BaseFragment implements
             searchFilterButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_searchPanelIcons), PorterDuff.Mode.MULTIPLY));
             searchFilterButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), 1));
             applySearchButtonPlate(searchFilterButton);
-            searchContainer.addView(searchFilterButton, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.TOP, searchUserButton != null ? (96 - 2.66f) : 48, 0, 0, 0));
+            final boolean separateSearch = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+            searchContainer.addView(searchFilterButton, LayoutHelper.createFrame(separateSearch ? 44 : 48, separateSearch ? 44 : 48,
+                    Gravity.LEFT | Gravity.TOP, searchUserButton != null ? (separateSearch ? 93.33f : 96 - 2.66f) : 48, 0, 0, 0));
             searchFilterButton.setOnClickListener(view -> {
                 if (getParentActivity() == null) {
                     return;
@@ -53216,9 +53218,12 @@ public class ChatActivity extends BaseFragment implements
             bottomOverlay.setTranslationY(dp(54) * hideFactor);
         }
         if (chatInputViewsContainer != null) {
+            float searchVisibility = bottomViewsVisibilityController.getVisibility(MESSAGE_SEARCH_CONTAINER);
+            boolean separateSearch = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+            chatInputViewsContainer.setSeparateSearchVisibility(separateSearch ? searchVisibility : 0f);
             float overlay = bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_CHAT_CONTAINER)
                     + bottomViewsVisibilityController.getVisibility(BOTTOM_OVERLAY_TEXT_CONTAINER)
-                    + bottomViewsVisibilityController.getVisibility(MESSAGE_SEARCH_CONTAINER);
+                    + (separateSearch ? 0f : searchVisibility);
             float visible = 1f - animatorPullingDownContainerVisibility.getFloatValue();
             chatInputViewsContainer.setActionPlateVisibility(overlay * (1f - hideFactor) * visible,
                     actionFactor * (1f - pollAddOptionVisibility) * visible);

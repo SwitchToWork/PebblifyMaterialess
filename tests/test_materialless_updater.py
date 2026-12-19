@@ -232,6 +232,15 @@ class MateriallessUpdaterTests(unittest.TestCase):
         harness = (ROOT / "tests/updater/ProfileTransitionMotionTest.java").read_text(encoding="utf-8")
         self.run_java("ProfileTransitionMotionTest", harness.replace("// PRODUCTION_TRANSITION", motion))
 
+    def test_message_motion_invalidates_parent_drawn_layers(self):
+        from java_source import java_block
+        source = (JAVA / "app/exteraless/features/MessageMotion.java").read_text(encoding="utf-8")
+        invalidate = java_block(source, "private static void invalidateMessageLayers(")
+        harness = (ROOT / "tests/updater/MessageMotionLayersTest.java").read_text(encoding="utf-8")
+        self.run_java("MessageMotionLayersTest", harness.replace("// PRODUCTION_INVALIDATE", invalidate))
+        self.assertIn("invalidateMessageLayers(view);", java_block(source, "private static void settle("))
+        self.assertIn("a.addUpdateListener(animation -> invalidateMessageLayers(view))", java_block(source, "public static void play("))
+
     def test_motion_blur_frame_lifecycle(self):
         source = (JAVA / "app/exteraless/appearance/ScrollBlur.java").read_text(encoding="utf-8")
         blur = source[source.index("public final class ScrollBlur"):].replace("public final class ScrollBlur", "static final class ScrollBlur", 1)

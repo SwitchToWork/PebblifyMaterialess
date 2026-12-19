@@ -5466,7 +5466,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             filterTabsViewBackground.setPadding(dp(6.666f));
             filterTabsView.setPadding(0, dp(7), 0, dp(7));
             filterTabsView.setBlurredBackground(filterTabsViewBackground);
-            if (headerPlateOn) {
+            if (app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                    && (onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD)) {
+                filterTabsView.setMaterialPicker(true);
+            } else if (headerPlateOn) {
                 filterTabsView.setSolidFill(true);
             }
             filterTabsView.setOnUnreadOnlyBannerListeners(() -> {

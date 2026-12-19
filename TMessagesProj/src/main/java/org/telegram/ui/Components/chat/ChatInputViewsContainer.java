@@ -78,6 +78,13 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
     private app.exteraless.appearance.PlateStyle actionPlate;
     private float actionPlateVisibility;
     private float selectionPlateVisibility;
+    private float separateSearchVisibility;
+
+    public void setSeparateSearchVisibility(float visibility) {
+        if (separateSearchVisibility == visibility) return;
+        separateSearchVisibility = visibility;
+        invalidate();
+    }
 
     public void setActionPlate(org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory factory) {
         actionPlate = new app.exteraless.appearance.PlateStyle(this, factory);
@@ -343,8 +350,16 @@ public class ChatInputViewsContainer extends FrameLayout implements Theme.Colora
                 if (save != -1) canvas.restoreToCount(save);
             }
         }
-        if (drawNativeIsland)
-            blurredBackgroundDrawable.draw(canvas);
+        if (drawNativeIsland && separateSearchVisibility < 1f) {
+            if (separateSearchVisibility > 0f) {
+                int save = canvas.saveLayerAlpha(tmpRect.left, tmpRect.top, tmpRect.right, tmpRect.bottom,
+                        Math.round(255 * (1f - separateSearchVisibility)));
+                blurredBackgroundDrawable.draw(canvas);
+                canvas.restoreToCount(save);
+            } else {
+                blurredBackgroundDrawable.draw(canvas);
+            }
+        }
         if (dictationDrawer != null && drawNativeIsland) { // [DICTATION] glow above the island's glass, under its content
             dictationDrawer.draw(canvas, blurredBackgroundDrawable.getPaddedBounds());
         }

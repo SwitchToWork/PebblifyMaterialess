@@ -2725,6 +2725,24 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         this.collapseProgress = progress;
     }
 
+    private final Paint voicePlatePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF voicePlateRect = new RectF();
+
+    public boolean hasMaterialVoiceBar() {
+        return currentStyle == STYLE_AUDIO_PLAYER && !md3Music
+                && app.exteraless.features.BuiltInFeatures.expressiveSettings();
+    }
+
+    private void drawVoiceControlPlate(Canvas canvas, View control, int color) {
+        if (control == null || control.getVisibility() != VISIBLE) return;
+        voicePlatePaint.setColor(color);
+        voicePlatePaint.setAlpha(Math.round(Color.alpha(color) * control.getAlpha()));
+        float x = control.getX(), y = control.getY();
+        voicePlateRect.set(x + dp(3), y + dp(3), x + control.getWidth() - dp(3), y + control.getHeight() - dp(3));
+        float radius = voicePlateRect.height() / 2f;
+        canvas.drawRoundRect(voicePlateRect, radius, radius, voicePlatePaint);
+    }
+
     private final Paint progressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public int getCurrentStyle() {
@@ -2753,15 +2771,26 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             }
             invalidate();
         }
+        final boolean materialVoice = hasMaterialVoiceBar();
+        if (materialVoice) {
+            int fill = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider) | 0xff000000;
+            voicePlatePaint.setColor(fill);
+            voicePlateRect.set(dp(1), 0, getWidth() - dp(1), getHeight());
+            canvas.drawRoundRect(voicePlateRect, getHeight() / 2f, getHeight() / 2f, voicePlatePaint);
+            int button = app.exteraless.settingslist.ExpressiveStyle.mix(fill, getThemedColor(Theme.key_inappPlayerTitle), .13f);
+            drawVoiceControlPlate(canvas, playButton, button);
+            drawVoiceControlPlate(canvas, playbackSpeedButton, button);
+            drawVoiceControlPlate(canvas, closeButton, button);
+        }
         super.dispatchDraw(canvas);
 
         if (currentStyle == STYLE_AUDIO_PLAYER && !md3Music) {
             MessageObject playingMessageObject = MediaController.getInstance().getPlayingMessageObject();
             if (playingMessageObject != null) {
-                final float left = -dpf2(1);
-                final float right = getMeasuredWidth() + dpf2(1);
+                final float left = materialVoice ? dp(12) : -dpf2(1);
+                final float right = materialVoice ? getMeasuredWidth() - dp(12) : getMeasuredWidth() + dpf2(1);
                 final float p = lerp(left, right, playingMessageObject.audioProgress);
-                final float bottom = getMeasuredHeight();
+                final float bottom = getMeasuredHeight() - (materialVoice ? dp(2) : 0);
                 final float top = bottom - dpf2(2);
 
                 progressPaint.setColor(getThemedColor(Theme.key_telegram_color));

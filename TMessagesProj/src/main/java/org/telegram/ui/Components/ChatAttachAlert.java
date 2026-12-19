@@ -4258,6 +4258,12 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             .build();
 
         actionBar.setupGlass(iBlur3FactoryLiquidGlass, colorProvider);
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            actionBar.setSeparateGlassButtons(true);
+            actionBar.setCastShadows(false);
+            actionBar.setGlassShadowAlpha(0f);
+            actionBar.setItemsColor(app.exteraless.appearance.ChatHeaderUiHelper.getButtonIconColor(resourcesProvider), false);
+        }
         animatorCurrentVisibleLayout.replace((long) LAYOUT_TYPE_PHOTO, false);
 
         glassEngine.setRoot(containerView);

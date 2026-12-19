@@ -159,7 +159,8 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
                 continue;
             }
 
-            if (callDrawn && callFragmentContextView != null && (callFragmentContextView == view || callFragmentContextView.getParent() == view)) {
+            if (app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()
+                    || callDrawn && callFragmentContextView != null && (callFragmentContextView == view || callFragmentContextView.getParent() == view)) {
                 continue;
             }
 

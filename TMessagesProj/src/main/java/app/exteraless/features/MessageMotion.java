@@ -435,6 +435,14 @@ public final class MessageMotion {
         if (Build.VERSION.SDK_INT >= 28) {
             view.resetPivot();
         }
+        invalidateMessageLayers(view);
+    }
+
+    private static void invalidateMessageLayers(View view) {
+        view.invalidate();
+        if (view instanceof ChatMessageCell && view.getParent() instanceof View parent) {
+            parent.invalidate();
+        }
     }
 
     /** Проигрывает эффект на ячейке сообщения или на любом View (превью в настройках). */
@@ -508,6 +516,7 @@ public final class MessageMotion {
             ObjectAnimator a = animator(view, kind, from, to);
             a.setDuration((long) (duration * factor));
             a.setInterpolator((Interpolator) t[4]);
+            if (cell) a.addUpdateListener(animation -> invalidateMessageLayers(view));
             entry.tracks.add(new Track(kind, a, from));
             animators.add(a);
         }
@@ -529,6 +538,7 @@ public final class MessageMotion {
         });
         entry.group = group;
         live.put(view, entry);
+        invalidateMessageLayers(view);
         group.start();
     }
 

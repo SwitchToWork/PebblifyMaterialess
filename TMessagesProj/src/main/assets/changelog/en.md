@@ -1,3 +1,14 @@
+## 1.8.3
+**Changed**
+- **Gallery** The top bar uses the shared Material 3 Expressive button and title surfaces.
+- **Voice and video messages** The mini player in chats and the dialog list uses a pill with separate playback controls and an inset progress track.
+- **Chat picker folders** Updated the tab surface and selected folder indicator.
+
+**Fixed**
+- **Chat search** Removed the common backing behind separate search controls and aligned the filter button.
+- **Translation** The text and language menu surfaces match the chat header.
+- **Message animations** Message content and parent-rendered backgrounds redraw together during and after animations.
+
 ## 1.8.2
 **Added**
 - **Interface fonts** Preview and use Inter, Rubik, Golos Text, Manrope, Montserrat, Nunito, Open Sans, Raleway, Exo 2, Comfortaa, and JetBrains Mono offline.

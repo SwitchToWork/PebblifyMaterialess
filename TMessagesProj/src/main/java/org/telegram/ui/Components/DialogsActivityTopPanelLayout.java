@@ -102,7 +102,17 @@ public class DialogsActivityTopPanelLayout extends AnimatedLinearLayout implemen
     protected void dispatchDraw(@NonNull Canvas canvas) {
         if (getMetadata().getTotalVisibility() == 0) return;
 
-        if (backgroundDrawable != null) {
+        boolean onlyVoice = callFragmentContextView != null && callFragmentContextView.hasMaterialVoiceBar();
+        if (onlyVoice) {
+            for (int i = 0; i < getEntriesCount(); i++) {
+                final ListAnimator.Entry<AnimatedLinearLayout.Holder> entry = getEntry(i);
+                if (entry.getVisibility() > 0 && !isCallView(entry.item.view)) {
+                    onlyVoice = false;
+                    break;
+                }
+            }
+        }
+        if (backgroundDrawable != null && !onlyVoice) {
             backgroundDrawable.draw(canvas);
         }
 

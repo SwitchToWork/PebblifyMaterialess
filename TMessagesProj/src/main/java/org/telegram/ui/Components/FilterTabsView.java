@@ -352,6 +352,12 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
         @SuppressLint("DrawAllocation")
         @Override
         protected void onDraw(@NonNull Canvas canvas) {
+            if (materialPicker) {
+                solidFillPaint.setColor(app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider) | 0xff000000);
+                float center = getHeight() / 2f;
+                solidFillRect.set(dp(3), center - dp(16), getWidth() - dp(3), center + dp(16));
+                canvas.drawRoundRect(solidFillRect, dp(16), dp(16), solidFillPaint);
+            }
             boolean reorderEnabled = !currentTab.isDefault || UserConfig.getInstance(currentAccount).isPremiumOrLocal();
             boolean showRemove = !currentTab.isDefault && reorderEnabled;
             if (reorderEnabled && editingAnimationProgress != 0) {
@@ -1447,6 +1453,13 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
     /** materialless: сплошная подложка вкладок вместо прозрачного стекла (под общей подложкой шапки). */
     private boolean solidFill;
+    private boolean materialPicker;
+
+    public void setMaterialPicker(boolean enabled) {
+        materialPicker = enabled;
+        setSolidFill(enabled);
+        invalidate();
+    }
     private final Paint solidFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF solidFillRect = new RectF();
 
@@ -1872,12 +1885,13 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
             final float add = additionalTabWidth / 2f;
 
-            final int y = listView.getTop() + listView.getMeasuredHeight() / 2 - dp(14);
+            final int selectorHeight = dp(materialPicker ? 32 : 28);
+            final int y = listView.getTop() + (listView.getMeasuredHeight() - selectorHeight) / 2;
             float internalPadding = FolderIconHelper.getTabInternalPadding();
             float rad = AndroidUtilities.dpf2(com.exteragram.messenger.ExteraConfig.getPillRadius(14));
-            selectorDrawable.setCornerRadius(rad);
-            selectorDrawable.setBounds((int) (indicatorX - dp(internalPadding) - add), y, (int) (indicatorX + indicatorWidth + dp(internalPadding) + add), y + dp(28));
-            selectorDrawable.setAlpha(31);
+            selectorDrawable.setCornerRadius(materialPicker ? selectorHeight / 2f : rad);
+            selectorDrawable.setBounds((int) (indicatorX - dp(internalPadding) - add), y, (int) (indicatorX + indicatorWidth + dp(internalPadding) + add), y + selectorHeight);
+            selectorDrawable.setAlpha(materialPicker ? 63 : 31);
             selectorDrawable.draw(canvas);
             canvas.restore();
         }
@@ -1895,7 +1909,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        if (solidFill) {
+        if (solidFill && !materialPicker) {
             final int color = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
             solidFillPaint.setColor(color);
             solidFillRect.set(dp(6.666f), dp(6.666f), getWidth() - dp(6.666f), getHeight() - dp(6.666f));
