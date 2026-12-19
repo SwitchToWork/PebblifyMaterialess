@@ -21,7 +21,10 @@ public class PopupSurfaceTest {
     static class ScrollView extends LinearLayout {}
     static class ActionBarPopupWindow {
         static class ActionBarPopupWindowLayout extends View {
-            boolean hasOnlyExpressiveActions() { return true; }
+            boolean segmented = true;
+            PopupSwipeBackLayout swipeBack;
+            boolean hasOnlyExpressiveActions() { return segmented; }
+            PopupSwipeBackLayout getSwipeBack() { return swipeBack; }
             static boolean isMenuSpacer(View row) { return PopupSurfaceTest.isMenuSpacer(row); }
         }
     }
@@ -39,6 +42,15 @@ public class PopupSurfaceTest {
     // PRODUCTION_PREDICATE
     // PRODUCTION_NESTED
     // PRODUCTION_PIVOT
+    static class PopupSwipeBackLayout {
+        float transitionProgress;
+        boolean segmented;
+        boolean hasSegmentedForeground() { return segmented; }
+    }
+    static class Utilities { static float clamp01(float x) { return Math.max(0, Math.min(1, x)); } }
+    static float lerp(float from, float to, float t) { return from + (to - from) * t; }
+    ActionBarPopupWindow.ActionBarPopupWindowLayout content = new ActionBarPopupWindow.ActionBarPopupWindowLayout();
+    // PRODUCTION_OVERLAY
 
     void expect(boolean expected) {
         if (hasOnlyExpressiveActions() != expected) throw new AssertionError("Unexpected popup backing");
@@ -80,6 +92,17 @@ public class PopupSurfaceTest {
         if (anchorPivot(250, 10, 0, 1, 200) != 200) throw new AssertionError("Right anchor clamping");
         if (anchorPivot(120, 110, 200, .55f, 200) != 100) throw new AssertionError("Animated pivot correction");
         if (anchorPivot(10, 20, 0, 1, 100) != 0) throw new AssertionError("Above popup");
+        if (menu.menuBackingAlpha(0f) != 1f || menu.menuBackingAlpha(1f) != 0f)
+            throw new AssertionError("Glass fades as the segmented overlay opens");
+        if (menu.menuBackingAlpha(.5f) <= 0f || menu.menuBackingAlpha(.5f) >= 1f)
+            throw new AssertionError("Backing fades during expansion");
+        menu.content.swipeBack = new PopupSwipeBackLayout();
+        menu.content.swipeBack.transitionProgress = .5f;
+        if (menu.menuBackingAlpha(1f) != .5f) throw new AssertionError("Mixed nested page fades in its surface");
+        menu.content.swipeBack.transitionProgress = 1f;
+        if (menu.menuBackingAlpha(1f) != 1f) throw new AssertionError("Custom nested page keeps its surface");
+        menu.content.swipeBack.segmented = true;
+        if (menu.menuBackingAlpha(1f) != 0f) throw new AssertionError("Segmented nested page has no backing");
         BuiltInFeatures.expressive = false;
         menu.expect(false);
     }

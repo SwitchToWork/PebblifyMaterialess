@@ -214,7 +214,12 @@ class MateriallessUpdaterTests(unittest.TestCase):
         nested = java_block(swipeback, "private static boolean hasSegmentedActions(").replace("android.widget.", "").replace("org.telegram.ui.ActionBar.", "").replace("ActionBarPopupWindow.GapView", "GapView")
         pivot = java_block(source, "static float anchorPivot(")
         harness = (ROOT / "tests/updater/PopupSurfaceTest.java").read_text(encoding="utf-8")
-        self.run_java("PopupSurfaceTest", harness.replace("// PRODUCTION_PREDICATE", predicate).replace("// PRODUCTION_NESTED", nested).replace("// PRODUCTION_PIVOT", pivot))
+        overlay = (JAVA / "org/telegram/ui/ActionBar/SimpleActionBarMenuOverlay.java").read_text(encoding="utf-8")
+        backing = "\n".join(java_block(overlay, signature) for signature in (
+            "private float menuBackingAlpha(", "private float segmentedMenuFraction(", "private static float smooth("))
+        self.run_java("PopupSurfaceTest", harness.replace("// PRODUCTION_PREDICATE", predicate).replace("// PRODUCTION_NESTED", nested).replace("// PRODUCTION_PIVOT", pivot).replace("// PRODUCTION_OVERLAY", backing))
+        self.assertIn("* menuBackingAlpha(m)", overlay)
+        self.assertIn("glass != null && glassAlpha > 0f", overlay)
         draw = java_block(source[source.index("public boolean hasOnlyExpressiveActions("):], "protected void dispatchDraw(")
         self.assertIn("if (!segmentedOnly) backgroundDrawable.draw(canvas)", draw)
         self.assertIn("backgroundDrawable.setAlpha(segmentedOnly ? 0", draw)

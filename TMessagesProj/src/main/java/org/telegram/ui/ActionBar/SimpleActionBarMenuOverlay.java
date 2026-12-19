@@ -701,8 +701,9 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         // the one glass shape: the button's pill stretched into the menu
         final int p = dp(6);
         // an action mode button (or a bare icon) has no glass of its own: the menu's glass appears over its pill
-        final float glassAlpha = startFromPill && bar.hasButtonGlass() ? 1f : Utilities.clamp01(m / 0.25f);
-        if (glass != null) {
+        final float glassAlpha = (startFromPill && bar.hasButtonGlass() ? 1f : Utilities.clamp01(m / 0.25f))
+                * menuBackingAlpha(m);
+        if (glass != null && glassAlpha > 0f) {
             // from the color of the button's glass (a tinted header) to the menu's
             glassColorsFactor = startFromPill ? Utilities.clamp01(m) : 1f;
             // and from the button's glass to the frosted glass of the open menu
@@ -722,7 +723,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
             reserveGlass();
             glass.setAlpha((int) (255 * glassAlpha));
             glass.draw(canvas);
-        } else {
+        } else if (glass == null && glassAlpha > 0f) {
             fallbackPaint.setColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, bar.getMenuResourcesProvider()));
             fallbackPaint.setAlpha((int) (fallbackPaint.getAlpha() * glassAlpha));
             clipPath.rewind();
@@ -795,6 +796,17 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         if (animating) {
             invalidate();
         }
+    }
+
+    private float menuBackingAlpha(float progress) {
+        return 1f - segmentedMenuFraction() * smooth(0.25f, 0.75f, progress);
+    }
+
+    private float segmentedMenuFraction() {
+        float main = content.hasOnlyExpressiveActions() ? 1f : 0f;
+        PopupSwipeBackLayout swipeBack = content.getSwipeBack();
+        if (swipeBack == null || swipeBack.transitionProgress <= 0f) return main;
+        return lerp(main, swipeBack.hasSegmentedForeground() ? 1f : 0f, swipeBack.transitionProgress);
     }
 
     /**

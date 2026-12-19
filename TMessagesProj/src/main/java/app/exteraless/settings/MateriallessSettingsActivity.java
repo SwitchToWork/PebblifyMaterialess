@@ -134,6 +134,8 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     cardNames()[BuiltInFeatures.largeCards() ? 1 : 0], R.drawable.msg_list, this::chooseCardSize);
             toggle("materialMotion", tr("Анимации Material", "Material animations"), R.drawable.msg_autodelete,
                     BuiltInFeatures::materialMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, !BuiltInFeatures.materialMotion()));
+            toggle("profileDropdownMotion", tr("Анимация открытия профилей", "Profile opening animation"), R.drawable.msg_openprofile,
+                    BuiltInFeatures::profileDropdownMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.PROFILE_DROPDOWN_MOTION, !BuiltInFeatures.profileDropdownMotion()));
             toggle("scrollAppear", tr("Появление карточек при прокрутке", "Card appearance on scroll"), R.drawable.msg_list,
                     BuiltInFeatures::scrollAppear, () -> BuiltInFeatures.setBool(BuiltInFeatures.SCROLL_APPEAR, !BuiltInFeatures.scrollAppear()));
             link("scrollAnimationEditor", tr("Редактор анимаций списков", "List animation editor"),

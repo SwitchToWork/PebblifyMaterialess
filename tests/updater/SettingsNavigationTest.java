@@ -43,12 +43,13 @@ public class SettingsNavigationTest {
     static class NewYearHat { static boolean value,tilt; static boolean enabled(){return value;} static void setEnabled(boolean v){value=v;} static boolean tilted(){return tilt;} static void setTilted(boolean v){tilt=v;} }
     static class MslConfig { static final String KEY_ENABLED="list"; static boolean value; static boolean enabled(){return value;} static void setBool(String k,boolean v){value=v;} }
     static class BuiltInFeatures {
-        static final String MATERIAL_MOTION="material_motion",SCROLL_APPEAR="scroll_appear",SCROLL_BLUR="scroll_blur",GARLAND="garland";
+        static final String MATERIAL_MOTION="material_motion",PROFILE_DROPDOWN_MOTION="profile_dropdown_motion",SCROLL_APPEAR="scroll_appear",SCROLL_BLUR="scroll_blur",GARLAND="garland";
         static final String SEARCH_LEFT="dialogs_search_left", GHOST_BUTTON="dialogs_ghost_button";
         static boolean searchLeft(){return bool(SEARCH_LEFT);} static boolean ghostButton(){return bool(GHOST_BUTTON);}
         static boolean largeCards(){return large;} static boolean large;
         static int plateStyle(){return style;} static int style;
         static boolean garland(){return bool(GARLAND);} static boolean materialMotion(){return bool(MATERIAL_MOTION);}
+        static boolean profileDropdownMotion(){return values.getOrDefault(PROFILE_DROPDOWN_MOTION,true);}
         static boolean scrollAppear(){return values.getOrDefault(SCROLL_APPEAR,true);}
         static boolean scrollBlur(){return values.getOrDefault(SCROLL_BLUR,true);}
         static int scrollBlurStrength(){return 1;}
@@ -123,6 +124,11 @@ public class SettingsNavigationTest {
             appearance.open(key); expect(!appearance.find(key).checked.getAsBoolean(),key+" disabled");
         }
         expect(appearance.open("scrollAnimationEditor") instanceof ScrollAnimationSettingsActivity, "animation editor route");
+        expect(appearance.find("profileDropdownMotion").checked.getAsBoolean(), "profile opening animation is enabled by default");
+        appearance.open("profileDropdownMotion");
+        expect(!BuiltInFeatures.profileDropdownMotion() && BuiltInFeatures.scrollAppear(), "profile animation has its own preference");
+        appearance.open("profileDropdownMotion");
+        expect(BuiltInFeatures.profileDropdownMotion(), "profile animation can be restored");
         expect(appearance.find("scrollAppear").checked.getAsBoolean(), "scroll appearance is enabled by default");
         appearance.open("scrollAppear");
         expect(!BuiltInFeatures.scrollAppear(), "scroll appearance can be disabled independently");

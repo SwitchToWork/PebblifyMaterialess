@@ -73,6 +73,7 @@ public final class BuiltInFeatures {
     public static final String EXPRESSIVE_SETTINGS = "expressive_settings";
     public static final String NEXT_CHAT_PREVIEW = "next_chat_preview";
     public static final String MATERIAL_MOTION = "material_motion";
+    public static final String PROFILE_DROPDOWN_MOTION = "profile_dropdown_motion";
     public static final String SCROLL_APPEAR = "scroll_appear";
     public static final String SCROLL_BLUR = "scroll_blur";
     public static final String SCROLL_BLUR_STRENGTH = "scroll_blur_strength";
@@ -102,6 +103,7 @@ public final class BuiltInFeatures {
     public static boolean ghostButton() { return bool(GHOST_BUTTON, false); }
 
     public static boolean materialMotion() { return bool(MATERIAL_MOTION, true); }
+    public static boolean profileDropdownMotion() { return bool(PROFILE_DROPDOWN_MOTION, true); }
     public static boolean scrollAppear() { return bool(SCROLL_APPEAR, true); }
     public static boolean scrollBlur() { return bool(SCROLL_BLUR, true); }
     public static int scrollBlurStrength() { return Math.max(0, Math.min(2, integer(SCROLL_BLUR_STRENGTH, 1))); }

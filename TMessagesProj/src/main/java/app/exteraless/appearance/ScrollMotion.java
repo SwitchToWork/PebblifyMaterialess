@@ -134,7 +134,7 @@ public final class ScrollMotion {
                 + damping * FREQUENCY / oscillation * Math.sin(angle)));
     }
 
-    public Frame frame(View list, View child, long drawingTime) {
+    public Frame frame(View list, View child, long drawingTime, boolean clipToPadding) {
         Entrance entrance = entering.get(child);
         if (entrance == null || direction == 0) return null;
         if (child.isPressed() || child.getTranslationX() != 0 || child.getTranslationY() != 0
@@ -147,7 +147,9 @@ public final class ScrollMotion {
         long now = Math.max(drawingTime, lastScroll);
         int top = list.getPaddingTop();
         int bottom = list.getHeight() - list.getPaddingBottom();
-        boolean outside = child.getBottom() <= top || child.getTop() >= bottom;
+        int visibleTop = clipToPadding ? top : 0;
+        int visibleBottom = clipToPadding ? bottom : list.getHeight();
+        boolean outside = child.getBottom() <= visibleTop || child.getTop() >= visibleBottom;
         if (entrance.startedAt >= 0 && outside) {
             // Fast flings can carry an active animation past the viewport before recycling it.
             detached(child);

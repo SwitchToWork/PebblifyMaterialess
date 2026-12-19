@@ -665,18 +665,22 @@ public final class ExpressiveProfile {
 
     public static ImageView detailBadge(Context context, int icon, int fill, int variant) {
         ImageView badge = new ImageView(context);
-        int radius = variant == 0 ? 21 : 15;
-        GradientDrawable shape = ExpressiveStyle.shape(fill, radius, radius);
-        if (variant == 2) {
-            float r = dp(20), small = dp(8);
-            shape.setCornerRadii(new float[]{r,r,small,small,r,r,small,small});
-        }
-        badge.setBackground(shape);
+        badge.setBackground(detailBadgeShape(fill, variant));
         badge.setImageResource(icon);
         badge.setColorFilter(ExpressiveStyle.ink(fill));
         badge.setPadding(dp(10), dp(10), dp(10), dp(10));
         badge.setScaleType(ImageView.ScaleType.FIT_CENTER);
         badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return badge;
+    }
+
+    public static GradientDrawable detailBadgeShape(int fill, int variant) {
+        int radius = variant == 0 ? 21 : 15;
+        GradientDrawable shape = ExpressiveStyle.shape(fill, radius, radius);
+        if (variant == 2) {
+            float r = dp(20), small = dp(8);
+            shape.setCornerRadii(new float[]{r,r,small,small,r,r,small,small});
+        }
+        return shape;
     }
 }

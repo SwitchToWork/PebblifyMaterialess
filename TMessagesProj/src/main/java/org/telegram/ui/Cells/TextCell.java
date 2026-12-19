@@ -211,7 +211,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         }
         if (imageView.getVisibility() == VISIBLE) {
             if (hasSettingsBadge()) {
-                int size = MeasureSpec.makeMeasureSpec(dp(38), MeasureSpec.EXACTLY);
+                int size = MeasureSpec.makeMeasureSpec(dp(hasProfileManagementBadge() ? 42 : 38), MeasureSpec.EXACTLY);
                 imageView.measure(size, size);
             } else if (isM3ColorfulIcon()) {
                 imageView.setPadding(dp(6), dp(6), dp(6), dp(6));
@@ -301,7 +301,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         if (imageView.getVisibility() == VISIBLE) {
             viewTop = dp(heightDp > 50 ? 0 : 2) + (height - imageView.getMeasuredHeight()) / 2 - imageView.getPaddingTop() + dp(1);
             boolean centered = hasSettingsBadge() || isM3ColorfulIcon();
-            final int iconLeft = centered ? 14 : imageLeft;
+            final int iconLeft = hasProfileManagementBadge() ? 16 : centered ? 14 : imageLeft;
             if (centered) {
                 viewTop = (height - imageView.getMeasuredHeight()) / 2;
             }
@@ -949,7 +949,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         return colourful ? 65 : 71;
     }
 
-    private android.graphics.drawable.Drawable settingsBadge;
+    private android.graphics.drawable.Drawable settingsBadge, profileManagementBadge;
 
     void styleSettingsIcon(app.exteraless.settingslist.ExpressiveStyle colors) {
         if (imageView.getVisibility() != VISIBLE || imageView.getDrawable() == null
@@ -960,15 +960,29 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         settingsBadge = imageView.getBackground();
     }
 
-    public void styleProfileManagementIcon(app.exteraless.settingslist.ExpressiveStyle colors, float hue) {
+    public void styleProfileManagementIcon(app.exteraless.settingslist.ExpressiveStyle colors, float hue, int shape) {
         if (imageView.getVisibility() != VISIBLE || imageView.getDrawable() == null) return;
         MaterialRowStyle.badge(imageView, colors);
-        int accent = colors.accent(hue);
-        int surface = app.exteraless.settingslist.ExpressiveStyle.mix(colors.hero, accent, .24f);
-        imageView.setBackground(app.exteraless.settingslist.ExpressiveStyle.shape(surface, 14, 14));
-        imageView.setColorFilter(accent);
-        settingsBadge = imageView.getBackground();
+        int fill = colors.pastel(hue);
+        imageView.setBackground(app.exteraless.settingslist.ExpressiveProfile.detailBadgeShape(fill, shape));
+        imageView.setPadding(dp(10), dp(10), dp(10), dp(10));
+        iconKeyColors = false;
+        ThemeBind.clear(imageView);
+        imageView.setColorFilter(app.exteraless.settingslist.ExpressiveStyle.ink(fill));
+        settingsBadge = profileManagementBadge = imageView.getBackground();
         requestLayout();
+    }
+
+    public void clearProfileManagementIcon() {
+        if (!hasProfileManagementBadge()) return;
+        imageView.setBackground(null);
+        imageView.setScaleType(ImageView.ScaleType.CENTER);
+        settingsBadge = profileManagementBadge = null;
+        ThemeBind.colorFilter(imageView, Theme.key_windowBackgroundWhiteGrayIcon, resourcesProvider, PorterDuff.Mode.SRC_IN);
+    }
+
+    private boolean hasProfileManagementBadge() {
+        return hasSettingsBadge() && settingsBadge == profileManagementBadge;
     }
 
     private boolean hasSettingsBadge() {
@@ -981,7 +995,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
     }
 
     private int textOffsetFromImage() {
-        if (hasSettingsBadge()) return 64;
+        if (hasSettingsBadge()) return hasProfileManagementBadge() ? 70 : 64;
         if ((offsetFromImage == 65 || offsetFromImage == 71) && (org.telegram.ui.Components.RecyclerListView.isMaterialSettingsRow(this) || app.exteraless.appearance.M3ListItems.enabled())) {
             return 60;
         }

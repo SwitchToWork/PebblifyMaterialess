@@ -27,11 +27,12 @@ public final class ProfileDropdownMotion {
     }
 
     public static float alpha(float value) {
-        return Math.min(1f, progress(value) * 1.4f);
+        float t = progress(value);
+        return t * t * (3f - 2f * t);
     }
 
     static int blurStep(float value) {
-        return Math.round(9f * (float) Math.sin(Math.PI * progress(value)));
+        return Math.round(12f * (float) Math.sin(Math.PI * progress(value)));
     }
 
     public void update(float value) {
@@ -49,13 +50,20 @@ public final class ProfileDropdownMotion {
 
     @RequiresApi(31)
     private static final class Effects {
+        private static final java.util.HashMap<Integer, RenderEffect> blurred = new java.util.HashMap<>();
+
         static void apply(View view, int step) {
             if (step == 0) {
                 view.setRenderEffect(null);
                 return;
             }
-            float radius = AndroidUtilities.dp(step * 2);
-            view.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
+            int radius = AndroidUtilities.dp(step);
+            RenderEffect effect = blurred.get(radius);
+            if (effect == null) {
+                effect = RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP);
+                blurred.put(radius, effect);
+            }
+            view.setRenderEffect(effect);
         }
     }
 }

@@ -2840,7 +2840,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             materialScroll.detached(child);
             return null;
         }
-        return materialScroll.frame(this, child, getDrawingTime());
+        return materialScroll.frame(this, child, getDrawingTime(), getClipToPadding());
     }
 
     private void transformScrollAppearance(Canvas canvas, View child, app.exteraless.appearance.ScrollMotion.Frame frame) {

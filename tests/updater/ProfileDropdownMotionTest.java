@@ -25,8 +25,9 @@ public class ProfileDropdownMotionTest {
         check(ProfileDropdownMotion.offset(800, 0) == -800, "Open from above");
         check(ProfileDropdownMotion.offset(800, 1) == 0, "Final position");
         check(ProfileDropdownMotion.alpha(-1) == 0 && ProfileDropdownMotion.alpha(2) == 1, "Clamped opacity");
+        check(ProfileDropdownMotion.alpha(.1f) < .1f && ProfileDropdownMotion.alpha(.9f) > .9f, "Soft fade endpoints");
         motion.update(.5f);
-        check(view.effect != null && view.effect.radius == 18, "Mid-transition blur");
+        check(view.effect != null && view.effect.radius == 12, "Mid-transition blur");
         motion.update(1f);
         check(view.effect == null, "Opening ends with no blur");
         motion.update(.5f);

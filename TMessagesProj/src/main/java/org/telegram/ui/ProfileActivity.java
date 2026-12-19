@@ -10997,7 +10997,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private BaseFragment profileDropdownSource() {
         if (expressiveProfile == null || hasMainTabs || AndroidUtilities.isTablet() || isInLandscapeMode
                 || parentLayout == null || parentLayout.isSheet() || isPulledDown || disableProfileAnimation
-                || playProfileAnimation == 2 || !app.exteraless.appearance.MaterialMotion.enabled()) return null;
+                || playProfileAnimation == 2 || !app.exteraless.appearance.MaterialMotion.enabled()
+                || !app.exteraless.features.BuiltInFeatures.profileDropdownMotion()) return null;
         java.util.List<BaseFragment> stack = parentLayout.getFragmentStack();
         if (stack.size() < 2) return null;
         BaseFragment previous = stack.get(stack.size() - 2);
@@ -11030,8 +11031,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         AnimatorSet animation = new AnimatorSet();
         animation.playTogether(progress);
-        animation.setDuration(isOpen ? 340 : 260);
-        animation.setInterpolator(isOpen ? CubicBezierInterpolator.EmphasizedDecelerate : CubicBezierInterpolator.EmphasizedAccelerate);
+        animation.setDuration(isOpen ? 460 : 360);
+        animation.setInterpolator(CubicBezierInterpolator.EASE_BOTH);
         animation.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animator) {
@@ -15193,6 +15194,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 case VIEW_TYPE_STARS_TEXT_CELL:
                 case VIEW_TYPE_TEXT:
                     TextCell textCell = (TextCell) holder.itemView;
+                    textCell.clearProfileManagementIcon();
                     textCell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                     textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
                     boolean channelAction = expressiveProfile != null && ChatObject.isChannel(currentChat)
@@ -15406,9 +15408,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                     ThemeBind.textColor(textCell.valueTextView, Theme.key_windowBackgroundWhiteValueText, resourcesProvider);
                     if (channelAction) {
-                        float hue = position == administratorsRow ? .18f : position == blockedUsersRow ? .52f
-                                : position == subscribersRequestsRow ? .32f : position == channelBalanceRow ? .68f : 0f;
-                        textCell.styleProfileManagementIcon(expressiveProfile.colors, hue);
+                        float hue = position == administratorsRow ? -45 : position == blockedUsersRow ? 125
+                                : position == subscribersRequestsRow ? -80 : position == channelBalanceRow ? 184
+                                : position == settingsRow ? 70 : position == addMemberRow ? -120 : 0;
+                        int shape = position == channelBalanceRow || position == subscribersRow ? 0
+                                : position == administratorsRow || position == settingsRow ? 2 : 1;
+                        textCell.styleProfileManagementIcon(expressiveProfile.colors, hue, shape);
+                        textCell.setNeedDivider(false);
                     }
                     break;
                 case VIEW_TYPE_NOTIFICATIONS_CHECK:

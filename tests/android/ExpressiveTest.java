@@ -724,14 +724,14 @@ public class ExpressiveTest extends Instrumentation {
         View row = new View(context);row.layout(0,dp(470),width,dp(530));
         scroll.attached(row);scroll.scroll(dp(10),dp(500));
         long now = android.os.SystemClock.uptimeMillis();
-        ScrollMotion.Frame forward = scroll.frame(list, row, now);
+        ScrollMotion.Frame forward = scroll.frame(list, row, now, true);
         check(forward != null && forward.offset > 0 && forward.scale < 1 && scroll.chat(list)>0,"forward scroll");
-        scroll.detached(row);check(scroll.frame(list,row,now)==null,"detached row");
+        scroll.detached(row);check(scroll.frame(list, row, now, true)==null,"detached row");
         scroll.scroll(-dp(10),dp(500));scroll.attached(row);row.layout(0,-dp(10),width,dp(50));
         now = android.os.SystemClock.uptimeMillis();
-        ScrollMotion.Frame reverse = scroll.frame(list, row, now);
+        ScrollMotion.Frame reverse = scroll.frame(list, row, now, true);
         check(reverse != null && reverse.offset < 0 && scroll.chat(list)<0,"reverse scroll");
-        row.setTranslationX(12);check(scroll.frame(list,row,now)==null && row.getTranslationX()==12,"swipe");
+        row.setTranslationX(12);check(scroll.frame(list, row, now, true)==null && row.getTranslationX()==12,"swipe");
         scroll.clear();check(scroll.chat(list)==0,"stop scroll");
         boolean rtl=LocaleController.isRTL;
         float start=Material3SwitchHelper.thumbCenterX(dp(48),0), end=Material3SwitchHelper.thumbCenterX(dp(48),1);
