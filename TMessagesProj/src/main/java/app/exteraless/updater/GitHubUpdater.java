@@ -208,6 +208,8 @@ public final class GitHubUpdater {
         public long apkSize;
         public long published;
         public String changelog;
+        public String revisionNotes;
+        private String revisionNotesEn, revisionNotesRu;
 
         public String notes() {
             return TextUtils.isEmpty(changelog) ? body : changelog;
@@ -330,8 +332,21 @@ public final class GitHubUpdater {
     }
 
     /** Read the notes at the release tag, so a newer main branch cannot describe the wrong APK. */
+    private static void loadRevisionNotes(Release release, String lang) {
+        String url = "ru".equals(lang) ? release.revisionNotesRu : release.revisionNotesEn;
+        if (TextUtils.isEmpty(url)) return;
+        Request request = new Request.Builder().url(url).header("User-Agent", "materialless").build();
+        try (Response response = client().newBuilder().callTimeout(15, TimeUnit.SECONDS).build().newCall(request).execute()) {
+            ResponseBody body = response.body();
+            if (response.isSuccessful() && body != null) release.revisionNotes = body.string();
+        } catch (Exception e) {
+            FileLog.e("GitHubUpdater: revision notes unavailable", e);
+        }
+    }
+
     private static void loadChangelog(Release release) {
         final String lang = "ru".equals(LocaleController.getInstance().getCurrentLocale().getLanguage()) ? "ru" : "en";
+        loadRevisionNotes(release, lang);
         final String[] languages = "ru".equals(lang) ? new String[]{"ru", "en"} : new String[]{"en"};
         for (String language : languages) {
             final String url = "https://raw.githubusercontent.com/" + REPO + "/" + Uri.encode(release.tag)
@@ -438,6 +453,16 @@ public final class GitHubUpdater {
             release.apkUrl = asset.optString("browser_download_url");
             release.apkName = asset.optString("name");
             release.apkSize = asset.optLong("size");
+            JSONArray assets = item.optJSONArray("assets");
+            if (assets != null) {
+                for (int j = 0; j < assets.length(); j++) {
+                    JSONObject note = assets.optJSONObject(j);
+                    if (note == null) continue;
+                    String name = note.optString("name");
+                    if ("revisions-en.md".equals(name)) release.revisionNotesEn = note.optString("browser_download_url");
+                    if ("revisions-ru.md".equals(name)) release.revisionNotesRu = note.optString("browser_download_url");
+                }
+            }
             release.published = parseDate(item.optString("published_at"));
             // GitHub отдаёт релизы не по дате публикации (сортирует по дате коммита тега), поэтому первый в списке
             // не обязательно новейший: берём лучший из всех подходящих
@@ -635,7 +660,7 @@ public final class GitHubUpdater {
         String notes = TextUtils.isEmpty(release.notes()) ? release.tag : release.notes();
         String updateText = LocaleController.getString(R.string.OEUpdateInstall);
         new UpdateSheet(activity, fragment.getResourceProvider(), LocaleController.getString(R.string.OEUpdateTitle),
-                subtitle.toString(), notes, updateText, new UpdateSheet.Delegate() {
+                subtitle.toString(), notes, updateText, release.displayVersion(), release.revisionNotes, new UpdateSheet.Delegate() {
             @Override
             public void onUpdate(UpdateSheet sheet) {
                 sheet.setDownloading(true);

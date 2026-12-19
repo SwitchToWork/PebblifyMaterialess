@@ -1101,7 +1101,9 @@ public class ThemePreviewActivity extends BaseFragment implements DownloadContro
                 }
             } else if (screenType == SCREEN_TYPE_ACCENT_COLOR) {
                 ActionBarMenu menu2 = actionBar2.createMenu();
-                saveItem = menu2.addItem(4, LocaleController.getString(R.string.Save));
+                saveItem = app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                        ? menu2.addItemWithWidth(4, R.drawable.ic_ab_done, dp(48), LocaleController.getString(R.string.Save))
+                        : menu2.addItem(4, LocaleController.getString(R.string.Save));
 
                 dropDownContainer = new ActionBarMenuItem(context, menu2, 0, 0) {
                     @Override

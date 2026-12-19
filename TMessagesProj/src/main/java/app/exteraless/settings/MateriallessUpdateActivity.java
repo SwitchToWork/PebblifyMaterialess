@@ -540,7 +540,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         notesHeader.setVisibility(showNotes ? View.VISIBLE : View.GONE);
         notesCard.setVisibility(showNotes ? View.VISIBLE : View.GONE);
         if (showNotes) {
-            notesCard.update(release.tag, release.notes(), getResourceProvider());
+            notesCard.update(release.displayVersion(), release.notes(), release.revisionNotes, getResourceProvider());
         }
 
         final int headerColor = blend(textVar, primary, dark ? 0.55f : 0.35f);

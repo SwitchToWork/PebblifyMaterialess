@@ -94,6 +94,17 @@ if (properties != null) {
 
 def chaquopyBuildPython = properties?.getProperty('CHAQUOPY_BUILD_PYTHON') ?: System.getenv('CHAQUOPY_BUILD_PYTHON')
 
+// Package the revision-by-revision changelog from the same first-parent history as the APK label.
+def revisionNotesDir = layout.buildDirectory.dir('generated/revisionNotes')
+def generateRevisionNotes = tasks.register('generateRevisionNotes', Exec) {
+    workingDir rootProject.projectDir
+    commandLine(chaquopyBuildPython ?: (OperatingSystem.current().isWindows() ? 'python' : 'python3'),
+            rootProject.file('.github/scripts/revision_notes.py'), revisionNotesDir.get().dir('changelog').asFile)
+    outputs.dir(revisionNotesDir)
+    outputs.upToDateWhen { false }
+}
+
+
 keystorePwd = keystorePwd ?: System.getenv('KEYSTORE_PASS')
 alias = alias ?: System.getenv('ALIAS_NAME')
 pwd = pwd ?: System.getenv('ALIAS_PASS')
@@ -318,6 +329,7 @@ android {
     }
 
     sourceSets.main.jniLibs.srcDirs = ['./jni/']
+    sourceSets.main.assets.srcDir(revisionNotesDir)
 
     namespace = 'org.telegram.messenger'
 }
@@ -516,4 +528,9 @@ dependencies {
     compileOnly fileTree('libs')
     // Nothing Glyph SDK (Glyph Interface + Glyph Matrix), локальный AAR
     implementation files('libs/glyph-matrix-sdk-2.0.aar')
+}
+
+// The assets are produced before every variant is merged.
+tasks.configureEach {
+    if (name.startsWith('merge') && name.endsWith('Assets')) dependsOn(generateRevisionNotes)
 }

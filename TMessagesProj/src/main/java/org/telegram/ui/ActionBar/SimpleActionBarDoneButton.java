@@ -13,12 +13,14 @@ import android.graphics.drawable.Drawable;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.Components.CircularProgressDrawable;
 import org.telegram.ui.Components.CubicBezierInterpolator;
@@ -99,7 +101,25 @@ public class SimpleActionBarDoneButton extends View implements FactorAnimator.Ta
     }
 
     public Shape getShape() {
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                && TextUtils.equals(text, LocaleController.getString(R.string.Save))) {
+            return Shape.ICON;
+        }
         return shape;
+    }
+
+    /** The same localized Save action for headers that still own a custom TextView. */
+    public static void setHeaderSaveLabel(TextView view, boolean uppercase, int colorKey, Theme.ResourcesProvider resourcesProvider) {
+        String label = LocaleController.getString(R.string.Save);
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            Drawable icon = ContextCompat.getDrawable(view.getContext(), R.drawable.ic_ab_done).mutate();
+            ThemeBind.drawableColorFilter(view, icon, colorKey, resourcesProvider, PorterDuff.Mode.SRC_IN);
+            view.setText(null);
+            view.setCompoundDrawablesWithIntrinsicBounds(icon, null, null, null);
+            view.setContentDescription(label);
+        } else {
+            view.setText(uppercase ? label.toUpperCase() : label);
+        }
     }
 
     public int getButtonId() {
@@ -199,7 +219,7 @@ public class SimpleActionBarDoneButton extends View implements FactorAnimator.Ta
     }
 
     int getButtonWidth() {
-        if (shape == Shape.ICON || TextUtils.isEmpty(text)) {
+        if (getShape() == Shape.ICON || TextUtils.isEmpty(text)) {
             return dp(46);
         }
         return Math.max(dp(46), (int) Math.ceil(textWidth) + dp(32));
@@ -230,7 +250,7 @@ public class SimpleActionBarDoneButton extends View implements FactorAnimator.Ta
             canvas.save();
             canvas.scale(scale, scale, w / 2f, h / 2f);
             final int alpha = (int) (255 * (1f - loading));
-            if (shape == Shape.ICON || TextUtils.isEmpty(text)) {
+            if (getShape() == Shape.ICON || TextUtils.isEmpty(text)) {
                 final int iw = checkDrawable.getIntrinsicWidth(), ih = checkDrawable.getIntrinsicHeight();
                 checkDrawable.setBounds((int) ((w - iw) / 2f), (int) ((h - ih) / 2f), (int) ((w + iw) / 2f), (int) ((h + ih) / 2f));
                 checkDrawable.setAlpha(alpha);

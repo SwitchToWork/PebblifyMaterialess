@@ -61,6 +61,56 @@ public final class ReleaseChangelog {
         return result.toString();
     }
 
+    private static final Pattern REVISION = Pattern.compile("^##\\s+(\\d+\\.\\d+\\.\\d+) v(\\d+)\\s*$");
+
+    public static final class Revision {
+        public final String base, label, body;
+        public final int number;
+
+        private Revision(String base, int number, String body) {
+            this.base = base;
+            this.number = number;
+            this.label = base + " v" + number;
+            this.body = body;
+        }
+    }
+
+    public static List<Revision> revisions(String markdown) {
+        List<Revision> result = new ArrayList<>();
+        if (markdown == null) return result;
+        String base = null;
+        int number = 0;
+        StringBuilder body = new StringBuilder();
+        for (String line : markdown.replace("\r", "").split("\n")) {
+            Matcher heading = REVISION.matcher(line.trim());
+            if (heading.matches()) {
+                if (base != null) result.add(new Revision(base, number, body.toString().trim()));
+                base = null;
+                body.setLength(0);
+                try {
+                    number = Integer.parseInt(heading.group(2));
+                    if (number > 0 && version(heading.group(1)) != null) base = heading.group(1);
+                } catch (NumberFormatException ignored) {
+                    // Invalid revision headings cannot make the rest of the archive unavailable.
+                }
+            } else if (base != null) {
+                body.append(line).append('\n');
+            }
+        }
+        if (base != null) result.add(new Revision(base, number, body.toString().trim()));
+        result.sort((a, b) -> {
+            int order = compare(version(b.base), version(a.base));
+            return order != 0 ? order : Integer.compare(b.number, a.number);
+        });
+        return result;
+    }
+
+    public static String base(String label) {
+        if (label == null) return "";
+        int suffix = label.indexOf(" v");
+        return suffix < 0 ? label : label.substring(0, suffix);
+    }
+
     private static int[] version(String text) {
         if (text == null) {
             return null;

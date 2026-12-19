@@ -13,6 +13,11 @@ public class PopupSurfaceTest {
         boolean isClickable() { return clickable; }
     }
     static class GapView extends View {}
+    static class ActionBarMenuItem { static class ColoredGapView extends View {} }
+    interface ExpressiveMenuContent { boolean hasExpressiveMenuSurface(); }
+    static class IconStrip extends View implements ExpressiveMenuContent {
+        public boolean hasExpressiveMenuSurface() { return true; }
+    }
     static class LinearLayout extends View {
         final List<View> rows = new ArrayList<>();
         int getChildCount() { return rows.size(); }
@@ -24,8 +29,10 @@ public class PopupSurfaceTest {
             boolean segmented = true;
             PopupSwipeBackLayout swipeBack;
             boolean hasOnlyExpressiveActions() { return segmented; }
+            boolean hasExpressiveActions() { return segmented; }
             PopupSwipeBackLayout getSwipeBack() { return swipeBack; }
             static boolean isMenuSpacer(View row) { return PopupSurfaceTest.isMenuSpacer(row); }
+            static boolean hasExpressiveSurface(View row) { return PopupSurfaceTest.hasExpressiveSurface(row); }
         }
     }
     static class ActionBarMenuSubItem extends View {
@@ -52,33 +59,38 @@ public class PopupSurfaceTest {
     ActionBarPopupWindow.ActionBarPopupWindowLayout content = new ActionBarPopupWindow.ActionBarPopupWindowLayout();
     // PRODUCTION_OVERLAY
 
-    void expect(boolean expected) {
-        if (hasOnlyExpressiveActions() != expected) throw new AssertionError("Unexpected popup backing");
+    void expect(boolean only, boolean any) {
+        if (hasOnlyExpressiveActions() != only || hasExpressiveActions() != any)
+            throw new AssertionError("Unexpected popup backing");
     }
 
     public static void main(String[] args) {
         PopupSurfaceTest menu = new PopupSurfaceTest();
-        menu.expect(false);
+        menu.expect(false, false);
         menu.items.add(new GapView());
-        menu.expect(false);
+        menu.items.add(new ActionBarMenuItem.ColoredGapView());
+        menu.expect(false, false);
         ActionBarMenuSubItem action = new ActionBarMenuSubItem();
         menu.items.add(action);
-        menu.expect(true);
+        menu.expect(true, true);
         View spacer = new View();
         spacer.objectTag = 1;
         menu.items.add(spacer);
-        menu.expect(true);
+        menu.expect(true, true);
         spacer.clickable = true;
-        menu.expect(false);
+        menu.expect(false, true);
         spacer.clickable = false;
         View custom = new View();
         menu.items.add(custom);
-        menu.expect(false);
+        menu.expect(false, true);
         custom.visibility = 8;
-        menu.expect(true);
+        menu.expect(true, true);
         action.plated = false;
-        menu.expect(false);
+        menu.expect(false, false);
+        menu.items.add(new IconStrip());
+        menu.expect(false, true);
         action.plated = true;
+        menu.expect(true, true);
         LinearLayout rows = new LinearLayout();
         rows.rows.add(new GapView());
         rows.rows.add(spacer);
@@ -104,6 +116,6 @@ public class PopupSurfaceTest {
         menu.content.swipeBack.segmented = true;
         if (menu.menuBackingAlpha(1f) != 0f) throw new AssertionError("Segmented nested page has no backing");
         BuiltInFeatures.expressive = false;
-        menu.expect(false);
+        menu.expect(false, false);
     }
 }

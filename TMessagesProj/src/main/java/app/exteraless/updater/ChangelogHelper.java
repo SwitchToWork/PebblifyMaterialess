@@ -8,6 +8,7 @@ import android.view.View;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.BuildVars;
+import org.telegram.messenger.BuildConfig;
 import org.telegram.messenger.FileLog;
 import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.UserConfig;
@@ -106,7 +107,7 @@ public final class ChangelogHelper {
         try {
             final SharedPreferences prefs = ApplicationLoader.applicationContext
                     .getSharedPreferences(PREFS, Context.MODE_PRIVATE);
-            final String current = BuildVars.BUILD_VERSION_STRING;
+            final String current = BuildVars.displayVersion();
             final String seen = prefs.getString(KEY_SEEN, null);
             if (current == null || current.equals(seen)) {
                 handled = true;
@@ -129,7 +130,7 @@ public final class ChangelogHelper {
                 return;
             }
             final String notes = collect(seen, current);
-            if (notes == null || notes.isEmpty()) {
+            if ((notes == null || notes.isEmpty()) && (seen == null || compare(seen, current) != 0)) {
                 prefs.edit().putString(KEY_SEEN, current).apply();
                 handled = true;
                 return;
@@ -162,14 +163,26 @@ public final class ChangelogHelper {
     private static boolean showHistory(android.app.Activity activity) {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return false;
         List<String> versions = new ArrayList<>(), bodies = new ArrayList<>();
-        String current = normalize(BuildVars.BUILD_VERSION_STRING);
+        String current = BuildVars.BUILD_VERSION_STRING;
+        String lang = FloatingDockConfig.tr("ru", "en");
+        List<ReleaseChangelog.Revision> revisions = ReleaseChangelog.revisions(read("revisions-" + lang));
         int start = -1;
-        for (Section section : parse(read(FloatingDockConfig.tr("ru", "en")))) {
+        for (Section section : parse(read(lang))) {
             String body = section.body.trim();
             if (body.isEmpty()) continue;
             if (start < 0 && compare(section.version, current) <= 0) start = versions.size();
-            versions.add(section.version);
-            bodies.add(body);
+            boolean hasRevisions = false;
+            for (ReleaseChangelog.Revision revision : revisions) {
+                if (revision.base.equals(section.version) && (!section.version.equals(current) || revision.number <= BuildConfig.BUILD_SUB_VERSION)) {
+                    versions.add(revision.label);
+                    bodies.add(revision.body);
+                    hasRevisions = true;
+                }
+            }
+            if (!hasRevisions) {
+                versions.add(section.version);
+                bodies.add(body);
+            }
         }
         String title = FloatingDockConfig.tr("Лог изменений", "Changelog");
         if (versions.isEmpty()) {

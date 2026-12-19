@@ -803,7 +803,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     }
 
     private float segmentedMenuFraction() {
-        float main = content.hasOnlyExpressiveActions() ? 1f : 0f;
+        float main = content.hasExpressiveActions() ? 1f : 0f;
         PopupSwipeBackLayout swipeBack = content.getSwipeBack();
         if (swipeBack == null || swipeBack.transitionProgress <= 0f) return main;
         return lerp(main, swipeBack.hasSegmentedForeground() ? 1f : 0f, swipeBack.transitionProgress);

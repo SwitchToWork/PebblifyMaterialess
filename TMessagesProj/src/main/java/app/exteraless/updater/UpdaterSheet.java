@@ -74,7 +74,7 @@ public class UpdaterSheet extends BottomSheet {
     private final RadialProgressView statusProgress;
     private final TextView statusTitle;
     private final TextView statusSubtitle;
-    private final TextView notesView;
+    private final ChangelogSections notesView;
     private final ScrollView notesScroll;
     private final LineProgressView progressView;
     private final TextView actionButton;
@@ -152,12 +152,7 @@ public class UpdaterSheet extends BottomSheet {
         row.addView(texts, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL));
         card.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        notesView = new TextView(context);
-        notesView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        notesView.setLineSpacing(dp(2), 1f);
-        notesView.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
-        notesView.setLinkTextColor(getThemedColor(Theme.key_dialogTextLink));
-        notesView.setMovementMethod(LinkMovementMethod.getInstance());
+        notesView = new ChangelogSections(context);
         notesScroll = new ScrollView(context) {
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -377,7 +372,7 @@ public class UpdaterSheet extends BottomSheet {
         if (!checking) {
             boolean hasNotes = value == STATE_AVAILABLE && release != null && !TextUtils.isEmpty(release.notes());
             if (hasNotes) {
-                notesView.setText(Emoji.replaceEmoji(UpdateSheet.format(release.notes()), notesView.getPaint().getFontMetricsInt(), false));
+                notesView.update(release.displayVersion(), release.notes(), release.revisionNotes, resourcesProvider);
                 notesScroll.scrollTo(0, 0);
             }
             notesScroll.setVisibility(hasNotes ? View.VISIBLE : View.GONE);

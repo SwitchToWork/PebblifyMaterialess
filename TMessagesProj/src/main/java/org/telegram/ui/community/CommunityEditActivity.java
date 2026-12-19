@@ -51,6 +51,7 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.SimpleActionBarDoneButton;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.RadioButtonCell;
@@ -235,7 +236,7 @@ public class CommunityEditActivity extends BaseFragment implements ImageUpdater.
             }
         };
         ThemeBind.textColor(doneItem, Theme.key_featuredStickers_buttonText, getResourceProvider());
-        doneItem.setText(getString(R.string.Save));
+        SimpleActionBarDoneButton.setHeaderSaveLabel(doneItem, false, Theme.key_featuredStickers_buttonText, getResourceProvider());
         doneItem.setTypeface(AndroidUtilities.bold());
         doneItem.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         doneItem.setGravity(Gravity.CENTER);

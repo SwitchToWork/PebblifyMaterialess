@@ -3130,10 +3130,16 @@ public class ActionBarMenuItem extends FrameLayout {
         lazyList.clear();
     }
 
+    static final class ColoredGapView extends FrameLayout {
+        ColoredGapView(Context context) {
+            super(context);
+        }
+    }
+
     public static FrameLayout addColoredGap(ActionBarPopupWindow.ActionBarPopupWindowLayout windowLayout, Theme.ResourcesProvider resourcesProvider) {
         CombinedDrawable shadowDrawable = new CombinedDrawable(new ColorDrawable(Theme.getColor(Theme.key_actionBarDefaultSubmenuSeparator, resourcesProvider)), Theme.getThemedDrawable(windowLayout.getContext(), R.drawable.greydivider, Theme.getColor(Theme.key_windowBackgroundGrayShadow, resourcesProvider)));
         shadowDrawable.setFullsize(true);
-        FrameLayout gap = new FrameLayout(windowLayout.getContext());
+        FrameLayout gap = new ColoredGapView(windowLayout.getContext());
         gap.setBackground(shadowDrawable);
         windowLayout.addView(gap, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 8));
         return gap;

@@ -1,6 +1,10 @@
 public class ProfileDropdownMotionTest {
     static class Build { static class VERSION { static int SDK_INT = 31; } }
-    static class AndroidUtilities { static int dp(int value) { return value; } }
+    static class AndroidUtilities {
+        static int dp(int value) { return value; }
+        static class Size { int y = 800; }
+        static Size displaySize = new Size();
+    }
     static class Shader { enum TileMode { CLAMP } }
     static class RenderEffect {
         final float radius;
@@ -13,11 +17,28 @@ public class ProfileDropdownMotionTest {
     static class View {
         boolean hardware = true;
         RenderEffect effect;
+        float translationY, alpha = 1f;
         boolean isHardwareAccelerated() { return hardware; }
         void setRenderEffect(RenderEffect effect) { this.effect = effect; }
+        int getMeasuredWidth() { return 400; }
+        int getMeasuredHeight() { return 800; }
+        void setTranslationY(float value) { translationY = value; }
+        void setAlpha(float value) { alpha = value; }
     }
 
     // PRODUCTION_MOTION
+
+    static class Gesture {
+        final View containerView = new View();
+        final View behind = new View();
+        final ProfileDropdownMotion profileBackMotion = new ProfileDropdownMotion(behind);
+        float profileBackProgress, innerTranslationX;
+
+        float clamp01(float value) { return Math.max(0f, Math.min(1f, value)); }
+        void setInnerTranslationX(float value) { innerTranslationX = value; }
+
+        // PRODUCTION_GESTURE
+    }
 
     public static void main(String[] args) {
         View view = new View();
@@ -43,6 +64,22 @@ public class ProfileDropdownMotionTest {
         view.hardware = false;
         motion.update(.5f);
         check(view.effect == null, "Software rendering fallback");
+
+        Gesture gesture = new Gesture();
+        gesture.applyProfileBackProgress(.5f);
+        check(gesture.containerView.translationY == -400 && gesture.containerView.alpha == .5f,
+                "Back gesture folds profile upward with progress");
+        check(gesture.innerTranslationX == 200 && gesture.behind.effect != null,
+                "Navigation progress and background blur follow the gesture");
+        gesture.applyProfileBackProgress(.25f);
+        check(gesture.containerView.translationY == -200 && gesture.containerView.alpha > .5f,
+                "Reversing the gesture restores the profile continuously");
+        gesture.applyProfileBackProgress(0f);
+        check(gesture.containerView.translationY == 0 && gesture.containerView.alpha == 1f && gesture.behind.effect == null,
+                "Cancellation restores the visible profile and clears blur");
+        gesture.applyProfileBackProgress(1f);
+        check(gesture.containerView.translationY == -800 && gesture.containerView.alpha == 0f && gesture.behind.effect == null,
+                "Completion fully reveals the previous screen");
     }
 
     static void check(boolean value, String message) {

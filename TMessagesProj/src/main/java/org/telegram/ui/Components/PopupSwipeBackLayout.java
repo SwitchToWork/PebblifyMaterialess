@@ -154,7 +154,7 @@ public class PopupSwipeBackLayout extends FrameLayout {
         for (int i = 0; i < rows.getChildCount(); i++) {
             View row = rows.getChildAt(i);
             if (row.getVisibility() != VISIBLE || ActionBarPopupWindow.ActionBarPopupWindowLayout.isMenuSpacer(row)) continue;
-            if (!(row instanceof org.telegram.ui.ActionBar.ActionBarMenuSubItem action) || !action.hasExpressiveMenuSurface()) return false;
+            if (!ActionBarPopupWindow.ActionBarPopupWindowLayout.hasExpressiveSurface(row)) return false;
             found = true;
         }
         return found;
@@ -177,7 +177,8 @@ public class PopupSwipeBackLayout extends FrameLayout {
         boolean segmented = isSegmentedPage(child);
         View surface = child;
         if (child instanceof android.widget.ScrollView scroll && scroll.getChildCount() == 1) surface = scroll.getChildAt(0);
-        if (surface.getBackground() instanceof org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable backing) {
+        final android.graphics.drawable.Drawable backing = surface.getBackground();
+        if (backing != null) {
             if (segmented) {
                 if (!suppressedBackings.containsKey(backing)) suppressedBackings.put(backing, backing.getAlpha());
                 if (backing.getAlpha() != 0) backing.setAlpha(0);

@@ -209,7 +209,10 @@ class MateriallessUpdaterTests(unittest.TestCase):
     def test_segmented_popup_keeps_backing_only_for_custom_content(self):
         from java_source import java_block
         source = (JAVA / "org/telegram/ui/ActionBar/ActionBarPopupWindow.java").read_text(encoding="utf-8")
-        predicate = java_block(source, "public static boolean isMenuSpacer(") + "\n" + java_block(source, "public boolean hasOnlyExpressiveActions(").replace("app.exteraless.features.", "")
+        predicate = "\n".join(java_block(source, signature) for signature in (
+            "public static boolean isMenuSpacer(", "public static boolean hasExpressiveSurface(",
+            "public boolean hasExpressiveActions(", "public boolean hasOnlyExpressiveActions("))
+        predicate = predicate.replace("app.exteraless.features.", "")
         swipeback = (JAVA / "org/telegram/ui/Components/PopupSwipeBackLayout.java").read_text(encoding="utf-8")
         nested = java_block(swipeback, "private static boolean hasSegmentedActions(").replace("android.widget.", "").replace("org.telegram.ui.ActionBar.", "").replace("ActionBarPopupWindow.GapView", "GapView")
         pivot = java_block(source, "static float anchorPivot(")
@@ -223,6 +226,10 @@ class MateriallessUpdaterTests(unittest.TestCase):
         draw = java_block(source[source.index("public boolean hasOnlyExpressiveActions("):], "protected void dispatchDraw(")
         self.assertIn("if (!segmentedOnly) backgroundDrawable.draw(canvas)", draw)
         self.assertIn("backgroundDrawable.setAlpha(segmentedOnly ? 0", draw)
+        self.assertIn("hasExpressiveActions()", draw)
+        row_draw = java_block(source, "protected boolean drawChild(Canvas canvas, View child, long drawingTime)")
+        self.assertIn("drawExpressiveSurfaces && !hasExpressiveSurface(child)", row_draw)
+        self.assertIn("canvas.drawRoundRect", row_draw)
         reveal = java_block(source, "private void startExpressiveHeaderReveal(")
         for property in ("View.SCALE_X", "View.SCALE_Y", "View.ALPHA", "updateRevealPivot"):
             self.assertIn(property, reveal)
@@ -230,12 +237,57 @@ class MateriallessUpdaterTests(unittest.TestCase):
         for property in ("setPivotX", "setPivotY", "getLocationOnScreen"):
             self.assertIn(property, position)
 
+    def test_storage_and_save_headers_use_expressive_controls(self):
+        from java_source import java_block
+        source = (JAVA / "org/telegram/ui/ActionBar/SimpleActionBarDoneButton.java").read_text(encoding="utf-8")
+        shape = java_block(source, "public Shape getShape(").replace("app.exteraless.features.", "")
+        harness = """
+public class SaveHeaderTest {
+    enum Shape { ICON, TEXT }
+    Shape shape = Shape.TEXT;
+    CharSequence text;
+    static class R { static class string { static final int Save = 1; } }
+    static class LocaleController { static String getString(int id) { return "Speichern"; } }
+    static class TextUtils { static boolean equals(CharSequence a, CharSequence b) { return java.util.Objects.equals(a, b); } }
+    static class BuiltInFeatures {
+        static boolean expressive;
+        static boolean expressiveSettings() { return expressive; }
+    }
+    // PRODUCTION_SHAPE
+    public static void main(String[] args) {
+        SaveHeaderTest button = new SaveHeaderTest();
+        button.text = "Speichern";
+        if (button.getShape() != Shape.TEXT) throw new AssertionError("Classic Save");
+        BuiltInFeatures.expressive = true;
+        if (button.getShape() != Shape.ICON) throw new AssertionError("Localized Save checkmark");
+        button.text = "Erstellen";
+        if (button.getShape() != Shape.TEXT) throw new AssertionError("Other action label");
+        button.shape = Shape.ICON;
+        if (button.getShape() != Shape.ICON) throw new AssertionError("Explicit icon shape");
+    }
+}
+"""
+        self.run_java("SaveHeaderTest", harness.replace("// PRODUCTION_SHAPE", shape))
+        self.assertIn("R.drawable.ic_ab_done", source)
+        self.assertIn("view.setContentDescription(label)", source)
+        self.assertIn("getShape() == Shape.ICON", source)
+        storage = (JAVA / "org/telegram/ui/CacheControlActivity.java").read_text(encoding="utf-8")
+        self.assertIn("setTitlesAlpha(expressiveHeader ? 1f : 0f)", storage)
+        self.assertIn("setTitlesAlpha(expressiveHeader ? 1f : factor)", storage)
+        self.assertIn("applyMaterialHeader(simpleActionBar, getResourceProvider())", storage)
+        self.assertIn("simpleActionBar.showActionMode()", storage)
+        self.assertIn("simpleActionBar.hideActionMode()", storage)
+
     def test_profile_dropdown_motion_clears_the_background_blur(self):
         source = (JAVA / "app/exteraless/appearance/ProfileDropdownMotion.java").read_text(encoding="utf-8")
         motion = source[source.index("public final class ProfileDropdownMotion"):].replace(
             "public final class ProfileDropdownMotion", "static final class ProfileDropdownMotion", 1).replace("@RequiresApi(31)", "")
+        navigation = (JAVA / "org/telegram/ui/ActionBar/ActionBarLayout.java").read_text(encoding="utf-8")
+        start = navigation.index("    private void applyProfileBackProgress(float progress)")
+        end = navigation.index("    private void animateProfileBackEnd(", start)
         harness = (ROOT / "tests/updater/ProfileDropdownMotionTest.java").read_text(encoding="utf-8")
-        self.run_java("ProfileDropdownMotionTest", harness.replace("// PRODUCTION_MOTION", motion))
+        self.run_java("ProfileDropdownMotionTest", harness.replace("// PRODUCTION_MOTION", motion)
+                      .replace("// PRODUCTION_GESTURE", navigation[start:end]))
 
     def test_expressive_profile_content_restores_final_alpha_and_offset(self):
         source = (JAVA / "org/telegram/ui/ProfileActivity.java").read_text(encoding="utf-8")

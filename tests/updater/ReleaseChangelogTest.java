@@ -22,6 +22,13 @@ public class ReleaseChangelogTest {
         expect(ReleaseChangelog.collect("## 1.7.4\n```\n## 99.0.0\n```\n- Real fix", "1.7.3", "1.7.4").contains("Real fix"), "code fences do not start new releases");
         expect(ReleaseChangelog.collect(markdown, "1.7.10", "1.7.4").isEmpty(), "a downgrade is not described as a new update");
         expect(ReleaseChangelog.collect("## 999999999999999999.0.0\n- Invalid\n## 1.7.4\n- Real fix", "1.7.3", "1.7.4").contains("Real fix"), "invalid version numbers cannot break update checks");
+        var revisions = ReleaseChangelog.revisions("## 1.8.2 v2\n- Second\n## 1.8.3 v1\n- New base\n"
+                + "## 1.8.2 v10\n- Tenth\n## 1.8.2 v1\n- First\n");
+        expect(revisions.size() == 4, "parse every recorded revision");
+        expect(revisions.get(0).label.equals("1.8.3 v1"), "newest base first");
+        expect(revisions.get(1).number == 10 && revisions.get(1).body.equals("- Tenth"), "sort revisions numerically and keep distinct notes");
+        expect(revisions.get(3).body.equals("- First"), "later revision notes do not replace earlier notes");
+        expect(ReleaseChangelog.base("1.8.2 v10").equals("1.8.2"), "revision selector base label");
         System.out.println("Release changelog: all checks passed");
     }
 }

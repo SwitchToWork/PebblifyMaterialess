@@ -27,6 +27,7 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.view.Gravity;
 import android.view.KeyEvent;
@@ -51,6 +52,7 @@ import org.telegram.messenger.FileLog;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.utils.ViewOutlineProviderImpl;
+import org.telegram.ui.Components.ChatScrimPopupContainerLayout;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.PopupSwipeBackLayout;
 
@@ -205,6 +207,15 @@ public class ActionBarPopupWindow extends PopupWindow {
             }
 
             linearLayout = new LinearLayout(context) {
+                private final Paint customSurfacePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                private boolean drawExpressiveSurfaces;
+
+                @Override
+                protected void dispatchDraw(Canvas canvas) {
+                    drawExpressiveSurfaces = hasExpressiveActions();
+                    super.dispatchDraw(canvas);
+                }
+
                 @Override
                 protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
                     if (fitItems) {
@@ -252,8 +263,15 @@ public class ActionBarPopupWindow extends PopupWindow {
                 @Override
                 protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
                     if (child instanceof GapView && backgroundDrawable != null
-                            || isMenuSpacer(child) && hasOnlyExpressiveActions()) {
+                            || isMenuSpacer(child) && drawExpressiveSurfaces) {
                         return false;
+                    }
+                    if (drawExpressiveSurfaces && !hasExpressiveSurface(child)) {
+                        // Custom menu content still needs contrast, but its plate must stop at its row.
+                        customSurfacePaint.setColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider) | 0xff000000);
+                        customSurfacePaint.setAlpha(Math.round(child.getAlpha() * 255));
+                        canvas.drawRoundRect(child.getX(), child.getY(), child.getX() + child.getWidth(),
+                                child.getY() + child.getHeight(), dp(12), dp(12), customSurfacePaint);
                     }
                     return super.drawChild(canvas, child, drawingTime);
                 }
@@ -454,18 +472,31 @@ public class ActionBarPopupWindow extends PopupWindow {
         Path path;
 
         public static boolean isMenuSpacer(View item) {
-            return item instanceof GapView || (item.getClass() == View.class
+            return item instanceof GapView || item instanceof ActionBarMenuItem.ColoredGapView || (item.getClass() == View.class
                     && item.getTag(R.id.object_tag) != null && !item.isClickable());
         }
 
-        /** A common surface is only needed when the menu includes custom, unplated content. */
+        public static boolean hasExpressiveSurface(View item) {
+            return item instanceof ActionBarMenuSubItem action && action.hasExpressiveMenuSurface()
+                    || item instanceof ExpressiveMenuContent content && content.hasExpressiveMenuSurface();
+        }
+
+        public boolean hasExpressiveActions() {
+            if (!app.exteraless.features.BuiltInFeatures.expressiveSettings()) return false;
+            for (int i = 0; i < getItemsCount(); i++) {
+                View item = getItemAt(i);
+                if (item.getVisibility() == VISIBLE && hasExpressiveSurface(item)) return true;
+            }
+            return false;
+        }
+
         public boolean hasOnlyExpressiveActions() {
             if (!app.exteraless.features.BuiltInFeatures.expressiveSettings()) return false;
             boolean foundAction = false;
             for (int i = 0; i < getItemsCount(); i++) {
                 View item = getItemAt(i);
                 if (item.getVisibility() != VISIBLE || isMenuSpacer(item)) continue;
-                if (!(item instanceof ActionBarMenuSubItem action) || !action.hasExpressiveMenuSurface()) return false;
+                if (!hasExpressiveSurface(item)) return false;
                 foundAction = true;
             }
             return foundAction;
@@ -473,8 +504,8 @@ public class ActionBarPopupWindow extends PopupWindow {
 
         @Override
         protected void dispatchDraw(Canvas canvas) {
-            final boolean segmentedOnly = hasOnlyExpressiveActions() || swipeBackLayout != null
-                    && swipeBackLayout.transitionProgress >= .999f && swipeBackLayout.hasSegmentedForeground();
+            final boolean segmentedOnly = swipeBackLayout != null && swipeBackLayout.transitionProgress > .5f
+                    ? swipeBackLayout.hasSegmentedForeground() : hasExpressiveActions();
             if (swipeBackGravityRight) {
                 setTranslationX(getMeasuredWidth() * (1f - backScaleX));
                 if (topView != null) {
@@ -759,6 +790,10 @@ public class ActionBarPopupWindow extends PopupWindow {
 
     private void init() {
         View contentView = getContentView();
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                && (contentView instanceof ActionBarPopupWindowLayout || contentView instanceof ChatScrimPopupContainerLayout)) {
+            setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+        }
         if (contentView instanceof ActionBarPopupWindowLayout && ((ActionBarPopupWindowLayout) contentView).getSwipeBack() != null) {
             setTouchInterceptor((v, e) -> {
                 if (e.getAction() == MotionEvent.ACTION_DOWN) {
@@ -1270,6 +1305,11 @@ public class ActionBarPopupWindow extends PopupWindow {
 
     public interface onSizeChangedListener {
         void onSizeChanged();
+    }
+
+    /** Additional popup content that provides its own expressive surface. */
+    public interface ExpressiveMenuContent {
+        boolean hasExpressiveMenuSurface();
     }
 
     public static class GapView extends FrameLayout {

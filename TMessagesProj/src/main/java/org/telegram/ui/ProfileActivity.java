@@ -6658,8 +6658,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         if (expressiveProfile != null) {
-            headerFadeView.setAlpha(0f);
-            headerBlurView.setAlpha(1f - Utilities.clamp01(currentExpandAnimatorValue));
+            // The profile controls already have their own tonal surfaces. Do not layer a second
+            // full-width plate over the list while its rows and the media tabs move underneath.
+            headerFadeView.setVisibility(View.GONE);
+            headerBlurView.setVisibility(View.GONE);
             return;
         }
         final boolean media = sharedMediaLayout != null && sharedMediaLayout.getParent() == listView && sharedMediaLayout.isAttachedToWindow();
@@ -8776,15 +8778,18 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             return true;
         });
         sharedMediaLayout.addPagesOverlay(headerFadeView, 0);
-        if (expressiveProfile == null) headerFadeView.setBackground(glass.createActionBarFadeDrawable(headerFadeView));
+        if (expressiveProfile == null) {
+            headerFadeView.setBackground(glass.createActionBarFadeDrawable(headerFadeView));
+        } else {
+            headerFadeView.setVisibility(View.GONE);
+        }
         // the progressive blur of the simple screens over the rows, under the name and the buttons
         headerBlurView = new View(getContext());
-        if (expressiveProfile != null) {
-            headerBlurView.setBackground(app.exteraless.appearance.PlateStyle.header(headerBlurView,
-                    app.exteraless.features.BuiltInFeatures.headerPlateBlur()
-                            ? app.exteraless.appearance.PlateStyle.factory(glass.frostedFactory, glass.factory) : null,
-                    resourcesProvider));
-        } else headerBlurView.setBackground(glass.createActionBarFadeDrawable(headerBlurView));
+        if (expressiveProfile == null) {
+            headerBlurView.setBackground(glass.createActionBarFadeDrawable(headerBlurView));
+        } else {
+            headerBlurView.setVisibility(View.GONE);
+        }
         contentView.addView(headerBlurView, contentView.indexOfChild(avatarContainer2), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         glassEngine.addScrolledView(listView);
         sharedMediaLayout.setPagesGlassEngine(glassEngine);
@@ -10127,6 +10132,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             updateProfileData(false);
         } else if (id == NotificationCenter.contactsDidLoad || id == NotificationCenter.channelRightsUpdated) {
             createActionBarMenu(true);
+            if (id == NotificationCenter.channelRightsUpdated && expressiveProfile != null && ChatObject.isChannelAndNotMegaGroup(currentChat)) {
+                updateListAnimated(false);
+            }
         } else if (id == NotificationCenter.encryptedChatCreated) {
             if (creatingChat) {
                 AndroidUtilities.runOnUIThread(() -> {
@@ -10994,7 +11002,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private float prevAvatarTranslation;
 
-    private BaseFragment profileDropdownSource() {
+    public BaseFragment profileDropdownSource() {
         if (expressiveProfile == null || hasMainTabs || AndroidUtilities.isTablet() || isInLandscapeMode
                 || parentLayout == null || parentLayout.isSheet() || isPulledDown || disableProfileAnimation
                 || playProfileAnimation == 2 || !app.exteraless.appearance.MaterialMotion.enabled()
@@ -12259,7 +12267,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     ) {
                         channelBalanceRow = rowCount++;
                     }
-                    settingsRow = rowCount++;
+                    if (actionsView == null || !hasChatEditTile()) {
+                        settingsRow = rowCount++;
+                    }
                     channelBalanceSectionRow = rowCount++;
                 }
             } else {
@@ -15410,10 +15420,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (channelAction) {
                         float hue = position == administratorsRow ? -45 : position == blockedUsersRow ? 125
                                 : position == subscribersRequestsRow ? -80 : position == channelBalanceRow ? 184
-                                : position == settingsRow ? 70 : position == addMemberRow ? -120 : 0;
-                        int shape = position == channelBalanceRow || position == subscribersRow ? 0
+                                : position == settingsRow ? 70 : position == addMemberRow ? -120 : 36;
+                        int shape = position == channelBalanceRow ? 0
                                 : position == administratorsRow || position == settingsRow ? 2 : 1;
-                        textCell.styleProfileManagementIcon(expressiveProfile.colors, hue, shape);
+                        int icon = position == administratorsRow ? R.drawable.msg_admins
+                                : position == blockedUsersRow ? R.drawable.msg_user_remove
+                                : position == subscribersRequestsRow ? R.drawable.msg_requests
+                                : position == channelBalanceRow ? R.drawable.menu_feature_paid
+                                : position == settingsRow ? R.drawable.msg_customize
+                                : position == addMemberRow ? R.drawable.msg_contact_add : R.drawable.msg_groups;
+                        textCell.styleProfileManagementIcon(expressiveProfile.colors, icon, hue, shape);
                         textCell.setNeedDivider(false);
                     }
                     break;

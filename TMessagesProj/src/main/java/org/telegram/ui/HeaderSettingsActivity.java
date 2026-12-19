@@ -44,7 +44,8 @@ public class HeaderSettingsActivity extends UniversalFragment {
 
     private void createPreviewButton() {
         simpleActionBar.removeDoneButton();
-        final SimpleActionBarDoneButton button = simpleActionBar.createDoneButton(ID_PREVIEW_DONE, getString(R.string.Save));
+        final SimpleActionBarDoneButton button = simpleActionBar.createDoneButton(ID_PREVIEW_DONE,
+                getString(app.exteraless.features.BuiltInFeatures.expressiveSettings() ? R.string.Done : R.string.Save));
         button.setActive(previewHasChanges, false);
     }
 

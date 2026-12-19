@@ -3369,7 +3369,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         ActionBarMenu menu = actionBar.createMenu();
         menu.setTranslationX(-dp(5));
-        if (headerPlateOn) {
+        final boolean materialPickerHeader = !inPreviewMode && (onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD)
+                && app.exteraless.features.BuiltInFeatures.expressiveSettings();
+        if (materialPickerHeader) {
+            actionBar.setupGlass(getBaseSimpleGlass().factoryColor, BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));
+            actionBar.setSeparateGlassButtons(true);
+            actionBar.setCenterTitleAndGlass(true);
+            actionBar.setDrawGlassMiddlePill(true);
+            actionBar.setTransparentHeaderSurface(true);
+        } else if (headerPlateOn) {
             actionBar.setupGlass(getBaseSimpleGlass().factoryColor, BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));
             actionBar.setDrawGlassMiddlePill(false);
             // у каждой кнопки шапки (поиск, три точки) своя сплошная круглая подложка, отступы как в чате
@@ -3692,7 +3700,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 actionBar.setTitle(actionBarTitleNax = getString(R.string.SelectChat));
             }
-            ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite, getResourceProvider());
+            if (materialPickerHeader) {
+                actionBar.setBackground(null);
+            } else {
+                ThemeBind.backgroundColor(actionBar, Theme.key_windowBackgroundWhite, getResourceProvider());
+            }
             actionBar.setOnLongClickListener(v -> {
                 if (NekoConfig.hideAllTab.Bool() && filterTabsView != null && filterTabsView.getDefaultTabId() != filterTabsView.getCurrentTabId()) {
                     filterTabsView.toggleAllTabs(true);
@@ -5465,9 +5477,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             filterTabsViewBackground.setPadding(dp(6.666f));
             filterTabsView.setPadding(0, dp(7), 0, dp(7));
             filterTabsView.setBlurredBackground(filterTabsViewBackground);
-            if (app.exteraless.features.BuiltInFeatures.expressiveSettings()
-                    && (onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD)) {
-                filterTabsView.setMaterialPicker(true);
+            if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+                filterTabsView.setMaterialFolderButtons(true);
             } else if (headerPlateOn) {
                 filterTabsView.setSolidFill(true);
             }

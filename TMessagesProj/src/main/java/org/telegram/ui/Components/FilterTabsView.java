@@ -189,6 +189,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
                 counterResultWidth = !isDefault && isEditing ? dp(TAB_COUNTER_HEIGHT - 5) + (NekoConfig.tabsTitleType.Int() != NekoXConfig.TITLE_TYPE_ICON ? dp(6) : 0) : 0;
             }
             width += counterResultWidth;
+            if (materialFolderButtons) width += dp(18);
 
             return Math.max(dp(16), width);
         }
@@ -352,12 +353,6 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
         @SuppressLint("DrawAllocation")
         @Override
         protected void onDraw(@NonNull Canvas canvas) {
-            if (materialPicker) {
-                solidFillPaint.setColor(app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider) | 0xff000000);
-                float center = getHeight() / 2f;
-                solidFillRect.set(dp(3), center - dp(16), getWidth() - dp(3), center + dp(16));
-                canvas.drawRoundRect(solidFillRect, dp(16), dp(16), solidFillPaint);
-            }
             boolean reorderEnabled = !currentTab.isDefault || UserConfig.getInstance(currentAccount).isPremiumOrLocal();
             boolean showRemove = !currentTab.isDefault && reorderEnabled;
             if (reorderEnabled && editingAnimationProgress != 0) {
@@ -386,6 +381,14 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
                 id1 = selectedTabId;
                 id2 = previousId;
             }
+            final boolean changingSelection = animatingIndicator || manualScrollingToId != -1;
+            final float selection = currentTab.id == id1 ? (changingSelection ? animatingIndicatorProgress : 1f)
+                    : currentTab.id == id2 && changingSelection ? 1f - animatingIndicatorProgress : 0f;
+            final float selected = Math.max(0f, Math.min(1f, selection));
+            final int folderSurface = materialFolderButtons
+                    ? app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider) | 0xff000000 : 0;
+            final int folderAccent = materialFolderButtons ? Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider) | 0xff000000 : 0;
+            final int activeInk = materialFolderButtons ? app.exteraless.settingslist.ExpressiveStyle.ink(folderAccent) : 0;
             if (currentTab.id == id1) {
                 key = activeTextColorKey;
                 animateToKey = aActiveTextColorKey;
@@ -417,6 +420,15 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
                 } else {
                     textPaint.setColor(ColorUtils.blendARGB(color1, color2, animationValue));
                 }
+            }
+            if (materialFolderButtons) {
+                textPaint.setColor(ColorUtils.blendARGB(
+                        app.exteraless.settingslist.ExpressiveStyle.ink(folderSurface), activeInk, selected));
+                solidFillPaint.setColor(ColorUtils.blendARGB(folderSurface, folderAccent, selected));
+                float center = getHeight() / 2f;
+                solidFillRect.set(dp(1.5f), center - dp(18), getWidth() - dp(1.5f), center + dp(18));
+                float radius = lerp(dp(10), dp(18), selected);
+                canvas.drawRoundRect(solidFillRect, radius, radius, solidFillPaint);
             }
             emojiColorFilter = new PorterDuffColorFilter(textPaint.getColor(), PorterDuff.Mode.SRC_IN);
 
@@ -457,6 +469,19 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
                 tabWidth = currentTab.iconWidth + currentTab.titleWidth + ((countWidth != 0 && !animateCounterRemove) ? countWidth + dp(6 * (counterText != null ? 1.0f : editingStartAnimationProgress)) : 0);
             }
             float textX = ((getMeasuredWidth() - tabWidth) / 2f) + currentTab.iconWidth;
+            final float checkProgress = materialFolderButtons ? selected * (1f - editingStartAnimationProgress) : 0f;
+            int folderContentSave = -1;
+            if (checkProgress > 0f) {
+                float checkWidth = dp(18) * checkProgress;
+                float checkX = (getMeasuredWidth() - tabWidth - checkWidth) / 2f + dp(5);
+                float checkY = getHeight() / 2f;
+                folderCheckPaint.setColor(activeInk);
+                folderCheckPaint.setAlpha(Math.round(255 * checkProgress));
+                canvas.drawLine(checkX - dp(3), checkY, checkX + dp(1), checkY + dp(4), folderCheckPaint);
+                canvas.drawLine(checkX + dp(1), checkY + dp(4), checkX + dp(7), checkY - dp(4), folderCheckPaint);
+                folderContentSave = canvas.save();
+                canvas.translate(checkWidth / 2f, 0);
+            }
             if (animateTextX) {
                 textX = textX * changeProgress + animateFromTextX * (1f - changeProgress);
             }
@@ -577,6 +602,12 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
                     counterPaint.setColor(textPaint.getColor());
                 }
 
+                if (materialFolderButtons) {
+                    int counterFill = ColorUtils.blendARGB(folderSurface, folderAccent, .28f);
+                    counterFill = ColorUtils.blendARGB(counterFill, activeInk, selected);
+                    counterPaint.setColor(counterFill);
+                    textCounterPaint.setColor(app.exteraless.settingslist.ExpressiveStyle.ink(counterFill));
+                }
                 float x;
                 float titleWidth = currentTab.titleWidth;
                 if (animateTextChange) {
@@ -667,6 +698,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
                     canvas.drawLine(rect.centerX() - side, rect.centerY() + side, rect.centerX() + side, rect.centerY() - side, deletePaint);
                 }
             }
+            if (folderContentSave >= 0) canvas.restoreToCount(folderContentSave);
             if (reorderEnabled && editingAnimationProgress != 0) {
                 canvas.restore();
             }
@@ -954,7 +986,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
     private boolean ignoreLayout;
 
     private final RecyclerListView listView;
-    private final int listViewPaddingH;
+    private int listViewPaddingH;
     private final LinearLayoutManager layoutManager;
     private final ListAdapter adapter;
     private boolean horizontalScrollingEnabled = true;
@@ -1072,6 +1104,8 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
         deletePaint.setStyle(Paint.Style.STROKE);
         deletePaint.setStrokeCap(Paint.Cap.ROUND);
         deletePaint.setStrokeWidth(dp(1.5f));
+        folderCheckPaint.setStrokeWidth(dp(1.8f));
+        folderCheckPaint.setStrokeCap(Paint.Cap.ROUND);
 
         selectorDrawable = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, null);
         float rad = AndroidUtilities.dpf2(14);
@@ -1453,14 +1487,23 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
     /** materialless: сплошная подложка вкладок вместо прозрачного стекла (под общей подложкой шапки). */
     private boolean solidFill;
-    private boolean materialPicker;
+    private boolean materialFolderButtons;
 
-    public void setMaterialPicker(boolean enabled) {
-        materialPicker = enabled;
+    public void setMaterialFolderButtons(boolean enabled) {
+        if (materialFolderButtons == enabled) return;
+        materialFolderButtons = enabled;
         setSolidFill(enabled);
+        listViewPaddingH = enabled ? Math.max(0, app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() - dp(1.5f))
+                : Math.max(0, dp(23.5f - TAB_PADDING_WIDTH / 2f));
+        listView.setPadding(listViewPaddingH, 0, listViewPaddingH, 0);
+        allTabsWidth = 0;
+        for (Tab tab : tabs) allTabsWidth += tab.getWidth(false) + dp(FolderIconHelper.getTabPadding());
+        if (!tabs.isEmpty()) adapter.notifyDataSetChanged();
+        requestLayout();
         invalidate();
     }
     private final Paint solidFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint folderCheckPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF solidFillRect = new RectF();
 
     public void setSolidFill(boolean value) {
@@ -1476,7 +1519,8 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
     }
 
     public void setBlurredBackground(BlurredBackgroundDrawable drawable) {
-        setBackground(blurredBackgroundDrawable = drawable);
+        blurredBackgroundDrawable = drawable;
+        setBackground(solidFill ? null : drawable);
     }
 
     public void scrollToTab(Tab tab, int position) {
@@ -1767,7 +1811,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
         boolean result = super.drawChild(canvas, child, drawingTime);
-        if (child == listView) {
+        if (child == listView && !materialFolderButtons) {
             drawSelector(canvas);
         }
         long newTime = SystemClock.elapsedRealtime();
@@ -1885,13 +1929,13 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
             final float add = additionalTabWidth / 2f;
 
-            final int selectorHeight = dp(materialPicker ? 32 : 28);
+            final int selectorHeight = dp(28);
             final int y = listView.getTop() + (listView.getMeasuredHeight() - selectorHeight) / 2;
             float internalPadding = FolderIconHelper.getTabInternalPadding();
             float rad = AndroidUtilities.dpf2(com.exteragram.messenger.ExteraConfig.getPillRadius(14));
-            selectorDrawable.setCornerRadius(materialPicker ? selectorHeight / 2f : rad);
+            selectorDrawable.setCornerRadius(rad);
             selectorDrawable.setBounds((int) (indicatorX - dp(internalPadding) - add), y, (int) (indicatorX + indicatorWidth + dp(internalPadding) + add), y + selectorHeight);
-            selectorDrawable.setAlpha(materialPicker ? 63 : 31);
+            selectorDrawable.setAlpha(31);
             selectorDrawable.draw(canvas);
             canvas.restore();
         }
@@ -1909,7 +1953,7 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
-        if (solidFill && !materialPicker) {
+        if (solidFill && !materialFolderButtons) {
             final int color = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
             solidFillPaint.setColor(color);
             solidFillRect.set(dp(6.666f), dp(6.666f), getWidth() - dp(6.666f), getHeight() - dp(6.666f));
@@ -1917,7 +1961,11 @@ public class FilterTabsView extends FrameLayout implements NotificationCenter.No
             canvas.drawRoundRect(solidFillRect, r, r, solidFillPaint);
         }
         canvas.save();
-        canvas.clipPath(clipPath);
+        if (materialFolderButtons) {
+            canvas.clipRect(dp(9), getPaddingTop(), getWidth() - dp(9), getHeight() - getPaddingBottom());
+        } else {
+            canvas.clipPath(clipPath);
+        }
         super.dispatchDraw(canvas);
         if (unreadOnlyBannerProgress > 0 && unreadOnlyBanner != null) {
             final int wasAlpha = Theme.dividerPaint.getAlpha();

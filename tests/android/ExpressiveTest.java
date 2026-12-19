@@ -98,9 +98,16 @@ public class ExpressiveTest extends Instrumentation {
             TextView chip=(TextView)tabs.getChildAt(i);
             check(chip.getPaddingLeft()>=dp(10)&&chip.getPaddingRight()>=dp(10)&&chip.getHeight()>=dp(48),"version padding");
         }
-        LinearLayout sections = (LinearLayout)content.getChildAt(2);
-        LinearLayout rows = (LinearLayout)sections.getChildAt(1);
-        check(rows.getChildCount() == 3 && rows.getChildAt(2).performClick(), "missing expandable row");
+        LinearLayout sections = (LinearLayout)content.getChildAt(content.getChildCount() - 1);
+        LinearLayout rows = null;
+        for (int i = 1; i < sections.getChildCount() - 1; i += 2) {
+            LinearLayout candidate = (LinearLayout) sections.getChildAt(i);
+            if (candidate.getChildCount() == 3 && candidate.getChildAt(2).isClickable()) {
+                rows = candidate;
+                break;
+            }
+        }
+        check(rows != null && rows.getChildAt(2).performClick(), "missing expandable row");
         layout(sheet, width, height);
         int expandedCount = rows.getChildCount();
         check(expandedCount > 3, "expand");
@@ -509,15 +516,29 @@ public class ExpressiveTest extends Instrumentation {
         notes.update("one",raw,null);layout(notes,width,0);
         checkText(notes);
         check(notes.getChildCount()>=7 && notes.getChildAt(0) instanceof TextView,"version and separate sections");
-        LinearLayout added=(LinearLayout)notes.getChildAt(2), changed=(LinearLayout)notes.getChildAt(4);
-        check(added.getChildCount()==3 && added.getChildAt(2).performClick(),"expand changes");
-        int count=added.getChildCount();check(count>3,"missing expanded changes");
-        notes.getChildAt(3).performClick();layout(notes,width,0);
-        check(changed.getVisibility()==View.GONE && added.getVisibility()==View.VISIBLE,"collapse affected sibling");
-        for(int percent=0;percent<=100;percent++)notes.update("one",raw,null);
-        check(added==notes.getChildAt(2) && added.getChildCount()==count && changed.getVisibility()==View.GONE,"progress reset sections");
-        save(notes,"updates-"+id,dp(1024));
-        notes.getChildAt(3).performClick();check(changed.getVisibility()==View.VISIBLE,"reopen changes");
+        int expandedIndex = -1;
+        for (int i = 2; i < notes.getChildCount() - 1; i += 2) {
+            LinearLayout candidate = (LinearLayout) notes.getChildAt(i);
+            if (candidate.getChildCount() == 3 && candidate.getChildAt(2).isClickable()) {
+                expandedIndex = i;
+                break;
+            }
+        }
+        check(expandedIndex >= 0, "missing expandable group");
+        int collapsedIndex = notes.getChildCount() - 1;
+        LinearLayout added = (LinearLayout) notes.getChildAt(expandedIndex);
+        LinearLayout changed = (LinearLayout) notes.getChildAt(collapsedIndex);
+        check(added.getChildAt(2).performClick(), "expand changes");
+        int count = added.getChildCount();
+        check(count > 3, "missing expanded changes");
+        notes.getChildAt(collapsedIndex - 1).performClick();
+        layout(notes, width, 0);
+        check(changed.getVisibility() == View.GONE && added.getVisibility() == View.VISIBLE, "collapse affected sibling");
+        for (int percent = 0; percent <= 100; percent++) notes.update("one", raw, null);
+        check(added == notes.getChildAt(expandedIndex) && added.getChildCount() == count && changed.getVisibility() == View.GONE, "progress reset sections");
+        save(notes, "updates-" + id, dp(1024));
+        notes.getChildAt(collapsedIndex - 1).performClick();
+        check(changed.getVisibility() == View.VISIBLE, "reopen changes");
         notes.update("two","## 1.7.7\n### Fixed\n- One\n\n## 1.7.6\n**Added**\n- [Link](https://example.org)",null);
         layout(notes,width,0);
         check(notes.getChildCount()==6 && ((TextView)notes.getChildAt(3)).getText().toString().equals("1.7.6"),"multiple release headers");

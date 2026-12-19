@@ -55,6 +55,11 @@ public class UpdateSheet extends BottomSheet {
 
     public UpdateSheet(Context context, Theme.ResourcesProvider resourcesProvider, String title,
                        String subtitle, String notes, String updateText, Delegate delegate) {
+        this(context, resourcesProvider, title, subtitle, notes, updateText, subtitle, null, delegate);
+    }
+
+    public UpdateSheet(Context context, Theme.ResourcesProvider resourcesProvider, String title,
+                       String subtitle, String notes, String updateText, String version, String revisionNotes, Delegate delegate) {
         super(context, false, resourcesProvider);
         this.delegate = delegate;
         this.updateText = updateText;
@@ -105,7 +110,7 @@ public class UpdateSheet extends BottomSheet {
         container.addView(header, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         ChangelogSections notesView = new ChangelogSections(context);
-        notesView.update(subtitle, notes, resourcesProvider);
+        notesView.update(version, notes, revisionNotes, resourcesProvider);
 
         ScrollView scrollView = new ScrollView(context) {
             @Override

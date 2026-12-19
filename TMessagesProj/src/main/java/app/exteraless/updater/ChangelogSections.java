@@ -14,6 +14,7 @@ import android.text.method.LinkMovementMethod;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.ImageView;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -34,7 +35,8 @@ public final class ChangelogSections extends LinearLayout {
     private final Set<String> expanded = new HashSet<>();
     private final Set<String> collapsed = new HashSet<>();
     private final ScrollView scroll;
-    private String release, notes;
+    private String release, notes, revisionNotes;
+    private ReleaseChangelog.Revision selectedRevision;
     private int background, accentColor;
     private ExpressiveStyle colors;
 
@@ -49,20 +51,69 @@ public final class ChangelogSections extends LinearLayout {
     }
 
     public void update(String version, String text, Theme.ResourcesProvider provider) {
+        update(version, text, null, provider);
+    }
+
+    public void update(String version, String text, String archive, Theme.ResourcesProvider provider) {
         final int bg = Theme.getColor(Theme.key_windowBackgroundGray, provider);
         final int accent = Theme.getColor(Theme.key_featuredStickers_addButton, provider);
         // Download progress can change several times a second. Keep the same views and scroll anchor.
-        final boolean changed = !TextUtils.equals(version, release) || !TextUtils.equals(text, notes);
+        final boolean changed = !TextUtils.equals(version, release) || !TextUtils.equals(text, notes) || !TextUtils.equals(archive, revisionNotes);
         if (!changed && colors != null && bg == background && accent == accentColor) return;
         if (changed) {
             expanded.clear();
             collapsed.clear();
+            selectedRevision = null;
         }
         background = bg;
         accentColor = accent;
         release = version;
         notes = text;
-        bind(text, "update", new ExpressiveStyle(provider), false);
+        revisionNotes = archive;
+        colors = new ExpressiveStyle(provider);
+        bindUpdate();
+    }
+
+    private void bindUpdate() {
+        bind(selectedRevision == null ? notes : selectedRevision.body,
+                selectedRevision == null ? "update" : selectedRevision.label, colors, false);
+        List<ReleaseChangelog.Revision> entries = ReleaseChangelog.revisions(revisionNotes);
+        String base = ReleaseChangelog.base(release);
+        entries.removeIf(entry -> !entry.base.equals(base));
+        if (entries.isEmpty()) return;
+        HorizontalScrollView strip = new HorizontalScrollView(getContext());
+        strip.setHorizontalScrollBarEnabled(false);
+        LinearLayout choices = new LinearLayout(getContext());
+        strip.addView(choices);
+        addView(strip, 0, row(MATCH_PARENT, WRAP_CONTENT, 0, 0));
+        TextView selected = revisionChip(tr("Все", "All"), null, selectedRevision == null);
+        choices.addView(selected);
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            ReleaseChangelog.Revision revision = entries.get(i);
+            boolean active = selectedRevision != null && revision.label.equals(selectedRevision.label);
+            TextView chip = revisionChip("v" + revision.number, revision, active);
+            choices.addView(chip);
+            if (active) selected = chip;
+        }
+        TextView current = selected;
+        strip.post(() -> strip.scrollTo(current.getLeft() - (strip.getWidth() - current.getWidth()) / 2, 0));
+    }
+
+    private TextView revisionChip(String title, ReleaseChangelog.Revision revision, boolean selected) {
+        TextView chip = label(getContext(), title, 13, selected ? ExpressiveStyle.ink(colors.primary) : colors.text, true);
+        chip.setPadding(dp(13), dp(12), dp(13), dp(12));
+        chip.setMinHeight(dp(44));
+        chip.setGravity(Gravity.CENTER);
+        chip.setSelected(selected);
+        chip.setBackground(ExpressiveStyle.button(selected ? colors.primary : colors.surface, 22, 0));
+        LinearLayout.LayoutParams params = row(WRAP_CONTENT, WRAP_CONTENT, 0, 5);
+        params.setMarginEnd(dp(3));
+        chip.setLayoutParams(params);
+        chip.setOnClickListener(v -> {
+            selectedRevision = revision;
+            bindUpdate();
+        });
+        return chip;
     }
 
     void bind(String text, String page, ExpressiveStyle style, boolean animate) {

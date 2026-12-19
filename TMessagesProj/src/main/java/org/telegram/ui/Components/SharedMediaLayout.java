@@ -121,6 +121,7 @@ import org.telegram.ui.ActionBar.BottomSheet;
 import org.telegram.ui.ActionBar.SimpleActionBar;
 import org.telegram.ui.ActionBar.SimpleActionBarMenu;
 import org.telegram.ui.ActionBar.SimpleActionBarMenuItem;
+import org.telegram.ui.ActionBar.SimpleActionBarDoneButton;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.ActionBar.ThemeDescription;
@@ -2333,7 +2334,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             };
         } else if (profileActivity instanceof ProfileActivity) {
             saveItem = new TextView(context);
-            saveItem.setText(getString(R.string.Save).toUpperCase());
+            SimpleActionBarDoneButton.setHeaderSaveLabel(saveItem, true, Theme.key_featuredStickers_addButton, resourcesProvider);
             saveItem.setTypeface(AndroidUtilities.bold());
             ThemeBind.textColor(saveItem, Theme.key_featuredStickers_addButton, resourcesProvider);
             saveItem.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);

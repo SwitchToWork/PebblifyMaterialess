@@ -33,6 +33,7 @@ import org.telegram.messenger.utils.TextWatcherImpl;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.SimpleActionBarDoneButton;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.ChatActionCell;
@@ -181,7 +182,7 @@ public class CountrySelectBottomSheet extends BottomSheetWithRecyclerListView im
             }
         };
         ThemeBind.textColor(doneItem, Theme.key_featuredStickers_buttonText, resourcesProvider);
-        doneItem.setText(getString(R.string.Save));
+        SimpleActionBarDoneButton.setHeaderSaveLabel(doneItem, false, Theme.key_featuredStickers_buttonText, resourcesProvider);
         doneItem.setTypeface(AndroidUtilities.bold());
         doneItem.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
         doneItem.setGravity(Gravity.CENTER);

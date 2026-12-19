@@ -53,7 +53,7 @@ def generate(out):
                  'player/PlayerIcon', 'player/MorphButton', 'player/Spring', 'settings/MaterialFontsActivity',
                  'Components/SlideChooseView', 'Components/Switch', 'Components/AnimatedFloat', 'Components/ScrollSlidingTextTabStrip', 'Components/CubicBezierInterpolator',
                  'Components/ProfileMusicView', 'Components/ProfileBalanceView', 'Components/StarRatingView', 'Business/ProfileLocationCell',
-                 'updater/ChangelogEntries', 'updater/ChangelogSections', 'updater/ExpressiveChangelog', 'updater/ChangelogActivity'):
+                 'updater/ChangelogEntries', 'updater/ReleaseChangelog', 'updater/ChangelogSections', 'updater/ExpressiveChangelog', 'updater/ChangelogActivity'):
         base = 'org/telegram/ui/' if path.startswith(('Components/', 'Business/', 'ActionBar/')) else 'app/exteraless/'
         code = source(base + path + '.java')
         if path == 'settings/MaterialFontsActivity':

@@ -1,5 +1,13 @@
 ## 1.8.3
+**Added**
+- **Build history** Select v1, v2 and subsequent revisions in the changelog and updates to see each build's changes.
+- **Back gestures** The profile folds upward in proportion to internal swipe-back and system predictive back. Cancelling restores it.
+
 **Changed**
+- **Pinned messages** The pinned text and right-hand action share one pill.
+- **Chat folders** Individual buttons, with an accent-colored selected folder, checkmark and counter.
+- **Storage and chat picker** Headers use shared M3E sizing, spacing and surfaces.
+- **Save actions** Header save controls use the checkmark with an accessible label.
 - **Profiles** Smoother slide down from the top and reverse closing with temporary background blur. A separate switch in appearance settings.
 - **List motion** Chat cards start animating while still beneath the floating dock.
 - **Channel management** Varied pastel icon backgrounds for members, requests, administrators, blocked users and settings. Removed row dividers.
@@ -10,6 +18,9 @@
 - **Chat picker folders** Updated the tab surface and selected folder indicator.
 
 **Fixed**
+- **Menus** Removed remaining common backings in message, media, gift and mixed popup menus. Quick actions use separate buttons.
+- **Profile headers** Removed the flickering full-width surface during scrolling.
+- **Channel management** Icons follow the profile detail style. Removed redundant channel settings when the Edit tile is available.
 - **Settings headers** Removed the common opaque backing in the settings list, dock, font and list motion editors. Content scrolls beneath individual header controls.
 - **Chat selection** Aligned the outer controls and counter, and removed the extra top inset inside the first card.
 - **Popup menus** Removed residual backing layers from segmented menus, including separators and nested pages.

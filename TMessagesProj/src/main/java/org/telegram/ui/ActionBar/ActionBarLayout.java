@@ -92,12 +92,14 @@ import org.telegram.ui.Components.FloatingDebug.FloatingDebugProvider;
 import org.telegram.ui.Components.GroupCallPip;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.LaunchActivity;
+import org.telegram.ui.ProfileActivity;
 import org.telegram.ui.Stories.StoryViewer;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
+import app.exteraless.appearance.ProfileDropdownMotion;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.utils.AndroidUtil;
 import xyz.nextalone.nagram.NaConfig;
@@ -1249,6 +1251,13 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             withShadow = false;
         }
 
+        if (profileBackMotion != null && (child == containerView || child == containerViewBack)) {
+            // Both full surfaces are visible during the vertical dropdown transition.
+            final boolean result = super.drawChild(canvas, child, drawingTime);
+            canvas.restoreToCount(restoreCount2);
+            return result;
+        }
+
         // Material 3 predictive back: закрывающийся фрагмент — карточка, за ним уменьшенный предыдущий,
         // между ними scrim. Ветка самодостаточна: рисует ребёнка и выходит.
         if (m3BackTransition() && (child == containerView || child == containerViewBack)) {
@@ -1467,6 +1476,12 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     }
 
     private void onSlideAnimationEnd(final boolean backAnimation) {
+        if (profileBackMotion != null) {
+            profileBackMotion.clear();
+            profileBackMotion = null;
+            profileBackProgress = 0f;
+            containerView.setAlpha(1f);
+        }
         // openExtera: контейнеры ниже меняются местами — масштаб карточки надо снять до этого
         springRouteYRatio = 0f;
         springRouteBackgroundDrawable = null;
@@ -1614,6 +1629,12 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         containerView.setLayerType(LAYER_TYPE_HARDWARE, null);
 
         BaseFragment currentFragment = fragmentsStack.get(fragmentsStack.size() - 1);
+        if (routeMotionEnabled && currentFragment instanceof ProfileActivity
+                && ((ProfileActivity) currentFragment).profileDropdownSource() == lastFragment) {
+            profileBackMotion = new ProfileDropdownMotion(fragmentView);
+            profileBackProgress = 0f;
+            useActionBarCrossfade = false;
+        }
         currentFragment.prepareFragmentToSlide(true, true);
         lastFragment.prepareFragmentToSlide(false, true);
 
@@ -1668,7 +1689,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                             currentFragment.onBeginSlide();
                             beginTrackingSent = true;
                         }
-                        if (newBackTransitions()) {
+                        if (profileBackMotion != null) {
+                            applyProfileBackProgress(dx / (float) Math.max(1, containerView.getMeasuredWidth()));
+                        } else if (newBackTransitions()) {
                             containerView.setTranslationX(dx / (float) getWidth() * (5 * dp(56)));
                             setInnerTranslationX(dx / (float) getWidth() * (5 * dp(56)));
                         } else {
@@ -1721,7 +1744,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         }
                     }
                     if (startedTracking) {
-                        float x = containerView.getX();
+                        float x = profileBackMotion != null
+                                ? profileBackProgress * containerView.getMeasuredWidth() : containerView.getX();
                         float velX = velocityTracker.getXVelocity();
                         float velY = velocityTracker.getYVelocity();
                         final boolean cancelled = ev.getActionMasked() == MotionEvent.ACTION_CANCEL;
@@ -1741,6 +1765,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         velocityTracker = null;
                     }
                 } else if (ev == null) {
+                    if (profileBackMotion != null && startedTracking) {
+                        animateBackEndAnimation(true, 0f);
+                        return true;
+                    }
                     maybeStartTracking = false;
                     startedTracking = false;
                     layoutToIgnore = null;
@@ -1763,6 +1791,57 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     private boolean predictiveBackHasProgress;
     private float predictiveBackY;
     private boolean predictiveBackLeft;
+
+    private ProfileDropdownMotion profileBackMotion;
+    private float profileBackProgress;
+
+    private void applyProfileBackProgress(float progress) {
+        profileBackProgress = clamp01(progress);
+        final float visible = 1f - profileBackProgress;
+        final int travel = Math.max(containerView.getMeasuredHeight(), AndroidUtilities.displaySize.y);
+        containerView.setTranslationY(ProfileDropdownMotion.offset(travel, visible));
+        containerView.setAlpha(ProfileDropdownMotion.alpha(visible));
+        profileBackMotion.update(visible);
+        setInnerTranslationX(profileBackProgress * containerView.getMeasuredWidth());
+    }
+
+    private void animateProfileBackEnd(final boolean backAnimation) {
+        final float target = backAnimation ? 0f : 1f;
+        final ValueAnimator progress = ValueAnimator.ofFloat(profileBackProgress, target);
+        progress.addUpdateListener(animator -> applyProfileBackProgress((float) animator.getAnimatedValue()));
+        progress.setDuration(Math.max(100, Math.round(360f * Math.abs(target - profileBackProgress))));
+        progress.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        final AnimatorSet animatorSet = new AnimatorSet();
+        animatorSet.playTogether(progress);
+        animatorSet.addListener(new AnimatorListenerAdapter() {
+            private boolean cancelled;
+
+            @Override
+            public void onAnimationCancel(Animator animation) {
+                cancelled = true;
+                resetPredictiveBackState();
+                onSlideAnimationEnd(true);
+                backAnimator = null;
+            }
+
+            @Override
+            public void onAnimationEnd(Animator animation) {
+                if (cancelled) return;
+                resetPredictiveBackState();
+                onSlideAnimationEnd(backAnimation);
+                backAnimator = null;
+            }
+        });
+        backAnimator = animatorSet;
+        backAnimatorIsBack = backAnimation;
+        animationInProgress = true;
+        layoutToIgnore = containerViewBack;
+        animatorSet.start();
+        if (velocityTracker != null) {
+            velocityTracker.recycle();
+            velocityTracker = null;
+        }
+    }
 
     // ---- Material 3 predictive back (порт exteraGram) ----
     private final app.exteraless.utils.PredictiveBackAnimationHelper predictiveBackAnimation = new app.exteraless.utils.PredictiveBackAnimationHelper();
@@ -1938,7 +2017,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             resetPredictiveBackState();
             return false;
         }
-        m3PredictiveBack = !isSheet && backAnimationStyle == BACK_ANIMATION_PREDICTIVE;
+        m3PredictiveBack = profileBackMotion == null && !isSheet && backAnimationStyle == BACK_ANIMATION_PREDICTIVE;
         if (m3PredictiveBack) {
             predictiveBackAnimation.start(
                     containerView.getMeasuredWidth(),
@@ -1966,6 +2045,11 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         // Чувствительность применяется только к живому жесту; докат и откат зовут
         // applyPredictiveBackProgress напрямую, иначе множитель наложился бы дважды
         t = app.exteraless.utils.UtilsConfig.adjustPredictiveBackProgress(t);
+        if (profileBackMotion != null) {
+            predictiveBackHasProgress = t > 0;
+            applyProfileBackProgress(t);
+            return;
+        }
         if (backAnimationStyle == BACK_ANIMATION_SLIDE) {
             final float dx = dp(180) * CubicBezierInterpolator.StandardDecelerate.getInterpolation(t);
             predictiveBackHasProgress = t > 0;
@@ -1999,7 +2083,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     }
 
     private boolean newBackTransitions() {
-        return predictiveBackInProgress && predictiveBackHasProgress;
+        return profileBackMotion == null && predictiveBackInProgress && predictiveBackHasProgress;
     }
 
     private boolean backAnimatorIsBack;
@@ -2007,6 +2091,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     private void animateBackEndAnimation(boolean backAnimation, float velX) {
         final BaseFragment currentFragment = !fragmentsStack.isEmpty() ? fragmentsStack.get(fragmentsStack.size() - 1) : null;
         if (currentFragment == null) return;
+        if (profileBackMotion != null) {
+            animateProfileBackEnd(backAnimation);
+            return;
+        }
         if (!routeMotionEnabled || containerView.getMeasuredWidth() == 0) {
             resetPredictiveBackState();
             containerView.setAlpha(1f);

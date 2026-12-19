@@ -30,6 +30,7 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
 
 import java.util.List;
+import java.util.ArrayList;
 
 import app.exteraless.settingslist.ExpressiveSettings;
 import app.exteraless.settingslist.ExpressiveStyle;
@@ -42,10 +43,11 @@ final class ExpressiveChangelog extends FrameLayout {
     private final ExpressiveStyle colors;
     private final List<String> versions, bodies;
     private final int[] offsets;
-    private final LinearLayout content, tabs;
+    private final LinearLayout content, tabs, revisions;
+    private final List<String> bases = new ArrayList<>();
     private final ChangelogSections sections;
     private final ScrollView scroll;
-    private final HorizontalScrollView strip;
+    private final HorizontalScrollView strip, revisionStrip;
     private final FrameLayout footer;
     private PlateStyle footerPlate;
     private int navigationInset;
@@ -117,23 +119,25 @@ final class ExpressiveChangelog extends FrameLayout {
         strip = new HorizontalScrollView(context);
         strip.setHorizontalScrollBarEnabled(false);
         strip.addView(tabs);
-        if (versions.size() > 1) {
+        for (String version : versions) {
+            String base = ReleaseChangelog.base(version);
+            if (!bases.contains(base)) bases.add(base);
+        }
+        if (bases.size() > 1) {
             content.addView(strip, row(MATCH_PARENT, WRAP_CONTENT, 0, 5));
-            for (int i = 0; i < versions.size(); i++) {
-                int index = i;
-                TextView chip = label(context, versions.get(i), 13, colors.text, true);
-                chip.setGravity(Gravity.CENTER);
-                chip.setTextDirection(TEXT_DIRECTION_LTR);
-                chip.setMaxLines(1);
-                chip.setMinHeight(dp(48));
-                chip.setMinWidth(dp(56));
-                chip.setOnClickListener(v -> select(index));
-                chip.setContentDescription(tr("Версия ", "Version ") + versions.get(i));
-                LinearLayout.LayoutParams lp = row(WRAP_CONTENT, WRAP_CONTENT, 0, 0);
-                if (i + 1 < versions.size()) lp.setMarginEnd(dp(3));
-                tabs.addView(chip, lp);
+            for (String base : bases) {
+                tabs.addView(chip(context, base, () -> {
+                    for (int i = 0; i < versions.size(); i++) {
+                        if (ReleaseChangelog.base(versions.get(i)).equals(base)) { select(i); break; }
+                    }
+                }), chipLayout());
             }
         }
+        revisions = new LinearLayout(context);
+        revisionStrip = new HorizontalScrollView(context);
+        revisionStrip.setHorizontalScrollBarEnabled(false);
+        revisionStrip.addView(revisions);
+        content.addView(revisionStrip, row(MATCH_PARENT, WRAP_CONTENT, 0, 0));
         sections = new ChangelogSections(context, scroll);
         content.addView(sections);
         TextView done = label(context, tr("Понятно", "Got it"), 16, ExpressiveStyle.ink(colors.primary), true);
@@ -206,19 +210,32 @@ final class ExpressiveChangelog extends FrameLayout {
         bind(motion());
     }
 
-    private void bind(boolean animate) {
-        String version = versions.get(page);
-        boolean russian = tr("ru", "en").equals("ru");
-        subtitle.setText(tr("Версия ", "Version ") + org.telegram.messenger.BuildVars.displayVersion(version) + ChangelogEntries.date(version, russian));
-        number.setText(version);
-        stamp.change(page, animate);
-        for (int i = 0; i < tabs.getChildCount(); i++) {
-            TextView chip = (TextView) tabs.getChildAt(i);
-            boolean selected = i == page;
+    private TextView chip(Context context, String text, Runnable click) {
+        TextView chip = label(context, text, 13, colors.text, true);
+        chip.setGravity(Gravity.CENTER);
+        chip.setTextDirection(TEXT_DIRECTION_LTR);
+        chip.setMaxLines(1);
+        chip.setMinHeight(dp(48));
+        chip.setMinWidth(dp(56));
+        chip.setOnClickListener(v -> click.run());
+        chip.setContentDescription(tr("Версия ", "Version ") + text);
+        return chip;
+    }
+
+    private LinearLayout.LayoutParams chipLayout() {
+        LinearLayout.LayoutParams params = row(WRAP_CONTENT, WRAP_CONTENT, 0, 0);
+        params.setMarginEnd(dp(3));
+        return params;
+    }
+
+    private void styleChips(LinearLayout group, int selection) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            TextView chip = (TextView) group.getChildAt(i);
+            boolean selected = i == selection;
             chip.setSelected(selected);
             chip.setTextColor(selected ? ExpressiveStyle.ink(colors.primary) : colors.text);
             boolean rtl = getResources().getConfiguration().getLayoutDirection() == LAYOUT_DIRECTION_RTL;
-            boolean first = i == 0, last = i == tabs.getChildCount() - 1;
+            boolean first = i == 0, last = i == group.getChildCount() - 1;
             float left = dp(selected || (rtl ? last : first) ? 24 : 5);
             float right = dp(selected || (rtl ? first : last) ? 24 : 5);
             GradientDrawable shape = new GradientDrawable();
@@ -227,6 +244,29 @@ final class ExpressiveChangelog extends FrameLayout {
             chip.setBackground(new InsetDrawable(ExpressiveStyle.ripple(shape, chip.getCurrentTextColor()), 0, dp(6), 0, dp(6)));
             chip.setPadding(dp(10), dp(8), dp(10), dp(8));
         }
+    }
+
+    private int revisionSelection;
+
+    private void bind(boolean animate) {
+        String version = versions.get(page);
+        String base = ReleaseChangelog.base(version);
+        boolean russian = tr("ru", "en").equals("ru");
+        subtitle.setText(tr("Версия ", "Version ") + org.telegram.messenger.BuildVars.displayVersion(version) + ChangelogEntries.date(base, russian));
+        number.setText(base);
+        stamp.change(bases.indexOf(base), animate);
+        styleChips(tabs, bases.indexOf(base));
+        revisions.removeAllViews();
+        revisionSelection = -1;
+        for (int i = versions.size() - 1; i >= 0; i--) {
+            String choice = versions.get(i);
+            if (!ReleaseChangelog.base(choice).equals(base) || choice.equals(base)) continue;
+            int target = i;
+            if (page == i) revisionSelection = revisions.getChildCount();
+            revisions.addView(chip(getContext(), choice.substring(base.length()).trim(), () -> select(target)), chipLayout());
+        }
+        revisionStrip.setVisibility(revisions.getChildCount() > 1 ? VISIBLE : GONE);
+        styleChips(revisions, revisionSelection);
         sections.bind(bodies.get(page), versions.get(page), colors, animate);
         restorePage = true;
         animateTab = animate;
@@ -238,7 +278,11 @@ final class ExpressiveChangelog extends FrameLayout {
         if (!restorePage) return;
         restorePage = false;
         scroll.scrollTo(0, offsets[page]);
-        View chip = tabs.getChildAt(page);
+        centerChip(strip, tabs.getChildAt(bases.indexOf(ReleaseChangelog.base(versions.get(page)))));
+        if (revisionSelection >= 0) centerChip(revisionStrip, revisions.getChildAt(revisionSelection));
+    }
+
+    private void centerChip(HorizontalScrollView strip, View chip) {
         if (chip == null) return;
         int x = chip.getLeft() - (strip.getWidth() - chip.getWidth()) / 2;
         if (animateTab) strip.smoothScrollTo(x, 0); else strip.scrollTo(x, 0);

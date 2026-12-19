@@ -1256,8 +1256,9 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
     @Override
     public View createView(Context context) {
+        final boolean expressiveHeader = app.exteraless.features.BuiltInFeatures.expressiveSettings();
         simpleActionBar.setBackground(null);
-        simpleActionBar.setTitlesAlpha(0f);
+        simpleActionBar.setTitlesAlpha(expressiveHeader ? 1f : 0f);
         simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
         simpleActionBar.setTitle(LocaleController.getString(R.string.StorageUsage));
         simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
@@ -1452,7 +1453,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         frameLayout.addView(listTopOverlay, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
 
         actionBarShownAnimator = new BoolAnimator(0, (id, factor, fraction, callee) -> {
-            simpleActionBar.setTitlesAlpha(factor);
+            simpleActionBar.setTitlesAlpha(expressiveHeader ? 1f : factor);
             updateListTopOverlayTranslation();
             fragmentView.invalidate();
         }, CubicBezierInterpolator.EASE_OUT_QUINT, 380);
@@ -1471,8 +1472,13 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         getBaseSimpleGlass().setCapture((canvas, position) ->
                 scrollCoordinator.captureScrollingContent(canvas, position, listCapture));
 
-        listTopOverlay.setBackground(getBaseSimpleGlass().createActionBarFadeDrawable(listTopOverlay));
-        simpleActionBar.setBackground(null);
+        if (expressiveHeader) {
+            getBaseSimpleGlass().applyMaterialHeader(simpleActionBar, getResourceProvider());
+            simpleActionBar.setBackground(null);
+        } else {
+            listTopOverlay.setBackground(getBaseSimpleGlass().createActionBarFadeDrawable(listTopOverlay));
+            simpleActionBar.setBackground(null);
+        }
 
         setListViewParams(contentInsetTop, contentInsetBottom);
 
@@ -3294,7 +3300,10 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
         contentInsetTop = insetTop;
         contentInsetBottom = insetBottom;
         if (listView == null) return;
-        applyListViewInsets(listView, insetTop, insetBottom, ActionBar.getCurrentActionBarHeight() / 2, 0);
+        int headerHeight = ActionBar.getCurrentActionBarHeight();
+        int listTopPadding = app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                ? headerHeight + dp(6) : headerHeight / 2;
+        applyListViewInsets(listView, insetTop, insetBottom, listTopPadding, 0);
         if (listTopOverlay != null) {
             ViewGroup.LayoutParams layoutParams = listTopOverlay.getLayoutParams();
             layoutParams.height = insetTop + ActionBar.getCurrentActionBarHeight() + dp(44);

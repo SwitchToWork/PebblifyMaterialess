@@ -10,6 +10,7 @@ on:
       - '!.github/**'
       - '.github/workflows/release.yml'
       - '.github/scripts/release_notes.py'
+      - '.github/scripts/revision_notes.py'
       - 'TMessagesProj/src/main/assets/changelog/*.md'
   workflow_dispatch:
     inputs:
@@ -135,7 +136,7 @@ jobs:
           VERSION_LABEL=$(cat TMessagesProj/build/release-version.txt)
           NOTES_FILE="$RUNNER_TEMP/ci-notes.txt"
           python3 .github/scripts/release_notes.py "$VERSION_LABEL" "$SHORT" --commits "$CI_COMMITS_FILE" > "$NOTES_FILE"
-          gh release create "$TAG" TMessagesProj/build/outputs/apk/release/materialless-*.apk \
+          gh release create "$TAG" TMessagesProj/build/outputs/apk/release/materialless-*.apk TMessagesProj/build/generated/revisionNotes/changelog/revisions-*.md \
             --target "$GITHUB_SHA" --prerelease --latest=false \
             --title "materialless $VERSION_LABEL · CI $SHORT" --notes-file "$NOTES_FILE"
           gh release list --limit 100 --json tagName,isPrerelease,createdAt \

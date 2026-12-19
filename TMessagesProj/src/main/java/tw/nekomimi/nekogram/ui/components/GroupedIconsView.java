@@ -4,8 +4,10 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.content.res.ColorStateList;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
+import android.graphics.drawable.RippleDrawable;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -15,6 +17,7 @@ import androidx.core.content.ContextCompat;
 
 import org.telegram.messenger.MessageObject;
 import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.ScaleStateListAnimator;
@@ -23,6 +26,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import app.exteraless.features.BuiltInFeatures;
+import app.exteraless.settingslist.ExpressiveStyle;
 import xyz.nextalone.nagram.NaConfig;
 
 @SuppressLint("ViewConstructor")
@@ -43,6 +48,21 @@ public class GroupedIconsView extends FrameLayout {
     private final Context context;
     private final ChatActivity chatActivity;
     public LinearLayout linearLayout;
+    private final boolean expressive = BuiltInFeatures.expressiveSettings();
+
+    private static class IconRow extends LinearLayout implements ActionBarPopupWindow.ExpressiveMenuContent {
+        private final boolean expressive;
+
+        IconRow(Context context, boolean expressive) {
+            super(context);
+            this.expressive = expressive;
+        }
+
+        @Override
+        public boolean hasExpressiveMenuSurface() {
+            return expressive && getChildCount() > 0;
+        }
+    }
 
     public GroupedIconsView(Context context, ChatActivity chatActivity, MessageObject messageObject,
                             boolean allowReply, boolean allowReplyPm,
@@ -52,7 +72,7 @@ public class GroupedIconsView extends FrameLayout {
     ) {
         super(context);
 
-        linearLayout = new LinearLayout(context);
+        linearLayout = new IconRow(context, expressive);
         linearLayout.setOrientation(LinearLayout.HORIZONTAL);
         linearLayout.setGravity(Gravity.CENTER);
 
@@ -125,12 +145,27 @@ public class GroupedIconsView extends FrameLayout {
         imageView.setPadding(dp(8), dp(8), dp(8), dp(8));
         imageView.setScaleType(ImageView.ScaleType.CENTER);
         imageView.setImageDrawable(Objects.requireNonNull(ContextCompat.getDrawable(context, config.iconResId)).mutate());
-        imageView.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), Theme.RIPPLE_MASK_CIRCLE_20DP));
-        imageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_actionBarDefaultSubmenuItemIcon), PorterDuff.Mode.MULTIPLY));
+        if (expressive) {
+            Theme.ResourcesProvider provider = chatActivity.getResourceProvider();
+            int base = Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, provider) | 0xff000000;
+            int accent = Theme.getColor(Theme.key_featuredStickers_addButton, provider);
+            int surface = ExpressiveStyle.mix(base, accent, .10f) | 0xff000000;
+            imageView.setBackground(new RippleDrawable(ColorStateList.valueOf(Theme.getColor(Theme.key_listSelector, provider)),
+                    ExpressiveStyle.shape(surface, 22, 22), null));
+            imageView.setColorFilter(Theme.getColor(Theme.key_actionBarDefaultSubmenuItemIcon, provider), PorterDuff.Mode.MULTIPLY);
+        } else {
+            imageView.setBackground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), Theme.RIPPLE_MASK_CIRCLE_20DP));
+            imageView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_actionBarDefaultSubmenuItemIcon), PorterDuff.Mode.MULTIPLY));
+        }
         ScaleStateListAnimator.apply(imageView, .1f, 1.5f);
 
         var params = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        params.setMargins(dp(6), dp(6), dp(6), dp(6));
+        if (expressive) {
+            params.width = params.height = dp(48);
+            params.setMargins(dp(2), dp(4), dp(2), dp(4));
+        } else {
+            params.setMargins(dp(6), dp(6), dp(6), dp(6));
+        }
         imageView.setLayoutParams(params);
 
         linearLayout.addView(imageView);
@@ -143,6 +178,9 @@ public class GroupedIconsView extends FrameLayout {
                     return true;
                 });
             }
+        } else if (expressive) {
+            imageView.setImageAlpha(102);
+            imageView.setEnabled(false);
         } else {
             imageView.setAlpha(0.4f);
         }
