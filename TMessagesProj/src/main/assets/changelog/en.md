@@ -5,6 +5,9 @@
 - **Chat picker folders** Updated the tab surface and selected folder indicator.
 
 **Fixed**
+- **Settings headers** Removed the common opaque backing in the settings list, dock, font and list motion editors. Content scrolls beneath individual header controls.
+- **Chat selection** Aligned the outer controls and counter, and removed the extra top inset inside the first card.
+- **Popup menus** Removed residual backing layers from segmented menus, including separators and nested pages.
 - **Chat search** Removed the common backing behind separate search controls and aligned the filter button.
 - **Translation** The text and language menu surfaces match the chat header.
 - **Message animations** Message content and parent-rendered backgrounds redraw together during and after animations.

@@ -600,11 +600,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
     public boolean cardStyle;
     private boolean cardFirst, cardLast, cardChecked;
     private float cardLeadingRoundness;
-    private boolean cardHeaderGap;
 
-    public void setCardLeadingStyle(float roundness, boolean headerGap) {
+    public void setCardLeadingStyle(float roundness) {
         cardLeadingRoundness = roundness;
-        cardHeaderGap = headerGap;
     }
     private final AnimatedFloat cardSelection = new AnimatedFloat(this, 180, CubicBezierInterpolator.EASE_OUT_QUINT);
     private Paint cardCounterPaint;
@@ -4347,7 +4345,7 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
         final float compactWidth = inForumRail ? getCompactRowWidth() : getMeasuredWidth();
         final float rowWidth = AndroidUtilities.lerp(getMeasuredWidth(), compactWidth, rightFragmentOpenedProgress);
         if (isCardStyle()) {
-            rect.set(0, cardHeaderGap ? dp(4) : 0, rowWidth, getMeasuredHeight() - 1);
+            rect.set(0, 0, rowWidth, getMeasuredHeight());
             rect.offset(0, -translateY + collapseOffset);
             final float selected = cardSelection.set(cardChecked);
             final int cardColor = app.exteraless.appearance.ChatCardStyle.cardColor(resourcesProvider);

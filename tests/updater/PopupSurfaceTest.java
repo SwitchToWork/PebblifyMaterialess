@@ -3,9 +3,14 @@ import java.util.List;
 
 public class PopupSurfaceTest {
     static final int VISIBLE = 0;
+    static class R { static class id { static final int object_tag = 1; } }
     static class View {
         int visibility = VISIBLE;
+        boolean clickable;
+        Object objectTag;
         int getVisibility() { return visibility; }
+        Object getTag(int tag) { return objectTag; }
+        boolean isClickable() { return clickable; }
     }
     static class GapView extends View {}
     static class LinearLayout extends View {
@@ -17,6 +22,7 @@ public class PopupSurfaceTest {
     static class ActionBarPopupWindow {
         static class ActionBarPopupWindowLayout extends View {
             boolean hasOnlyExpressiveActions() { return true; }
+            static boolean isMenuSpacer(View row) { return PopupSurfaceTest.isMenuSpacer(row); }
         }
     }
     static class ActionBarMenuSubItem extends View {
@@ -46,6 +52,13 @@ public class PopupSurfaceTest {
         ActionBarMenuSubItem action = new ActionBarMenuSubItem();
         menu.items.add(action);
         menu.expect(true);
+        View spacer = new View();
+        spacer.objectTag = 1;
+        menu.items.add(spacer);
+        menu.expect(true);
+        spacer.clickable = true;
+        menu.expect(false);
+        spacer.clickable = false;
         View custom = new View();
         menu.items.add(custom);
         menu.expect(false);
@@ -56,6 +69,7 @@ public class PopupSurfaceTest {
         action.plated = true;
         LinearLayout rows = new LinearLayout();
         rows.rows.add(new GapView());
+        rows.rows.add(spacer);
         rows.rows.add(action);
         ScrollView scroll = new ScrollView();
         scroll.rows.add(rows);

@@ -153,7 +153,7 @@ public class PopupSwipeBackLayout extends FrameLayout {
         boolean found = false;
         for (int i = 0; i < rows.getChildCount(); i++) {
             View row = rows.getChildAt(i);
-            if (row.getVisibility() != VISIBLE || row instanceof ActionBarPopupWindow.GapView) continue;
+            if (row.getVisibility() != VISIBLE || ActionBarPopupWindow.ActionBarPopupWindowLayout.isMenuSpacer(row)) continue;
             if (!(row instanceof org.telegram.ui.ActionBar.ActionBarMenuSubItem action) || !action.hasExpressiveMenuSurface()) return false;
             found = true;
         }
@@ -165,6 +165,8 @@ public class PopupSwipeBackLayout extends FrameLayout {
                 && isSegmentedPage(getChildAt(currentForegroundIndex));
     }
 
+    private final java.util.WeakHashMap<android.graphics.drawable.Drawable, Integer> suppressedBackings = new java.util.WeakHashMap<>();
+
     public boolean isSegmentedPage(View child) {
         return app.exteraless.features.BuiltInFeatures.expressiveSettings() && hasSegmentedActions(child);
     }
@@ -173,6 +175,17 @@ public class PopupSwipeBackLayout extends FrameLayout {
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
         int i = indexOfChild(child);
         boolean segmented = isSegmentedPage(child);
+        View surface = child;
+        if (child instanceof android.widget.ScrollView scroll && scroll.getChildCount() == 1) surface = scroll.getChildAt(0);
+        if (surface.getBackground() instanceof org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable backing) {
+            if (segmented) {
+                if (!suppressedBackings.containsKey(backing)) suppressedBackings.put(backing, backing.getAlpha());
+                if (backing.getAlpha() != 0) backing.setAlpha(0);
+            } else {
+                Integer previous = suppressedBackings.remove(backing);
+                if (previous != null) backing.setAlpha(previous);
+            }
+        }
         if (foregroundOnGlass || segmented) {
             // the main page is gone by the middle of the slide, so the two never read over each other
             final float alpha = i == 0 ? 1f - Math.min(1f, transitionProgress * 2f) : Math.max(0f, transitionProgress * 2f - 1f);

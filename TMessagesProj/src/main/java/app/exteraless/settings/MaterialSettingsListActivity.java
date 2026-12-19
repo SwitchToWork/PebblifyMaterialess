@@ -600,6 +600,15 @@ public class MaterialSettingsListActivity extends BaseFragment {
 
     // ------------------------------------------------------------------ BaseFragment
     @Override
+    public boolean isSupportEdgeToEdge() { return true; }
+
+    @Override
+    protected RecyclerListView getListViewForSimpleGlass() { return listView; }
+
+    @Override
+    protected int getSettingsHeaderGap() { return 6; }
+
+    @Override
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);

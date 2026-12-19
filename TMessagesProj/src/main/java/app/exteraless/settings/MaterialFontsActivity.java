@@ -49,6 +49,10 @@ public final class MaterialFontsActivity extends BaseFragment {
     private int selection = -1, generation, previewSlot = -1;
     private boolean loading;
 
+    @Override public boolean isSupportEdgeToEdge() { return true; }
+
+    @Override protected SectionsScrollView getScrollViewForSimpleGlass() { return scroll; }
+
     @Override public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle(tr("Шрифт интерфейса", "Interface font"));

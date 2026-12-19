@@ -1046,6 +1046,15 @@ public class FloatingDockSettingsActivity extends BaseFragment {
 
     // ---------------------------------------------------------------- BaseFragment
     @Override
+    public boolean isSupportEdgeToEdge() { return true; }
+
+    @Override
+    protected RecyclerListView getListViewForSimpleGlass() { return listView; }
+
+    @Override
+    protected int getSettingsHeaderGap() { return 6; }
+
+    @Override
     public View createView(Context context) {
         String[] titles = {"Floating Dock", tr("Размеры и форма", "Size and shape"),
                 tr("Поиск", "Search"), tr("Цвета", "Colors"), tr("Нажатия и анимация", "Taps and animation"),

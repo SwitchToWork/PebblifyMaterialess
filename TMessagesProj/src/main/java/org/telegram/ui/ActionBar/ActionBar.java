@@ -270,7 +270,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             // правый круг должен стоять на том же отступе от края, что и круг «назад» слева (6dp)
             menu.setTranslationX(value ? dp(3) - app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() : -dp(10));
         }
-        if (actionMode != null) actionMode.setSeparateButtons(value);
+        if (actionMode != null) {
+            actionMode.setSeparateButtons(value);
+            actionMode.setTranslationX(glassMode && !value ? -dp(10) : 0);
+        }
         invalidate();
     }
 
@@ -464,15 +467,16 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 .setPadding(dp(6));
 
         if (menu != null) {
-            menu.setTranslationX(-dp(10));
+            menu.setTranslationX(separateGlassButtons ? dp(3) - app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() : -dp(10));
             menu.setGlassMode(true);
         }
         if (actionMode != null) {
-            actionMode.setTranslationX(-dp(10));
+            actionMode.setTranslationX(separateGlassButtons ? 0 : -dp(10));
             actionMode.setGlassMode(true);
         }
         if (backButtonImageView != null) {
-            backButtonImageView.setTranslationX(dp(2));
+            backButtonImageView.setTranslationX(separateGlassButtons
+                    ? dp(2) + app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() - dp(6) : dp(2));
         }
     }
 
@@ -1270,7 +1274,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
             }
         };
-        actionMode.setTranslationX(glassMode ? -dp(10) : 0);
+        actionMode.setTranslationX(glassMode && !separateGlassButtons ? -dp(10) : 0);
         actionMode.setGlassMode(glassMode);
         actionMode.setSeparateButtons(separateGlassButtons);
         actionMode.isActionMode = true;
@@ -1649,10 +1653,20 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         actionModeColor = color;
     }
 
+    private boolean transparentHeaderSurface;
+
+    public void setTransparentHeaderSurface(boolean enabled) {
+        transparentHeaderSurface = enabled;
+        if (enabled) {
+            setBackground(null);
+            setDrawBlurBackdrop(false);
+        }
+    }
+
     @Override
     public void setBackgroundColor(int color) {
         actionBarColor = color;
-        if (!blurredBackground) {
+        if (!blurredBackground && !transparentHeaderSurface) {
             super.setBackgroundColor(actionBarColor);
         }
         if (backButtonImageView != null) {

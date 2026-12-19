@@ -251,7 +251,8 @@ public class ActionBarPopupWindow extends PopupWindow {
 
                 @Override
                 protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-                    if (child instanceof GapView && backgroundDrawable != null) {
+                    if (child instanceof GapView && backgroundDrawable != null
+                            || isMenuSpacer(child) && hasOnlyExpressiveActions()) {
                         return false;
                     }
                     return super.drawChild(canvas, child, drawingTime);
@@ -452,13 +453,18 @@ public class ActionBarPopupWindow extends PopupWindow {
 
         Path path;
 
+        public static boolean isMenuSpacer(View item) {
+            return item instanceof GapView || (item.getClass() == View.class
+                    && item.getTag(R.id.object_tag) != null && !item.isClickable());
+        }
+
         /** A common surface is only needed when the menu includes custom, unplated content. */
         public boolean hasOnlyExpressiveActions() {
             if (!app.exteraless.features.BuiltInFeatures.expressiveSettings()) return false;
             boolean foundAction = false;
             for (int i = 0; i < getItemsCount(); i++) {
                 View item = getItemAt(i);
-                if (item.getVisibility() != VISIBLE || item instanceof GapView) continue;
+                if (item.getVisibility() != VISIBLE || isMenuSpacer(item)) continue;
                 if (!(item instanceof ActionBarMenuSubItem action) || !action.hasExpressiveMenuSurface()) return false;
                 foundAction = true;
             }
@@ -506,7 +512,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                         canvas.save();
                         canvas.clipRect(0, bgPaddings.top, getMeasuredWidth(), getMeasuredHeight());
                     }
-                    backgroundDrawable.setAlpha(applyAlpha ? backAlpha : 255);
+                    backgroundDrawable.setAlpha(segmentedOnly ? 0 : applyAlpha ? backAlpha : 255);
                     if (shownFromBottom) {
                         final int height = getMeasuredHeight();
                         AndroidUtilities.rectTmp2.set(0, (int) (height * (1.0f - backScaleY)), (int) (getMeasuredWidth() * backScaleX), height);
@@ -624,7 +630,12 @@ public class ActionBarPopupWindow extends PopupWindow {
             int count = linearLayout.getChildCount();
             for (int a = 0; a < count; a++) {
                 View child = linearLayout.getChildAt(a);
-                child.setBackground(Theme.createRadSelectorDrawable(color, a == 0 ? 6 : 0, a == count - 1 ? 6 : 0));
+                if (child instanceof ActionBarMenuSubItem action && app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+                    action.setSelectorColor(color);
+                    action.updateSelectorBackground(a == 0, a == count - 1);
+                } else if (!app.exteraless.features.BuiltInFeatures.expressiveSettings() || !isMenuSpacer(child)) {
+                    child.setBackground(Theme.createRadSelectorDrawable(color, a == 0 ? 6 : 0, a == count - 1 ? 6 : 0));
+                }
             }
         }
 

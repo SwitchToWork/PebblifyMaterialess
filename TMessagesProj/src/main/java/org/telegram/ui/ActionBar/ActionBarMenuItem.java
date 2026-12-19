@@ -1093,6 +1093,9 @@ public class ActionBarMenuItem extends FrameLayout {
         }
 
         popupWindow = new ActionBarPopupWindow(container, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            popupWindow.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+        }
         popupWindow.setRevealAnchor(anchor != null ? anchor : showSubMenuFrom != null ? showSubMenuFrom : this);
         if (animationEnabled) {
             popupWindow.setAnimationStyle(0);

@@ -1967,8 +1967,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (view instanceof DialogCell) {
                     dialogCell = (DialogCell) view;
                     int position = getChildAdapterPosition(view);
-                    dialogCell.setCardLeadingStyle(position == 1 ? hiddenFraction : 0f,
-                            headerPlateOn && (position == 0 || position == 1 && hiddenFraction >= 1f));
+                    dialogCell.setCardLeadingStyle(position == 1 ? hiddenFraction : 0f);
                     dialogCell.setRightFragmentOpenedProgress(rightFragmentOpenedProgress);
                     if (AndroidUtilities.isTablet()) {
                         dialogCell.setDialogSelected(dialogCell.getDialogId() == openedDialogId.dialogId);
@@ -7134,7 +7133,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             ThemeBind.colorFilter(actionModeCloseView, Theme.key_actionBarActionModeDefaultIcon, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
             ThemeBind.selectorBackground(actionModeCloseView, Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector)), null, ThemeBind.of(Theme.key_actionBarActionModeDefaultSelector), getResourceProvider());
             actionModeCloseView.setOnClickListener(v -> hideActionMode(true));
-            actionMode.addView(actionModeCloseView, LayoutHelper.createLinear(46, 46, Gravity.CENTER_VERTICAL, 10.5f, 0, 0, 0));
+            actionMode.addView(actionModeCloseView, LayoutHelper.createLinear(46, 46, Gravity.CENTER_VERTICAL,
+                    ChatHeaderUiHelper.getEdgeMargin() / AndroidUtilities.density, 0, 0, 0));
             actionModeViews.add(actionModeCloseView);
         }
 
@@ -7154,7 +7154,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         selectedDialogsCountTextView.setTextSize(18);
         selectedDialogsCountTextView.setTypeface(AndroidUtilities.bold());
         selectedDialogsCountTextView.setTextColor(getThemedColor(Theme.key_actionBarActionModeDefaultIcon));
-        actionMode.addView(selectedDialogsCountTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f, actionModeCloseView != null ? 8 : 68, 0, 6, 0));
+        actionMode.addView(selectedDialogsCountTextView, LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT, 1f,
+                actionModeCloseView != null ? 8 : Math.round((ChatHeaderUiHelper.getEdgeMargin() + dp(46) + ChatHeaderUiHelper.getLeftGap()) / AndroidUtilities.density),
+                0, 3, 0));
         selectedDialogsCountTextView.setOnTouchListener((v, event) -> true);
 
         pinItem = actionMode.addItemWithWidth(pin, R.drawable.msg_pin, dp(48));
@@ -7163,7 +7165,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         deleteItem = actionMode.addItemWithWidth(delete, R.drawable.msg_delete, dp(48), LocaleController.getString(R.string.Delete));
 
         ActionBarMenuItem otherItem = actionMode.addItemWithWidth(0, R.drawable.ic_ab_other, dp(48), LocaleController.getString(R.string.AccDescrMoreOptions));
-        actionMode.addView(new View(getContext()), LayoutHelper.createLinear(8, LayoutHelper.MATCH_PARENT));
+        actionMode.addView(new View(getContext()), LayoutHelper.createLinear(
+                Math.max(0, Math.round(ChatHeaderUiHelper.getEdgeMargin() / AndroidUtilities.density - 3)), LayoutHelper.MATCH_PARENT));
         archiveItem = otherItem.addSubItem(archive, R.drawable.msg_archive, LocaleController.getString(R.string.Archive));
         pin2Item = otherItem.addSubItem(pin2, R.drawable.msg_pin, LocaleController.getString(R.string.DialogPin));
         addToFolderItem = otherItem.addSubItem(add_to_folder, R.drawable.msg_addfolder, LocaleController.getString(R.string.FilterAddTo));

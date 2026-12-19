@@ -22,6 +22,7 @@ import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.RecyclerListView;
+import org.telegram.ui.Components.SectionsScrollView;
 
 import java.util.ArrayList;
 import java.util.function.IntSupplier;
@@ -35,10 +36,17 @@ import app.exteraless.settingslist.ExpressiveStyle;
 public final class ScrollAnimationSettingsActivity extends BaseFragment {
     private final ArrayList<Runnable> refreshControls = new ArrayList<>();
     private ExpressiveStyle colors;
+    private SectionsScrollView scroll;
 
     private static String tr(String ru, String en) {
         return FloatingDockConfig.tr(ru, en);
     }
+
+    @Override public boolean isSupportEdgeToEdge() { return true; }
+
+    @Override protected SectionsScrollView getScrollViewForSimpleGlass() { return scroll; }
+
+    @Override protected int getSettingsHeaderGap() { return 6; }
 
     @Override
     public View createView(Context context) {
@@ -56,12 +64,14 @@ public final class ScrollAnimationSettingsActivity extends BaseFragment {
         colors = new ExpressiveStyle(getResourceProvider());
         FrameLayout root = new FrameLayout(context);
         root.setBackgroundColor(colors.canvas);
-        ScrollView scroll = new ScrollView(context);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        scroll = new SectionsScrollView(context, content, getResourceProvider());
+        scroll.setDrawBackground(false);
+        scroll.setDrawSectionCorners(false);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-        LinearLayout content = new LinearLayout(context);
-        content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(14), dp(12), dp(14), dp(20));
         scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
 

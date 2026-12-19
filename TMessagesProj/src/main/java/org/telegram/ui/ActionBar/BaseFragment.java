@@ -320,6 +320,7 @@ public abstract class BaseFragment {
                 if (app.exteraless.features.BuiltInFeatures.expressiveSettings()
                         || (listViewForGlass != null && listViewForGlass.hasMaterialSettings())) {
                     simpleGlass.applyMaterialHeader(header, getResourceProvider());
+                    if (standaloneMaterialSettingsHeader) header.setBackground(null);
                 } else {
                     header.setBackground(simpleGlass.createActionBarFadeDrawable(header));
                 }
@@ -1575,14 +1576,19 @@ public abstract class BaseFragment {
     }
 
     private @Nullable BaseFragmentSimpleGlass simpleGlass;
+    private boolean standaloneMaterialSettingsHeader;
 
     protected boolean applyStandaloneSettingsHeader() {
-        if (!RecyclerListView.materialSettingsEnabled()) return false;
+        standaloneMaterialSettingsHeader = RecyclerListView.materialSettingsEnabled();
+        actionBar.setTransparentHeaderSurface(standaloneMaterialSettingsHeader);
+        if (!standaloneMaterialSettingsHeader) return false;
         actionBar.setCenterTitleAndGlass(true);
         actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
                 org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
         getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
-        actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        // The separate title and navigation buttons already provide their own surfaces.
+        actionBar.setBackground(null);
+        actionBar.setCastShadows(false);
         return true;
     }
 

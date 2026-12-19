@@ -209,7 +209,7 @@ class MateriallessUpdaterTests(unittest.TestCase):
     def test_segmented_popup_keeps_backing_only_for_custom_content(self):
         from java_source import java_block
         source = (JAVA / "org/telegram/ui/ActionBar/ActionBarPopupWindow.java").read_text(encoding="utf-8")
-        predicate = java_block(source, "public boolean hasOnlyExpressiveActions(").replace("app.exteraless.features.", "")
+        predicate = java_block(source, "public static boolean isMenuSpacer(") + "\n" + java_block(source, "public boolean hasOnlyExpressiveActions(").replace("app.exteraless.features.", "")
         swipeback = (JAVA / "org/telegram/ui/Components/PopupSwipeBackLayout.java").read_text(encoding="utf-8")
         nested = java_block(swipeback, "private static boolean hasSegmentedActions(").replace("android.widget.", "").replace("org.telegram.ui.ActionBar.", "").replace("ActionBarPopupWindow.GapView", "GapView")
         pivot = java_block(source, "static float anchorPivot(")
@@ -217,6 +217,7 @@ class MateriallessUpdaterTests(unittest.TestCase):
         self.run_java("PopupSurfaceTest", harness.replace("// PRODUCTION_PREDICATE", predicate).replace("// PRODUCTION_NESTED", nested).replace("// PRODUCTION_PIVOT", pivot))
         draw = java_block(source[source.index("public boolean hasOnlyExpressiveActions("):], "protected void dispatchDraw(")
         self.assertIn("if (!segmentedOnly) backgroundDrawable.draw(canvas)", draw)
+        self.assertIn("backgroundDrawable.setAlpha(segmentedOnly ? 0", draw)
         reveal = java_block(source, "private void startExpressiveHeaderReveal(")
         for property in ("View.SCALE_X", "View.SCALE_Y", "View.ALPHA", "updateRevealPivot"):
             self.assertIn(property, reveal)
