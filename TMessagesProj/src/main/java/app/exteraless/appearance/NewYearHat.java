@@ -20,7 +20,7 @@ public final class NewYearHat {
     }
 
     public static boolean enabled() {
-        return prefs().getBoolean(KEY_ENABLED, true);
+        return app.exteraless.features.BuiltInFeatures.redesignsEnabled() && prefs().getBoolean(KEY_ENABLED, true);
     }
 
     public static void setEnabled(boolean value) {

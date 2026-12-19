@@ -1,0 +1,23 @@
+## 1.8.3 v7
+
+**Interface**
+- Profile actions fade in near the end of the opening animation. The title background fades smoothly while scrolling.
+- Aligned the chat picker's header controls. Contact sorting moved to the left, and Settings search moved above the bottom navigation bar.
+- The chat header and composer gained blur that fades at the edges.
+
+**Icons and media**
+- Swipe to preview app icons. Previews and thumbnails have rounded corners, and the confirmation button is labeled “Apply.”
+- Updated photo and video send colors. “Edit” and “Replace” share a pill with two separate buttons.
+
+## 1.8.3 v8
+
+**Photos and videos**
+- The editing toolbar and Send button now line up. The caption, cover picker, and preview tools share a consistent palette. When editing a sent photo or video, “Edit” and “Replace” sit in a single segmented pill.
+
+**Chats and profiles**
+- Chat translation and language settings share one pill. The spacing below the pinned message matches the spacing above it.
+- In group and channel profiles, Edit moved from the header to a tile to the left of Report when both actions are available.
+- Blur behind the chat header and composer is stronger and fades more gradually into the conversation.
+
+**Appearance**
+- The “Materialless redesigns” switch in Appearance and navigation restores the classic exteraless look while keeping your appearance preferences.

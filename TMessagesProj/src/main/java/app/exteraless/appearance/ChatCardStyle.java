@@ -36,6 +36,7 @@ public final class ChatCardStyle {
     private ChatCardStyle() {}
 
     public static boolean enabled() {
+        if (!app.exteraless.features.BuiltInFeatures.redesignsEnabled()) return false;
         if (enabled == null) {
             enabled = MessagesController.getGlobalMainSettings().getBoolean(PREF_KEY, true);
         }

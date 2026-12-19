@@ -90,6 +90,10 @@ public final class InterfaceFonts {
     }
 
     public static int selected() {
+        return app.exteraless.features.BuiltInFeatures.redesignsEnabled() ? savedSelection() : DEFAULT;
+    }
+
+    private static int savedSelection() {
         if (current < 0 && ApplicationLoader.applicationContext != null) {
             int value = prefs().getInt(FAMILY, DEFAULT);
             current = value >= DEFAULT && value <= LAST_FAMILY ? value : DEFAULT;
@@ -192,7 +196,7 @@ public final class InterfaceFonts {
         if (!isLocalFamily(family)) return false;
         File file = stored(family);
         if (file == null) return false;
-        boolean active = selected() == family;
+        boolean active = savedSelection() == family;
         SharedPreferences.Editor edit = prefs().edit().remove(key(family));
         if (active) edit.putInt(FAMILY, DEFAULT);
         if (!edit.commit()) return false;

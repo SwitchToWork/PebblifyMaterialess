@@ -76,7 +76,7 @@ public final class MessageMotion {
 
     // ------------------------------------------------------------------ настройки
     public static boolean enabled() {
-        return BuiltInFeatures.bool(ENABLED, false);
+        return BuiltInFeatures.redesignsEnabled() && BuiltInFeatures.bool(ENABLED, false);
     }
 
     public static int style(int side) {

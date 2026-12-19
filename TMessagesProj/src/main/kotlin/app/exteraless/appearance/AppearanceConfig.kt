@@ -242,25 +242,25 @@ object AppearanceConfig {
     @JvmStatic
     fun m3ListItems(): Boolean {
         ensureLoaded()
-        return m3ListItems.Bool()
+        return app.exteraless.features.BuiltInFeatures.redesignsEnabled() && m3ListItems.Bool()
     }
 
     @JvmStatic
     fun newLoadingStyle(): Boolean {
         ensureLoaded()
-        return newLoadingStyle.Bool()
+        return app.exteraless.features.BuiltInFeatures.redesignsEnabled() && newLoadingStyle.Bool()
     }
 
     @JvmStatic
     fun newChatHeaderStyle(): Boolean {
         ensureLoaded()
-        return newChatHeaderStyle.Bool()
+        return app.exteraless.features.BuiltInFeatures.redesignsEnabled() && newChatHeaderStyle.Bool()
     }
 
     @JvmStatic
     fun newNavigationBarStyle(): Boolean {
         ensureLoaded()
-        return newNavigationBarStyle.Bool()
+        return app.exteraless.features.BuiltInFeatures.redesignsEnabled() && newNavigationBarStyle.Bool()
     }
 
     @JvmField
@@ -270,7 +270,7 @@ object AppearanceConfig {
     @JvmStatic
     fun md3Player(): Boolean {
         ensureLoaded()
-        return md3Player.Bool()
+        return app.exteraless.features.BuiltInFeatures.redesignsEnabled() && md3Player.Bool()
     }
 
     @JvmField
@@ -280,7 +280,7 @@ object AppearanceConfig {
     @JvmStatic
     fun md3MiniPlayer(): Boolean {
         ensureLoaded()
-        return md3MiniPlayer.Bool()
+        return app.exteraless.features.BuiltInFeatures.redesignsEnabled() && md3MiniPlayer.Bool()
     }
 
     @JvmField
@@ -290,7 +290,7 @@ object AppearanceConfig {
     @JvmStatic
     fun md3QrScanner(): Boolean {
         ensureLoaded()
-        return md3QrScanner.Bool()
+        return app.exteraless.features.BuiltInFeatures.redesignsEnabled() && md3QrScanner.Bool()
     }
 
     @JvmField
@@ -405,7 +405,7 @@ object AppearanceConfig {
     @JvmStatic
     fun iosNavigationBarStyle(): Boolean {
         ensureLoaded()
-        return iosNavigationBarStyle.Bool()
+        return app.exteraless.features.BuiltInFeatures.redesignsEnabled() && iosNavigationBarStyle.Bool()
     }
 
     /**
@@ -419,7 +419,7 @@ object AppearanceConfig {
     @JvmStatic
     fun floatingDock(): Boolean {
         ensureLoaded()
-        return floatingDock.Bool()
+        return app.exteraless.features.BuiltInFeatures.redesignsEnabled() && floatingDock.Bool()
     }
 
     @JvmField
@@ -439,7 +439,7 @@ object AppearanceConfig {
     @JvmStatic
     fun iosChatHeader(): Boolean {
         ensureLoaded()
-        return iosChatHeader.Bool()
+        return app.exteraless.features.BuiltInFeatures.redesignsEnabled() && iosChatHeader.Bool()
     }
 
     // ---- AI-функции Telegram ----

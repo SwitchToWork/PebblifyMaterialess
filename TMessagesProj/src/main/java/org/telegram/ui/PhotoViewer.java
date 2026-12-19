@@ -6508,6 +6508,8 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         qualityChooseView.setBackgroundColor(0x7f000000);
         containerView.addView(qualityChooseView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 70, Gravity.LEFT | Gravity.BOTTOM, 0, 0, 0, 48));
 
+        final boolean expressiveMedia = app.exteraless.features.BuiltInFeatures.expressiveSettings();
+        final var mediaTones = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider);
         Paint pickerBackgroundPaint = new Paint();
         pickerBackgroundPaint.setColor(0x7f000000);
         pickerView = new FrameLayout(activityContext) {
@@ -6541,7 +6543,13 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                ((LayoutParams) itemsLayout.getLayoutParams()).rightMargin = pickerViewSendButton.getVisibility() == View.VISIBLE ? dp(63) : 0;
+                LayoutParams tools = (LayoutParams) itemsLayout.getLayoutParams();
+                boolean showSend = pickerViewSendButton.getVisibility() == View.VISIBLE;
+                tools.rightMargin = dp(expressiveMedia ? (showSend ? 72 : 8) : (showSend ? 63 : 0));
+                if (expressiveMedia) {
+                    int available = MeasureSpec.getSize(widthMeasureSpec) - tools.leftMargin - tools.rightMargin;
+                    tools.width = Math.max(0, Math.min(available, dp(420)));
+                }
                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
             }
 
@@ -6585,8 +6593,9 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
                 super.onLayout(changed, left, top, right, bottom);
                 if (itemsLayout.getVisibility() != GONE) {
-                    int rightMargin = pickerViewSendButton.getVisibility() == View.VISIBLE ? dp(63) : 0;
-                    int x = (right - left - rightMargin - itemsLayout.getMeasuredWidth()) / 2;
+                    LayoutParams tools = (LayoutParams) itemsLayout.getLayoutParams();
+                    int available = right - left - tools.leftMargin - tools.rightMargin;
+                    int x = tools.leftMargin + (available - itemsLayout.getMeasuredWidth()) / 2;
                     itemsLayout.layout(x, itemsLayout.getTop(), x + itemsLayout.getMeasuredWidth(), itemsLayout.getTop() + itemsLayout.getMeasuredHeight());
                 }
             }
@@ -6818,8 +6827,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
         };
         if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
-            var tones = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider);
-            editCoverButton.setSolidStyle(tones.hero, tones.text);
+            editCoverButton.setSolidStyle(mediaTones.surface, mediaTones.text);
         } else {
             editCoverButton.setBlurredBackgroundDrawable(iBlur3FactoryFrostedLiquidGlass.create(editCoverButton)
                 .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider)));
@@ -7691,8 +7699,6 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         videoAvatarTooltip.setTextColor(0xff8c8c8c);
         containerView.addView(videoAvatarTooltip, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.BOTTOM, 0, 8, 0, 0));
 
-        boolean expressiveMedia = app.exteraless.features.BuiltInFeatures.expressiveSettings();
-        var mediaTones = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider);
         updateMediaSelectionColors(expressiveMedia, mediaTones);
         pickerViewSendButton = new ChatActivityEnterView.SendButton(parentActivity, R.drawable.send_plane_24, resourcesProvider) {
             @Override
@@ -7883,11 +7889,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                     }
                     visibleItemsCount++;
                 }
-                int width = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
+                int width = Math.max(0, MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight());
                 int height = MeasureSpec.getSize(heightMeasureSpec);
 
                 if (visibleItemsCount != 0) {
-                    int itemWidth = Math.min(dp(56), width / visibleItemsCount);
+                    int itemWidth = Math.min(expressiveMedia ? width : dp(56), width / visibleItemsCount);
                     if (compressItem.getVisibility() == VISIBLE) {
                         ignoreLayout = true;
                         int compressIconWidth;
@@ -7935,7 +7941,11 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
                 .setRadius(dp(22)));
         }
 
-        pickerView.addView(itemsLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 3, 63, 0));
+        if (expressiveMedia) {
+            pickerView.addView(itemsLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 52, Gravity.LEFT | Gravity.BOTTOM, 8, 0, 8, 5));
+        } else {
+            pickerView.addView(itemsLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, 0, 3, 63, 0));
+        }
 
         cropItem = new ImageView(parentActivity);
         cropItem.setScaleType(ImageView.ScaleType.CENTER);
@@ -10621,7 +10631,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         if (pollAttachButtons != null) pollAttachButtons.setColors(tones.hero, tones.text);
         if (expressive) {
             if (videoTimelineView != null) videoTimelineView.setSelectionColors(tones.primary, tones.hero);
-            if (editCoverButton != null) editCoverButton.setSolidStyle(tones.hero, tones.text);
+            if (editCoverButton != null) editCoverButton.setSolidStyle(tones.surface, tones.text);
             if (muteButton != null) muteButton.setBackground(Theme.createRoundRectDrawable(dp(20), tones.hero));
             if (itemsLayout != null) itemsLayout.setBackground(Theme.createRoundRectDrawable(dp(26), tones.surface));
             ImageView[] tools = {cropItem, rotateItem, mirrorItem, paintItem, tuneItem};
@@ -18091,17 +18101,15 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             if (type == 4 || type == 5) {
                 pickerViewSendButton.setResourceId(R.drawable.send_plane_24);
 //                pickerViewSendButton.setImageResource(R.drawable.send_plane_24);
-                layoutParams2.bottomMargin = dp(1);
             } else if (type == SELECT_TYPE_POLL_MEDIA || type == SELECT_TYPE_POLL_MEDIA_EDIT || type == SELECT_TYPE_AVATAR || type == SELECT_TYPE_WALLPAPER || type == SELECT_TYPE_QR || type == SELECT_TYPE_STICKER) {
 //                pickerViewSendButton.setImageResource(R.drawable.floating_check);
                 pickerViewSendButton.setResourceId(R.drawable.floating_check);
                 pickerViewSendButton.setPadding(0, dp(1), 0, 0);
-                layoutParams2.bottomMargin = dp(1f);
             } else {
 //                pickerViewSendButton.setImageResource(R.drawable.send_plane_24);
                 pickerViewSendButton.setResourceId(R.drawable.send_plane_24);
-                layoutParams2.bottomMargin = dp(1);
             }
+            layoutParams2.bottomMargin = dp(1);
             pickerViewSendButton.setLayoutParams(layoutParams2);
         }
         if (type != SELECT_TYPE_STICKER && stickerMakerView != null) {

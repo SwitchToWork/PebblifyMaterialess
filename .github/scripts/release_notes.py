@@ -3,6 +3,8 @@ import argparse
 import re
 from pathlib import Path
 
+from revision_notes import curated_notes
+
 
 CHANGELOG_DIR = Path(__file__).resolve().parents[2] / "TMessagesProj/src/main/assets/changelog"
 VERSION_HEADING = re.compile(r"## (\d+\.\d+\.\d+)")
@@ -24,12 +26,15 @@ def section(path: Path, version: str) -> str:
 
 def render(version_label: str, short_commit: str, commits: list[str]) -> str:
     version = version_label.split(maxsplit=1)[0].removeprefix("v")
-    russian = section(CHANGELOG_DIR / "ru.md", version)
-    english = section(CHANGELOG_DIR / "en.md", version)
+    curated_ru = curated_notes(version_label, "ru")
+    curated_en = curated_notes(version_label, "en")
+    russian = curated_ru or section(CHANGELOG_DIR / "ru.md", version)
+    english = curated_en or section(CHANGELOG_DIR / "en.md", version)
+    heading = version_label if curated_ru or curated_en else version
     if russian and english:
-        return f"## Что нового в {version}\n\n{russian}\n\n<details>\n<summary>English</summary>\n\n{english}\n\n</details>"
+        return f"## Что нового в {heading}\n\n{russian}\n\n<details>\n<summary>English</summary>\n\n{english}\n\n</details>"
     if russian or english:
-        return f"## {version}\n\n{russian or english}"
+        return f"## {heading}\n\n{russian or english}"
     changes = [f"- {line.strip()}" for line in commits if line.strip()]
     return "\n".join(changes) or f"CI build {short_commit}"
 

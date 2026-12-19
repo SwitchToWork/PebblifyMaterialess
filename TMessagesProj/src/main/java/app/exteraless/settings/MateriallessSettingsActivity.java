@@ -9,6 +9,7 @@ import android.widget.TextView;
 
 import androidx.recyclerview.widget.RecyclerView;
 
+import org.telegram.ui.ActionBar.Theme;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
@@ -114,6 +115,12 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
         rows.clear();
         if (page == PAGE_INTERFACE) {
             header("Оформление", "Appearance");
+            toggle("materiallessRedesigns", tr("Редизайны materialless", "Materialless redesigns"), R.drawable.msg_theme,
+                    BuiltInFeatures::redesignsEnabled, this::toggleRedesigns);
+            if (!BuiltInFeatures.redesignsEnabled()) {
+                row(TYPE_SHADOW, null, null, null, 0, null);
+                return;
+            }
             link("appearance", tr("Темы и элементы интерфейса", "Themes and interface"),
                     tr("Material, аватары, шрифты и значки", "Material, avatars, fonts and icons"), R.drawable.msg_theme,
                     () -> presentFragment(new OpenExteraAppearanceActivity()));
@@ -313,6 +320,17 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
 
     private void changePlate(String key, boolean value) {
         BuiltInFeatures.setBool(key, value);
+        refreshDesign();
+    }
+
+    private void toggleRedesigns() {
+        BuiltInFeatures.setBool(BuiltInFeatures.MATERIALLESS_REDESIGNS, !BuiltInFeatures.redesignsEnabled());
+        AndroidUtilities.clearTypefaceCache();
+        Theme.refreshInterfaceFonts();
+        if (org.telegram.ui.PhotoViewer.hasInstance()) {
+            org.telegram.ui.PhotoViewer viewer = org.telegram.ui.PhotoViewer.getInstance();
+            if (!viewer.isVisibleOrAnimating()) viewer.destroyPhotoViewer();
+        }
         refreshDesign();
     }
 

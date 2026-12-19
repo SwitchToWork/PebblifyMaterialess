@@ -24,7 +24,7 @@ public class AppIconCell extends FrameLayout {
         super(context);
         this.resourcesProvider = resourcesProvider;
         setWillNotDraw(false);
-        preview = new IconPreviewView(context, 0, true);
+        preview = new IconPreviewView(context, 0, app.exteraless.features.BuiltInFeatures.redesignsEnabled());
         addView(preview, LayoutHelper.createFrame(ICON_DP, ICON_DP, Gravity.CENTER));
         ScaleStateListAnimator.apply(this, 0.05f, 1.2f);
     }

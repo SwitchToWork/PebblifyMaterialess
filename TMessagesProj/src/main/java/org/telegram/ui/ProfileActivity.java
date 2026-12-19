@@ -467,9 +467,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean hasChatEditTile() {
-        return expressiveProfile != null && chatId != 0 && !isTopic && editItemVisible
-                && currentChat != null
-                && (ChatObject.hasAdminRights(currentChat) || ChatObject.canChangeChatInfo(currentChat));
+        return expressiveProfile != null && chatId != 0 && !isTopic && editItemVisible && currentChat != null;
     }
 
     public void styleProfileMember(UserCell cell, boolean first, boolean last) {

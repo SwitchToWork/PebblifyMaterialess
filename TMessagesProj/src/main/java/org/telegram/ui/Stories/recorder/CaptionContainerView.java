@@ -545,7 +545,7 @@ public class CaptionContainerView extends FrameLayout {
 
     public void setExpressiveMediaCaption(boolean enabled) {
         expressiveMediaCaption = enabled;
-        if (enabled) expressiveMediaSurface = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider).hero;
+        if (enabled) expressiveMediaSurface = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider).surface;
         invalidate();
     }
 
@@ -1068,7 +1068,7 @@ public class CaptionContainerView extends FrameLayout {
         final float s = bounce.getScale(.018f);
         canvas.scale(s, s, bounds.centerX(), bounds.centerY());
 
-        final float r = lerp(dp(21), 0, keyboardT * (1.0f - forceRound()));
+        final float r = lerp(dp(expressiveMediaCaption ? 24 : 21), 0, keyboardT * (1.0f - forceRound()));
         if (expressiveMediaCaption) {
             backgroundPaint.setColor(expressiveMediaSurface);
             canvas.drawRoundRect(bounds, r, r, backgroundPaint);
@@ -1398,7 +1398,7 @@ public class CaptionContainerView extends FrameLayout {
     public void updateColors(Theme.ResourcesProvider resourcesProvider) {
         this.resourcesProvider = resourcesProvider;
         if (expressiveMediaCaption) {
-            expressiveMediaSurface = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider).hero;
+            expressiveMediaSurface = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider).surface;
             invalidate();
         }
         applyButtonCheck.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_dialogFloatingIcon), PorterDuff.Mode.SRC_IN));

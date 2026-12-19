@@ -80,7 +80,7 @@ public final class MslConfig {
     }
 
     public static boolean enabled() {
-        return bool(KEY_ENABLED, true);
+        return app.exteraless.features.BuiltInFeatures.redesignsEnabled() && bool(KEY_ENABLED, true);
     }
 
     /** Показывать кнопку «Лог изменений». Когда «Список настроек» выключен, кнопка видна всегда. */

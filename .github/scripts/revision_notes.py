@@ -9,7 +9,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = 'TMessagesProj/build.gradle'
 VERSION = re.compile(r"^def appVersionName = '([\d.]+)'$", re.M)
+CURATED_DIR = ROOT / ".github/changelog"
 HEADING = re.compile(r'##\s+(\d+\.\d+\.\d+)\s*')
+
+
+def curated_notes(version_label, lang):
+    path = CURATED_DIR / f"{lang}.md"
+    if not path.is_file():
+        return ""
+    marker = f"## {version_label}"
+    lines = []
+    active = False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("## "):
+            if active:
+                break
+            active = line == marker
+        elif active:
+            lines.append(line)
+    return "\n".join(lines).strip()
 
 
 def git(*args):
@@ -97,7 +115,8 @@ def generate(output):
             if not delta:
                 heading = 'Изменения в сборке' if lang == 'ru' else 'Build changes'
                 delta = f'**{heading}**\n- {subject}'
-            revisions[lang].append(f'## {current} v{revision}\n{delta}')
+            label = f"{current} v{revision}"
+            revisions[lang].append(f'## {label}\n{curated_notes(label, lang) or delta}')
     output.mkdir(parents=True, exist_ok=True)
     for lang, notes in revisions.items():
         (output / f'revisions-{lang}.md').write_text('\n\n'.join(reversed(notes)) + '\n', encoding='utf-8')

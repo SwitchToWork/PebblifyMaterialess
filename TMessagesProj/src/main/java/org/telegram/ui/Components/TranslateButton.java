@@ -77,8 +77,6 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
 
     private ImageView menuView;
 
-    // --- стеклянная подложка под иконкой настроек перевода (как у кнопок шапки) ---
-    private final Paint menuGlassPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean glassMenu;
 
     /** true — иконка настроек стоит на круглой подложке 46dp, как правая колонка кнопок шапки. */
@@ -91,15 +89,11 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
         return 0;
     }
 
-    /** Вызывается после layout: здесь ChatActivity выравнивает иконку по колонке кнопок шапки. */
-    protected void onMenuLaidOut() {
-    }
-
     public ImageView getMenuView() {
         return menuView;
     }
 
-    /** Переключает размеры: подложка 46dp + капсула перевода 36dp по центру. Вызывать после создания. */
+    /** Переключает общую капсулу перевода и классическую панель. Вызывать после создания. */
     public void applyGlassMenuStyle() {
         final boolean on = useGlassMenu();
         if (glassMenu == on) {
@@ -107,9 +101,12 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
         }
         glassMenu = on;
         if (on) {
-            textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 46, Gravity.LEFT | Gravity.CENTER_VERTICAL, 3, 0, 60, 0));
-            menuView.setLayoutParams(LayoutHelper.createFrame(46, 46, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 7, 0));
+            int inset = Math.max(0, app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() - dp(7));
+            setPadding(inset, getPaddingTop(), inset, 0);
+            textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 46, Gravity.LEFT | Gravity.BOTTOM, 0, 0, 46, 0));
+            menuView.setLayoutParams(LayoutHelper.createFrame(46, 46, Gravity.RIGHT | Gravity.BOTTOM));
         } else {
+            setPadding(0, 0, 0, 0);
             textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT, 0, 0, 34, 0));
             menuView.setLayoutParams(LayoutHelper.createFrame(30, 30, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 7, 0));
         }
@@ -118,17 +115,12 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
         invalidate();
     }
 
-    @Override
-    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-        super.onLayout(changed, left, top, right, bottom);
-        if (glassMenu) {
-            onMenuLaidOut();
-        }
-    }
-
-    @Override
-    protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-        return super.drawChild(canvas, child, drawingTime);
+    public void setPinnedGap(int gap) {
+        if (!glassMenu || getPaddingTop() == gap) return;
+        setPadding(getPaddingLeft(), gap, getPaddingRight(), 0);
+        android.view.ViewGroup.LayoutParams params = getLayoutParams();
+        params.height = dp(46) + gap;
+        setLayoutParams(params);
     }
 
     private boolean[] accusative = new boolean[1];
@@ -149,7 +141,7 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
             @Override
             protected void onDraw(Canvas canvas) {
                 canvas.save();
-                canvas.translate(dp(17), 0);
+                if (!glassMenu) canvas.translate(dp(17), 0);
                 super.onDraw(canvas);
                 canvas.restore();
             }
@@ -173,6 +165,7 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
         menuView = new ImageView(context);
         menuView.setScaleType(ImageView.ScaleType.CENTER);
         menuView.setImageResource(R.drawable.msg_mini_customize);
+        menuView.setContentDescription(LocaleController.getString(R.string.Settings));
         menuView.setOnClickListener(e -> {
             final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
             if (true || UserConfig.getInstance(currentAccount).isPremium() || chat != null && chat.autotranslation) {
@@ -207,14 +200,24 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
         appliedGlassFill = fill;
         textView.setTextColor(Theme.getColor(Theme.key_chat_addContact, resourcesProvider));
         int translateFill = glassMenu ? fill : addContact & 0x19ffffff;
-        textView.setBackground(glassMenu ? Theme.createSimpleSelectorRoundRectDrawable(dp(23), translateFill, selector)
+        textView.setBackground(glassMenu ? Theme.createRadSelectorDrawable(selector, 23, 23)
                 : Theme.createInsetRoundRectDrawable(translateFill, dp(15), dp(3)));
-        menuView.setBackground(glassMenu
-                ? Theme.createSimpleSelectorRoundRectDrawable(dp(23), fill, selector)
-                : Theme.createCircleSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), 0, 0));
+        menuView.setBackground(Theme.createCircleSelectorDrawable(selector, 0, 0));
+        setWillNotDraw(!glassMenu);
+        invalidate();
         menuView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_chat_topPanelClose, resourcesProvider), PorterDuff.Mode.MULTIPLY));
         translateDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_chat_addContact, resourcesProvider), PorterDuff.Mode.MULTIPLY));
     }
+    private final Paint pillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        if (!glassMenu) return;
+        pillPaint.setColor(appliedGlassFill);
+        canvas.drawRoundRect(getPaddingLeft(), getPaddingTop(), getWidth() - getPaddingRight(),
+                getHeight(), dp(23), dp(23), pillPaint);
+    }
+
     @Override
     public void addColorKeys(HashSet<Integer> colors) {
         colors.add(Theme.key_chat_addContact);

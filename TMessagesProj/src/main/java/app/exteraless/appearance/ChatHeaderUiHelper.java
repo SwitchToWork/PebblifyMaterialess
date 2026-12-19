@@ -95,7 +95,11 @@ public final class ChatHeaderUiHelper {
         if (!isMaterial3ChatHeaderStyle() || topPanel == null) {
             return 0.0f;
         }
-        return AndroidUtilities.dp(4.0f) * topPanel.getMetadata().getTotalVisibility();
+        return getTopPanelPillGap() * topPanel.getMetadata().getTotalVisibility();
+    }
+
+    public static int getTopPanelPillGap() {
+        return AndroidUtilities.dp(4);
     }
 
     public static float getFinalTopPanelHeight(float height, ChatActivityTopPanelLayout topPanel) {

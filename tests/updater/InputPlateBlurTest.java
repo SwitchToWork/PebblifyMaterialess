@@ -6,12 +6,14 @@ public class InputPlateBlurTest {
         int getWidth(){return 900;} int getHeight(){return 120;}
     }
     static class Canvas {
-        int depth, color, strokes;
+        int depth, color, strokes, blurredFrames;
         boolean hardware = true;
         int save(){return ++depth;}
         int saveLayer(int l,int t,int r,int b,Paint paint){return save();}
         int saveLayerAlpha(int l,int t,int r,int b,int alpha){return save();}
         void drawRect(int l,int t,int r,int b,Paint paint){color=paint.color;}
+        void translate(float x,float y){}
+        void drawRenderNode(RenderNode node){blurredFrames++;}
         void restoreToCount(int to){if(to>depth)throw new AssertionError(); depth=to-1;}
         void clipPath(Path path){} void drawPaint(Paint paint){color=paint.color;}
         void drawPath(Path path, Paint paint){strokes++;}
@@ -20,6 +22,17 @@ public class InputPlateBlurTest {
     static class RectF {float left,top,right,bottom;void set(int l,int t,int r,int b){left=l;top=t;right=r;bottom=b;}}
     static class Path {enum Direction {CW}void addRoundRect(RectF rect,float[] radii,Direction direction){} void rewind(){}}
     static class Shader {enum TileMode{CLAMP}}
+    @interface TargetApi {int value();}
+    static class RenderEffect {
+        static RenderEffect createBlurEffect(float x,float y,Shader.TileMode mode){return new RenderEffect();}
+    }
+    static class RenderNode {
+        RenderNode(String name){}
+        void setPosition(int l,int t,int r,int b){}
+        void setRenderEffect(RenderEffect effect){}
+        Canvas beginRecording(){return new Canvas();}
+        void endRecording(){}
+    }
     static class LinearGradient extends Shader {static int created; LinearGradient(int x,int y,int x2,int y2,int[] colors,float[] stops,TileMode mode){created++;}}
     static class PorterDuff {enum Mode{DST_IN}}
     static class PorterDuffXfermode {PorterDuffXfermode(PorterDuff.Mode mode){}}
@@ -58,7 +71,7 @@ public class InputPlateBlurTest {
         var normal=new BlurredBackgroundDrawableViewFactory();var liquid=new BlurredBackgroundDrawableViewFactory();
         setGlassFactory(view,PlateStyle.factory(normal,liquid));
         drawPlate(view,c);
-        expect(normal.glass.draws==1&&c.color!=state(view).plateArgb&&c.depth==0&&c.strokes==0,"classic edge blur");
+        expect(normal.glass.draws==1&&c.blurredFrames==1&&c.color!=state(view).plateArgb&&c.depth==0&&c.strokes==0,"classic edge blur");
         view.inParent=true;
         drawPlate(view,c);
         expect(normal.glass.draws==1&&state(view).plateDrawable.draws==0,"double forward plate");

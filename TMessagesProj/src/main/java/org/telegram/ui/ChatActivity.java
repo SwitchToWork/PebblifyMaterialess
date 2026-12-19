@@ -69,6 +69,7 @@ import android.graphics.Typeface;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.media.AudioManager;
@@ -9134,17 +9135,36 @@ public class ChatActivity extends BaseFragment implements
                 private Drawable appliedBackground;
                 private int appliedColor;
                 private int appliedFill;
+                private boolean wasSegmented, wasRtl;
 
                 @Override
                 public void updateColors() {
                     try {
                         final int color = getThemedColor(Theme.key_chat_replyPanelName);
                         final boolean separate = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
-                        final int fill = separate ? app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(getResourceProvider()) : color & 0x19ffffff;
-                        if (appliedBackground == null || getBackground() != appliedBackground || fill != appliedFill) {
-                            final int leftInset = separate || firstButton ? dp(4) : 0;
-                            setBackground(appliedBackground = Theme.createInsetRoundRectDrawable(fill, dp(19), leftInset, dp(3), separate ? dp(4) : 0, dp(3)));
+                        final int fill = separate
+                                ? app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(getResourceProvider()) | 0xff000000
+                                : color & 0x19ffffff;
+                        final boolean paired = separate && editView.getButtons()[1] != null
+                                && editView.getButtons()[1].getVisibility() == View.VISIBLE;
+                        final boolean rtl = editView.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+                        if (appliedBackground == null || getBackground() != appliedBackground || fill != appliedFill
+                                || wasSegmented != paired || wasRtl != rtl) {
+                            if (separate) {
+                                boolean left = firstButton != rtl;
+                                int start = dp(!paired || left ? 22 : 4);
+                                int end = dp(!paired || !left ? 22 : 4);
+                                Drawable shape = Theme.createSimpleSelectorRoundRectDrawable(start, end, end, start,
+                                        fill, Theme.multAlpha(color, .14f), Color.WHITE);
+                                setBackground(appliedBackground = new InsetDrawable(shape, dp(!paired || left ? 4 : 1), dp(3),
+                                        dp(!paired || !left ? 4 : 1), dp(3)));
+                            } else {
+                                setBackground(appliedBackground = Theme.createInsetRoundRectDrawable(fill, dp(19),
+                                        firstButton ? dp(4) : 0, dp(3), 0, dp(3)));
+                            }
                             appliedFill = fill;
+                            wasSegmented = paired;
+                            wasRtl = rtl;
                         }
                         if (getImageView() != null && (color != appliedColor || getImageView().getColorFilter() == null)) {
                             getImageView().setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.MULTIPLY));
@@ -10886,16 +10906,19 @@ public class ChatActivity extends BaseFragment implements
                 return app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(themeDelegate);
             }
 
-            @Override
-            protected void onMenuLaidOut() {
-                alignTranslateMenuWithActionBarMenu();
-            }
         };
         translateButton.applyGlassMenuStyle();
         topPanelLayout.addView(translateButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle() ? 46 : 36, Gravity.LEFT | Gravity.BOTTOM));
         topPanelLayout.setPriority(translateButton, 12);
         topPanelLayout.setDebugName(translateButton, "translate button");
     }
+    private void updateTranslatePanelGap() {
+        if (translateButton != null) {
+            translateButton.setPinnedGap(topPanelLayout.isViewVisible(pinnedMessageView)
+                    ? app.exteraless.appearance.ChatHeaderUiHelper.getTopPanelPillGap() : 0);
+        }
+    }
+
     private void createAddProfilePictureButton() {
         if (addProfilePictureButton != null || getContext() == null) return;
 
@@ -13350,26 +13373,6 @@ public class ChatActivity extends BaseFragment implements
             final float current = p[0] + v.getLeft() + v.getWidth() / 2f;
             v.setTranslationX(target - current);
         }
-    }
-
-    /** Иконка настроек перевода встаёт в одну колонку с «тремя точками» и закрепом: общий центр по X. */
-    private void alignTranslateMenuWithActionBarMenu() {
-        if (!app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()
-                || actionBar == null || translateButton == null) {
-            return;
-        }
-        final View menuView = translateButton.getMenuView();
-        final float menuCenter = actionBar.getLastMenuItemCenterX();
-        if (menuView == null || menuCenter < 0 || menuView.getWidth() <= 0) {
-            return;
-        }
-        final int[] a = new int[2];
-        final int[] p = new int[2];
-        actionBar.getLocationInWindow(a);
-        translateButton.getLocationInWindow(p);
-        final float target = a[0] + menuCenter;
-        final float current = p[0] + menuView.getLeft() + menuView.getWidth() / 2f;
-        menuView.setTranslationX(target - current);
     }
 
     private int replyCloseFillApplied;
@@ -17528,6 +17531,8 @@ public class ChatActivity extends BaseFragment implements
                         buttons[1].setVisibility(View.GONE);
                     }
                 }
+
+                chatActivityEnterTopView.getEditView().updateColors();
 
                 if (wereNoEdit) {
                     if (messageObjectToEdit.messageOwner != null && messageObjectToEdit.messageOwner.media != null && messageObjectToEdit.messageOwner.media.webpage != null) {
@@ -31836,6 +31841,7 @@ public class ChatActivity extends BaseFragment implements
         if (pinnedMessageView != null && pinnedMessageView.getTag() == null) {
             if (topPanelLayout != null && pinnedMessageView != null) {
                 topPanelLayout.setViewVisible(pinnedMessageView, false, animated);
+                updateTranslatePanelGap();
             }
             setPinnedRevealTarget(false, animated);
 
@@ -32028,6 +32034,7 @@ public class ChatActivity extends BaseFragment implements
 
                     if (topPanelLayout != null && pinnedMessageView != null) {
                         topPanelLayout.setViewVisible(pinnedMessageView, true, animated);
+                        updateTranslatePanelGap();
                     }
                     setPinnedRevealTarget(true, animated);
                 }
@@ -32974,6 +32981,7 @@ public class ChatActivity extends BaseFragment implements
         }
         if (topPanelLayout != null) {
             topPanelLayout.setViewVisible(restartTopicButton, showRestartTopic1, animated);
+            updateTranslatePanelGap();
             topPanelLayout.setViewVisible(translateButton, showTranslate, animated);
             topPanelLayout.setViewVisible(bizBotButton, showBizBot, animated);
             topPanelLayout.setViewVisible(botAdView, showBotAd, animated);
@@ -52882,7 +52890,7 @@ public class ChatActivity extends BaseFragment implements
         }
         if (bottom > 0 && app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()) {
             // одинаковый отступ подложки от кругов кнопок снизу и с боков
-            bottom += app.exteraless.appearance.ChatHeaderUiHelper.getPlateBottomExtra(actionBar);
+            bottom += app.exteraless.appearance.ChatHeaderUiHelper.getPlateBottomExtra(actionBar) + dp(14);
         }
         headerPlate.setPlateBottom(bottom);
         // верхний фейд под подложкой не нужен
@@ -53069,8 +53077,7 @@ public class ChatActivity extends BaseFragment implements
             if (actionBar != null) {
                 actionBar.post(() -> {
                     alignPinnedButtonsWithActionBarMenu();
-                    alignTranslateMenuWithActionBarMenu();
-                });
+                            });
             }
         }
     }

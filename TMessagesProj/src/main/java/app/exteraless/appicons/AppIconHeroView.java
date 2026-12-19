@@ -47,8 +47,8 @@ public class AppIconHeroView extends LinearLayout {
         strip.setClipToPadding(false);
         addView(strip, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, PREVIEW_DP, Gravity.CENTER_HORIZONTAL));
 
-        previousPreview = new IconPreviewView(context, 0, true);
-        nextPreview = new IconPreviewView(context, 0, true);
+        previousPreview = new IconPreviewView(context, 0, app.exteraless.features.BuiltInFeatures.redesignsEnabled());
+        nextPreview = new IconPreviewView(context, 0, app.exteraless.features.BuiltInFeatures.redesignsEnabled());
         int side = Math.round(PREVIEW_DP * .62f);
         strip.addView(previousPreview, LayoutHelper.createFrame(side, side, Gravity.LEFT | Gravity.CENTER_VERTICAL));
         strip.addView(nextPreview, LayoutHelper.createFrame(side, side, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
@@ -66,7 +66,7 @@ public class AppIconHeroView extends LinearLayout {
         nextPreview.setAlpha(.58f);
         customPreview.setAlpha(.58f);
 
-        preview = new IconPreviewView(context, 0, true);
+        preview = new IconPreviewView(context, 0, app.exteraless.features.BuiltInFeatures.redesignsEnabled());
         strip.addView(preview, LayoutHelper.createFrame(PREVIEW_DP, PREVIEW_DP, Gravity.CENTER));
         title = addText(22, true, 28, 18);
         subtitle = AppIcons.hasDescriptions() ? addText(14, false, 20, 6) : null;

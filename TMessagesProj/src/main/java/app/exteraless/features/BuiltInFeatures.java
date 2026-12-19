@@ -48,18 +48,24 @@ public final class BuiltInFeatures {
     public static final String HIDE_VIA_BOT = "hide_via_bot";
     public static final String HIDE_UNUSED_SETTINGS = "hide_unused_settings";
 
+    public static final String MATERIALLESS_REDESIGNS = "materialless_redesigns";
+
+    public static boolean redesignsEnabled() {
+        return ApplicationLoader.applicationContext == null || bool(MATERIALLESS_REDESIGNS, true);
+    }
+
     public static boolean hideViaBot() { return bool(HIDE_VIA_BOT, false); }
     public static boolean hideUnusedSettings() { return bool(HIDE_UNUSED_SETTINGS, false); }
 
-    public static boolean headerSurface() { return bool(HEADER_SURFACE, true); }
-    public static boolean bottomSurface() { return bool(BOTTOM_SURFACE, true); }
+    public static boolean headerSurface() { return redesignsEnabled() && bool(HEADER_SURFACE, true); }
+    public static boolean bottomSurface() { return redesignsEnabled() && bool(BOTTOM_SURFACE, true); }
 
     public static boolean headerPlateBlur() {
-        return bool(HEADER_PLATE_BLUR, true);
+        return redesignsEnabled() && bool(HEADER_PLATE_BLUR, true);
     }
 
     public static boolean separateMediaActions() {
-        return bool(SEPARATE_MEDIA_ACTIONS, false);
+        return redesignsEnabled() && bool(SEPARATE_MEDIA_ACTIONS, false);
     }
 
     /** Общая подложка под всей шапкой чата с блюром. */
@@ -92,20 +98,20 @@ public final class BuiltInFeatures {
         return style >= 0 && style <= 2 ? style : 0;
     }
 
-    public static boolean nextChatPreview() { return bool(NEXT_CHAT_PREVIEW, true); }
+    public static boolean nextChatPreview() { return redesignsEnabled() && bool(NEXT_CHAT_PREVIEW, true); }
 
-    public static boolean largeCards() { return bool(LARGE_CARDS, false); }
+    public static boolean largeCards() { return redesignsEnabled() && bool(LARGE_CARDS, false); }
 
-    public static boolean garland() { return bool(GARLAND, true); }
+    public static boolean garland() { return redesignsEnabled() && bool(GARLAND, true); }
 
-    public static boolean searchLeft() { return bool(SEARCH_LEFT, true); }
+    public static boolean searchLeft() { return redesignsEnabled() && bool(SEARCH_LEFT, true); }
 
-    public static boolean ghostButton() { return bool(GHOST_BUTTON, false); }
+    public static boolean ghostButton() { return redesignsEnabled() && bool(GHOST_BUTTON, false); }
 
-    public static boolean materialMotion() { return bool(MATERIAL_MOTION, true); }
-    public static boolean profileDropdownMotion() { return bool(PROFILE_DROPDOWN_MOTION, true); }
-    public static boolean scrollAppear() { return bool(SCROLL_APPEAR, true); }
-    public static boolean scrollBlur() { return bool(SCROLL_BLUR, true); }
+    public static boolean materialMotion() { return redesignsEnabled() && bool(MATERIAL_MOTION, true); }
+    public static boolean profileDropdownMotion() { return redesignsEnabled() && bool(PROFILE_DROPDOWN_MOTION, true); }
+    public static boolean scrollAppear() { return redesignsEnabled() && bool(SCROLL_APPEAR, true); }
+    public static boolean scrollBlur() { return redesignsEnabled() && bool(SCROLL_BLUR, true); }
     public static int scrollBlurStrength() { return Math.max(0, Math.min(2, integer(SCROLL_BLUR_STRENGTH, 1))); }
     public static int scrollAppearSpeed() { return Math.max(50, Math.min(150, integer(SCROLL_APPEAR_SPEED, 100))); }
     public static int scrollAppearDistance() { return Math.max(0, Math.min(150, integer(SCROLL_APPEAR_DISTANCE, 100))); }
@@ -174,19 +180,19 @@ public final class BuiltInFeatures {
 
     /** По умолчанию выключено: стоковая раскладка настроек, как раньше. */
     public static boolean expressiveSettings() {
-        return bool(EXPRESSIVE_SETTINGS, false);
+        return redesignsEnabled() && bool(EXPRESSIVE_SETTINGS, false);
     }
 
     public static boolean inputPlate() {
-        return bool(INPUT_PLATE, false);
+        return redesignsEnabled() && bool(INPUT_PLATE, false);
     }
 
     public static boolean headerPlate() {
-        return bool(HEADER_PLATE, true);
+        return redesignsEnabled() && bool(HEADER_PLATE, true);
     }
 
     public static boolean inputPlateBlur() {
-        return bool(INPUT_PLATE_BLUR, true);
+        return redesignsEnabled() && bool(INPUT_PLATE_BLUR, true);
     }
 
     public static boolean inAppEnabled() {

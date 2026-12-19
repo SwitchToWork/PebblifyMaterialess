@@ -1,5 +1,8 @@
 package app.exteraless.appearance;
 
+import android.annotation.TargetApi;
+import android.graphics.RenderEffect;
+import android.graphics.RenderNode;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.ColorFilter;
@@ -137,18 +140,17 @@ public final class PlateStyle {
                     lastMode = -1;
                 }
                 glass.setBounds(left, top, right, bottom);
-                int blurLayer = canvas.saveLayerAlpha(left, top, right, bottom, 218);
                 try {
-                    glass.draw(canvas);
+                    if (edgeBlur == null) edgeBlur = new EdgeBlur();
+                    edgeBlur.draw(canvas, glass, left, top, right, bottom);
                 } catch (RuntimeException e) {
                     glass = null;
+                    edgeBlur = null;
                     FileLog.e(e);
-                } finally {
-                    canvas.restoreToCount(blurLayer);
                 }
             }
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Theme.isCurrentThemeDark() ? 0x42000000 : 0x19ffffff);
+            paint.setColor(Theme.isCurrentThemeDark() ? 0x29000000 : 0x10ffffff);
             canvas.drawRect(left, top, right, bottom, paint);
             if (edgeMaskTop != top || edgeMaskBottom != bottom
                     || edgeMaskFacesBottom != bottomEdge) {
@@ -156,14 +158,38 @@ public final class PlateStyle {
                 edgeMaskBottom = bottom;
                 edgeMaskFacesBottom = bottomEdge;
                 edgeMask.setShader(new LinearGradient(0, top, 0, bottom,
-                        bottomEdge ? new int[]{0x00000000, 0xff000000, 0xff000000}
-                                : new int[]{0xff000000, 0xff000000, 0x00000000},
-                        bottomEdge ? new float[]{0f, .55f, 1f} : new float[]{0f, .45f, 1f},
+                        bottomEdge ? new int[]{0x00000000, 0x20000000, 0x99000000, 0xf0000000, 0xff000000}
+                                : new int[]{0xff000000, 0xf0000000, 0x99000000, 0x20000000, 0x00000000},
+                        bottomEdge ? new float[]{0f, .18f, .40f, .65f, 1f} : new float[]{0f, .35f, .60f, .82f, 1f},
                         Shader.TileMode.CLAMP));
             }
             canvas.drawRect(left, top, right, bottom, edgeMask);
         } finally {
             canvas.restoreToCount(layer);
+        }
+    }
+
+    private EdgeBlur edgeBlur;
+
+    @TargetApi(31)
+    private static final class EdgeBlur {
+        private final RenderNode node = new RenderNode("Materialless edge blur");
+
+        EdgeBlur() {
+            float radius = AndroidUtilities.dpf2(10);
+            node.setRenderEffect(RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP));
+        }
+
+        void draw(Canvas canvas, Drawable source, int left, int top, int right, int bottom) {
+            node.setPosition(left, top, right, bottom);
+            Canvas recording = node.beginRecording();
+            try {
+                recording.translate(-left, -top);
+                source.draw(recording);
+            } finally {
+                node.endRecording();
+            }
+            canvas.drawRenderNode(node);
         }
     }
 

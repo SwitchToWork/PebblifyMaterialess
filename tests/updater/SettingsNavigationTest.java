@@ -44,6 +44,8 @@ public class SettingsNavigationTest {
     static class MslConfig { static final String KEY_ENABLED="list"; static boolean value; static boolean enabled(){return value;} static void setBool(String k,boolean v){value=v;} }
     static class BuiltInFeatures {
         static final String MATERIAL_MOTION="material_motion",PROFILE_DROPDOWN_MOTION="profile_dropdown_motion",SCROLL_APPEAR="scroll_appear",SCROLL_BLUR="scroll_blur",GARLAND="garland";
+        static final String MATERIALLESS_REDESIGNS="materialless_redesigns";
+        static boolean redesignsEnabled(){return values.getOrDefault(MATERIALLESS_REDESIGNS,true);}
         static final String SEARCH_LEFT="dialogs_search_left", GHOST_BUTTON="dialogs_ghost_button";
         static boolean searchLeft(){return bool(SEARCH_LEFT);} static boolean ghostButton(){return bool(GHOST_BUTTON);}
         static boolean largeCards(){return large;} static boolean large;
@@ -94,6 +96,7 @@ public class SettingsNavigationTest {
         @Override BaseNekoSettingsActivity getParentLayout(){return null;}
         void changePlate(String key,boolean value){BuiltInFeatures.setBool(key,value);}
         void showRestartHint(){} void chooseSplashSpeed(){}
+        void toggleRedesigns(){BuiltInFeatures.setBool(BuiltInFeatures.MATERIALLESS_REDESIGNS,!BuiltInFeatures.redesignsEnabled());refreshDesign();}
         void refreshDesign(){updateRows();} void chooseCardSize(){} void choosePlateStyle(){} void chooseScrollBlurStrength(){}
         Row find(String key){for(Row row:rows)if(key.equals(row.key))return row;throw new AssertionError("Missing setting "+key+" on page "+page);}
         Fragment open(String key){opened=null;find(key).action.run();return opened;}
@@ -145,6 +148,12 @@ public class SettingsNavigationTest {
         appearance.open("chatCards");
         expect(ChatCardStyle.enabled(), "switch re-enables chat cards");
         expect(appearance.find("chatCards").checked.getAsBoolean(), "switch reads the restored state after rebuilding");
+        appearance.open("materiallessRedesigns");
+        expect(!appearance.find("materiallessRedesigns").checked.getAsBoolean(), "classic appearance keeps its toggle visible");
+        expect(appearance.rows.stream().noneMatch(row -> "profileDropdownMotion".equals(row.key)), "redesign controls are hidden in classic mode");
+        appearance.open("materiallessRedesigns");
+        expect(appearance.find("profileDropdownMotion").checked.getAsBoolean(), "restoring the redesign keeps the prior preferences");
+        expect(!appearance.find("scrollBlur").checked.getAsBoolean(), "restoring the redesign keeps disabled preferences too");
         expect(appearance.open("floatingDockSettings") instanceof FloatingDockSettingsActivity,"disabled dock can still be configured");
         expect(appearance.open("materialSettingsList") instanceof MaterialSettingsListActivity,"disabled list can still be configured");
         expect(chats.find("nextChatPreview").checked.getAsBoolean(), "next chat preview is on by default");
