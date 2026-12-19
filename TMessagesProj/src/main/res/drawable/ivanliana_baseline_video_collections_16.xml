@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector android:height="16.0dip" android:width="16.0dip" android:viewportWidth="24.0" android:viewportHeight="24.0"
-  xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:pathData="M 0 0 H 24 V 24 H 0 V 0 Z" />
-    <path android:fillColor="#ff000000" android:pathData="M2,6 L4,6 L4,19 C4,19.6 4.4,20 5,20 L18,20 L18,22 L4,22 C2.9,22 2,21.1 2,20 L2,6 Z M12,5.5 L18,10 L12,14.5 L12,5.5 Z M20,2 L8,2 L7.9,2 C6.8,2.1 6,3 6,4 L6,16 L6,16.1 C6.1,17.2 6.9,18 8,18 L20,18 L20.1,18 C21.2,17.9 22,17 22,16 L22,4 L22,3.9 C21.9,2.8 21,2 20,2 Z" />
+<!-- Material Symbols Rounded (google/material-design-icons), Apache License 2.0 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h480q33 0 56.5 23.5T720-720v180l126-126q10-10 22-5t12 19v344q0 14-12 19t-22-5L720-420v180q0 33-23.5 56.5T640-160H160Z" />
+    </group>
 </vector>

@@ -1,5 +1,13 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:height="24dp" android:viewportHeight="72" android:viewportWidth="72" android:width="24dp">
-      
-    <path android:fillColor="#FFFFFF" android:fillType="nonZero" android:pathData="M31.719,14.7C40.566,14.7 47.738,21.872 47.738,30.719C47.738,34.313 46.555,37.631 44.556,40.303L56.626,52.374C57.525,53.272 57.525,54.728 56.626,55.626C55.728,56.525 54.272,56.525 53.374,55.626L41.303,43.556C38.631,45.555 35.313,46.738 31.719,46.738C22.872,46.738 15.7,39.566 15.7,30.719C15.7,21.872 22.872,14.7 31.719,14.7ZM31.719,19.3C25.413,19.3 20.3,24.413 20.3,30.719C20.3,37.026 25.413,42.138 31.719,42.138C38.026,42.138 43.138,37.026 43.138,30.719C43.138,24.413 38.026,19.3 31.719,19.3Z" android:strokeColor="#00000000"/>
-    
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded (google/material-design-icons), Apache License 2.0 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M380-320q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l224 224q11 11 11 28t-11 28q-11 11-28 11t-28-11L532-372q-30 24-69 38t-83 14Zm0-80q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z" />
+    </group>
 </vector>

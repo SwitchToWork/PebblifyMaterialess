@@ -1,36 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded (google/material-design-icons), Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24"
-    android:tint="#FFFFFF">
-  <group android:scaleX="1.0036364"
-      android:scaleY="1.0036364"
-      android:translateX="-0.043636363"
-      android:translateY="-0.043636363">
-    <group android:scaleX="0.07392857"
-        android:scaleY="0.07392857"
-        android:translateX="-6.9257145"
-        android:translateY="-6.9257145">
-      <group>
-        <clip-path
-            android:pathData="M0,0h512v512h-512z"/>
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
         <path
-            android:pathData="M0,0h512v512h-512z"
-            android:fillColor="#00FFFFFF"/>
-        <path
-            android:pathData="M82,82h348v348h-348z"
-            android:fillColor="#00FFFFFF"/>
-        <path
-            android:pathData="M182.73,118.57L182.73,118.57A43.49,43.49 0,0 1,226.22 162.06L226.22,349.95A43.49,43.49 0,0 1,182.73 393.43L182.73,393.43A43.49,43.49 0,0 1,139.25 349.95L139.25,162.06A43.49,43.49 0,0 1,182.73 118.57z"
-            android:fillColor="#ADFFFFFF"/>
-        <path
-            android:pathData="M329.22,393.43L329.22,393.43A43.49,43.49 0,0 1,285.73 349.95L285.73,162.06A43.49,43.49 135,0 1,329.22 118.57L329.22,118.57A43.49,43.49 135,0 1,372.7 162.06L372.7,349.95A43.49,43.49 0,0 1,329.22 393.43z"
-            android:fillColor="#ADFFFFFF"/>
-        <path
-            android:pathData="M156.66,127.12L156.66,127.12A43.49,43.49 97.3,0 1,217.65 134.93L363.66,323.84A43.49,43.49 97.3,0 1,355.84 384.84L355.84,384.84A43.49,43.49 97.3,0 1,294.84 377.02L148.84,188.12A43.49,43.49 97.3,0 1,156.66 127.12z"
-            android:fillColor="#fff"/>
-      </group>
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M480-220q25 0 42.5-17.5T540-280H420q0 25 17.5 42.5T480-220Zm0-180Zm0 320q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80ZM320-320h320q17 0 28.5-11.5T680-360q0-17-11.5-28.5T640-400v-104q0-61-31.5-111.5T520-680v-20q0-17-11.5-28.5T480-740q-17 0-28.5 11.5T440-700v20q-57 14-88.5 64.5T320-504v104q-17 0-28.5 11.5T280-360q0 17 11.5 28.5T320-320Z" />
     </group>
-  </group>
 </vector>

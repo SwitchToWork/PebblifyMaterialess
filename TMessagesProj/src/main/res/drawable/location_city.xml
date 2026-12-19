@@ -1,19 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded (google/material-design-icons), Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M5.5,4H9.5C10.33,4 11,4.67 11,5.5V19.25H4V5.5C4,4.67 4.67,4 5.5,4Z M5.5,6h1.5v1.5h-1.5Z M8,6h1.5v1.5h-1.5Z M5.5,9h1.5v1.5h-1.5Z M8,9h1.5v1.5h-1.5Z M5.5,12h1.5v1.5h-1.5Z M8,12h1.5v1.5h-1.5Z M5.5,15h1.5v1.5h-1.5Z M8,15h1.5v1.5h-1.5Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M14.5,9H18.5C19.33,9 20,9.67 20,10.5V19.25H13V10.5C13,9.67 13.67,9 14.5,9Z M14.5,11h1.5v1.5h-1.5Z M17,11h1.5v1.5h-1.5Z M14.5,14h1.5v1.5h-1.5Z M17,14h1.5v1.5h-1.5Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M3.75,19.25H20.25C20.66,19.25 21,19.59 21,20C21,20.41 20.66,20.75 20.25,20.75H3.75C3.34,20.75 3,20.41 3,20C3,19.59 3.34,19.25 3.75,19.25Z" />
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M440-520v80q0 17 11.5 28.5T480-400q17 0 28.5-11.5T520-440v-80h80q17 0 28.5-11.5T640-560q0-17-11.5-28.5T600-600h-80v-80q0-17-11.5-28.5T480-720q-17 0-28.5 11.5T440-680v80h-80q-17 0-28.5 11.5T320-560q0 17 11.5 28.5T360-520h80Zm40 413q-14 0-28-5t-25-15q-65-60-115-117t-83.5-110.5q-33.5-53.5-51-103T160-552q0-150 96.5-239T480-880q127 0 223.5 89T800-552q0 45-17.5 94.5t-51 103Q698-301 648-244T533-127q-11 10-25 15t-28 5Z" />
+    </group>
 </vector>

@@ -1,5 +1,13 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:height="24dp" android:viewportHeight="72" android:viewportWidth="72" android:width="24dp">
-      
-    <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M16,27.667C19.314,27.667 22,30.353 22,33.667L22,55C22,58.314 19.314,61 16,61C12.686,61 10,58.314 10,55L10,33.667C10,30.428 12.566,27.789 15.775,27.671L16,27.667ZM36,11C39.314,11 42,13.686 42,17L42,55C42,58.314 39.314,61 36,61C32.686,61 30,58.314 30,55L30,17C30,13.686 32.686,11 36,11ZM56,36C59.314,36 62,38.686 62,42L62,55C62,58.314 59.314,61 56,61C52.686,61 50,58.314 50,55L50,42C50,38.686 52.686,36 56,36Z" android:strokeColor="#00000000"/>
-    
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded (google/material-design-icons), Apache License 2.0 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M640-560q17 0 28.5-11.5T680-600q0-17-11.5-28.5T640-640H520q-17 0-28.5 11.5T480-600q0 17 11.5 28.5T520-560h120Zm0 240q17 0 28.5-11.5T680-360q0-17-11.5-28.5T640-400H520q-17 0-28.5 11.5T480-360q0 17 11.5 28.5T520-320h120ZM360-520q33 0 56.5-23.5T440-600q0-33-23.5-56.5T360-680q-33 0-56.5 23.5T280-600q0 33 23.5 56.5T360-520Zm0 240q33 0 56.5-23.5T440-360q0-33-23.5-56.5T360-440q-33 0-56.5 23.5T280-360q0 33 23.5 56.5T360-280ZM200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Z" />
+    </group>
 </vector>

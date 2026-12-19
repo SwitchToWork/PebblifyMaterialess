@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols Rounded (google/material-design-icons), Apache License 2.0 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="72"
-    android:viewportHeight="72">
-
-    <path
-        android:fillColor="#FFFFFF"
-        android:fillType="evenOdd"
-        android:strokeWidth="1"
-        android:pathData="M36,9 C50.9116882,9 63,21.0883118 63,36 C63,50.9116882 50.9116882,63 36,63 C21.0883118,63 9,50.9116882 9,36 C9,21.0883118 21.0883118,9 36,9 Z M36,20.7 C34.5088312,20.7 33.3,21.9088312 33.3,23.4 L33.3,33.3 L23.4,33.3 C21.9088312,33.3 20.7,34.5088312 20.7,36 C20.7,37.4911688 21.9088312,38.7 23.4,38.7 L33.3,38.7 L33.3,48.6 C33.3,50.0911688 34.5088312,51.3 36,51.3 C37.4911688,51.3 38.7,50.0911688 38.7,48.6 L38.7,38.7 L48.6,38.7 C50.0911688,38.7 51.3,37.4911688 51.3,36 C51.3,34.5088312 50.0911688,33.3 48.6,33.3 L38.7,33.3 L38.7,23.4 C38.7,21.9088312 37.4911688,20.7 36,20.7 Z" />
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M480-300q75 0 127.5-52.5T660-480q0-75-52.5-127.5T480-660q-75 0-127.5 52.5T300-480q0 75 52.5 127.5T480-300Zm0-140q-17 0-28.5-11.5T440-480q0-17 11.5-28.5T480-520q17 0 28.5 11.5T520-480q0 17-11.5 28.5T480-440Zm0 360q-83 0-156-31.5T197-197q-54-54-85.5-127T80-480q0-83 31.5-156T197-763q54-54 127-85.5T480-880q83 0 156 31.5T763-763q54 54 85.5 127T880-480q0 83-31.5 156T763-197q-54 54-127 85.5T480-80Z" />
+    </group>
 </vector>
