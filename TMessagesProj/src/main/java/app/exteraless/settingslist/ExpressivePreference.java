@@ -1,0 +1,111 @@
+package app.exteraless.settingslist;
+
+import static org.telegram.messenger.AndroidUtilities.dp;
+
+import android.content.Context;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.Switch;
+
+import app.exteraless.appearance.MaterialMotion;
+
+/** One accessible row. The list owns clicks, highlighting and the long-press link menu. */
+public final class ExpressivePreference extends FrameLayout implements Theme.Colorable {
+    private final Theme.ResourcesProvider provider;
+    private final LinearLayout body;
+    private final ImageView badge, arrow;
+    private final TextView title, detail;
+    private final Switch toggle;
+    private int top, bottom;
+
+    public ExpressivePreference(Context context, Theme.ResourcesProvider provider, boolean check, boolean large) {
+        super(context);
+        this.provider = provider;
+        setLayoutDirection(LocaleController.isRTL ? LAYOUT_DIRECTION_RTL : LAYOUT_DIRECTION_LTR);
+        setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+        body = new LinearLayout(context);
+        body.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        body.setGravity(Gravity.CENTER_VERTICAL);
+        body.setBaselineAligned(false);
+        body.setMinimumHeight(dp(large ? 76 : 60));
+        int pad = dp(large ? 14 : 10);
+        body.setPadding(dp(14), pad, dp(14), pad);
+        LayoutParams params = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+        params.topMargin = dp(2);
+        addView(body, params);
+
+        badge = new ImageView(context);
+        badge.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        boolean narrow = getResources().getConfiguration().screenWidthDp <= 360
+                && getResources().getConfiguration().fontScale >= 1.4f;
+        int size = dp(narrow ? 34 : large ? 46 : 38), inset = dp(narrow ? 6 : large ? 10 : 8);
+        badge.setPadding(inset, inset, inset, inset);
+        body.addView(badge, size, size);
+        if (narrow && check) badge.setVisibility(GONE);
+        LinearLayout copy = new LinearLayout(context);
+        copy.setOrientation(LinearLayout.VERTICAL);
+        copy.setPaddingRelative(dp(narrow ? check ? 0 : 8 : large ? 14 : 12), 0, dp(8), 0);
+        title = ExpressiveStyle.label(context, null, large ? 17 : 16, 0, true);
+        detail = ExpressiveStyle.label(context, null, large ? 14 : 13, 0, false);
+        copy.addView(title, -1, -2);
+        copy.addView(detail, ExpressiveStyle.row(-1, -2, 0, 4));
+        body.addView(copy, new LinearLayout.LayoutParams(0, -2, 1f));
+        if (check) {
+            arrow = null;
+            toggle = new Switch(context, provider);
+            toggle.setClickable(false);
+            toggle.setFocusable(false);
+            body.addView(toggle, dp(52), dp(36));
+        } else {
+            toggle = null;
+            arrow = new ImageView(context);
+            arrow.setImageResource(R.drawable.msg_arrowright);
+            arrow.setScaleX(LocaleController.isRTL ? -1 : 1);
+            body.addView(arrow, dp(20), dp(20));
+        }
+    }
+
+    public void bind(int icon, String label, String description, boolean first, boolean last, boolean checked) {
+        title.setText(label);
+        detail.setText(description);
+        detail.setVisibility(TextUtils.isEmpty(description) ? GONE : VISIBLE);
+        badge.setImageResource(icon);
+        top = first ? 26 : 6;
+        bottom = last ? 26 : 6;
+        setContentDescription(TextUtils.isEmpty(description) ? label : label + ", " + description);
+        if (toggle != null) toggle.setChecked(checked, false);
+        updateColors();
+    }
+
+    public void setChecked(boolean checked) {
+        if (toggle != null) toggle.setChecked(checked, isAttachedToWindow() && MaterialMotion.enabled());
+    }
+
+    @Override public void updateColors() {
+        ExpressiveStyle colors = new ExpressiveStyle(provider);
+        body.setBackground(ExpressiveStyle.shape(colors.surface, top, bottom));
+        title.setTextColor(colors.text);
+        detail.setTextColor(colors.secondary);
+        badge.setBackground(ExpressiveStyle.shape(colors.hero, 24, 24));
+        badge.setColorFilter(colors.accent(0));
+        if (arrow != null) arrow.setColorFilter(colors.secondary);
+    }
+
+    @Override public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        info.setClassName(toggle == null ? "android.widget.Button" : "android.widget.Switch");
+        if (toggle != null) {
+            info.setCheckable(true);
+            info.setChecked(toggle.isChecked());
+        }
+    }
+}

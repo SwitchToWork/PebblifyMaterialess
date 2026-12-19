@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "466309827803",
+    "project_id": "materialless-71390",
+    "storage_bucket": "materialless-71390.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:466309827803:android:d50fe4a6e25829cdbb50fe",
+        "android_client_info": {
+          "package_name": "com.materialless.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCPJNa5ksXeXU1BtZvpLnTzZSG0GxnbKos"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

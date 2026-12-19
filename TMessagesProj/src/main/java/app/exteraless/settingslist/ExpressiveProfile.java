@@ -1,0 +1,687 @@
+package app.exteraless.settingslist;
+
+import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+import static app.exteraless.appearance.FloatingDockConfig.tr;
+import static app.exteraless.settingslist.ExpressiveStyle.label;
+import static app.exteraless.settingslist.ExpressiveStyle.row;
+import static org.telegram.messenger.AndroidUtilities.dp;
+import static org.telegram.ui.Components.ProfileActionsView.*;
+
+import android.content.Context;
+
+import app.exteraless.features.BuiltInFeatures;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.Rect;
+import android.graphics.Shader;
+import android.graphics.drawable.GradientDrawable;
+import android.os.SystemClock;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.Theme;
+import app.exteraless.appearance.MaterialMotion;
+
+import java.util.ArrayList;
+
+/** Presentation only. The profile supplies the live actions and handles each tap. */
+public final class ExpressiveProfile {
+    public interface Action { void click(int key, View anchor); }
+
+    public final LinearLayout primary;
+    public final CoverArt cover;
+    public ExpressiveStyle colors;
+    private final Action action;
+    public static final int KEY_LOCAL_NAME = 30;
+    private final boolean group;
+    private final boolean channel, topic;
+    private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final int CARD_TOP_GAP = 12;
+    private final Path header = new Path();
+    private final Path flower = new Path();
+    private final Path sparkle = new Path();
+    private final Paint art = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private LinearGradient wash;
+    private int washWidth;
+    private boolean washRtl;
+    private final Rect visibleActions = new Rect();
+    private int actions = -1;
+    private boolean sound, ongoing;
+    private final ArrayList<Integer> tiles = new ArrayList<>();
+
+    public ExpressiveProfile(Context context, Theme.ResourcesProvider provider, boolean group, Action action) {
+        this(context, provider, group, false, false, action);
+    }
+
+    public ExpressiveProfile(Context context, Theme.ResourcesProvider provider, boolean group, boolean channel, boolean topic, Action action) {
+        this.action = action;
+        this.group = group;
+        this.channel = channel;
+        this.topic = topic;
+        this.colors = new ExpressiveStyle(provider);
+        primary = new LinearLayout(context);
+        primary.setGravity(Gravity.CENTER_VERTICAL);
+        primary.setPadding(dp(30), dp(8), dp(30), dp(14));
+        cover = new CoverArt(context);
+        sparkle.moveTo(0, -1);
+        sparkle.cubicTo(.1f, -.28f, .28f, -.1f, 1, 0);
+        sparkle.cubicTo(.28f, .1f, .1f, .28f, 0, 1);
+        sparkle.cubicTo(-.1f, .28f, -.28f, .1f, -1, 0);
+        sparkle.cubicTo(-.28f, -.1f, -.1f, -.28f, 0, -1);
+        sparkle.close();
+    }
+
+    public void theme(Theme.ResourcesProvider provider) {
+        colors = new ExpressiveStyle(provider);
+        wash = null;
+        cover.invalidate();
+        actions = -1;
+    }
+
+    public static int avatarSize(int width) { return Math.max(dp(72), Math.min(dp(92), width - dp(248))); }
+    public static int titleStart(int width) { return dp(50) + avatarSize(width); }
+    public static int titleWidth(int width) { return Math.max(dp(48), width - titleStart(width) - dp(32)); }
+
+    public static float portraitLeft(int width, float size) {
+        return LocaleController.isRTL ? width - dp(32) - size : dp(32);
+    }
+
+    public static float portraitTop(int width, float bar, float available, float progress) {
+        float end = bar + (dp(144) - avatarSize(width)) / 2f;
+        float size = dp(24) + (avatarSize(width) - dp(24)) * progress;
+        // The action row scrolls linearly while the portrait eases into the toolbar.
+        return Math.min(-dp(29) + (end + dp(29)) * progress, bar + available - size - dp(11));
+    }
+
+    /** Keep the text column clear of the moving portrait, including during an RTL collapse. */
+    public static float textLeft(int width, float textWidth, float progress) {
+        float start = LocaleController.isRTL ? dp(32) : titleStart(width);
+        float left = (width - textWidth) * .5f * (1f - progress) + start * progress;
+        float inset = dp(64) + (titleStart(width) - dp(64)) * progress;
+        return LocaleController.isRTL ? Math.min(left, width - inset - textWidth) : Math.max(left, inset);
+    }
+
+    public static int columnWidth(int width, int side, float progress) {
+        int compact = Math.max(dp(48), width - 2 * side);
+        return (int) (compact + (titleWidth(width) - compact) * progress);
+    }
+
+    public static void positionLevel(View level, View portrait, boolean visible, float progress, float opening) {
+        float reveal = visible && portrait != null && portrait.getWidth() > 0
+                ? Math.max(0f, Math.min(1f, (progress - .75f) * 4f)) * opening : 0f;
+        level.setVisibility(reveal > 0f ? View.VISIBLE : View.INVISIBLE);
+        level.setEnabled(reveal > .5f);
+        level.setClickable(reveal > .5f);
+        level.setAlpha(reveal);
+        if (reveal > 0f) {
+            float size = portrait.getWidth() * portrait.getScaleX();
+            level.setTranslationX(levelX(portrait.getX(), size));
+            level.setTranslationY(levelY(portrait.getY(), size));
+        }
+    }
+
+    /** The badge overlaps the portrait, while its 44 dp touch target stays clear of the text and actions. */
+    public static float levelX(float avatarLeft, float size) {
+        return avatarLeft + (LocaleController.isRTL ? -dp(15) : size - dp(29));
+    }
+
+    public static float levelY(float avatarTop, float size) {
+        return avatarTop + size - dp(30);
+    }
+
+    public static int photoDuration(float remaining, boolean opening) {
+        if (!MaterialMotion.enabled() || remaining <= 0) return 0;
+        return Math.round((opening ? 410 : 360) * (float) Math.sqrt(Math.min(1f, remaining)));
+    }
+
+    /** Reach the gallery bounds before its caption fades in, including when the list is still moving. */
+    public static float photoFrameProgress(float progress) {
+        if (progress >= .9f) return 1f;
+        float t = Math.max(0f, (progress - .5f) / .4f);
+        return progress + (1f - progress) * t * t * (3f - 2f * t);
+    }
+
+    /** Both labels move together, while invisible between the card and photo anchors. */
+    public static float photoTitleProgress(float progress) {
+        float t = Math.max(0f, Math.min(1f, (progress - .12f) / .76f));
+        return t * t * (3f - 2f * t);
+    }
+
+    public static float photoTitleAlpha(int width, float progress) {
+        // The near edge travels across the 18 dp gutter first (mirrored for RTL).
+        // Leave room for the status padding and the lobes of the mask on the way back.
+        float travel = Math.max(1, width - dp(32) - avatarSize(width));
+        float fade = Math.min(.12f, dp(14) / travel);
+        float t = Math.max(0f, Math.max(1f - progress / fade, (progress - .9f) / .1f));
+        t = Math.min(1f, t);
+        return t * t * (3f - 2f * t);
+    }
+
+    /** Interpolate the same eight-lobed outline all the way to the edges of the gallery. */
+    public static void avatarMask(Path path, int width, int height, float progress) {
+        avatarMask(path, width, height, progress, 0f);
+    }
+
+    public static void avatarMask(Path path, int width, int height, float progress, float collapse) {
+        path.rewind();
+        float t = Math.max(0, Math.min(1, progress));
+        float x = width * .5f, y = height * .5f;
+        for (int i = 0; i < 128; i++) {
+            double angle = i * Math.PI / 64;
+            float dx = (float) Math.cos(angle), dy = (float) Math.sin(angle);
+            float petal = .914f + .086f * (float) Math.cos(8 * angle);
+            float edge = 1f / Math.max(Math.abs(dx), Math.abs(dy));
+            petal += (1f - petal) * collapse;
+            float scale = petal + (edge - petal) * t;
+            if (i == 0) path.moveTo(width, y);
+            else path.lineTo(x * (1 + dx * scale), y * (1 + dy * scale));
+        }
+        path.close();
+    }
+
+    public int headerColor() {
+        return ExpressiveStyle.mix(colors.canvas, colors.primary, .095f) | 0xff000000;
+    }
+
+    public void drawBar(Canvas canvas, int width, int height, float radius) {
+        if (!BuiltInFeatures.headerSurface()) return;
+        paint.setColor(headerColor());
+        canvas.drawRoundRect(0, -radius, width, height, radius, radius, paint);
+    }
+
+    public void clipCard(Canvas canvas, int width, int barHeight, int bottom) {
+        header.rewind();
+        int top = barHeight + dp(CARD_TOP_GAP);
+        if (bottom > top) {
+            float radius = Math.min(dp(32), (bottom - top) / 2f);
+            header.addRoundRect(dp(14), top, width - dp(14), bottom, radius, radius, Path.Direction.CW);
+        }
+        canvas.clipPath(header);
+    }
+
+    public void clipHeader(Canvas canvas, int width, int barHeight, int bottom) {
+        header.rewind();
+        header.addRoundRect(0, -dp(28), width, barHeight, dp(28), dp(28), Path.Direction.CW);
+        int top = barHeight + dp(CARD_TOP_GAP);
+        if (bottom > top) {
+            float radius = Math.min(dp(32), (bottom - top) / 2f);
+            header.addRoundRect(dp(14), top, width - dp(14), bottom, radius, radius, Path.Direction.CW);
+        }
+        canvas.clipPath(header);
+    }
+
+    public void drawHeader(Canvas canvas, int width, int barHeight, int bottom) {
+        drawBar(canvas, width, barHeight, dp(28));
+        canvas.save();
+        clipCard(canvas, width, barHeight, bottom);
+        canvas.drawColor(colors.hero);
+        drawWash(canvas, width, barHeight, bottom, false);
+        canvas.translate(0, barHeight);
+        drawOrnament(canvas, width, bottom - barHeight, false, 0);
+        canvas.restore();
+    }
+
+    /** Called inside clipCard, above the optional peer gradient and below the avatar and gifts. */
+    public void drawWash(Canvas canvas, int width, int barHeight, int bottom, boolean peer) {
+        if (width <= 0 || bottom <= barHeight + dp(6)) return;
+        boolean rtl = LocaleController.isRTL;
+        if (wash == null || washWidth != width || washRtl != rtl) {
+            washWidth = width;
+            washRtl = rtl;
+            int left = ExpressiveStyle.mix(colors.hero, colors.pastel(-32), colors.dark ? .18f : .34f);
+            int right = ExpressiveStyle.mix(colors.hero, colors.pastel(32), colors.dark ? .11f : .25f);
+            wash = new LinearGradient(rtl ? width : 0, 0, rtl ? 0 : width, dp(142),
+                    new int[]{left, colors.hero, right}, null, Shader.TileMode.CLAMP);
+        }
+        art.setStyle(Paint.Style.FILL);
+        art.setShader(wash);
+        art.setAlpha(peer ? 26 : 255);
+        canvas.drawRect(0, barHeight, width, bottom, art);
+        art.setShader(null);
+    }
+
+    // Shared polar samples keep the four rings concentric even as petals split and merge.
+    private static final long TURN_MS = 48_000L;
+    private static final int[] PETALS = {8, 5, 9, 6, 11, 7, 4, 10};
+    private static final float[][] OUTLINES = outlines();
+
+    private static float[][] outlines() {
+        final int steps = 240;
+        float[][] points = new float[PETALS.length][steps * 2];
+        for (int i = 0; i < steps; i++) {
+            double angle = 2 * Math.PI * i / steps;
+            double x = Math.cos(angle), y = Math.sin(angle);
+            for (int j = 0; j < PETALS.length; j++) {
+                float depth = PETALS[j] <= 6 ? .12f : .078f;
+                double r = 100 * (1 - depth + depth * Math.cos(PETALS[j] * angle));
+                points[j][2 * i] = (float) (r * x);
+                points[j][2 * i + 1] = (float) (r * y);
+            }
+        }
+        return points;
+    }
+
+    private void morph(long time) {
+        long step = TURN_MS / OUTLINES.length;
+        int index = (int) (time / step);
+        float[] from = OUTLINES[index], to = OUTLINES[(index + 1) % OUTLINES.length];
+        float t = (time % step) / (float) step;
+        t = t * t * (3f - 2f * t);
+        flower.rewind();
+        flower.moveTo(100, 0);
+        for (int i = 2; i < from.length; i += 2) {
+            flower.lineTo(from[i] + (to[i] - from[i]) * t, from[i + 1] + (to[i + 1] - from[i + 1]) * t);
+        }
+        flower.close();
+    }
+
+    void drawOrnament(Canvas canvas, int width, int height, boolean peer, long elapsed) {
+        if (width <= 0 || height <= dp(6)) return;
+        boolean motion = MaterialMotion.expressive();
+        long time = motion ? elapsed % TURN_MS : 0;
+        morph(time);
+        float reveal = Math.min(1f, (height - dp(6)) / (float) dp(192));
+        int ink = peer ? 0xffffffff : colors.primary;
+        float turn = motion ? (1f - reveal) * 14f : 0f;
+        int save = canvas.save();
+        if (LocaleController.isRTL) { canvas.translate(width, 0); canvas.scale(-1, 1); }
+        // A large cropped contour at the trailing edge echoes the small portrait mask.
+        canvas.save();
+        canvas.translate(width - dp(16), dp(24) - turn * dp(1));
+        canvas.rotate(12f + turn + time * (360f / TURN_MS));
+        art.setColor(ink);
+        for (int i = 0; i < 4; i++) {
+            float s = dp(52 + i * 16) / 100f;
+            canvas.save();
+            canvas.scale(s, s);
+            art.setStyle(i == 0 ? Paint.Style.FILL : Paint.Style.STROKE);
+            art.setStrokeWidth(dp(1) / s);
+            art.setAlpha(Math.round((i == 0 ? 19 : 46 - 7 * i) * reveal));
+            canvas.drawPath(flower, art);
+            canvas.restore();
+        }
+        canvas.restore();
+        art.setStyle(Paint.Style.FILL);
+        art.setAlpha(Math.round(164 * reveal));
+        float shimmer = (float) Math.sin(2 * Math.PI * time / 4800);
+        drawSpark(canvas, width - dp(55), dp(33), dp(7) * (1f + .08f * shimmer));
+        drawSpark(canvas, width - dp(39), dp(47), dp(3) * (1f - .13f * shimmer));
+        canvas.restoreToCount(save);
+    }
+
+    private void drawSpark(Canvas canvas, float x, float y, float radius) {
+        canvas.save();
+        canvas.translate(x, y);
+        canvas.scale(radius, radius);
+        canvas.drawPath(sparkle, art);
+        canvas.restore();
+    }
+
+    /** Only the small corner redraws. The parent owns the gradient and glass capture. */
+    public final class CoverArt extends View {
+        private int cardWidth, available;
+        private boolean peer, active, pending;
+        private long lastFrame, elapsed;
+        private final Runnable frame = () -> {
+            pending = false;
+            invalidate();
+        };
+
+        private CoverArt(Context context) {
+            super(context);
+            setLayoutParams(new FrameLayout.LayoutParams(dp(120), dp(128), Gravity.LEFT | Gravity.TOP));
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+
+        public void place(int width, int bar, int bottom, boolean colored, boolean hidden) {
+            int height = hidden ? 0 : Math.max(0, bottom - bar);
+            int left = LocaleController.isRTL ? 0 : width - getLayoutParams().width;
+            if (cardWidth == width && available == height && peer == colored && getTranslationX() == left && getTranslationY() == bar) return;
+            cardWidth = width;
+            available = height;
+            peer = colored;
+            setTranslationX(left);
+            setTranslationY(bar);
+            if (height <= dp(6)) stop();
+            invalidate();
+        }
+
+        public void setActive(boolean value) {
+            if (active == value) return;
+            active = value;
+            if (!active) stop();
+            else invalidate();
+        }
+
+        private void stop() {
+            if (pending) removeCallbacks(frame);
+            pending = false;
+            lastFrame = 0;
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            if (available <= dp(6) || cardWidth <= 0) return;
+            if (active && hasWindowFocus() && getWindowVisibility() == VISIBLE && isShown() && MaterialMotion.expressive()) {
+                long now = SystemClock.uptimeMillis();
+                if (lastFrame != 0) elapsed = (elapsed + now - lastFrame) % TURN_MS;
+                lastFrame = now;
+                if (!pending) {
+                    pending = true;
+                    postOnAnimationDelayed(frame, 20);
+                }
+            } else {
+                stop();
+            }
+            canvas.save();
+            canvas.translate(-getTranslationX(), 0);
+            clipCard(canvas, cardWidth, 0, available);
+            drawOrnament(canvas, cardWidth, available, peer, elapsed);
+            canvas.restore();
+        }
+
+        @Override public void onWindowFocusChanged(boolean focused) {
+            super.onWindowFocusChanged(focused);
+            if (focused) invalidate(); else stop();
+        }
+
+        @Override protected void onWindowVisibilityChanged(int visibility) {
+            super.onWindowVisibilityChanged(visibility);
+            if (visibility == VISIBLE) invalidate(); else stop();
+        }
+
+        @Override protected void onVisibilityChanged(View changed, int visibility) {
+            super.onVisibilityChanged(changed, visibility);
+            if (visibility == VISIBLE) invalidate(); else stop();
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            stop();
+            super.onDetachedFromWindow();
+        }
+    }
+
+    public void position(int top, float bottom, boolean photo, float alpha) {
+        int height = dp(74);
+        float y = bottom - height;
+        primary.setTranslationY(y);
+        int clipped = photo ? 0 : Math.max(0, Math.round(top + dp(CARD_TOP_GAP) - y));
+        if (clipped > 0) {
+            visibleActions.set(0, Math.min(height, clipped), primary.getWidth(), height);
+            primary.setClipBounds(visibleActions);
+        } else {
+            primary.setClipBounds(null);
+        }
+        int padding = primary.getPaddingBottom();
+        float visible = Math.max(0, Math.min(1, (height - padding - clipped) / (float) (height - padding - primary.getPaddingTop())));
+        float progress = visible * visible * (3f - 2f * visible);
+        primary.setVisibility(visible > 0 && alpha > 0 ? View.VISIBLE : View.INVISIBLE);
+        primary.setAlpha(alpha * progress);
+        primary.setPivotY(height - padding);
+        primary.setScaleY(MaterialMotion.enabled() ? .93f + .07f * progress : 1f);
+    }
+
+    private boolean has(int key) { return (actions & (1 << key)) != 0; }
+
+    public boolean bind(int mask, boolean notifications, boolean inCall) {
+        if (mask == actions && notifications == sound && inCall == ongoing) return false;
+        actions = mask;
+        sound = notifications;
+        ongoing = inCall;
+        primary.removeAllViews();
+        tiles.clear();
+        int main = -1;
+        for (int key : new int[]{KEY_JOIN, KEY_MESSAGE, KEY_EDIT_INFO, KEY_DISCUSS, KEY_NOTIFICATION, KEY_SHARE, KEY_SET_PHOTO, KEY_SETTINGS}) {
+            if (has(key) && (key != KEY_EDIT_INFO || !(group || channel))) { main = key; break; }
+        }
+        int shortcut = main == KEY_EDIT_INFO ? KEY_SET_PHOTO : group || channel
+                ? (has(KEY_VOICE_CHAT) ? KEY_VOICE_CHAT : KEY_STREAM) : KEY_CALL;
+        boolean split = main >= 0 && has(shortcut) && shortcut != main;
+        if (main >= 0) {
+            int icon;
+            String text;
+            switch (main) {
+                case KEY_JOIN: icon = R.drawable.msg_contact_add; text = channel ? tr("Подписаться", "Join channel") : tr("Вступить", "Join"); break;
+                case KEY_DISCUSS: icon = R.drawable.msg_discussion; text = tr("Обсуждение", "Discussion"); break;
+                case KEY_EDIT_INFO: icon = R.drawable.msg_edit; text = tr("Изменить", "Edit profile"); break;
+                case KEY_SET_PHOTO: icon = R.drawable.filled_premium_camera; text = tr("Сменить фото", "Change photo"); break;
+                case KEY_SETTINGS: icon = R.drawable.msg_settings; text = tr("Настройки", "Settings"); break;
+                case KEY_SHARE: icon = R.drawable.msg_share; text = tr("Поделиться", "Share"); break;
+                case KEY_NOTIFICATION:
+                    icon = sound ? R.drawable.msg_notifications : R.drawable.msg_mute;
+                    text = sound ? tr("Звук включён", "Sound on") : tr("Звук выключен", "Sound off"); break;
+                default: icon = R.drawable.filled_profile_message_24;
+                    text = topic ? tr("Открыть тему", "Open topic") : group ? tr("Чат", "Chat") : tr("Написать", "Message");
+            }
+            LinearLayout button = pill(main, icon, text, false);
+            primary.addView(button, row(0, MATCH_PARENT, 1, 0));
+        }
+        if (split) {
+            String text = shortcut == KEY_SET_PHOTO ? tr("Сменить фото", "Change photo")
+                    : shortcut == KEY_STREAM ? tr("Трансляция", "Live stream") : shortcut == KEY_VOICE_CHAT
+                    ? tr("Видеочат", "Voice chat") : tr("Позвонить", "Call");
+            int icon = shortcut == KEY_SET_PHOTO ? R.drawable.filled_premium_camera
+                    : shortcut == KEY_CALL ? R.drawable.filled_profile_call_24 : R.drawable.msg_voicechat;
+            LinearLayout button = pill(shortcut, icon, text, true);
+            LinearLayout.LayoutParams lp = row(dp(52), MATCH_PARENT, 0, 0);
+            lp.setMarginStart(dp(8));
+            primary.addView(button, lp);
+        }
+        for (int key : new int[]{KEY_NOTIFICATION, KEY_VIDEO, KEY_CALL, KEY_DISCUSS, KEY_VOICE_CHAT, KEY_STREAM,
+                KEY_STORY, KEY_GIFT, KEY_SHARE, KEY_SET_PHOTO, KEY_EDIT_USERNAME, KEY_SETTINGS, KEY_STOP}) {
+            if (has(key) && key != main && !(split && shortcut == key)) tiles.add(key);
+        }
+        if (has(KEY_EDIT_INFO) && main != KEY_EDIT_INFO) tiles.add(KEY_EDIT_INFO);
+        if (has(KEY_REPORT)) tiles.add(KEY_REPORT);
+        if (has(KEY_LOCAL_NAME)) tiles.add(KEY_LOCAL_NAME);
+        if (has(KEY_LEAVE)) tiles.add(KEY_LEAVE);
+        return true;
+    }
+
+    private LinearLayout pill(int key, int icon, String title, boolean iconOnly) {
+        Context c = primary.getContext();
+        LinearLayout button = new LinearLayout(c);
+        button.setGravity(Gravity.CENTER);
+        int bg = iconOnly ? colors.surface : colors.primary;
+        int ink = iconOnly ? colors.text : ExpressiveStyle.ink(bg);
+        GradientDrawable shape = ExpressiveStyle.shape(bg, 26, 26);
+        button.setBackground(ExpressiveStyle.ripple(shape, ink));
+        ImageView picture = new ImageView(c);
+        picture.setImageResource(icon);
+        picture.setColorFilter(ink);
+        picture.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        button.addView(picture, row(dp(23), dp(23), 0, 0));
+        if (!iconOnly) {
+            TextView text = label(c, title, 16, ink, true);
+            text.setPaddingRelative(dp(10), 0, 0, 0);
+            text.setSingleLine();
+            if (android.os.Build.VERSION.SDK_INT >= 26) text.setAutoSizeTextTypeUniformWithConfiguration(11, 16, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+            button.addView(text);
+        }
+        button.setContentDescription(title);
+        pressFeedback(button);
+        button.setOnClickListener(v -> action.click(key, v));
+        return button;
+    }
+
+    private static void pressFeedback(View button) {
+        button.setOnTouchListener((v, event) -> {
+            int action = event.getActionMasked();
+            if (action == android.view.MotionEvent.ACTION_DOWN || action == android.view.MotionEvent.ACTION_CANCEL
+                    || action == android.view.MotionEvent.ACTION_UP || action == android.view.MotionEvent.ACTION_POINTER_DOWN) {
+                boolean press = action == android.view.MotionEvent.ACTION_DOWN;
+                v.animate().cancel();
+                if (MaterialMotion.enabled()) {
+                    float scale = press ? .965f : 1f;
+                    v.animate().scaleX(scale).scaleY(scale).setDuration(press ? 105 : 185).start();
+                } else {
+                    v.setScaleX(1f);
+                    v.setScaleY(1f);
+                }
+            }
+            return false;
+        });
+    }
+
+    public void bindTiles(LinearLayout grid) {
+        grid.removeAllViews();
+        grid.setOrientation(LinearLayout.VERTICAL);
+        grid.setPadding(dp(14), dp(10), dp(14), dp(12));
+        boolean single = grid.getResources().getConfiguration().fontScale > 1.35f;
+        if (tiles.isEmpty()) grid.setPadding(0, 0, 0, 0);
+        LinearLayout pair = null;
+        for (int i = 0; i < tiles.size(); i++) {
+            int key = tiles.get(i);
+            boolean pairedWithEdit = key == KEY_LEAVE && i > 0 && tiles.get(i - 1) == KEY_EDIT_INFO;
+            if (single || pair == null || pair.getChildCount() == 2 || key == KEY_EDIT_INFO
+                    || (key == KEY_LEAVE && !pairedWithEdit)) {
+                pair = new LinearLayout(grid.getContext());
+                grid.addView(pair, row(MATCH_PARENT, WRAP_CONTENT, 0, i == 0 ? 0 : 8));
+            }
+            LinearLayout.LayoutParams lp = row(0, MATCH_PARENT, 1, 0);
+            if (pair.getChildCount() > 0) lp.setMarginStart(dp(8));
+            pair.addView(tile(grid.getContext(), key), lp);
+        }
+    }
+
+    private View tile(Context c, int key) {
+        String title, sub;
+        int icon, shift, lobes;
+        switch (key) {
+            case KEY_CALL:
+                title = tr("Звонок", "Call"); sub = tr("Позвонить", "Start call");
+                icon = R.drawable.filled_profile_call_24; shift = 68; lobes = 8; break;
+            case KEY_DISCUSS:
+                title = tr("Обсуждение", "Discussion"); sub = tr("Открыть чат", "Open chat");
+                icon = R.drawable.msg_discussion; shift = 48; lobes = 10; break;
+            case KEY_SET_PHOTO:
+                title = tr("Фото", "Photo"); sub = tr("Сменить фото", "Change photo");
+                icon = R.drawable.filled_premium_camera; shift = 102; lobes = 8; break;
+            case KEY_EDIT_USERNAME:
+                title = tr("Имя пользователя", "Username"); sub = tr("Изменить или скопировать", "Edit or copy");
+                icon = R.drawable.msg_edit; shift = -44; lobes = 10; break;
+            case KEY_SETTINGS:
+                title = tr("Настройки", "Settings"); sub = tr("Открыть настройки", "Open settings");
+                icon = R.drawable.msg_settings; shift = 55; lobes = 9; break;
+            case KEY_STOP:
+                title = tr("Остановить", "Stop"); sub = tr("Остановить бота", "Stop bot");
+                icon = R.drawable.msg_block; shift = -32; lobes = 8; break;
+            case KEY_NOTIFICATION:
+                title = tr("Звук", "Sound");
+                sub = sound ? tr("Уведомления вкл.", "Notifications on") : tr("Уведомления выкл.", "Notifications off");
+                icon = sound ? R.drawable.msg_notifications : R.drawable.msg_mute; shift = 0; lobes = 9; break;
+            case KEY_STREAM: case KEY_VOICE_CHAT:
+                title = key == KEY_STREAM ? tr("Трансляция", "Live stream") : tr("Видеочат", "Voice chat");
+                sub = ongoing ? tr("Присоединиться", "Join") : tr("Начать", "Start");
+                icon = R.drawable.msg_voicechat; shift = 61; lobes = 11; break;
+            case KEY_STORY:
+                title = tr("Новая история", "New story"); sub = channel ? tr("В канале", "Post to channel") : tr("Опубликовать", "Post to group");
+                icon = R.drawable.outline_profile_story; shift = -47; lobes = 7; break;
+            case KEY_VIDEO:
+                title = tr("Видеозвонок", "Video call"); sub = tr("Позвонить", "Start call");
+                icon = R.drawable.msg_video; shift = 66; lobes = 10; break;
+            case KEY_GIFT:
+                title = tr("Подарок", "Gift"); sub = tr("Выбрать подарок", "Choose a gift");
+                icon = R.drawable.msg_gift_premium; shift = -48; lobes = 7; break;
+            case KEY_SHARE:
+                title = tr("Поделиться", "Share"); sub = tr("Ссылка на профиль", "Profile link");
+                icon = R.drawable.msg_share; shift = 178; lobes = 8; break;
+            case KEY_REPORT:
+                title = tr("Пожаловаться", "Report"); sub = tr("Выбрать причину", "Choose a reason");
+                icon = R.drawable.msg_report; shift = -25; lobes = 8; break;
+            case KEY_LOCAL_NAME:
+                title = tr("Локальное имя", "Local name"); sub = tr("Изменить имя", "Edit name");
+                icon = R.drawable.msg_edit; shift = 58; lobes = 8; break;
+            case KEY_EDIT_INFO:
+                title = tr("Изменить", "Edit");
+                sub = group || channel ? tr("Название и настройки", "Name and settings") : tr("Локальное имя", "Local name");
+                icon = R.drawable.msg_edit; shift = 58; lobes = 8; break;
+            case KEY_LEAVE:
+                title = tr("Покинуть", "Leave"); sub = channel ? tr("Отписаться", "Leave channel") : tr("Выйти из группы", "Leave group");
+                icon = R.drawable.msg_leave; shift = -25; lobes = 8; break;
+            default: throw new IllegalArgumentException();
+        }
+        LinearLayout tile = new LinearLayout(c);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setBackground(ExpressiveStyle.button(ExpressiveStyle.mix(colors.surface, colors.pastel(shift), colors.dark ? .052f : .13f), 24, 0));
+        tile.setPadding(dp(15), dp(14), dp(12), dp(15));
+        tile.addView(ExpressiveStyle.badge(c, icon, colors.pastel(shift), lobes, 11), row(dp(46), dp(46), 0, 0));
+        tile.addView(label(c, title, 16, colors.text, true), row(MATCH_PARENT, WRAP_CONTENT, 0, 11));
+        tile.addView(label(c, sub, 13, colors.secondary, false), row(MATCH_PARENT, WRAP_CONTENT, 0, 3));
+        tile.setContentDescription(title + ", " + sub);
+        pressFeedback(tile);
+        tile.setOnClickListener(v -> action.click(key, v));
+        return tile;
+    }
+
+    public View addMember(Context c) {
+        return addAction(c, LocaleController.getString(R.string.AddMember), 0);
+    }
+
+    public View addContact(Context c) {
+        return addAction(c, LocaleController.getString(R.string.AddToContacts), 155);
+    }
+
+    private View addAction(Context c, String text, int shift) {
+        FrameLayout outer = new FrameLayout(c);
+        outer.setPadding(dp(14), dp(2), dp(14), dp(6));
+        LinearLayout bar = new LinearLayout(c);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        bar.setPadding(dp(14), dp(10), dp(14), dp(10));
+        int bg = colors.pastel(shift), ink = ExpressiveStyle.ink(bg);
+        bar.setBackground(ExpressiveStyle.shape(bg, 24, 24));
+        bar.addView(ExpressiveStyle.badge(c, R.drawable.msg_contact_add, colors.hero, 9, 10), row(dp(44), dp(44), 0, 0));
+        TextView title = label(c, text, 16, ink, true);
+        title.setPaddingRelative(dp(12), 0, dp(8), 0);
+        bar.addView(title, row(0, WRAP_CONTENT, 1, 0));
+        ImageView arrow = new ImageView(c);
+        arrow.setBackground(ExpressiveStyle.shape(ink, 20, 20));
+        arrow.setImageResource(R.drawable.msg_arrowright);
+        arrow.setColorFilter(bg);
+        arrow.setPadding(dp(7), dp(7), dp(7), dp(7));
+        arrow.setScaleX(LocaleController.isRTL ? -1 : 1);
+        bar.addView(arrow, row(dp(36), dp(36), 0, 0));
+        outer.addView(bar, new FrameLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT));
+        return outer;
+    }
+
+    public void decorateDetail(FrameLayout cell, int icon, int hue) {
+        final String tag = "materialless.profile.detail";
+        View previous = cell.findViewWithTag(tag);
+        if (previous != null) cell.removeView(previous);
+        ImageView badge = detailBadge(cell.getContext(), icon, colors.pastel(hue), hue == 184 ? 0 : hue == -45 ? 1 : 2);
+        badge.setTag(tag);
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.START | Gravity.CENTER_VERTICAL);
+        p.setMarginStart(dp(16));
+        cell.addView(badge, p);
+    }
+
+    public static ImageView detailBadge(Context context, int icon, int fill, int variant) {
+        ImageView badge = new ImageView(context);
+        badge.setBackground(detailBadgeShape(fill, variant));
+        badge.setImageResource(icon);
+        badge.setColorFilter(ExpressiveStyle.ink(fill));
+        badge.setPadding(dp(10), dp(10), dp(10), dp(10));
+        badge.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        return badge;
+    }
+
+    public static GradientDrawable detailBadgeShape(int fill, int variant) {
+        int radius = variant == 0 ? 21 : 15;
+        GradientDrawable shape = ExpressiveStyle.shape(fill, radius, radius);
+        if (variant == 2) {
+            float r = dp(20), small = dp(8);
+            shape.setCornerRadii(new float[]{r,r,small,small,r,r,small,small});
+        }
+        return shape;
+    }
+}

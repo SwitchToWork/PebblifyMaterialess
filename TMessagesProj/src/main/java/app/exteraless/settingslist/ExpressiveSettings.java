@@ -1,0 +1,650 @@
+package app.exteraless.settingslist;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.ColorFilter;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffColorFilter;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.R;
+import org.telegram.ui.ActionBar.ActionBar;
+import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.Components.AvatarDrawable;
+import org.telegram.ui.Components.BackupImageView;
+import org.telegram.ui.Components.ScaleStateListAnimator;
+import org.telegram.ui.Components.UItem;
+
+import java.util.ArrayList;
+
+import app.exteraless.appearance.FloatingDockConfig;
+import app.exteraless.features.BuiltInFeatures;
+import app.exteraless.appearance.MaterialMotion;
+import app.exteraless.updater.GitHubUpdater;
+
+/**
+ * Главный экран настроек в стиле Material 3 Expressive: заголовок, карточка профиля
+ * (аватар в волнистой рамке, «Аккаунты» и карандаш), строка «Обновления», компактные
+ * плитки materialless и плагинов и карточка «О приложении». Включается переключателем в настройках materialless
+ * ({@link app.exteraless.features.BuiltInFeatures#expressiveSettings()}).
+ * Высота блоков зависит от содержимого.
+ */
+public final class ExpressiveSettings {
+
+    public interface ColorSource {
+        int get(int key);
+    }
+
+    public interface Actions {
+        void openAvatarMenu();
+
+        void showAccounts(View anchor);
+
+        void editProfile();
+
+        void openMaterialless();
+
+        void openPlugins();
+
+        void openUpdate();
+
+        void openAbout();
+
+        boolean aboutLongPress();
+    }
+
+    private static final int H_CARD = 112;
+
+    private final Context context;
+    private final ColorSource colors;
+    private final int titleHeightDp;
+    public final boolean largeCards;
+    private final boolean stacked;
+
+    public final FrameLayout titleBlock;
+    public final FrameLayout profileBlock;
+    public final FrameLayout bannerBlock;
+    /** Компактный ряд настроек клиента и плагинов. */
+    public final FrameLayout tilesBlock;
+    public final FrameLayout aboutBlock;
+
+    public final AvatarDrawable avatarDrawable = new AvatarDrawable();
+    public final BackupImageView avatarView;
+
+    private final TextView titleText;
+
+    private final FrameLayout cardSurface;
+    private final TextView nameView;
+    private final TextView subView;
+    private final FrameLayout cameraButton;
+    private final ImageView cameraIcon;
+    private final LinearLayout accountsButton;
+    private final ImageView accountsIcon;
+    private final TextView accountsText;
+    private final FrameLayout editButton;
+    private final ImageView editIcon;
+
+    private final LinearLayout bannerSurface;
+    private final Badge bannerBadge;
+    private final TextView bannerTitle;
+    private final TextView bannerSub;
+
+    private final TextView bannerAction;
+    private boolean bannerHasRelease;
+
+    private final Tile tileMl;
+    private final Tile tilePlugins;
+    private final FrameLayout[] slots = new FrameLayout[2];
+    private int topSpacePx;
+
+    private final LinearLayout aboutSurface;
+    private final Badge aboutBadge;
+    private final TextView aboutTitle;
+    private final TextView aboutSub;
+    private final FrameLayout chevronButton;
+    private final ImageView chevronIcon;
+
+    private static String tr(String ru, String en) {
+        return FloatingDockConfig.tr(ru, en);
+    }
+
+    public ExpressiveSettings(Context context, Actions actions, ColorSource colors) {
+        this.context = context;
+        this.colors = colors;
+        largeCards = BuiltInFeatures.largeCards();
+        final android.content.res.Configuration config = context.getResources().getConfiguration();
+        stacked = config.screenWidthDp / Math.max(1f, config.fontScale) < (largeCards ? 310 : 286);
+        final boolean narrow = context.getResources().getConfiguration().screenWidthDp < 360
+                || context.getResources().getConfiguration().fontScale > 1.25f;
+        final int avatarDp = largeCards && !narrow ? 88 : narrow ? 62 : 72;
+
+        final int actionBarDp = Math.round(ActionBar.getCurrentActionBarHeight() / AndroidUtilities.density);
+        titleHeightDp = actionBarDp + 10;
+
+        // ------------------------------------------------------------ заголовок
+        titleBlock = new FrameLayout(context);
+        // заголовок «Настройки» живёт в верхней панели, здесь только отступ под подложку
+        titleText = text(32, true, 1);
+        titleText.setText(LocaleController.getString(R.string.Settings));
+
+        // ------------------------------------------------------------ карточка профиля
+        profileBlock = new FrameLayout(context);
+        cardSurface = new FrameLayout(context);
+        profileBlock.addView(cardSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
+        cardSurface.setMinimumHeight(dp(largeCards ? 148 : H_CARD - 8));
+
+        avatarView = new CookieAvatarView(context);
+        cardSurface.addView(avatarView, fl(dp(avatarDp), dp(avatarDp), Gravity.START | Gravity.CENTER_VERTICAL, dp(16), 0, 0, 0));
+        avatarView.setContentDescription(LocaleController.getString(R.string.SetProfilePhoto));
+        avatarView.setOnClickListener(v -> actions.openAvatarMenu());
+        press(avatarView);
+
+        cameraButton = new FrameLayout(context);
+        cameraIcon = icon(R.drawable.filled_premium_camera);
+        cameraButton.addView(cameraIcon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
+        cardSurface.addView(cameraButton, fl(dp(44), dp(44), Gravity.START | Gravity.BOTTOM, dp(avatarDp - 18), 0, 0, dp(6)));
+        cameraButton.setContentDescription(LocaleController.getString(R.string.SetProfilePhoto));
+        cameraButton.setOnClickListener(v -> actions.openAvatarMenu());
+        press(cameraButton);
+
+        final LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        cardSurface.addView(column, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_VERTICAL | Gravity.START, dp(avatarDp + 32), dp(12), dp(12), dp(12)));
+
+        nameView = text(largeCards ? 22 : 20, true, largeCards ? 2 : 1);
+        column.addView(nameView, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+        subView = text(13, false, 1);
+        column.addView(subView, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
+
+        column.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), 0, 0, 0, 0, 0));
+
+        final LinearLayout buttons = new LinearLayout(context);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        column.addView(buttons, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(largeCards ? 52 : 48), 0, 0, 0, 0, 0));
+
+        accountsButton = new LinearLayout(context);
+        accountsButton.setOrientation(LinearLayout.HORIZONTAL);
+        accountsButton.setGravity(Gravity.CENTER);
+        accountsButton.setPadding(dp(8), 0, dp(8), 0);
+        accountsIcon = icon(R.drawable.msg_openprofile);
+        if (narrow) accountsIcon.setVisibility(View.GONE);
+        accountsButton.addView(accountsIcon, ll(dp(20), dp(20), 0, 0, 0, dp(4), 0));
+        accountsText = text(14, true, 1);
+        accountsText.setText(tr("Аккаунты", "Accounts"));
+        if (android.os.Build.VERSION.SDK_INT >= 26) accountsText.setAutoSizeTextTypeUniformWithConfiguration(11, 14, 1, TypedValue.COMPLEX_UNIT_SP);
+        accountsButton.addView(accountsText, ll(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+        buttons.addView(accountsButton, ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, 0, 0, 0, 0));
+        accountsButton.setOnClickListener(v -> actions.showAccounts(v));
+        press(accountsButton);
+
+        editButton = new FrameLayout(context);
+        editIcon = icon(R.drawable.msg_edit);
+        editButton.addView(editIcon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
+        buttons.addView(editButton, ll(dp(48), ViewGroup.LayoutParams.MATCH_PARENT, 0, dp(4), 0, 0, 0));
+        editButton.setOnClickListener(v -> actions.editProfile());
+        editButton.setContentDescription(LocaleController.getString(R.string.Edit));
+        press(editButton);
+
+        // ------------------------------------------------------------ баннер обновления
+        bannerBlock = new FrameLayout(context);
+        bannerSurface = new LinearLayout(context);
+        bannerSurface.setOrientation(LinearLayout.HORIZONTAL);
+        bannerSurface.setGravity(Gravity.CENTER_VERTICAL);
+        final int badgeSize = dp(largeCards ? 54 : 36);
+        final int badgeInset = dp(largeCards ? 18 : 14);
+        bannerSurface.setPadding(badgeInset, dp(largeCards ? 18 : 12), badgeInset, dp(largeCards ? 18 : 12));
+        bannerBlock.addView(bannerSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
+        bannerBadge = new Badge(R.drawable.msg_download, 12, 0.07f);
+        bannerSurface.addView(bannerBadge.view, ll(badgeSize, badgeSize, 0, 0, 0, dp(12), 0));
+        final LinearLayout bannerColumn = new LinearLayout(context);
+        bannerColumn.setOrientation(LinearLayout.VERTICAL);
+        bannerSurface.addView(bannerColumn, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
+        bannerTitle = text(16, true, 2);
+        bannerColumn.addView(bannerTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+        bannerSub = text(13, false, 2);
+        bannerSub.setText(tr("Нажмите, чтобы посмотреть изменения", "Tap to see what’s new"));
+        bannerColumn.addView(bannerSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
+        bannerAction = text(16, true, 1);
+        bannerAction.setText(tr("Открыть", "Open"));
+        bannerAction.setVisibility(View.GONE);
+        bannerAction.setPadding(dp(8), dp(8), dp(4), dp(8));
+        bannerSurface.addView(bannerAction, ll(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(8), 0, 0, 0));
+        bannerSurface.setOnClickListener(v -> actions.openUpdate());
+        press(bannerSurface);
+
+        // ------------------------------------------------------------ плитки (квадратные 1:1)
+        tileMl = new Tile(R.drawable.ml_tile_materialless_light, 12, 0.07f, "materialless",
+                 tr("Все настройки клиента", "All client settings"), actions::openMaterialless);
+        tilePlugins = new Tile(R.drawable.msg_plugins, 6, 0.10f, tr("Плагины", "Plugins"),
+                 tr("Установка и разрешения", "Install and permissions"), actions::openPlugins);
+
+        tilesBlock = new FrameLayout(context);
+        buildRow(tilesBlock, 0);
+
+        // ------------------------------------------------------------ «О приложении»
+        aboutBlock = new FrameLayout(context);
+        aboutSurface = new LinearLayout(context);
+        aboutSurface.setOrientation(LinearLayout.HORIZONTAL);
+        aboutSurface.setGravity(Gravity.CENTER_VERTICAL);
+        aboutSurface.setPadding(badgeInset, dp(largeCards ? 18 : 12), badgeInset, dp(largeCards ? 18 : 12));
+        aboutBlock.addView(aboutSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP, dp(12), dp(4), dp(12), dp(12)));
+        aboutBadge = new Badge(R.drawable.msg_info, 8, 0.06f);
+        aboutSurface.addView(aboutBadge.view, ll(badgeSize, badgeSize, 0, 0, 0, dp(12), 0));
+        final LinearLayout aboutColumn = new LinearLayout(context);
+        aboutColumn.setOrientation(LinearLayout.VERTICAL);
+        aboutSurface.addView(aboutColumn, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, 0, 0));
+        aboutTitle = text(17, true, 2);
+        aboutTitle.setText(tr("О приложении", "About"));
+        aboutColumn.addView(aboutTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+        aboutSub = text(15, false, 2);
+        aboutSub.setTextDirection(View.TEXT_DIRECTION_LTR);
+        aboutColumn.addView(aboutSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
+        chevronButton = new FrameLayout(context);
+        chevronIcon = icon(R.drawable.msg_arrowright);
+        if (LocaleController.isRTL) chevronIcon.setScaleX(-1);
+        chevronButton.addView(chevronIcon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
+        aboutSurface.addView(chevronButton, ll(dp(32), dp(32), 0, dp(8), 0, 0, 0));
+        aboutSurface.setOnClickListener(v -> actions.openAbout());
+        aboutSurface.setOnLongClickListener(v -> actions.aboutLongPress());
+        press(aboutSurface);
+
+        applyColors();
+    }
+
+    private static void press(View v) {
+        if (MaterialMotion.enabled()) ScaleStateListAnimator.apply(v);
+    }
+
+    // ---------------------------------------------------------------- элементы списка
+    /** Отступ над карточкой профиля в пикселях: экран считает его по низу подложки и отступу списка. */
+    public void setTopSpacePx(int px) {
+        topSpacePx = px;
+    }
+
+    public void addTo(ArrayList<UItem> items) {
+        final int topDp = topSpacePx > 0 ? Math.max(4, Math.round(topSpacePx / AndroidUtilities.density)) : titleHeightDp;
+        items.add(UItem.asCustomShadow(titleBlock, topDp));
+        items.add(UItem.asCustomShadow(profileBlock, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // строка обновлений есть всегда: при новом релизе она заметнее и пишет версию
+        final GitHubUpdater.Release release = GitHubUpdater.available();
+        bannerHasRelease = release != null;
+        if (release != null) {
+            bannerTitle.setText(tr("Доступна версия ", "Version ") + release.displayVersion() + tr("", " available"));
+            bannerSub.setText(tr("Нажмите, чтобы обновить", "Tap to update"));
+            bannerSub.setVisibility(View.VISIBLE);
+        } else {
+            bannerTitle.setText(tr("Обновления", "Updates"));
+            bannerSub.setVisibility(View.GONE);
+        }
+        applyBannerColors();
+        items.add(UItem.asCustomShadow(bannerBlock, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Один вход в настройки клиента; плагины доступны рядом.
+        final ArrayList<Tile> visible = new ArrayList<>();
+        visible.add(tileMl);
+        visible.add(tilePlugins);
+        for (Tile tile : new Tile[]{tileMl, tilePlugins}) {
+            if (tile.view.getParent() instanceof ViewGroup) {
+                ((ViewGroup) tile.view.getParent()).removeView(tile.view);
+            }
+        }
+        for (int i = 0; i < slots.length; i++) {
+            slots[i].removeAllViews();
+            if (i < visible.size()) {
+                slots[i].addView(visible.get(i).view, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
+            }
+        }
+        items.add(UItem.asCustomShadow(tilesBlock, ViewGroup.LayoutParams.WRAP_CONTENT));
+        items.add(UItem.asCustomShadow(aboutBlock, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    private void buildRow(FrameLayout block, int firstSlot) {
+        final LinearLayout row = new LinearLayout(context);
+        row.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        block.addView(row, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP, dp(8), dp(4), dp(8), dp(4)));
+        for (int i = 0; i < 2; i++) {
+            final FrameLayout slot = new FrameLayout(context);
+            slots[firstSlot + i] = slot;
+            row.addView(slot, stacked
+                    ? ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(4), i == 0 ? 0 : dp(5), dp(4), 0)
+                    : ll(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f, dp(4), 0, dp(4), 0));
+        }
+    }
+
+    public void setTexts(CharSequence name, CharSequence subtitle, String version) {
+        nameView.setText(name);
+        subView.setText(subtitle);
+        aboutSub.setText(version);
+    }
+
+    // ---------------------------------------------------------------- цвета
+    public void applyColors() {
+        final boolean dark = Theme.isCurrentThemeDark();
+        final int bg = colors.get(Theme.key_windowBackgroundGray);
+        final int surface = colors.get(Theme.key_windowBackgroundWhite);
+        final int text = colors.get(Theme.key_windowBackgroundWhiteBlackText);
+        final int textVar = colors.get(Theme.key_windowBackgroundWhiteGrayText);
+        final int primary = colors.get(Theme.getActiveTheme().isMonetNight()
+                ? Theme.key_featuredStickers_unread : Theme.key_featuredStickers_addButton);
+        final int tertiary = rotate(primary, 55f);
+
+        titleText.setTextColor(text);
+
+        // карточка профиля
+        final int cardBg = blend(bg, primary, dark ? 0.45f : 0.22f);
+        final int onCard = on(cardBg);
+        final int onButton = text | 0xff000000;
+        final int buttonBg = ExpressiveStyle.actionSurface(surface, primary, onButton);
+        cardSurface.setBackground(round(cardBg, 32));
+        nameView.setTextColor(onCard);
+        subView.setTextColor(onCard);
+        // «разрезная» кнопка как на референсе: внешние углы круглые, внутренние маленькие
+        accountsButton.setBackground(ExpressiveStyle.ripple(round(buttonBg, 26, 26, 7, 7), onButton));
+        accountsText.setTextColor(onButton);
+        tint(accountsIcon, onButton);
+        editButton.setBackground(ExpressiveStyle.ripple(round(buttonBg, 7, 7, 26, 26), onButton));
+        tint(editIcon, onButton);
+        cameraButton.setBackground(ExpressiveStyle.button(buttonBg, 22, 0));
+        tint(cameraIcon, onButton);
+
+        // строка обновлений
+        applyBannerColors();
+
+        // плитки
+        final int[] bases = {primary, tertiary, rotate(primary, -55f), rotate(primary, 110f)};
+        final Tile[] all = {tileMl, tilePlugins};
+        for (int i = 0; i < all.length; i++) {
+            final int badgeColor = blend(surface, bases[i], dark ? 0.50f : 0.28f);
+            GradientDrawable shape = stacked ? ExpressiveStyle.shape(surface, i == 0 ? 28 : 8, i == 0 ? 8 : 28)
+                    : i == 0 ? round(surface, 28, 28, 10, 10) : round(surface, 10, 10, 28, 28);
+            all[i].view.setBackground(ExpressiveStyle.ripple(shape, text));
+            all[i].badge.setColors(badgeColor, on(badgeColor));
+            all[i].title.setTextColor(text);
+            all[i].sub.setTextColor(textVar);
+        }
+
+        // «О приложении»
+        final int aboutBadgeColor = blend(surface, primary, dark ? 0.35f : 0.20f);
+        aboutSurface.setBackground(ExpressiveStyle.button(surface, 28, 0));
+        aboutBadge.setColors(aboutBadgeColor, on(aboutBadgeColor));
+        aboutTitle.setTextColor(text);
+        aboutSub.setTextColor(textVar);
+        chevronButton.setBackground(round(blend(surface, text, 0.08f), 24));
+        tint(chevronIcon, text);
+    }
+
+    /** Строка «Обновления»: обычная плашка, а при новом релизе яркая, с версией. */
+    private void applyBannerColors() {
+        final boolean dark = Theme.isCurrentThemeDark();
+        final int bg = colors.get(Theme.key_windowBackgroundGray);
+        final int surface = colors.get(Theme.key_windowBackgroundWhite);
+        final int text = colors.get(Theme.key_windowBackgroundWhiteBlackText);
+        final int textVar = colors.get(Theme.key_windowBackgroundWhiteGrayText);
+        final int primary = colors.get(Theme.getActiveTheme().isMonetNight()
+                ? Theme.key_featuredStickers_unread : Theme.key_featuredStickers_addButton);
+        final int tertiary = rotate(primary, 55f);
+        if (bannerHasRelease) {
+            final int bannerBg = blend(bg, tertiary, dark ? 0.42f : 0.20f);
+            final int badgeColor = dark ? blend(tertiary, 0xFFFFFFFF, 0.38f) : tertiary;
+            bannerSurface.setBackground(ExpressiveStyle.button(bannerBg, 28, 0));
+            bannerTitle.setTextColor(on(bannerBg));
+            bannerSub.setTextColor(on(bannerBg));
+            bannerAction.setTextColor(on(bannerBg));
+            bannerBadge.setColors(badgeColor, on(badgeColor));
+        } else {
+            final int badgeColor = blend(surface, primary, dark ? 0.35f : 0.20f);
+            bannerSurface.setBackground(ExpressiveStyle.button(surface, 28, 0));
+            bannerTitle.setTextColor(text);
+            bannerSub.setTextColor(textVar);
+            bannerAction.setTextColor(dark ? blend(primary, 0xFFFFFFFF, 0.45f) : primary);
+            bannerBadge.setColors(badgeColor, on(badgeColor));
+        }
+    }
+
+    /** Квадратная плитка: значок-«печенька», название и подпись. */
+    private final class Tile {
+        final LinearLayout view;
+        final Badge badge;
+        final TextView title;
+        final TextView sub;
+
+        Tile(int iconRes, int lobes, float amp, String name, String subtitle, Runnable click) {
+            view = new LinearLayout(context);
+            view.setOrientation(LinearLayout.VERTICAL);
+            int pad = dp(largeCards ? 18 : 14);
+            view.setPadding(pad, pad, pad, pad);
+            view.setMinimumHeight(dp(largeCards ? 184 : 126));
+            badge = new Badge(iconRes, lobes, amp);
+            int size = dp(largeCards ? 54 : 36);
+            view.addView(badge.view, ll(size, size, 0, 0, 0, 0, 0));
+            view.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(largeCards ? 18 : 8), 0, 0, 0, 0, 0));
+            title = text(largeCards ? 18 : 16, true, 2);
+            title.setText(name);
+            view.addView(title, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+            sub = text(largeCards ? 14 : 13, false, 4);
+            sub.setText(subtitle);
+            view.addView(sub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
+            view.setOnClickListener(v -> click.run());
+            press(view);
+        }
+    }
+
+    private static int blend(int a, int b, float t) {
+        return ColorUtils.blendARGB(a, b, t);
+    }
+
+    private static int on(int color) {
+        final int background = color | 0xFF000000;
+        final double light = ColorUtils.calculateContrast(0xFFFFFFFF, background);
+        final double dark = ColorUtils.calculateContrast(0xFF10151C, background);
+        if (dark >= 4.5 && dark >= light) return 0xFF10151C;
+        return light >= 4.5 ? 0xFFFFFFFF : 0xFF000000;
+    }
+
+    private static int rotate(int color, float degrees) {
+        final float[] hsl = new float[3];
+        ColorUtils.colorToHSL(color, hsl);
+        hsl[0] = (hsl[0] + degrees) % 360f;
+        if (hsl[0] < 0) {
+            hsl[0] += 360f;
+        }
+        return ColorUtils.HSLToColor(hsl);
+    }
+
+    private static GradientDrawable round(int color, float radiusDp) {
+        final GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radiusDp));
+        return d;
+    }
+
+    /** Скругление по углам: слева-сверху/снизу и справа-сверху/снизу заданы отдельно (в dp). */
+    private static GradientDrawable round(int color, float leftDp, float leftDp2, float rightDp, float rightDp2) {
+        final GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        final float tl = dp(leftDp), bl = dp(leftDp2), tr = dp(rightDp), br = dp(rightDp2);
+        d.setCornerRadii(LocaleController.isRTL ? new float[]{tr,tr,tl,tl,bl,bl,br,br} : new float[]{tl,tl,tr,tr,br,br,bl,bl});
+        return d;
+    }
+
+    private static void tint(ImageView view, int color) {
+        view.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
+    }
+
+    // ---------------------------------------------------------------- построение вьюх
+    private static int dp(float value) {
+        return AndroidUtilities.dp(value);
+    }
+
+    private static FrameLayout.LayoutParams fl(int w, int h, int gravity, int l, int t, int r, int b) {
+        final FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, gravity);
+        lp.setMargins(0, t, 0, b);
+        lp.setMarginStart(l);
+        lp.setMarginEnd(r);
+        return lp;
+    }
+
+    private static LinearLayout.LayoutParams ll(int w, int h, float weight, int l, int t, int r, int b) {
+        final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h, weight);
+        lp.setMargins(0, t, 0, b);
+        lp.setMarginStart(l);
+        lp.setMarginEnd(r);
+        return lp;
+    }
+
+    private TextView text(float sp, boolean bold, int lines) {
+        final TextView v = new TextView(context);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        v.setTypeface(bold ? AndroidUtilities.bold() : AndroidUtilities.regular());
+        v.setMaxLines(lines);
+        v.setEllipsize(TextUtils.TruncateAt.END);
+        v.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        return v;
+    }
+
+    private ImageView icon(int res) {
+        final ImageView v = new ImageView(context);
+        v.setImageResource(res);
+        v.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        return v;
+    }
+
+    /** Значок в «печеньке» (волнистой фигуре) с иконкой по центру. */
+    private final class Badge {
+        final FrameLayout view;
+        final CookieDrawable shape;
+        final ImageView icon;
+
+        Badge(int iconRes, int lobes, float amp) {
+            view = new FrameLayout(context);
+            shape = new CookieDrawable(lobes, amp);
+            view.setBackground(shape);
+            icon = ExpressiveSettings.this.icon(iconRes);
+            if (iconRes == R.drawable.ml_tile_materialless_light) icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            if (iconRes == R.drawable.msg_download || iconRes == R.drawable.msg_info) {
+                icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                icon.setPadding(dp(8), dp(8), dp(8), dp(8));
+            }
+            view.addView(icon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
+        }
+
+        void setColors(int background, int iconColor) {
+            shape.setColor(background);
+            tint(icon, iconColor);
+        }
+    }
+
+    // ---------------------------------------------------------------- фигуры
+    public static void cookie(Path path, float cx, float cy, float r, int lobes, float amp) {
+        path.reset();
+        final int steps = 240;
+        for (int i = 0; i <= steps; i++) {
+            final double t = 2 * Math.PI * i / steps;
+            final float rr = (float) (r * (1 - amp + amp * Math.cos(lobes * t)));
+            final float x = cx + (float) (rr * Math.cos(t));
+            final float y = cy + (float) (rr * Math.sin(t));
+            if (i == 0) {
+                path.moveTo(x, y);
+            } else {
+                path.lineTo(x, y);
+            }
+        }
+        path.close();
+    }
+
+    private static final class CookieDrawable extends Drawable {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private final int lobes;
+        private final float amp;
+
+        CookieDrawable(int lobes, float amp) {
+            this.lobes = lobes;
+            this.amp = amp;
+        }
+
+        void setColor(int color) {
+            paint.setColor(color);
+            invalidateSelf();
+        }
+
+        @Override
+        protected void onBoundsChange(@NonNull Rect bounds) {
+            cookie(path, bounds.exactCenterX(), bounds.exactCenterY(), Math.min(bounds.width(), bounds.height()) / 2f, lobes, amp);
+        }
+
+        @Override
+        public void draw(@NonNull Canvas canvas) {
+            canvas.drawPath(path, paint);
+        }
+
+        @Override
+        public void setAlpha(int alpha) {
+            paint.setAlpha(alpha);
+        }
+
+        @Override
+        public void setColorFilter(ColorFilter colorFilter) {
+            paint.setColorFilter(colorFilter);
+        }
+
+        @Override
+        public int getOpacity() {
+            return PixelFormat.TRANSLUCENT;
+        }
+    }
+
+    /** Аватар в волнистой рамке: белый контур и изображение, обрезанное по такой же фигуре. */
+    private static final class CookieAvatarView extends BackupImageView {
+        private final Path outer = new Path();
+        private final Path inner = new Path();
+        private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        CookieAvatarView(Context context) {
+            super(context);
+            ring.setColor(0xFFFFFFFF);
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+            super.onSizeChanged(w, h, oldw, oldh);
+            final float r = Math.min(w, h) / 2f;
+            cookie(outer, w / 2f, h / 2f, r, 9, 0.05f);
+            cookie(inner, w / 2f, h / 2f, r - dp(3), 9, 0.05f);
+        }
+
+        @Override
+        public void draw(Canvas canvas) {
+            canvas.drawPath(outer, ring);
+            canvas.save();
+            canvas.clipPath(inner);
+            super.draw(canvas);
+            canvas.restore();
+        }
+    }
+}

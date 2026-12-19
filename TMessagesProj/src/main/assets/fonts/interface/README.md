@@ -1,0 +1,5 @@
+# Interface fonts
+
+The static TrueType files come from the [Google Fonts CSS API](https://fonts.googleapis.com/css2?family=Comfortaa:wght@400;600;700&family=Exo+2:ital,wght@0,400;0,600;0,800;1,400;1,600&family=Golos+Text:wght@400;600;800&family=Inter:ital,wght@0,400;0,600;0,800;1,400;1,600&family=JetBrains+Mono:ital,wght@0,400;0,600;0,800;1,400;1,600&family=Manrope:wght@400;600;800&family=Montserrat:ital,wght@0,400;0,600;0,800;1,400;1,600&family=Nunito:ital,wght@0,400;0,600;0,800;1,400;1,600&family=Open+Sans:ital,wght@0,400;0,600;0,800;1,400;1,600&family=Raleway:ital,wght@0,400;0,600;0,800;1,400;1,600&family=Rubik:ital,wght@0,400;0,600;0,800;1,400;1,600). Each directory includes its SIL Open Font License from the [Google Fonts repository](https://github.com/google/fonts/tree/f8656d9819bfc7754f09a597410c58825a5efcfc/ofl).
+
+The files use weights 400, 600, and 800. Comfortaa uses its available maximum of 700. Golos Text, Manrope, and Comfortaa provide upright faces, and Android synthesizes italics when requested.

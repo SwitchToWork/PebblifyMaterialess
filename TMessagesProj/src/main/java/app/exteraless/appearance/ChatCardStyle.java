@@ -1,0 +1,114 @@
+package app.exteraless.appearance;
+
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.core.graphics.ColorUtils;
+
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.MessagesController;
+import org.telegram.ui.ActionBar.Theme;
+
+/**
+ * Карточки чатов в стиле Expressive: каждая строка — отдельная скруглённая плитка.
+ * У первой плитки группы скруглён верх сильно, у последней — низ, у остальных углы маленькие.
+ * Отступы по бокам и между плитками задаются через margin у LayoutParams ячейки,
+ * поэтому работает в любом RecyclerView без правок самого списка.
+ */
+public final class ChatCardStyle {
+
+    private static final String PREF_KEY = "exteraless_chat_cards";
+
+    private static final float BIG_RADIUS_DP = 28f;
+    private static final float SMALL_RADIUS_DP = 10f;
+    private static final float GAP_DP = 1.5f;
+
+    private static Boolean enabled;
+
+    private static final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private static final Path path = new Path();
+    private static final float[] radii = new float[8];
+
+    private ChatCardStyle() {}
+
+    public static boolean enabled() {
+        if (!app.exteraless.features.BuiltInFeatures.redesignsEnabled()) return false;
+        if (enabled == null) {
+            enabled = MessagesController.getGlobalMainSettings().getBoolean(PREF_KEY, true);
+        }
+        return enabled;
+    }
+
+    public static void setEnabled(boolean value) {
+        enabled = value;
+        MessagesController.getGlobalMainSettings().edit().putBoolean(PREF_KEY, value).apply();
+    }
+
+    /** Боковые отступы и зазор между плитками: ставится на LayoutParams ячейки один раз при создании. */
+    public static void applyMargins(View view) {
+        final ViewGroup.LayoutParams lp = view.getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            final int side = ChatHeaderUiHelper.getEdgeMargin();
+            final int gap = AndroidUtilities.dp(GAP_DP);
+            ((ViewGroup.MarginLayoutParams) lp).setMargins(side, gap, side, gap);
+        }
+    }
+
+    /** Цвет плитки: фон списка, чуть сдвинутый к цвету текста (светлее на тёмной теме, темнее на светлой). */
+    public static int cardColor(Theme.ResourcesProvider resourcesProvider) {
+        final int bg = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
+        final int fg = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+        return ColorUtils.blendARGB(bg, fg, 0.07f);
+    }
+
+    public static void drawCard(Canvas canvas, RectF rect, boolean first, boolean last, Theme.ResourcesProvider resourcesProvider) {
+        drawCard(canvas, rect, first, last, cardColor(resourcesProvider));
+    }
+
+    public static void drawCard(Canvas canvas, RectF rect, boolean first, boolean last, int color) {
+        drawCard(canvas, rect, first ? 1f : 0f, last ? 1f : 0f, color);
+    }
+
+    public static void drawCard(Canvas canvas, RectF rect, float first, float last, int color) {
+        drawCard(canvas, rect, first, last, color, 0f);
+    }
+
+    public static void drawCard(Canvas canvas, RectF rect, float first, float last, int color,
+                                float selection) {
+        final float big = AndroidUtilities.dp(BIG_RADIUS_DP);
+        final float small = AndroidUtilities.dp(SMALL_RADIUS_DP);
+        final float top = small + (big - small) * first;
+        final float bottom = small + (big - small) * last;
+        final float target = Math.min(rect.width(), rect.height()) / 2f;
+        for (int corner = 0; corner < 4; corner++) {
+            float base = corner < 2 ? top : bottom;
+            float radius = AndroidUtilities.lerp(base, target, selection);
+            radii[corner * 2] = radii[corner * 2 + 1] = radius;
+        }
+        path.reset();
+        path.addRoundRect(rect, radii, Path.Direction.CW);
+        paint.setColor(color);
+        canvas.drawPath(path, paint);
+    }
+
+    /** Заливка таблетки счётчика: у чата без звука тусклая, у чата со звуком яркая (акцентная). */
+    public static int counterFill(boolean muted, Theme.ResourcesProvider resourcesProvider) {
+        if (muted) {
+            final int fg = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+            return ColorUtils.blendARGB(cardColor(resourcesProvider), fg, 0.16f);
+        }
+        return Theme.getColor(Theme.key_chats_unreadCounter, resourcesProvider);
+    }
+
+    public static int counterText(boolean muted, Theme.ResourcesProvider resourcesProvider) {
+        if (muted) {
+            final int fg = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+            return ColorUtils.blendARGB(cardColor(resourcesProvider), fg, 0.8f);
+        }
+        return Theme.getColor(Theme.key_chats_unreadCounterText, resourcesProvider);
+    }
+}

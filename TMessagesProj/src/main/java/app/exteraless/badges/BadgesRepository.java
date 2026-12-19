@@ -1,0 +1,599 @@
+package app.exteraless.badges;
+
+import android.os.SystemClock;
+import android.util.Base64;
+
+import com.exteragram.messenger.api.dto.BadgeDTO;
+import com.exteragram.messenger.api.model.ProfileStatus;
+import com.exteragram.messenger.badges.BadgesController;
+import com.exteragram.messenger.badges.source.BadgeInfo;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.telegram.messenger.AndroidUtilities;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.TreeMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * Список бейджей: подписанный JSON с user_id -> (id кастомного эмодзи, текст).
+ * Клиенты читают и проверяют подпись, владелец через экран «Бейджи» меняет список и коммитит файл в GitHub.
+ */
+public final class BadgesRepository {
+
+    public static final BadgesRepository INSTANCE = new BadgesRepository();
+
+    public interface Result {
+        void done(boolean ok, String message);
+    }
+
+    public interface Listener {
+        void onBadgesChanged();
+    }
+
+    /** Максимум бейджей у одного пользователя. */
+    public static final int MAX_BADGES = 3;
+
+    public static final class Badge {
+        public final long documentId;
+        public final String text;
+
+        public Badge(long documentId, String text) {
+            this.documentId = documentId;
+            this.text = clean(text);
+        }
+    }
+
+    public static final class Entry {
+        public final long id;
+        public final ArrayList<Badge> badges;
+        /** Первый бейдж: для старых мест, где показывается один. */
+        public final long documentId;
+        public final String text;
+
+        public Entry(long id, long documentId, String text) {
+            this(id, single(documentId, text));
+        }
+
+        public Entry(long id, ArrayList<Badge> badges) {
+            this.id = id;
+            this.badges = new ArrayList<>(badges);
+            this.documentId = badges.isEmpty() ? 0 : badges.get(0).documentId;
+            this.text = badges.isEmpty() ? "" : badges.get(0).text;
+        }
+
+        private static ArrayList<Badge> single(long documentId, String text) {
+            ArrayList<Badge> list = new ArrayList<>();
+            list.add(new Badge(documentId, text));
+            return list;
+        }
+    }
+
+    private static final String SIGN_PREFIX = "materialless-badges-v1";
+
+    private final TreeMap<Long, Entry> entries = new TreeMap<>();
+    private final ArrayDeque<Publication> publications = new ArrayDeque<>();
+    private Download download;
+    private boolean started;
+    private boolean dirty;
+    private long revision;
+    private long updated;
+    private String verifiedJson;
+    private long lastCheck;
+    private volatile long displayVersion;
+    private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
+    private final Runnable autoTick = new Runnable() {
+        @Override
+        public void run() {
+            synchronized (BadgesRepository.this) {
+                long interval = BadgesConfig.refreshIntervalMs();
+                if (interval > 0 && !dirty && download == null && publications.isEmpty()
+                        && SystemClock.elapsedRealtime() - lastCheck >= interval) {
+                    refresh(null);
+                }
+            }
+            AndroidUtilities.runOnUIThread(this, 30_000);
+        }
+    };
+
+    private BadgesRepository() {
+    }
+
+    private static String clean(String text) {
+        return text == null ? "" : text.replace('\n', ' ').replace('\r', ' ').replace('|', ' ').trim();
+    }
+
+    private void initialize() {
+        if (started) return;
+        started = true;
+        try {
+            Snapshot cached = parse(BadgesConfig.cachedJson());
+            install(cached);
+        } catch (Exception ignored) {
+            // Only a verified cache can be used with a conditional request.
+        }
+        refresh(null);
+        AndroidUtilities.runOnUIThread(autoTick, 30_000);
+    }
+
+    public synchronized void ensureStarted() {
+        initialize();
+    }
+
+    public void addListener(Listener listener) {
+        listeners.addIfAbsent(listener);
+    }
+
+    public void removeListener(Listener listener) {
+        listeners.remove(listener);
+    }
+
+    public long displayVersion() {
+        return displayVersion;
+    }
+
+    private void notifyChanged() {
+        displayVersion++;
+        if (listeners.isEmpty()) return;
+        AndroidUtilities.runOnUIThread(() -> {
+            for (Listener listener : listeners) listener.onBadgesChanged();
+        });
+    }
+
+    public synchronized ArrayList<Entry> list() {
+        ensureStarted();
+        ArrayList<Entry> result = new ArrayList<>(entries.size());
+        for (Entry e : entries.values()) result.add(new Entry(e.id, e.badges));
+        return result;
+    }
+
+    /** Все бейджи пользователя (до трёх); пусто, если ничего не выдано. */
+    public synchronized List<BadgeDTO> badgesOf(long id) {
+        ensureStarted();
+        Entry e = entries.get(id);
+        if (e == null) return Collections.emptyList();
+        ArrayList<BadgeDTO> result = new ArrayList<>(e.badges.size());
+        for (Badge b : e.badges) result.add(new BadgeDTO(b.documentId, b.text));
+        return Collections.unmodifiableList(result);
+    }
+
+    public synchronized Entry get(long userId) {
+        ensureStarted();
+        Entry e = entries.get(userId);
+        return e == null ? null : new Entry(e.id, e.badges);
+    }
+
+    public synchronized long pendingRevision() {
+        return dirty ? revision : -1;
+    }
+
+    // A menu refers to the badges it displayed. An index alone can point at a different badge later.
+    private boolean matches(Entry shown) {
+        Entry current = entries.get(shown.id);
+        if (current == null || current.badges.size() != shown.badges.size()) return false;
+        for (int i = 0; i < current.badges.size(); i++) {
+            Badge a = current.badges.get(i), b = shown.badges.get(i);
+            if (a.documentId != b.documentId || !a.text.equals(b.text)) return false;
+        }
+        return true;
+    }
+
+    public synchronized boolean setBadge(Entry shown, int index, long doc, String text) {
+        if (!matches(shown) || index < 0 || index >= shown.badges.size()) return false;
+        setBadge(shown.id, index, doc, text);
+        return true;
+    }
+
+    public synchronized boolean removeBadge(Entry shown, int index) {
+        if (!matches(shown) || index < 0 || index >= shown.badges.size()) return false;
+        removeBadge(shown.id, index);
+        return true;
+    }
+
+    public synchronized boolean remove(Entry shown) {
+        if (!matches(shown)) return false;
+        remove(shown.id);
+        return true;
+    }
+
+    /** Старое поведение: заменяет все бейджи пользователя одним. */
+    public synchronized void put(long userId, long documentId, String text) {
+        initialize();
+        entries.put(userId, new Entry(userId, documentId, text));
+        edited();
+    }
+
+    /** @return false, если у пользователя уже {@link #MAX_BADGES} бейджа. */
+    public synchronized boolean addBadge(long userId, long documentId, String text) {
+        initialize();
+        Entry old = entries.get(userId);
+        ArrayList<Badge> list = old == null ? new ArrayList<>() : new ArrayList<>(old.badges);
+        if (list.size() >= MAX_BADGES) {
+            return false;
+        }
+        list.add(new Badge(documentId, text));
+        entries.put(userId, new Entry(userId, list));
+        edited();
+        return true;
+    }
+
+    public synchronized void setBadge(long userId, int index, long documentId, String text) {
+        initialize();
+        Entry old = entries.get(userId);
+        if (old == null || index < 0 || index >= old.badges.size()) {
+            return;
+        }
+        ArrayList<Badge> list = new ArrayList<>(old.badges);
+        list.set(index, new Badge(documentId, text));
+        entries.put(userId, new Entry(userId, list));
+        edited();
+    }
+
+    public synchronized void removeBadge(long userId, int index) {
+        initialize();
+        Entry old = entries.get(userId);
+        if (old == null || index < 0 || index >= old.badges.size()) {
+            return;
+        }
+        ArrayList<Badge> list = new ArrayList<>(old.badges);
+        list.remove(index);
+        if (list.isEmpty()) {
+            entries.remove(userId);
+        } else {
+            entries.put(userId, new Entry(userId, list));
+        }
+        edited();
+    }
+
+    public synchronized void remove(long userId) {
+        initialize();
+        if (entries.remove(userId) != null) edited();
+    }
+
+    private void edited() {
+        revision++;
+        dirty = true;
+        apply();
+        notifyChanged();
+    }
+
+    private void apply() {
+        HashMap<Long, BadgeInfo> badges = new HashMap<>();
+        for (Entry e : entries.values()) {
+            if (e.badges.isEmpty()) {
+                continue;
+            }
+            badges.put(e.id, new BadgeInfo(new BadgeDTO(e.documentId, e.text), ProfileStatus.DEFAULT, false));
+        }
+        BadgesController.INSTANCE.getApiBadgeSource().replaceAll(badges);
+    }
+
+    // ------------------------------------------------------------------ подпись
+
+    private static String canonical(long updated, Iterable<Entry> list) {
+        StringBuilder sb = new StringBuilder(SIGN_PREFIX).append('\n').append(updated).append('\n');
+        for (Entry e : list) {
+            sb.append(e.id);
+            for (Badge b : e.badges) {
+                sb.append('|').append(b.documentId).append('|').append(b.text);
+            }
+            sb.append('\n');
+        }
+        return sb.toString();
+    }
+
+    private static boolean verifyAny(String message, String sig) {
+        return BadgesCrypto.verify(BadgesConfig.OWNER_PUBLIC_KEY, message, sig)
+                || BadgesCrypto.verify(BadgesConfig.localPublicKey(), message, sig);
+    }
+
+    private static final class Snapshot {
+        final String json;
+        final long updated;
+        final int minutes;
+        final TreeMap<Long, Entry> entries;
+
+        Snapshot(String json, long updated, int minutes, TreeMap<Long, Entry> entries) {
+            this.json = json;
+            this.updated = updated;
+            this.minutes = minutes;
+            this.entries = entries;
+        }
+    }
+
+    private static Snapshot parse(String json) throws Exception {
+        JSONObject root = new JSONObject(json);
+        long updated = root.getLong("updated");
+        JSONArray users = root.getJSONArray("users");
+        TreeMap<Long, Entry> parsed = new TreeMap<>();
+        if (users != null) {
+            for (int i = 0; i < users.length(); i++) {
+                JSONObject u = users.getJSONObject(i);
+                Entry e;
+                JSONArray arr = u.optJSONArray("badges");
+                if (arr != null && arr.length() > 0) {
+                    ArrayList<Badge> list = new ArrayList<>();
+                    for (int j = 0; j < arr.length() && j < MAX_BADGES; j++) {
+                        JSONObject b = arr.getJSONObject(j);
+                        list.add(new Badge(b.getLong("doc"), b.optString("text", "")));
+                    }
+                    e = new Entry(u.getLong("id"), list);
+                } else {
+                    e = new Entry(u.getLong("id"), u.getLong("doc"), u.optString("text", ""));
+                }
+                parsed.put(e.id, e);
+            }
+        }
+        if (!verifyAny(canonical(updated, parsed.values()), root.optString("sig", null))) {
+            throw new IOException("bad signature");
+        }
+        return new Snapshot(json, updated, root.optInt("refresh", -1), parsed);
+    }
+
+    private void install(Snapshot snapshot) {
+        boolean changed = !canonical(0, entries.values()).equals(canonical(0, snapshot.entries.values()));
+        updated = snapshot.updated;
+        verifiedJson = snapshot.json;
+        dirty = false;
+        entries.clear();
+        entries.putAll(snapshot.entries);
+        apply();
+        if (changed) notifyChanged();
+    }
+
+    private static String buildSigned(Publication publication, long updated) throws Exception {
+        JSONObject root = new JSONObject();
+        root.put("v", 1);
+        root.put("updated", updated);
+        root.put("refresh", publication.minutes);
+        JSONArray users = new JSONArray();
+        for (Entry e : publication.entries.values()) {
+            JSONObject u = new JSONObject();
+            u.put("id", e.id);
+            // doc/text — первый бейдж, их читают прежние версии; badges — все (до трёх)
+            u.put("doc", e.documentId);
+            u.put("text", e.text);
+            JSONArray arr = new JSONArray();
+            for (Badge b : e.badges) {
+                JSONObject bo = new JSONObject();
+                bo.put("doc", b.documentId);
+                bo.put("text", b.text);
+                arr.put(bo);
+            }
+            u.put("badges", arr);
+            users.put(u);
+        }
+        root.put("users", users);
+        root.put("sig", BadgesCrypto.sign(publication.key, canonical(updated, publication.entries.values())));
+        return root.toString(2);
+    }
+
+    // ------------------------------------------------------------------ сеть
+
+    private static void post(Result cb, boolean ok, String message) {
+        if (cb != null) {
+            AndroidUtilities.runOnUIThread(() -> cb.done(ok, message));
+        }
+    }
+
+    private static String readAll(HttpURLConnection connection) throws IOException {
+        try (InputStream in = connection.getInputStream()) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) != -1) out.write(buf, 0, n);
+            return out.toString("UTF-8");
+        }
+    }
+
+    private static final class Download {
+        final long revision;
+        final String etag;
+        final List<Result> callbacks = new ArrayList<>();
+
+        Download(long revision, String etag) {
+            this.revision = revision;
+            this.etag = etag;
+        }
+    }
+
+    public void refresh(Result cb) {
+        refresh(-1, cb);
+    }
+
+    /** Only a manual reload may discard the specific pending edits the owner confirmed. */
+    public synchronized void refresh(long discardRevision, Result cb) {
+        initialize();
+        if (!publications.isEmpty() || discardRevision != pendingRevision()) {
+            post(cb, false, "pending changes");
+            return;
+        }
+        if (download != null && download.revision == revision) {
+            if (cb != null) download.callbacks.add(cb);
+            return;
+        }
+        boolean useCache = !dirty && verifiedJson != null && verifiedJson.equals(BadgesConfig.cachedJson());
+        Download request = new Download(revision, useCache ? BadgesConfig.etag() : "");
+        download = request;
+        if (cb != null) request.callbacks.add(cb);
+        new Thread(() -> fetch(request), "badges-refresh").start();
+    }
+
+    private void fetch(Download request) {
+        Snapshot result = null;
+        String error = null;
+        String etag = null;
+        try {
+            String url = BadgesConfig.DATA_URL + (BadgesConfig.DATA_URL.contains("?") ? "&" : "?") + "t=" + System.currentTimeMillis();
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            try {
+                c.setConnectTimeout(10000);
+                c.setReadTimeout(15000);
+                c.setUseCaches(false);
+                c.setRequestProperty("Cache-Control", "no-cache");
+                if (!request.etag.isEmpty()) c.setRequestProperty("If-None-Match", request.etag);
+                int code = c.getResponseCode();
+                if (code == 200) {
+                    result = parse(readAll(c));
+                    etag = c.getHeaderField("ETag");
+                } else if (code != 304 || request.etag.isEmpty()) {
+                    throw new IOException("HTTP " + code);
+                }
+            } finally {
+                c.disconnect();
+            }
+        } catch (Exception e) {
+            error = String.valueOf(e.getMessage());
+        }
+        synchronized (this) {
+            if (request != download || request.revision != revision) {
+                error = "list changed";
+            } else if (error == null) {
+                if (result == null) {
+                    BadgesConfig.setFetchedAt(System.currentTimeMillis());
+                    lastCheck = SystemClock.elapsedRealtime();
+                } else if (result.updated < updated || result.updated == updated && verifiedJson != null
+                        && !result.json.trim().equals(verifiedJson.trim())) {
+                    error = "stale response";
+                } else {
+                    install(result);
+                    saveCache(result.json, etag, result.minutes);
+                }
+            }
+            if (request == download) {
+                download = null;
+            }
+        }
+        for (Result cb : request.callbacks) post(cb, error == null, error);
+    }
+
+    private void saveCache(String json, String etag, int minutes) {
+        BadgesConfig.saveCache(json, System.currentTimeMillis(), etag, minutes);
+        lastCheck = SystemClock.elapsedRealtime();
+    }
+
+    private static final class Publication {
+        final int minutes = BadgesConfig.autoMinutes();
+        final String repo = BadgesConfig.repo();
+        final String path = BadgesConfig.path();
+        final String branch = BadgesConfig.branch();
+        final String token = BadgesConfig.token();
+        final String key = BadgesConfig.privateKey();
+        final TreeMap<Long, Entry> entries;
+        final long revision;
+        final Result callback;
+
+        Publication(TreeMap<Long, Entry> entries, long revision, Result callback) {
+            // Internal entries are replaced, never mutated or returned to callers.
+            this.entries = new TreeMap<>(entries);
+            this.revision = revision;
+            this.callback = callback;
+        }
+    }
+
+    private static void configure(HttpURLConnection c, String method, String token) throws IOException {
+        c.setRequestMethod(method);
+        c.setConnectTimeout(10000);
+        c.setReadTimeout(20000);
+        c.setUseCaches(false);
+        c.setRequestProperty("Authorization", "Bearer " + token);
+        c.setRequestProperty("Accept", "application/vnd.github+json");
+        c.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+    }
+
+    public synchronized void publish(Result cb) {
+        initialize();
+        if (!BadgesConfig.isOwner() || BadgesConfig.repo().isEmpty() || BadgesConfig.token().isEmpty()) {
+            post(cb, false, BadgesConfig.isOwner() ? "no repo/token" : "no key");
+            return;
+        }
+        download = null;
+        publications.addLast(new Publication(entries, revision, cb));
+        if (publications.size() == 1) new Thread(this::publishQueued, "badges-publish").start();
+    }
+
+    private void publishQueued() {
+        while (true) {
+            Publication job;
+            String base;
+            long timestamp;
+            synchronized (this) {
+                job = publications.getFirst();
+                base = verifiedJson;
+                timestamp = Math.max(System.currentTimeMillis(), updated + 1);
+            }
+            String error = null;
+            try {
+                String json = upload(job, base, timestamp);
+                synchronized (this) {
+                    updated = timestamp;
+                    verifiedJson = json;
+                    if (revision == job.revision) dirty = false;
+                    saveCache(json, null, job.minutes);
+                }
+            } catch (Exception e) {
+                error = String.valueOf(e.getMessage());
+            }
+            synchronized (this) {
+                publications.removeFirst();
+                post(job.callback, error == null, error);
+                if (publications.isEmpty()) return;
+            }
+        }
+    }
+
+    private static String upload(Publication job, String base, long timestamp) throws Exception {
+        String api = "https://api.github.com/repos/" + job.repo + "/contents/" + job.path;
+        String sha = null;
+        HttpURLConnection get = (HttpURLConnection) new URL(api + "?ref=" + job.branch).openConnection();
+        try {
+            configure(get, "GET", job.token);
+            int code = get.getResponseCode();
+            if (code == 200) {
+                JSONObject file = new JSONObject(readAll(get));
+                sha = file.getString("sha");
+                if (sha.isEmpty() || base == null || !"base64".equals(file.optString("encoding"))) {
+                    throw new IOException("reload list first");
+                }
+                String remote = new String(Base64.decode(file.getString("content"), Base64.DEFAULT), StandardCharsets.UTF_8);
+                if (!base.trim().equals(remote.trim())) throw new IOException("remote list changed");
+            } else if (code != 404) {
+                throw new IOException("GitHub " + code);
+            }
+        } finally {
+            get.disconnect();
+        }
+        String json = buildSigned(job, timestamp);
+        JSONObject body = new JSONObject();
+        body.put("message", "badges update");
+        body.put("content", Base64.encodeToString(json.getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP));
+        body.put("branch", job.branch);
+        if (sha != null) body.put("sha", sha);
+        HttpURLConnection put = (HttpURLConnection) new URL(api).openConnection();
+        try {
+            configure(put, "PUT", job.token);
+            put.setDoOutput(true);
+            put.setRequestProperty("Content-Type", "application/json");
+            try (OutputStream os = put.getOutputStream()) {
+                os.write(body.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            int code = put.getResponseCode();
+            if (code != 200 && code != 201) throw new IOException("GitHub " + code);
+            return json;
+        } finally {
+            put.disconnect();
+        }
+    }
+}
