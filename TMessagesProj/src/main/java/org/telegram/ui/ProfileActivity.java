@@ -4201,7 +4201,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         fragmentView.setWillNotDraw(false);
         contentView = ((NestedFrameLayout) fragmentView);
-        // the pages of the media slide under the header: nothing may clip them to the list
+        // Classic media pages slide under the header. Expressive profiles clip the list itself.
         contentView.setClipChildren(false);
 
         listView = new ClippedListView(context, resourcesProvider) {
@@ -4320,8 +4320,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (expressiveProfile != null) listView.setSections(dp(14), dp(24), false);
         else listView.setSections();
         listView.applyPaddingToSections = false;
-        // the rows above the list's top go under the header's blur, with their cards
-        listView.setSectionsOverscanTop(AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight());
+        if (expressiveProfile == null) {
+            // The classic header's blur samples the rows above the list's top.
+            listView.setSectionsOverscanTop(AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight());
+        }
         ThemeBind.backgroundColor(listView, Theme.key_windowBackgroundGray, resourcesProvider);
         listView.setVerticalScrollBarEnabled(false);
         final IBlur3Capture listViewCapture = new ViewGroupPartRenderer(listView, (ViewGroup) fragmentView, (canvas, child, drawingTime) -> {
@@ -17554,6 +17556,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private class ClippedListView extends RecyclerListView implements StoriesListPlaceProvider.ClippedView {
         public ClippedListView(Context context, Theme.ResourcesProvider resourcesProvider) {
             super(context, resourcesProvider);
+        }
+
+        @Override
+        protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+            super.onSizeChanged(width, height, oldWidth, oldHeight);
+            if (expressiveProfile != null) {
+                // Keep the list's RenderNode clipped when scroll blur adds or removes its effect.
+                setClipBounds(new Rect(0, 0, width, height));
+            }
         }
 
         @Override
