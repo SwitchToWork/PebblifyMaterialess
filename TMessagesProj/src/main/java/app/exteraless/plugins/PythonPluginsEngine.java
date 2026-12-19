@@ -21,9 +21,8 @@ import java.util.concurrent.Executors;
 import app.exteraless.debug.PluginToggleTrace;
 
 /**
- * Python-рантайм движка плагинов (Chaquopy, CPython 3.12).
- * Упрощённый аналог PythonPluginsEngine.java exteraGram (3097 строк): без pip,
- * без dev-сервера, без Xposed — загрузка/выгрузка модулей, события, хуки.
+ * Движок плагинов exteraless на Chaquopy. Загружает и выгружает модули,
+ * передаёт события и вызывает хуки. Версия CPython задана в TMessagesProj/build.gradle.
  *
  * Вся Python-работа идёт через модуль-посредник {@code extera_utils.plugin_loader}
  * (лежит в src/main/python), который возвращает JSON-строки — так мост

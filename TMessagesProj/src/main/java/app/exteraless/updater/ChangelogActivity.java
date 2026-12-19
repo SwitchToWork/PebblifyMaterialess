@@ -34,11 +34,12 @@ final class ChangelogActivity extends BaseFragment {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         if (BuiltInFeatures.expressiveSettings()) {
             actionBar.setCenterTitleAndGlass(true);
+            actionBar.setSymmetricTitlePill(true);
             actionBar.doNotDrawCenterGlass = false;
             actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
                     BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
             getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
-            actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+            actionBar.setTransparentHeaderSurface(true);
         }
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }

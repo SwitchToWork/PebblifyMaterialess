@@ -88,11 +88,12 @@ public class MateriallessAboutActivity extends BaseFragment {
 
     private void styleHeader() {
         actionBar.setCenterTitleAndGlass(true);
+        actionBar.setSymmetricTitlePill(true);
         actionBar.doNotDrawCenterGlass = false;
         actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
                 org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
         getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
-        actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
+        actionBar.setTransparentHeaderSurface(true);
     }
 
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {

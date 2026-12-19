@@ -21,3 +21,13 @@
 
 **Appearance**
 - The “Materialless redesigns” switch in Appearance and navigation restores the classic exteraless look while keeping your appearance preferences.
+
+## 1.8.4 v2
+
+**Profiles and settings**
+- The area behind the top buttons stays clear when you scroll past the profile card.
+- About and Changelog have transparent headers with title pills that match Update.
+
+**Builds**
+- Pull requests run regression tests and build when Android XML changes.
+- Rerunning publication resumes a draft or skips a finished release.

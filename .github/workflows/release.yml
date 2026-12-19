@@ -128,6 +128,7 @@ jobs:
           fi
           echo "CI_COMMITS_FILE=$CHANGELOG_FILE" >> "$GITHUB_ENV"
       - name: Publish GitHub pre-release
+        id: publish_release
         if: ${{ github.ref == 'refs/heads/main' && (github.event_name != 'workflow_dispatch' || inputs.publish) && !contains(github.event.head_commit.message, '[skip publish]') }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -136,17 +137,28 @@ jobs:
           TAG="ci-$SHORT"
           VERSION_LABEL=$(cat TMessagesProj/build/release-version.txt)
           NOTES_FILE="$RUNNER_TEMP/ci-notes.txt"
-          python3 .github/scripts/release_notes.py "$VERSION_LABEL" "$SHORT" --commits "$CI_COMMITS_FILE" > "$NOTES_FILE"
-          gh release create "$TAG" TMessagesProj/build/outputs/apk/release/materialless-*.apk TMessagesProj/build/generated/revisionNotes/changelog/revisions-*.md \
-            --target "$GITHUB_SHA" --prerelease --latest=false \
-            --title "materialless $VERSION_LABEL · CI $SHORT" --notes-file "$NOTES_FILE"
+          DRAFT=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq ".[] | select(.tag_name == \"$TAG\") | .draft")
+          if [ "$DRAFT" = false ]; then
+            echo "$TAG is already published"
+          else
+            if [ "$DRAFT" != true ]; then
+              python3 .github/scripts/release_notes.py "$VERSION_LABEL" "$SHORT" --commits "$CI_COMMITS_FILE" > "$NOTES_FILE"
+              gh release create "$TAG" --draft --target "$GITHUB_SHA" --prerelease --latest=false \
+                --title "materialless $VERSION_LABEL · CI $SHORT" --notes-file "$NOTES_FILE"
+            fi
+            gh release upload "$TAG" TMessagesProj/build/outputs/apk/release/materialless-*.apk \
+              TMessagesProj/build/generated/revisionNotes/changelog/revisions-*.md --clobber
+            gh release edit "$TAG" --draft=false --prerelease --latest=false
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
           gh release list --limit 100 --json tagName,isPrerelease,createdAt \
             -q '[.[] | select(.isPrerelease and (.tagName | startswith("ci-")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
             while read -r old; do
               gh release delete "$old" --yes --cleanup-tag
             done
       - name: Send APK to Telegram
-        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.publish) && !contains(github.event.head_commit.message, '[skip publish]') }}
+        if: ${{ (github.event_name != 'workflow_dispatch' || inputs.publish) && !contains(github.event.head_commit.message, '[skip publish]') && (github.ref != 'refs/heads/main' || steps.publish_release.outputs.published == 'true') }}
         env:
           TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
           TG_API_ID: ${{ secrets.TG_API_ID }}

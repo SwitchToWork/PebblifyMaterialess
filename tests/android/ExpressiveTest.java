@@ -73,6 +73,8 @@ public class ExpressiveTest extends Instrumentation {
         ExpressiveChangelog sheet = (ExpressiveChangelog)frame.getChildAt(0);
         check(sheet.getLeft()==dp(6) && sheet.getTop()==0 && sheet.getBottom()==frame.getHeight()-dp(24),"double top inset or hidden footer");
         check(fragment.actionBar.material,"missing changelog header");
+        check(fragment.actionBar.symmetricTitlePill && fragment.actionBar.transparentHeaderSurface,
+                "changelog title pill should be centered over a transparent header");
         MotionEvent center=MotionEvent.obtain(0,20,0,width/2f,dp(128),0);
         check(fragment.isSwipeBackEnabled(center),"back gesture blocked in the document");center.recycle();
         check(sheet.getHeight()==height && sheet.getWidth()==width, "release notes not full screen");
@@ -150,6 +152,8 @@ public class ExpressiveTest extends Instrumentation {
         ChangelogActivity plain=new ChangelogActivity(List.of(version),List.of(release[1]),0);
         layout(plain.createView(context),width,height);
         check(!plain.actionBar.material && plain.fragmentView.getHeight()==height,"regular theme full screen");
+        check(!plain.actionBar.symmetricTitlePill && !plain.actionBar.transparentHeaderSurface,
+                "regular changelog should keep its usual header");
         plain.actionBar.click.onItemClick(-1);check(plain.isFinished,"header back action");
         BuiltInFeatures.enabled=true;
     }

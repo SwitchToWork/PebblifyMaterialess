@@ -732,7 +732,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         int titleSide = Math.max(hasBack ? dp(64) : dp(18), menuWidth > 0 || doneSpace > 0 ? (int) (menuWidth + doneSpace) + dp(6 + 12) : 0);
         titleSide = Math.max(titleSide, titleMinSideInset);
         if (settingsTitlePlate) {
-            settingsTitleInset = Math.max(titleSide, solidEdge() + dp(46) + app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap());
+            settingsTitleInset = Math.max(titleSide, app.exteraless.appearance.ChatHeaderUiHelper.getTitleInsetWithBackButton());
             settingsTitleRightInset = settingsTitleInset;
             titleSide = settingsTitleInset + dp(10);
         }

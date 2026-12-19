@@ -342,8 +342,10 @@ class Utilities {
 class ActionBar {
     boolean getOccupyStatusBar(){return false;} float getTranslationY(){return 0;}
     boolean doNotDrawCenterGlass;
-    boolean material;
+    boolean material, symmetricTitlePill, transparentHeaderSurface;
     void setCenterTitleAndGlass(boolean value){material=value;}
+    void setSymmetricTitlePill(boolean value){symmetricTitlePill=value;}
+    void setTransparentHeaderSurface(boolean value){transparentHeaderSurface=value;}
     void setBackgroundColor(int color){}
     void setupGlass(Object factory,Object colors){}
     static int getCurrentActionBarHeight(){return AndroidUtilities.dp(56);}

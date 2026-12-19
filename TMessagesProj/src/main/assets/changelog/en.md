@@ -7,6 +7,12 @@
 - Edit and Replace have equal widths and shorter surfaces when editing a sent photo or video.
 - The chat stays blurred until the profile finishes opening.
 - Swiping right in the icon carousel selects the previous icon. The back gesture still works outside the carousel and thumbnail strip.
+- The area behind the top buttons stays clear when you scroll past the profile card.
+- The About and Changelog headers use the same title pill width as Update. Their full-width backgrounds were removed.
+
+**Builds**
+- Pull requests run interface and updater regression tests, and changes to XML resources trigger a build.
+- Rerunning publication resumes an unfinished draft or skips a build that has already been published.
 
 ## 1.8.3
 **Added**

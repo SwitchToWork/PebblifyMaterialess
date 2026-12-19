@@ -110,6 +110,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
 
     // отдельные круглые подложки под каждую кнопку меню (стиль ChatHeaderUiHelper.isSeparateButtonsStyle)
     private boolean separateGlassButtons;
+    private boolean symmetricTitlePill;
     private final ArrayList<BlurredBackgroundDrawable> glassButtonDrawables = new ArrayList<>();
     private final app.exteraless.appearance.HeaderButtonPills headerButtonPills = new app.exteraless.appearance.HeaderButtonPills();
     private final float[] separateCx = new float[16];
@@ -1006,15 +1007,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private int centeredGlassTitleLeft() {
-        int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
         return backButtonImageView != null && backButtonImageView.getVisibility() == VISIBLE
-                ? edge + dp(46) + app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap() : edge;
+                ? app.exteraless.appearance.ChatHeaderUiHelper.getTitleInsetWithBackButton()
+                : app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
     }
 
     private int centeredGlassTitleRight(int width) {
         int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
         if (menu == null || !menuHasVisibleItems() || isSearchFieldVisible) {
-            return width - edge;
+            return width - (symmetricTitlePill ? centeredGlassTitleLeft() : edge);
         }
         // The menu uses 48dp items, 2dp margins, and the same edge inset as the back button.
         return width - menu.getMeasuredWidth() - edge + dp(6)
@@ -1025,6 +1026,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return separateGlassButtons
                 ? (centeredGlassTitleLeft() + Math.max(centeredGlassTitleLeft(), centeredGlassTitleRight(width))) / 2
                 : width / 2;
+    }
+
+    public void setSymmetricTitlePill(boolean symmetric) {
+        if (symmetricTitlePill == symmetric) return;
+        symmetricTitlePill = symmetric;
+        requestLayout();
+        invalidate();
     }
 
     public void setCenterTitleAndGlass(boolean value) {

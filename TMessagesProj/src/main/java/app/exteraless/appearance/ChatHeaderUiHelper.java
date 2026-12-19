@@ -143,6 +143,10 @@ public final class ChatHeaderUiHelper {
         return org.telegram.messenger.AndroidUtilities.dp(25) / 2;
     }
 
+    public static int getTitleInsetWithBackButton() {
+        return getEdgeMargin() + org.telegram.messenger.AndroidUtilities.dp(46) + getLeftGap();
+    }
+
     /** Зазор между плашкой заголовка и правыми кругами: как между полем ввода и кнопкой записи (≈12.5dp). */
     public static int getRightGap() {
         return org.telegram.messenger.AndroidUtilities.dp(25) / 2;

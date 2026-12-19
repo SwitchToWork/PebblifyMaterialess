@@ -45,7 +45,9 @@ materialless — форк [exteraless](https://github.com/exteraless/exteraless)
 
 Часть функций включается отдельно: **Настройки → Настройки materialless**.
 Настройки exteraless и AyuGram находятся внутри этого раздела и сгруппированы по назначению.
-Для компактного обычного экрана отключите **Оформление и навигация → Material 3 Expressive**.
+Чтобы вернуться к оформлению exteraless, отключите **Оформление и навигация → Редизайны materialless**.
+В том же разделе можно отдельно отключить **Material 3 Expressive** для компактного экрана настроек
+или включить **Объединять кнопки шапки**, чтобы поместить соседние кнопки на общую подложку.
 Разрешения плагинов помогают контролировать доступ, но не заменяют проверку доверия к их авторам.
 
 ## Установка и обновление
@@ -223,7 +225,9 @@ It also includes exteraless plugins, its music player and other inherited featur
   [issues](https://github.com/bodyaga1/materialless/issues).
 - Some features are optional: open **Settings → materialless settings**.
 - All client options, including inherited exteraless and AyuGram features, are grouped there by purpose.
-  Disable **Appearance and navigation → Material 3 Expressive** to use the standard settings and About screens.
+  Turn off **Appearance and navigation → Materialless redesigns** to return to the exteraless appearance.
+  In the same section, turn off **Material 3 Expressive** for a compact settings screen
+  or turn on **Group header buttons** to give adjacent header buttons a shared background.
 
 For installation, open [Releases](https://github.com/bodyaga1/materialless/releases) and choose
 `materialless-v…apk` under **Assets** in the newest `ci-…` release.
