@@ -1,3 +1,13 @@
+## 1.8.4
+**Appearance**
+- Pop-up menus expand from the button you tap. Actions share a rounded surface with thin, darker dividers.
+- “Group header buttons” in Appearance and navigation puts adjacent actions on one pill.
+
+**Fixed**
+- Edit and Replace have equal widths and shorter surfaces when editing a sent photo or video.
+- The chat stays blurred until the profile finishes opening.
+- Swiping right in the icon carousel selects the previous icon. The back gesture still works outside the carousel and thumbnail strip.
+
 ## 1.8.3
 **Added**
 - **Build history** Select v1, v2 and subsequent revisions in the changelog and updates to see each build's changes.

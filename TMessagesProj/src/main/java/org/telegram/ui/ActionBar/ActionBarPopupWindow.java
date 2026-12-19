@@ -63,6 +63,8 @@ import java.util.HashMap;
 
 public class ActionBarPopupWindow extends PopupWindow {
 
+    public static final int MENU_CORNER_DP = 24;
+
     private static Method layoutInScreenMethod;
     private static final Field superListenerField;
     private static DecelerateInterpolator decelerateInterpolator = new DecelerateInterpolator();
@@ -76,6 +78,7 @@ public class ActionBarPopupWindow extends PopupWindow {
     private boolean scaleOut;
     private boolean expressiveHeaderReveal;
     private View revealAnchor;
+    private boolean explicitRevealAnchor;
 
     static {
         Field f = null;
@@ -209,15 +212,45 @@ public class ActionBarPopupWindow extends PopupWindow {
             linearLayout = new LinearLayout(context) {
                 private final Paint customSurfacePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 private boolean drawExpressiveSurfaces;
+                private final Path menuOutline = new Path();
+                private final java.util.WeakHashMap<View, Integer> spacerHeights = new java.util.WeakHashMap<>();
 
                 @Override
                 protected void dispatchDraw(Canvas canvas) {
                     drawExpressiveSurfaces = hasExpressiveActions();
+                    if (!drawExpressiveSurfaces) {
+                        super.dispatchDraw(canvas);
+                        return;
+                    }
+                    int base = getThemedColor(Theme.key_actionBarDefaultSubmenuBackground) | 0xff000000;
+                    int surface = app.exteraless.settingslist.ExpressiveStyle.mix(base,
+                            getThemedColor(Theme.key_featuredStickers_addButton), .10f) | 0xff000000;
+                    float radius = Math.min(dp(MENU_CORNER_DP), Math.min(getWidth(), getHeight()) / 2f);
+                    menuOutline.rewind();
+                    menuOutline.addRoundRect(0, 0, getWidth(), getHeight(), radius, radius, Path.Direction.CW);
+                    int save = canvas.save();
+                    canvas.clipPath(menuOutline);
+                    customSurfacePaint.setColor(surface);
+                    canvas.drawPath(menuOutline, customSurfacePaint);
                     super.dispatchDraw(canvas);
+                    canvas.restoreToCount(save);
                 }
 
                 @Override
                 protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                    boolean expressive = app.exteraless.features.BuiltInFeatures.expressiveSettings();
+                    for (int i = 0; i < getChildCount(); i++) {
+                        View child = getChildAt(i);
+                        if (!isMenuSpacer(child)) continue;
+                        ViewGroup.LayoutParams params = child.getLayoutParams();
+                        if (expressive) {
+                            if (!spacerHeights.containsKey(child)) spacerHeights.put(child, params.height);
+                            params.height = dp(1);
+                        } else {
+                            Integer originalHeight = spacerHeights.remove(child);
+                            if (originalHeight != null) params.height = originalHeight;
+                        }
+                    }
                     if (fitItems) {
                         int maxWidth = 0;
                         int fixWidth = 0;
@@ -262,16 +295,20 @@ public class ActionBarPopupWindow extends PopupWindow {
 
                 @Override
                 protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-                    if (child instanceof GapView && backgroundDrawable != null
-                            || isMenuSpacer(child) && drawExpressiveSurfaces) {
+                    if (drawExpressiveSurfaces && isMenuSpacer(child)) {
+                        int base = getThemedColor(Theme.key_actionBarDefaultSubmenuBackground) | 0xff000000;
+                        customSurfacePaint.setColor(androidx.core.graphics.ColorUtils.blendARGB(base, Color.BLACK, .24f));
+                        canvas.drawRect(0, child.getY(), getWidth(), child.getY() + child.getHeight(), customSurfacePaint);
                         return false;
                     }
+                    if (child instanceof GapView && backgroundDrawable != null) return false;
                     if (drawExpressiveSurfaces && !hasExpressiveSurface(child)) {
-                        // Custom menu content still needs contrast, but its plate must stop at its row.
-                        customSurfacePaint.setColor(Theme.getColor(Theme.key_actionBarDefaultSubmenuBackground, resourcesProvider) | 0xff000000);
+                        int base = getThemedColor(Theme.key_actionBarDefaultSubmenuBackground);
+                        int accent = getThemedColor(Theme.key_featuredStickers_addButton);
+                        customSurfacePaint.setColor(app.exteraless.settingslist.ExpressiveStyle.mix(base, accent, .10f) | 0xff000000);
                         customSurfacePaint.setAlpha(Math.round(child.getAlpha() * 255));
-                        canvas.drawRoundRect(child.getX(), child.getY(), child.getX() + child.getWidth(),
-                                child.getY() + child.getHeight(), dp(12), dp(12), customSurfacePaint);
+                        canvas.drawRect(child.getX(), child.getY(), child.getX() + child.getWidth(),
+                                child.getY() + child.getHeight(), customSurfacePaint);
                     }
                     return super.drawChild(canvas, child, drawingTime);
                 }
@@ -671,12 +708,13 @@ public class ActionBarPopupWindow extends PopupWindow {
         }
 
         public void updateRadialSelectors() {
+            boolean expressive = app.exteraless.features.BuiltInFeatures.expressiveSettings();
             int count = linearLayout.getChildCount();
             View firstVisible = null;
             View lastVisible = null;
             for (int a = 0; a < count; a++) {
                 View child = linearLayout.getChildAt(a);
-                if (child.getVisibility() != View.VISIBLE) {
+                if (child.getVisibility() != View.VISIBLE || expressive && isMenuSpacer(child)) {
                     continue;
                 }
                 if (firstVisible == null) {
@@ -693,7 +731,7 @@ public class ActionBarPopupWindow extends PopupWindow {
                 }
                 Object tag = child.getTag(R.id.object_tag);
                 if (child instanceof ActionBarMenuSubItem) {
-                    ((ActionBarMenuSubItem) child).updateSelectorBackground(child == firstVisible || prevGap, child == lastVisible);
+                    ((ActionBarMenuSubItem) child).updateSelectorBackground(child == firstVisible || !expressive && prevGap, child == lastVisible);
                 }
                 if (tag != null) {
                     prevGap = true;
@@ -897,12 +935,26 @@ public class ActionBarPopupWindow extends PopupWindow {
 
     @Override
     public void showAsDropDown(View anchor, int xoff, int yoff) {
+        showAsDropDown(anchor, xoff, yoff, Gravity.TOP | Gravity.START);
+    }
+
+    @Override
+    public void showAsDropDown(View anchor, int xoff, int yoff, int gravity) {
         try {
-            super.showAsDropDown(anchor, xoff, yoff);
+            if (!explicitRevealAnchor) revealAnchor = anchor;
+            boolean reveal = canRevealFromAnchor();
+            if (reveal) setAnimationStyle(0);
+            super.showAsDropDown(anchor, xoff, yoff, gravity);
             registerListener(anchor);
+            if (reveal) startAnimation();
         } catch (Exception e) {
             FileLog.e(e);
         }
+    }
+
+    private boolean canRevealFromAnchor() {
+        return animationEnabled && revealAnchor != null && app.exteraless.appearance.MaterialMotion.expressive()
+                && findPopupLayout(getContentView()) != null;
     }
 
     public static AnimatorSet startAnimation(ActionBarPopupWindowLayout content) {
@@ -984,11 +1036,12 @@ public class ActionBarPopupWindow extends PopupWindow {
 
     public void setRevealAnchor(View anchor) {
         revealAnchor = anchor;
+        explicitRevealAnchor = anchor != null;
     }
 
-    static float anchorPivot(float anchorCenter, float transformedOrigin, float currentPivot, float scale, int size) {
+    static float anchorPivot(float anchorCenter, float transformedOrigin, float currentPivot, float scale) {
         float origin = transformedOrigin - currentPivot * (1f - scale);
-        return Math.max(0f, Math.min(size, anchorCenter - origin));
+        return anchorCenter - origin;
     }
 
     private void updateRevealPivot(ViewGroup group, ActionBarPopupWindowLayout content) {
@@ -1004,8 +1057,8 @@ public class ActionBarPopupWindow extends PopupWindow {
         group.getLocationOnScreen(popupLocation);
         float anchorX = anchorLocation[0] + anchor.getWidth() * anchor.getScaleX() * .5f;
         float anchorY = anchorLocation[1] + anchor.getHeight() * anchor.getScaleY() * .5f;
-        float x = anchorPivot(anchorX, popupLocation[0], group.getPivotX(), group.getScaleX(), group.getWidth());
-        float y = anchorPivot(anchorY, popupLocation[1], group.getPivotY(), group.getScaleY(), group.getHeight());
+        float x = anchorPivot(anchorX, popupLocation[0], group.getPivotX(), group.getScaleX());
+        float y = anchorPivot(anchorY, popupLocation[1], group.getPivotY(), group.getScaleY());
         group.setPivotX(x);
         group.setPivotY(y);
     }
@@ -1031,8 +1084,8 @@ public class ActionBarPopupWindow extends PopupWindow {
         }
 
         updateRevealPivot(group, content);
-        group.setScaleX(.55f);
-        group.setScaleY(.55f);
+        group.setScaleX(.2f);
+        group.setScaleY(.2f);
         group.setAlpha(0f);
         AnimatorSet reveal = new AnimatorSet();
         windowAnimatorSet = reveal;
@@ -1079,6 +1132,17 @@ public class ActionBarPopupWindow extends PopupWindow {
         reveal.start();
     }
 
+    public static ActionBarPopupWindowLayout findPopupLayout(View view) {
+        if (view instanceof ActionBarPopupWindowLayout layout) return layout;
+        if (view instanceof ViewGroup group) {
+            for (int i = 0; i < group.getChildCount(); i++) {
+                ActionBarPopupWindowLayout layout = findPopupLayout(group.getChildAt(i));
+                if (layout != null) return layout;
+            }
+        }
+        return null;
+    }
+
     public void startAnimation(boolean fromStickersAlert) {
         if (animationEnabled) {
             if (windowAnimatorSet != null) {
@@ -1087,19 +1151,9 @@ public class ActionBarPopupWindow extends PopupWindow {
             expressiveHeaderReveal = false;
 
             ViewGroup viewGroup = (ViewGroup) getContentView();
-            ActionBarPopupWindowLayout content = null;
-            if (viewGroup instanceof ActionBarPopupWindowLayout) {
-                content = (ActionBarPopupWindowLayout) viewGroup;
-                content.startAnimationPending = true;
-            } else {
-                for (int i = 0; i < viewGroup.getChildCount(); i++) {
-                    if (viewGroup.getChildAt(i) instanceof ActionBarPopupWindowLayout) {
-                        content = (ActionBarPopupWindowLayout) viewGroup.getChildAt(i);
-                        content.startAnimationPending = true;
-                    }
-                }
-            }
+            ActionBarPopupWindowLayout content = findPopupLayout(viewGroup);
             if (content == null) return;
+            content.startAnimationPending = true;
             if (!fromStickersAlert && app.exteraless.appearance.MaterialMotion.expressive()) {
                 startExpressiveHeaderReveal(viewGroup, content);
                 return;
@@ -1192,8 +1246,11 @@ public class ActionBarPopupWindow extends PopupWindow {
 
     @Override
     public void showAtLocation(View parent, int gravity, int x, int y) {
+        boolean reveal = canRevealFromAnchor();
+        if (reveal) setAnimationStyle(0);
         super.showAtLocation(parent, gravity, x, y);
         unregisterListener();
+        if (reveal) startAnimation();
     }
 
     @Override

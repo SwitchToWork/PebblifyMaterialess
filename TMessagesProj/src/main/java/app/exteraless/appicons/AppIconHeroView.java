@@ -176,6 +176,14 @@ public class AppIconHeroView extends LinearLayout {
         return AndroidUtilities.dp(subtitle != null ? 46 + 26 : 46);
     }
 
+    public int carouselTop() {
+        return strip.getTop();
+    }
+
+    public int carouselHeight() {
+        return strip.getHeight();
+    }
+
     public float previewCenterY() {
         return getTop() + strip.getTop() + preview.getTop() + preview.getHeight() / 2f;
     }

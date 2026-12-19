@@ -140,6 +140,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
     /* Solid buttons: every button on its own opaque circle (as in the chat header with the plate) */
 
     private boolean solidButtons;
+    private final app.exteraless.appearance.HeaderButtonPills headerButtonPills = new app.exteraless.appearance.HeaderButtonPills();
     private final android.graphics.Paint solidPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     private final RectF solidRect = new RectF();
 
@@ -194,6 +195,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
         final float s = getSearchFactor();
         final float a = getActionModeFactor();
+        boolean group = app.exteraless.features.BuiltInFeatures.groupHeaderButtons();
+        if (group) headerButtonPills.reset();
         if (menu != null && menu.getVisibility() != GONE && s < 1f) {
             for (int i = 0, n = menu.getChildCount(); i < n; i++) {
                 final View item = menu.getChildAt(i);
@@ -203,9 +206,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
                 if (mergeTitleAndSearch && settingsTitlePlate && item == searchItem && a == 0f) continue;
                 final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
                 final float sc = Math.min(1f, item.getScaleX());
-                drawSolidCircle(canvas, cx, rowCy, half * sc, half * sc, item.getAlpha() * (1f - s) * (1f - a));
+                if (group) headerButtonPills.add(cx, half * sc, item.getAlpha());
+                else drawSolidCircle(canvas, cx, rowCy, half * sc, half * sc, item.getAlpha() * (1f - s) * (1f - a));
             }
         }
+        if (group) headerButtonPills.draw(canvas, rowCy, (1f - s) * (1f - a), resourcesProvider);
         if (s > 0f && a == 0f) {
             // поиск: сплошная плашка от круга «назад» до правого отступа
             final float left = getSearchPillLeft();
@@ -414,8 +419,10 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
      */
     @Override
     public boolean getMenuItemGlassRect(ActionBarMenuItem item, RectF out) {
-        if (solidButtons && item.getParent() == menu) {
-            final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
+        if (solidButtons || app.exteraless.features.BuiltInFeatures.groupHeaderButtons()) {
+            View itemMenu = (View) item.getParent();
+            if (itemMenu == null) return false;
+            final float cx = itemMenu.getX() + item.getX() + item.getWidth() / 2f;
             final float cy = getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f;
             out.set(cx - dp(23), cy - dp(23), cx + dp(23), cy + dp(23));
             return false;
@@ -479,19 +486,26 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         }
 
         // в режиме сплошных кнопок общая таблетка меню остаётся только для режима выбора (action mode)
+        final boolean groupActions = solidButtons && getActionModeFactor() > 0 && actionMode != null
+                && app.exteraless.features.BuiltInFeatures.groupHeaderButtons();
         final boolean individualActions = getActionModeFactor() > 0 && actionMode != null
                 && app.exteraless.features.BuiltInFeatures.separateMediaActions();
-        if (individualActions) {
+        boolean grouped = false;
+        if (groupActions || individualActions) {
+            headerButtonPills.reset();
+            float cy = getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f;
             for (int i = 0; i < actionMode.getChildCount(); i++) {
                 View item = actionMode.getChildAt(i);
                 if (!(item instanceof ActionBarMenuItem) || item.getVisibility() != VISIBLE || item.getWidth() <= 0) continue;
                 float radius = Math.min(dp(23), item.getWidth() / 2f - dp(2));
-                drawSolidCircle(canvas, actionMode.getX() + item.getX() + item.getWidth() / 2f,
-                        getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f,
-                        radius, radius, item.getAlpha() * getActionModeFactor());
+                float cx = actionMode.getX() + item.getX() + item.getWidth() / 2f;
+                if (groupActions) headerButtonPills.add(cx, radius, item.getAlpha());
+                else drawSolidCircle(canvas, cx, cy, radius, radius, item.getAlpha() * getActionModeFactor());
             }
+            grouped = groupActions && (individualActions || headerButtonPills.size() > 1);
+            if (grouped) headerButtonPills.draw(canvas, cy, getActionModeFactor(), resourcesProvider);
         }
-        if (!individualActions && glassMenu != null && !(solidButtons && getActionModeFactor() == 0)) {
+        if (!grouped && !individualActions && glassMenu != null && !(solidButtons && getActionModeFactor() == 0)) {
             final float alpha = computeMenuPill(menuPillRect);
             // a menu growing out of the pill takes over its glass
             final boolean pillInOverlay = isMenuPillInOverlay();

@@ -72,8 +72,14 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         invalidate();
     }
 
+    private final android.graphics.Paint menuDividerPaint = new android.graphics.Paint();
+
     @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
+        if (hasExpressiveMenuSurface() && !bottom) {
+            menuDividerPaint.setColor(androidx.core.graphics.ColorUtils.blendARGB(expressiveSurfaceColor, android.graphics.Color.BLACK, .24f));
+            canvas.drawRect(0, getHeight() - dp(1), getWidth(), getHeight(), menuDividerPaint);
+        }
         if (previewDivider) {
             canvas.drawRect(dp(16), getHeight() - 1, getWidth() - dp(16), getHeight(), Theme.dividerPaint);
         }
@@ -577,19 +583,22 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
             int accent = getThemedColor(Theme.key_featuredStickers_addButton);
             int color = app.exteraless.settingslist.ExpressiveStyle.mix(base, accent, .10f) | 0xff000000;
             expressiveSurfaceColor = color;
-            int topRadius = top ? 18 : 6;
-            int bottomRadius = bottom ? 18 : 6;
+            int topRadius = top ? ActionBarPopupWindow.MENU_CORNER_DP : 0;
+            int bottomRadius = bottom ? ActionBarPopupWindow.MENU_CORNER_DP : 0;
             Drawable surface = app.exteraless.settingslist.ExpressiveStyle.shape(color, topRadius, bottomRadius);
-            Drawable inset = new android.graphics.drawable.InsetDrawable(surface, dp(4), dp(1), dp(4), dp(1));
             int left = getPaddingLeft(), topPadding = getPaddingTop(), right = getPaddingRight(), bottomPadding = getPaddingBottom();
             setBackground(appliedSelectorBackground = new android.graphics.drawable.RippleDrawable(
-                    android.content.res.ColorStateList.valueOf(selectorColor), inset, null));
+                    android.content.res.ColorStateList.valueOf(selectorColor), surface, null));
             setPadding(left, topPadding, right, bottomPadding);
         } else {
             setBackground(appliedSelectorBackground = Theme.createRadSelectorDrawable(
                     selectorColor, top ? selectorRad : 0, bottom ? selectorRad : 0));
         }
-        app.exteraless.utils.UIUtil.applyScaleStateListAnimator(this, 0.04f, 1.5f);
+        if (expressivePopupItem) {
+            setStateListAnimator(null);
+        } else {
+            app.exteraless.utils.UIUtil.applyScaleStateListAnimator(this, 0.04f, 1.5f);
+        }
     }
 
     private int getThemedColor(int key) {

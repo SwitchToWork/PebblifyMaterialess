@@ -178,6 +178,8 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     BuiltInFeatures::headerPlateBlur, () -> changePlate(BuiltInFeatures.HEADER_PLATE_BLUR, !BuiltInFeatures.headerPlateBlur()));
             toggle("separateMediaActions", tr("Раздельные кнопки выбора медиа", "Separate media selection buttons"), R.drawable.msg_customize,
                     BuiltInFeatures::separateMediaActions, () -> changePlate(BuiltInFeatures.SEPARATE_MEDIA_ACTIONS, !BuiltInFeatures.separateMediaActions()));
+            toggle("groupHeaderButtons", tr("Объединять кнопки шапки", "Group header buttons"), R.drawable.msg_customize,
+                    BuiltInFeatures::groupHeaderButtons, () -> changePlate(BuiltInFeatures.GROUP_HEADER_BUTTONS, !BuiltInFeatures.groupHeaderButtons()));
             toggle("headerPlate", tr("Подложка шапки чата", "Chat header plate"), R.drawable.msg_customize,
                     BuiltInFeatures::headerPlate, () -> changePlate(BuiltInFeatures.HEADER_PLATE, !BuiltInFeatures.headerPlate()));
 

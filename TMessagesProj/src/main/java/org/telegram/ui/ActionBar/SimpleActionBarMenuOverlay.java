@@ -52,7 +52,7 @@ import java.util.ArrayList;
  * a single owner.
  */
 public class SimpleActionBarMenuOverlay extends FrameLayout {
-    private static final float MENU_RADIUS = 22;
+    private static final float MENU_RADIUS = ActionBarPopupWindow.MENU_CORNER_DP;
 
     private boolean fromCorner() {
         return bar instanceof ActionBar actionBar && actionBar.usesCornerMenu();
@@ -685,7 +685,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         }
         final float initialRadius = Math.min(startRect.width(), startRect.height()) / 2f;
         final float radius = Math.min(Math.min(shapeRect.height(), shapeRect.width()) / 2f,
-                fromCorner() ? initialRadius : lerp(startRect.height() / 2f, dp(MENU_RADIUS), Utilities.clamp01(ph)));
+                lerp(initialRadius, dp(MENU_RADIUS), Utilities.clamp01(ph)));
         // out of a pill below (the QR screen's chip menu): the moving top edge bulges forward with its speed, as liquid;
         // a dome of the glass's own shape, the top raised and its corners rounder, so the rim follows it
         final float bulge = pillBelow ? 0.75f * dp(5) * Utilities.clamp01(menuHVel / 9f) : 0f;

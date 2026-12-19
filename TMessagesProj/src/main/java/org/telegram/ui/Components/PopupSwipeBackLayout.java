@@ -497,7 +497,8 @@ public class PopupSwipeBackLayout extends FrameLayout {
 
         int s = canvas.save();
         mPath.rewind();
-        int rad = AndroidUtilities.dp(12);
+        float rad = Math.min(Math.min(w, h) / 2f, AndroidUtilities.dp(
+                app.exteraless.features.BuiltInFeatures.expressiveSettings() ? ActionBarPopupWindow.MENU_CORNER_DP : 12));
         if (stickToRight) {
             mRect.set(getWidth() - w, y, getWidth(), y + h);
         } else {

@@ -11045,7 +11045,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             panel.setTranslationY(originalY + app.exteraless.appearance.ProfileDropdownMotion.offset(travel, value));
             panel.setAlpha(originalAlpha * app.exteraless.appearance.ProfileDropdownMotion.alpha(value));
             if (isOpen) setDropdownControlsAlpha(app.exteraless.appearance.ProfileDropdownMotion.controlsAlpha(a.getCurrentPlayTime() / (float) a.getDuration()));
-            motion.update(value);
+            if (isOpen) motion.updateOpening(value);
+            else motion.update(value);
         });
         if (isOpen) {
             panel.setTranslationY(originalY + app.exteraless.appearance.ProfileDropdownMotion.offset(travel, 0f));
@@ -11059,12 +11060,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         animation.addListener(new AnimatorListenerAdapter() {
             @Override
             public void onAnimationEnd(Animator animator) {
-                motion.clear();
                 if (isOpen) setDropdownControlsAlpha(1f);
                 panel.setTranslationY(originalY);
                 panel.setAlpha(originalAlpha);
                 if (fragmentView != null) fragmentView.invalidate();
-                callback.run();
+                try {
+                    callback.run();
+                } finally {
+                    motion.clear();
+                }
             }
         });
         animation.start();

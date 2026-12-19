@@ -111,6 +111,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     // отдельные круглые подложки под каждую кнопку меню (стиль ChatHeaderUiHelper.isSeparateButtonsStyle)
     private boolean separateGlassButtons;
     private final ArrayList<BlurredBackgroundDrawable> glassButtonDrawables = new ArrayList<>();
+    private final app.exteraless.appearance.HeaderButtonPills headerButtonPills = new app.exteraless.appearance.HeaderButtonPills();
     private final float[] separateCx = new float[16];
     private final float[] separateAlpha = new float[16];
     private final android.graphics.Paint separatePaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
@@ -1258,6 +1259,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 if (separateGlassButtons && ActionBar.this.glassMode) {
                     final int size = dp(46);
                     final int center = getPaddingTop() + (getHeight() - getPaddingTop()) / 2;
+                    boolean group = app.exteraless.features.BuiltInFeatures.groupHeaderButtons();
+                    if (group) headerButtonPills.reset();
                     for (int i = 0; i < getChildCount(); i++) {
                         View child = getChildAt(i);
                         if (!(child instanceof ActionBarMenuItem item) || item.getIconView() == null
@@ -1265,8 +1268,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         int radius = Math.min(size, child.getWidth() - dp(4)) / 2;
                         if (radius <= 0) continue;
                         int cx = Math.round(child.getX() + child.getWidth() / 2f);
-                        drawSolidShape(canvas, cx - radius, center - radius, cx + radius, center + radius, 0, child.getAlpha());
+                        if (group) headerButtonPills.add(cx, radius, child.getAlpha());
+                        else drawSolidShape(canvas, cx - radius, center - radius, cx + radius, center + radius, 0, child.getAlpha());
                     }
+                    if (group) headerButtonPills.draw(canvas, center, 1f, resourcesProvider);
                 }
                 super.dispatchDraw(canvas);
             }
@@ -3182,12 +3187,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 }
             }
         }
+        final boolean groupHeaderButtons = app.exteraless.features.BuiltInFeatures.groupHeaderButtons();
+        if (groupHeaderButtons) headerButtonPills.reset();
         if (separate && !suppressIdlePills) {
             final float hasItems = animatorHasMenuItems.getFloatValue();
             for (int i = 0; i < separateCount; i++) {
                 final int cx = Math.round(separateCx[i]);
-                drawSolidShape(canvas, cx - s / 2 - p, t, cx + s / 2 + p, b, p,
-                        separateAlpha[i] * Math.max(hasItems, hasForcedMenuWidth ? 1f : 0f));
+                float alpha = separateAlpha[i] * Math.max(hasItems, hasForcedMenuWidth ? 1f : 0f);
+                if (groupHeaderButtons) headerButtonPills.add(cx, s / 2f, alpha);
+                else drawSolidShape(canvas, cx - s / 2 - p, t, cx + s / 2 + p, b, p, alpha);
             }
         }
         // открытие/закрытие поиска: круги под кнопками меню плавно появляются/гаснут вместе с searchFactor,
@@ -3200,10 +3208,12 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 if (!(item instanceof ActionBarMenuItem) || item.getVisibility() != VISIBLE
                         || item.getWidth() <= 0 || item.getAlpha() <= 0f) continue;
                 final int cx = Math.round(menu.getX() + item.getX() + item.getWidth() / 2f);
-                drawSolidShape(canvas, cx - s / 2 - p, t, cx + s / 2 + p, b, p,
-                        item.getAlpha() * fadeT * Math.max(hasItemsT, hasForcedMenuWidth ? 1f : 0f));
+                float alpha = item.getAlpha() * fadeT * Math.max(hasItemsT, hasForcedMenuWidth ? 1f : 0f);
+                if (groupHeaderButtons) headerButtonPills.add(cx, s / 2f, alpha);
+                else drawSolidShape(canvas, cx - s / 2 - p, t, cx + s / 2 + p, b, p, alpha);
             }
         }
+        if (groupHeaderButtons) headerButtonPills.draw(canvas, (t + b) / 2f, 1f, resourcesProvider);
         // в стиле отдельных кнопок стандартную стеклянную плашку меню не рисуем никогда (в том числе при закрытии поиска)
         if (!suppressIdlePills && !selecting && !separateStyle && glassDrawableMenu != null && menuWidth > 0 && !glassOnlyBack && !doNotDrawGlassMenu && !hideGlassPills && !isMenuPillInOverlay()) {
             int menuLeft = getWidth() - Math.max(s, menuWidth) - p * 2;

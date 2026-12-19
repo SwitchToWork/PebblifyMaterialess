@@ -79,8 +79,20 @@ public class ChatActivityEnterTopView extends FrameLayout {
         }
 
         public void updateColors() {
+            boolean equal = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()
+                    && buttons[0] != null && buttons[1] != null && buttons[1].getVisibility() == VISIBLE
+                    && buttons[0].getTextView().getVisibility() == VISIBLE && buttons[0].isEditButton();
             for (EditViewButton button : buttons) {
                 if (button != null) {
+                    LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) button.getLayoutParams();
+                    int width = equal ? 0 : LinearLayout.LayoutParams.WRAP_CONTENT;
+                    float weight = equal ? 1f : 0f;
+                    if (params.width != width || params.weight != weight) {
+                        params.width = width;
+                        params.weight = weight;
+                        button.setLayoutParams(params);
+                    }
+                    button.setGravity(equal ? android.view.Gravity.CENTER : android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL);
                     button.updateColors();
                 }
             }

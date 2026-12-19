@@ -39,10 +39,16 @@ public final class ProfileDropdownMotion {
         return Math.round(12f * (float) Math.sin(Math.PI * progress(value)));
     }
 
+    public void updateOpening(float value) {
+        apply(Math.round(12f * alpha(value * 2f)));
+    }
+
     public void update(float value) {
-        if (Build.VERSION.SDK_INT < 31 || !behind.isHardwareAccelerated()) return;
-        int step = blurStep(value);
-        if (step == appliedRadius) return;
+        apply(blurStep(value));
+    }
+
+    private void apply(int step) {
+        if (Build.VERSION.SDK_INT < 31 || !behind.isHardwareAccelerated() || step == appliedRadius) return;
         appliedRadius = step;
         Effects.apply(behind, step);
     }

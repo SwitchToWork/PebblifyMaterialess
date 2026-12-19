@@ -328,16 +328,6 @@ public class ItemOptions {
 
     private boolean headerMenuAnimation;
 
-    private boolean isHeaderMenuAnchor() {
-        View anchor = scrimView;
-        while (anchor != null) {
-            if (anchor instanceof org.telegram.ui.ActionBar.ActionBarMenuItem
-                    || anchor instanceof org.telegram.ui.ActionBar.ActionBar) return true;
-            anchor = anchor.getParent() instanceof View parent ? parent : null;
-        }
-        return false;
-    }
-
     public ItemOptions useHeaderMenuAnimation() {
         headerMenuAnimation = true;
         return this;
@@ -1630,8 +1620,8 @@ public class ItemOptions {
         actionBarPopupWindow.setOutsideTouchable(true);
         actionBarPopupWindow.setFocusable(!dontFocus);
         actionBarPopupWindow.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-        boolean animateFromHeader = layout instanceof ActionBarPopupWindow.ActionBarPopupWindowLayout
-                && (headerMenuAnimation || (isHeaderMenuAnchor() && app.exteraless.appearance.MaterialMotion.expressive()));
+        boolean animateFromHeader = ActionBarPopupWindow.findPopupLayout(layout) != null
+                && (headerMenuAnimation || scrimView != null && app.exteraless.appearance.MaterialMotion.expressive());
         actionBarPopupWindow.setAnimationStyle(animateFromHeader ? 0 : R.style.PopupContextAnimation);
         if (animateFromHeader) {
             actionBarPopupWindow.setAnimationEnabled(true);
@@ -1752,7 +1742,7 @@ public class ItemOptions {
                         : BlurredBackgroundProviderImpl.scrimMenuBackground(resourcesProvider))
                 .setPadding(dp(8))
                 .setHasPadding(true)
-                .setRadius(dp(headerMenuAnimation ? 23 : 12));
+                .setRadius(dp(animateFromHeader ? ActionBarPopupWindow.MENU_CORNER_DP : 12));
 
             bg.setSourceOffset(X + this.translateX, Y + this.translateY);
             if (layout != lastLayout && layout instanceof LinearLayout && ((LinearLayout) layout).getChildCount() > 1) {

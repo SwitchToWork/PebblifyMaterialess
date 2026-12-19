@@ -50,6 +50,12 @@ public class ProfileDropdownMotionTest {
         check(ProfileDropdownMotion.controlsAlpha(.65f) == 0f, "Controls stay hidden during the first part");
         check(Math.abs(ProfileDropdownMotion.controlsAlpha(.81f) - .5f) < .001f, "Controls fade in late");
         check(ProfileDropdownMotion.controlsAlpha(1f) == 1f, "Controls finish fully visible");
+        motion.updateOpening(.5f);
+        check(view.effect != null && view.effect.radius == 12, "Opening reaches full blur");
+        motion.updateOpening(1f);
+        check(view.effect != null && view.effect.radius == 12, "Chat stays blurred until the profile covers it");
+        motion.clear();
+        check(view.effect == null, "Removing the hidden source clears its blur");
         motion.update(.5f);
         check(view.effect != null && view.effect.radius == 12, "Mid-transition blur");
         motion.update(1f);

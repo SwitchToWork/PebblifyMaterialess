@@ -17,6 +17,7 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
+import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -52,6 +53,7 @@ import org.telegram.ui.PremiumPreviewFragment;
 import org.telegram.ui.Stories.recorder.ButtonWithCounterView;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class AppIconsActivity extends BaseFragment {
 
@@ -192,6 +194,9 @@ public class AppIconsActivity extends BaseFragment {
             public boolean onTouch(View view, MotionEvent event) {
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        if (event.getY() < heroView.carouselTop()
+                                || event.getY() >= heroView.carouselTop() + heroView.carouselHeight()) return false;
+                        view.getParent().requestDisallowInterceptTouchEvent(true);
                         downX = event.getX();
                         downY = event.getY();
                         dragging = false;
@@ -253,6 +258,24 @@ public class AppIconsActivity extends BaseFragment {
         contentView.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
         fragmentView = contentView;
         return contentView;
+    }
+
+    @Override
+    public boolean isSwipeBackEnabled(MotionEvent event) {
+        if (heroView != null && inGestureRegion(event, heroView, heroView.carouselTop(), heroView.carouselHeight())) {
+            return false;
+        }
+        if (listView != null && inGestureRegion(event, listView, 0, listView.getHeight())) return false;
+        return super.isSwipeBackEnabled(event);
+    }
+
+    private static boolean inGestureRegion(MotionEvent event, View view, int top, int height) {
+        if (!view.isShown() || height <= 0) return false;
+        int[] location = new int[2];
+        view.getLocationOnScreen(location);
+        float x = event.getRawX() - location[0];
+        float y = event.getRawY() - location[1];
+        return x >= 0 && x < view.getWidth() && y >= top && y < top + height;
     }
 
     @Override
@@ -652,6 +675,18 @@ public class AppIconsActivity extends BaseFragment {
             if (measuredHeroHeight > 0 && measuredHeroHeight != heroHeight) {
                 heroHeight = measuredHeroHeight;
                 AndroidUtilities.runOnUIThread(AppIconsActivity.this::updateListPadding);
+            }
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            super.onLayout(changed, left, top, right, bottom);
+            if (android.os.Build.VERSION.SDK_INT >= 29) {
+                int center = Math.round(heroView.previewCenterY());
+                int half = Math.min(AndroidUtilities.dp(66), heroView.carouselHeight() / 2);
+                setSystemGestureExclusionRects(List.of(
+                        new Rect(heroView.getLeft(), center - half, heroView.getRight(), center + half),
+                        new Rect(listView.getLeft(), listView.getTop(), listView.getRight(), listView.getBottom())));
             }
         }
 

@@ -9152,12 +9152,12 @@ public class ChatActivity extends BaseFragment implements
                                 || wasSegmented != paired || wasRtl != rtl) {
                             if (separate) {
                                 boolean left = firstButton != rtl;
-                                int start = dp(!paired || left ? 22 : 4);
-                                int end = dp(!paired || !left ? 22 : 4);
+                                int start = dp(!paired || left ? 20 : 4);
+                                int end = dp(!paired || !left ? 20 : 4);
                                 Drawable shape = Theme.createSimpleSelectorRoundRectDrawable(start, end, end, start,
                                         fill, Theme.multAlpha(color, .14f), Color.WHITE);
-                                setBackground(appliedBackground = new InsetDrawable(shape, dp(!paired || left ? 4 : 1), dp(3),
-                                        dp(!paired || !left ? 4 : 1), dp(3)));
+                                setBackground(appliedBackground = new InsetDrawable(shape, dp(!paired || left ? 4 : 1), dp(7),
+                                        dp(!paired || !left ? 4 : 1), dp(7)));
                             } else {
                                 setBackground(appliedBackground = Theme.createInsetRoundRectDrawable(fill, dp(19),
                                         firstButton ? dp(4) : 0, dp(3), 0, dp(3)));

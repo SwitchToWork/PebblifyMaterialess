@@ -44,6 +44,8 @@ public class SettingsNavigationTest {
     static class MslConfig { static final String KEY_ENABLED="list"; static boolean value; static boolean enabled(){return value;} static void setBool(String k,boolean v){value=v;} }
     static class BuiltInFeatures {
         static final String MATERIAL_MOTION="material_motion",PROFILE_DROPDOWN_MOTION="profile_dropdown_motion",SCROLL_APPEAR="scroll_appear",SCROLL_BLUR="scroll_blur",GARLAND="garland";
+        static final String GROUP_HEADER_BUTTONS="group_header_buttons";
+        static boolean groupHeaderButtons(){return redesignsEnabled() && bool(GROUP_HEADER_BUTTONS);}
         static final String MATERIALLESS_REDESIGNS="materialless_redesigns";
         static boolean redesignsEnabled(){return values.getOrDefault(MATERIALLESS_REDESIGNS,true);}
         static final String SEARCH_LEFT="dialogs_search_left", GHOST_BUTTON="dialogs_ghost_button";
@@ -121,7 +123,7 @@ public class SettingsNavigationTest {
             expect(appearance.find("cardSize").subtitle.equals("Large"),"restored card size");
             BuiltInFeatures.style = (BuiltInFeatures.style + 1) % 3;
         }
-        for(String key:new String[]{"headerSurface","bottomSurface","materialMotion","selectionGarland","newYearHat","hatTilt","dialogsSearchLeft","dialogsGhostButton"}) {
+        for(String key:new String[]{"headerSurface","bottomSurface","materialMotion","selectionGarland","newYearHat","hatTilt","dialogsSearchLeft","dialogsGhostButton","groupHeaderButtons"}) {
             appearance.open(key); appearance.updateRows();
             expect(appearance.find(key).checked.getAsBoolean(),key+" enabled");
             appearance.open(key); expect(!appearance.find(key).checked.getAsBoolean(),key+" disabled");

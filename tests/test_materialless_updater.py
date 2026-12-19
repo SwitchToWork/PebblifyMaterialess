@@ -229,7 +229,7 @@ class MateriallessUpdaterTests(unittest.TestCase):
         self.assertIn("hasExpressiveActions()", draw)
         row_draw = java_block(source, "protected boolean drawChild(Canvas canvas, View child, long drawingTime)")
         self.assertIn("drawExpressiveSurfaces && !hasExpressiveSurface(child)", row_draw)
-        self.assertIn("canvas.drawRoundRect", row_draw)
+        self.assertIn("canvas.drawRect", row_draw)
         reveal = java_block(source, "private void startExpressiveHeaderReveal(")
         for property in ("View.SCALE_X", "View.SCALE_Y", "View.ALPHA", "updateRevealPivot"):
             self.assertIn(property, reveal)

@@ -100,10 +100,10 @@ public class PopupSurfaceTest {
         if (!hasSegmentedActions(scroll)) throw new AssertionError("Nested segmented page retains backing");
         rows.rows.add(new View());
         if (hasSegmentedActions(scroll)) throw new AssertionError("Custom nested content loses backing");
-        if (anchorPivot(32, 10, 0, 1, 200) != 22) throw new AssertionError("Left anchor");
-        if (anchorPivot(250, 10, 0, 1, 200) != 200) throw new AssertionError("Right anchor clamping");
-        if (anchorPivot(120, 110, 200, .55f, 200) != 100) throw new AssertionError("Animated pivot correction");
-        if (anchorPivot(10, 20, 0, 1, 100) != 0) throw new AssertionError("Above popup");
+        if (anchorPivot(32, 10, 0, 1) != 22) throw new AssertionError("Left anchor");
+        if (anchorPivot(250, 10, 0, 1) != 240) throw new AssertionError("Anchor outside the right edge");
+        if (anchorPivot(120, 110, 200, .55f) != 100) throw new AssertionError("Animated pivot correction");
+        if (anchorPivot(10, 20, 0, 1) != -10) throw new AssertionError("Anchor above the popup");
         if (menu.menuBackingAlpha(0f) != 1f || menu.menuBackingAlpha(1f) != 0f)
             throw new AssertionError("Glass fades as the segmented overlay opens");
         if (menu.menuBackingAlpha(.5f) <= 0f || menu.menuBackingAlpha(.5f) >= 1f)

@@ -41,6 +41,7 @@ public final class BuiltInFeatures {
     public static final String INPUT_PLATE_BLUR = "input_plate_blur";
     public static final String HEADER_PLATE_BLUR = "header_plate_blur";
     public static final String SEPARATE_MEDIA_ACTIONS = "separate_media_actions";
+    public static final String GROUP_HEADER_BUTTONS = "group_header_buttons";
 
     public static final String HEADER_SURFACE = "header_surface";
     public static final String BOTTOM_SURFACE = "bottom_surface";
@@ -66,6 +67,10 @@ public final class BuiltInFeatures {
 
     public static boolean separateMediaActions() {
         return redesignsEnabled() && bool(SEPARATE_MEDIA_ACTIONS, false);
+    }
+
+    public static boolean groupHeaderButtons() {
+        return redesignsEnabled() && bool(GROUP_HEADER_BUTTONS, false);
     }
 
     /** Общая подложка под всей шапкой чата с блюром. */
