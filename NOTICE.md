@@ -10,3 +10,6 @@ Copyright in this code belongs to its original authors and contributors.
 It is distributed under the GNU General Public License; see `LICENSE`.
 See `TMessagesProj/jni/third_party` and bundled libraries for their own
 notices and licences.
+
+The icon set in `TMessagesProj/src/main/res/drawable*` (files named `msg_*`) is drawn from
+Material Symbols Rounded (google/material-design-icons), Apache License 2.0.
