@@ -329,7 +329,7 @@ android {
     }
 
     sourceSets.main.jniLibs.srcDirs = ['./jni/']
-    sourceSets.main.assets.srcDir(revisionNotesDir)
+    sourceSets.main.assets.srcDir(revisionNotesDir.get().asFile)
 
     namespace = 'org.telegram.messenger'
 }

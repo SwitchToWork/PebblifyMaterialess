@@ -18,6 +18,7 @@
 - **Chat picker folders** Updated the tab surface and selected folder indicator.
 
 **Fixed**
+- **Build** Fixed registration of the generated revision history directory in the Android source set.
 - **Menus** Removed remaining common backings in message, media, gift and mixed popup menus. Quick actions use separate buttons.
 - **Profile headers** Removed the flickering full-width surface during scrolling.
 - **Channel management** Icons follow the profile detail style. Removed redundant channel settings when the Edit tile is available.
