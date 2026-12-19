@@ -1004,6 +1004,28 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         this.drawSectionsBackground = true;
     }
 
+    private int centeredGlassTitleLeft() {
+        int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+        return backButtonImageView != null && backButtonImageView.getVisibility() == VISIBLE
+                ? edge + dp(46) + app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap() : edge;
+    }
+
+    private int centeredGlassTitleRight(int width) {
+        int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+        if (menu == null || !menuHasVisibleItems() || isSearchFieldVisible) {
+            return width - edge;
+        }
+        // The menu uses 48dp items, 2dp margins, and the same edge inset as the back button.
+        return width - menu.getMeasuredWidth() - edge + dp(6)
+                - app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
+    }
+
+    private int centeredGlassTitleX(int width) {
+        return separateGlassButtons
+                ? (centeredGlassTitleLeft() + Math.max(centeredGlassTitleLeft(), centeredGlassTitleRight(width))) / 2
+                : width / 2;
+    }
+
     public void setCenterTitleAndGlass(boolean value) {
         if (centerTitleAndGlass == value) {
             return;
@@ -2027,9 +2049,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (titleTextView[0] != null && titleTextView[0].getVisibility() != GONE || subtitleTextView != null && subtitleTextView.getVisibility() != GONE) {
                 int menuWidth = menu != null ? menu.getMeasuredWidth() : 0;
                 int availableWidth;
-                if (centerTitleAndGlass) {
+                if (centerTitleAndGlass && separateGlassButtons) {
+                    availableWidth = centeredGlassTitleRight(width) - centeredGlassTitleLeft() - dp(20) - titleRightMargin;
+                } else if (centerTitleAndGlass) {
                     int sideInset = Math.max(textLeft, menuWidth + dp(16) + titleRightMargin);
-                    if (separateGlassButtons) sideInset = Math.max(sideInset, dp(79));
                     availableWidth = width - sideInset * 2;
                 } else if (isCentered()) {
                     availableWidth = centeredTitleAvailableWidth(width);
@@ -2147,7 +2170,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 if (isCentered() && !centerTitleAndGlass) {
                     titleTextView[i].layout(titleCenterX - titleTextView[i].getMeasuredWidth() / 2, additionalTop + textTop - titleTextView[i].getPaddingTop(), titleCenterX + titleTextView[i].getMeasuredWidth() / 2, additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
                 } else {
-                    int titleLeft = centerTitleAndGlass ? (getMeasuredWidth() - titleTextView[i].getMeasuredWidth()) / 2 : textLeft;
+                    int titleLeft = centerTitleAndGlass ? centeredGlassTitleX(getMeasuredWidth()) - titleTextView[i].getMeasuredWidth() / 2 : textLeft;
                     titleTextView[i].layout(titleLeft, additionalTop + textTop - titleTextView[i].getPaddingTop(), titleLeft + titleTextView[i].getMeasuredWidth(), additionalTop + textTop + titleTextView[i].getTextHeight() - titleTextView[i].getPaddingTop() + titleTextView[i].getPaddingBottom());
                 }
 
@@ -2167,7 +2190,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             if (isCentered() && !centerTitleAndGlass) {
                 subtitleTextView.layout(titleCenterX - subtitleTextView.getMeasuredWidth() / 2, additionalTop + textTop, titleCenterX + subtitleTextView.getMeasuredWidth() / 2, additionalTop + textTop + subtitleTextView.getTextHeight());
             } else {
-                int titleLeft = centerTitleAndGlass ? (getMeasuredWidth() - subtitleTextView.getMeasuredWidth()) / 2 : textLeft;
+                int titleLeft = centerTitleAndGlass ? centeredGlassTitleX(getMeasuredWidth()) - subtitleTextView.getMeasuredWidth() / 2 : textLeft;
                 subtitleTextView.layout(titleLeft, additionalTop + textTop, titleLeft + subtitleTextView.getMeasuredWidth(), additionalTop + textTop + subtitleTextView.getTextHeight());
             }
 
@@ -3071,7 +3094,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 && titlesContainer != null && (titlesContainer.getVisibility() == VISIBLE || searchFactor > 0f)
                 && titleTextView[0] != null && "materialless".equalsIgnoreCase(String.valueOf(titleTextView[0].getText()))) {
             int left = stretchedLeft;
-            int right = separateCount > 0 ? separateMinLeft + p - gapRight : getWidth() - edgeMargin + p;
+            int right = separateCount > 0 ? separateMinLeft + 2 * p - gapRight : getWidth() - edgeMargin + p;
             if (titleSearchRight >= left) right = Math.max(right, titleSearchRight);
             right = Math.max(left, searchPlateRight(right, getWidth() - edgeMargin + p));
             if (right > left) drawSolidShape(canvas, left, t, right, b, p, Math.max(searchFactor, titlesContainer.getAlpha()));
@@ -3083,8 +3106,9 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 int titleWidth = Math.min(availableRight - availableLeft,
                         (int) Math.ceil(titleTextView[0].getTextWidth()) + p * 2 + dp(32));
                 if (separateStyle) {
-                    availableLeft = Math.max(availableLeft, edgeMargin - p + s + gapLeft);
-                    availableRight = Math.min(availableRight, getWidth() - edgeMargin + p - s - gapRight);
+                    availableLeft = centeredGlassTitleLeft() - p;
+                    availableRight = (separateCount > 0
+                            ? separateMinLeft + p - gapRight : centeredGlassTitleRight(getWidth())) + p;
                     titleWidth = Math.max(0, availableRight - availableLeft);
                 }
                 int titleLeft = Math.max(availableLeft, Math.min(availableRight - titleWidth,

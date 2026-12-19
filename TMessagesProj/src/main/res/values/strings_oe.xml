@@ -67,6 +67,7 @@
     <string name="AppIconNothing" translatable="false">Nothing</string>
     <string name="AppIconPlus" translatable="false">Plus</string>
     <string name="AppIconsSelect">Select</string>
+    <string name="AppIconsApply">Apply</string>
     <string name="AppIconsKeep">Keep this one</string>
     <string name="AppIconInfoExteraless"><!-- сюда подпись --></string>
     <string name="AppIconInfoBlueprint"><!-- сюда подпись --></string>

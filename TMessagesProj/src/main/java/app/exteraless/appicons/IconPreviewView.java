@@ -18,6 +18,7 @@ import app.exteraless.icons.IconShapeHelper;
 public class IconPreviewView extends View {
 
     private final int inset;
+    private final boolean roundedSquare;
     private final Path shape = new Path();
     private int shapeSize = -1;
 
@@ -32,8 +33,13 @@ public class IconPreviewView extends View {
     private Drawable customDrawable;
 
     public IconPreviewView(Context context, int insetDp) {
+        this(context, insetDp, false);
+    }
+
+    public IconPreviewView(Context context, int insetDp, boolean roundedSquare) {
         super(context);
         inset = AndroidUtilities.dp(insetDp);
+        this.roundedSquare = roundedSquare;
     }
 
     public LauncherIcon getIcon() {
@@ -110,8 +116,14 @@ public class IconPreviewView extends View {
         }
         if (shapeSize != size) {
             shapeSize = size;
-            float dp = size / AndroidUtilities.density;
-            shape.set(IconShapeHelper.getFinalIconShapePath(dp, dp, dp * 0.28f));
+            if (roundedSquare) {
+                shape.rewind();
+                float radius = size * .24f;
+                shape.addRoundRect(0, 0, size, size, radius, radius, Path.Direction.CW);
+            } else {
+                float dp = size / AndroidUtilities.density;
+                shape.set(IconShapeHelper.getFinalIconShapePath(dp, dp, dp * .28f));
+            }
         }
         canvas.save();
         canvas.translate((getWidth() - size) / 2f, (getHeight() - size) / 2f);

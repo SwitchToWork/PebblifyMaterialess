@@ -459,6 +459,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private ProfileActionsView actionsView;
     private ExpressiveProfile expressiveProfile;
     private View collapsedTitlePlate;
+    private float dropdownControlsAlpha = 1f;
 
     private boolean hasAliasTile() {
         return expressiveProfile != null && chatId == 0 && userId != 0 && !myProfile && !isBot
@@ -1543,7 +1544,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             final boolean material = expressiveProfile != null;
             final boolean photo = isPulledDown || currentExpandAnimatorValue > 0 || openAnimationInProgress && playProfileAnimation == 2;
-            final int y1 = material ? Math.max(height, (int) v) : (int) (v * (1.0f - mediaHeaderAnimationProgress));
+            final int y1 = material ? Math.max(height, Math.round(v)) : (int) (v * (1.0f - mediaHeaderAnimationProgress));
             final boolean fading = !material && headerBlurFactor > 0 && y1 != 0;
             if (fading) {
                 canvas.saveLayerAlpha(0, 0, getMeasuredWidth(), y1, (int) (0xFF * (1f - headerBlurFactor)));
@@ -1607,7 +1608,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             // below y1 the header of the media is glass: headerFadeView, over the pages. Leaving the media the header
             // grows back from the top while the media are already lower: the screen's background between them
-            if (mediaHeaderAnimationProgress > 0 && y1 < v && sharedMediaLayout != null && sharedMediaLayout.isAttachedToWindow()) {
+            if (!material && mediaHeaderAnimationProgress > 0 && y1 < v && sharedMediaLayout != null && sharedMediaLayout.isAttachedToWindow()) {
                 // the pages reach up past their top by their overscan, the gap is only above it
                 final float mediaTop = listView.getY() + sharedMediaLayout.getY() - pagesOverscanTop;
                 if (mediaTop > y1) {
@@ -5694,11 +5695,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
                 if (expressiveProfile != null && child == actionsView) return false;
-                if (expressiveProfile != null && !isPulledDown && currentExpandAnimatorValue == 0
+                if (expressiveProfile != null
                         && (child == expressiveProfile.primary || child == musicView || child == balanceView || child == ratingView)) {
+                    if (dropdownControlsAlpha <= 0f) return false;
                     int save = canvas.save();
-                    int bar = getHeaderBarHeight();
-                    expressiveProfile.clipCard(canvas, getWidth(), bar, Math.round(bar + extraHeight + searchTransitionOffset));
+                    if (!isPulledDown && currentExpandAnimatorValue == 0f) {
+                        int bar = getHeaderBarHeight();
+                        expressiveProfile.clipCard(canvas, getWidth(), bar, Math.round(bar + extraHeight + searchTransitionOffset));
+                    }
+                    if (dropdownControlsAlpha < 1f) {
+                        canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), Math.round(255 * dropdownControlsAlpha));
+                    }
                     boolean drawn = super.drawChild(canvas, child, drawingTime);
                     canvas.restoreToCount(save);
                     return drawn;
@@ -8696,8 +8703,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (collapsedTitlePlate != null) {
             float collapse = 1f - Utilities.clamp01(expansion / 0.35f);
             float titleAlpha = collapse * collapse * (3f - 2f * collapse);
-            titleAlpha *= (1f - simpleActionBar.getActionModeFactor()) * (1f - simpleActionBar.getSearchFactor());
-            collapsedTitlePlate.setAlpha(isPulledDown || currentExpandAnimatorValue > 0f || mediaHeaderVisible ? 0f : titleAlpha);
+            titleAlpha *= (1f - simpleActionBar.getActionModeFactor()) * (1f - simpleActionBar.getSearchFactor())
+                    * (1f - mediaHeaderAnimationProgress) * dropdownControlsAlpha;
+            collapsedTitlePlate.setAlpha(isPulledDown ? 0f : titleAlpha * (1f - currentExpandAnimatorValue));
             collapsedTitlePlate.invalidate();
         }
         if (avatarContainer2 != null && headerTitlesAlpha != alpha) {
@@ -10844,10 +10852,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
-        if (isOpen && simpleActionBar != null) {
-            simpleActionBar.setAlpha(1f);
-        }
         if (isOpen) {
+            setDropdownControlsAlpha(1f);
             if (!backward) {
                 if (playProfileAnimation != 0 && allowProfileAnimation) {
                     if (playProfileAnimation == 1) {
@@ -10900,7 +10906,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         avatarAnimationProgress = progress;
         if (expressiveProfile == null || playProfileAnimation == 2) currentExpandAnimatorValue = progress;
         checkPhotoDescriptionAlpha();
-        if (simpleActionBar != null) {
+        if (expressiveProfile != null && isFragmentOpened && openAnimationInProgress) {
+            setDropdownControlsAlpha(app.exteraless.appearance.ProfileDropdownMotion.controlsAlpha(progress));
+        } else if (simpleActionBar != null) {
             simpleActionBar.setAlpha(progress);
         }
         if (actionBar != null) {
@@ -11013,6 +11021,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return previous.getFragmentView() != null ? previous : null;
     }
 
+    private void setDropdownControlsAlpha(float alpha) {
+        dropdownControlsAlpha = alpha;
+        if (simpleActionBar != null) simpleActionBar.setAlpha(alpha);
+        if (avatarContainer2 != null) avatarContainer2.invalidate();
+        updateHeaderBar();
+    }
+
     private AnimatorSet animateProfileDropdown(boolean isOpen, Runnable callback, BaseFragment source) {
         final View panel = fragmentView;
         final View behind = source.getFragmentView();
@@ -11031,11 +11046,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             float value = (float) a.getAnimatedValue();
             panel.setTranslationY(originalY + app.exteraless.appearance.ProfileDropdownMotion.offset(travel, value));
             panel.setAlpha(originalAlpha * app.exteraless.appearance.ProfileDropdownMotion.alpha(value));
+            if (isOpen) setDropdownControlsAlpha(app.exteraless.appearance.ProfileDropdownMotion.controlsAlpha(a.getCurrentPlayTime() / (float) a.getDuration()));
             motion.update(value);
         });
         if (isOpen) {
             panel.setTranslationY(originalY + app.exteraless.appearance.ProfileDropdownMotion.offset(travel, 0f));
             panel.setAlpha(0f);
+            setDropdownControlsAlpha(0f);
         }
         AnimatorSet animation = new AnimatorSet();
         animation.playTogether(progress);
@@ -11045,6 +11062,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             public void onAnimationEnd(Animator animator) {
                 motion.clear();
+                if (isOpen) setDropdownControlsAlpha(1f);
                 panel.setTranslationY(originalY);
                 panel.setAlpha(originalAlpha);
                 if (fragmentView != null) fragmentView.invalidate();

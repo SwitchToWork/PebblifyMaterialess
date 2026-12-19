@@ -68,5 +68,6 @@
     <string name="OEProfileChatCreated">**%1$s** создан %2$s</string>
     <string name="OEProfileJoinDateUnknown">Дата вступления недоступна</string>
     <string name="AppIconsSelect">Выбрать</string>
+    <string name="AppIconsApply">Применить</string>
     <string name="AppIconsKeep">Оставить эту</string>
 </resources>

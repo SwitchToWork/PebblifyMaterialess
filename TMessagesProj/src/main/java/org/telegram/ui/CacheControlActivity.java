@@ -1474,7 +1474,6 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
 
         if (expressiveHeader) {
             getBaseSimpleGlass().applyMaterialHeader(simpleActionBar, getResourceProvider());
-            simpleActionBar.setBackground(null);
         } else {
             listTopOverlay.setBackground(getBaseSimpleGlass().createActionBarFadeDrawable(listTopOverlay));
             simpleActionBar.setBackground(null);

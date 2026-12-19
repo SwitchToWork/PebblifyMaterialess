@@ -21504,6 +21504,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             return Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
         }
 
+        protected int getMediaForegroundColor() {
+            return 0;
+        }
+
         public final AnimatedFloat open = new AnimatedFloat(this, 0, 420, CubicBezierInterpolator.EASE_OUT_QUINT);
         public final ButtonBounce bounce = new ButtonBounce(this);
 
@@ -21662,7 +21666,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
                 canvas.clipPath(path);
                 if (loadingShown > 0) {
-                    loadingPaint.setColor(0xFFFFFFFF);
+                    int foreground = getMediaForegroundColor();
+                    loadingPaint.setColor(foreground == 0 ? Color.WHITE : foreground);
                     loadingPaint.setAlpha((int) (0xFF * loadingShown));
                     final float R = dp(8.66f);
                     AndroidUtilities.rectTmp.set(right - w / 2.0f - R, cy - R, right - w / 2.0f + R, cy + R);
@@ -21839,6 +21844,10 @@ public class ChatActivityEnterView extends FrameLayout implements
             int color = isNewDesignSendButton ? Color.WHITE : Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider);
             int c = Theme.getColor(Theme.key_glass_defaultIcon, resourcesProvider);
             int inverseColor = Theme.getColor(Theme.key_chat_messagePanelVoicePressed, resourcesProvider);
+            int mediaForeground = getMediaForegroundColor();
+            if (mediaForeground != 0) {
+                color = c = inverseColor = mediaForeground;
+            }
             if (plateIconColor != 0) {
                 color = plateIconColor;
                 inverseColor = plateIconColor;
@@ -21850,6 +21859,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                 drawable.setColorFilter(new PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN));
                 inactiveDrawable.setColorFilter(new PorterDuffColorFilter(Color.argb(0xb4, Color.red(c), Color.green(c), Color.blue(c)), PorterDuff.Mode.SRC_IN));
                 drawableInverse.setColorFilter(new PorterDuffColorFilter(inverseColor, PorterDuff.Mode.SRC_IN));
+                count.setTextColor(mediaForeground == 0 ? Color.WHITE : mediaForeground);
+                priceText.setTextColor(mediaForeground == 0 ? Color.WHITE : mediaForeground);
             }
             if (isNewDesignSendButton) {
                 backgroundPaint.setColor(Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider));

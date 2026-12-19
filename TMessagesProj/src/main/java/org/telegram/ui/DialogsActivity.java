@@ -3368,7 +3368,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         headerPlateOn = app.exteraless.appearance.HeaderPlate.enabled() && !onlySelect && !inPreviewMode && communityId == 0;
 
         ActionBarMenu menu = actionBar.createMenu();
-        menu.setTranslationX(-dp(5));
         final boolean materialPickerHeader = !inPreviewMode && (onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD)
                 && app.exteraless.features.BuiltInFeatures.expressiveSettings();
         if (materialPickerHeader) {
@@ -3382,6 +3381,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             actionBar.setDrawGlassMiddlePill(false);
             // у каждой кнопки шапки (поиск, три точки) своя сплошная круглая подложка, отступы как в чате
             actionBar.setSeparateGlassButtons(true);
+        } else {
+            menu.setTranslationX(-dp(5));
         }
         searchItem = menu.addItem(0, R.drawable.outline_header_search).setIsSearchField(true, false);
         searchItem.setOnClickListener(v -> {
@@ -5020,8 +5021,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (headerPlateOn) {
             headerPlate = new app.exteraless.appearance.HeaderPlate(context,
                     app.exteraless.appearance.PlateStyle.factory(iBlur3FactoryFrostedLiquidGlass, iBlur3FactoryLiquidGlass));
-            headerPlate.setFillAlpha(0.88f);
-            headerPlate.setDrawBackdrop(false);
+            headerPlate.setEdgeOnly(true);
             contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         }
         topBubblesFadeView = new DialogsActivityTopBubblesFadeView(context);
@@ -14988,7 +14988,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             cornerButton.setEnabled(opacity > .5f);
             if (space != cornerSpace) {
                 cornerSpace = space;
-                actionBar.setAdditionalTextLeft(Math.round(dp(50) * space));
+                int cornerWidth = headerPlateOn ? dp(46) + ChatHeaderUiHelper.getLeftGap() : dp(50);
+                actionBar.setAdditionalTextLeft(Math.round(cornerWidth * space));
                 if (dialogStoriesCell != null) dialogStoriesCell.setMenuItemsOffset(getDialogStoriesMenuItemsOffset());
             }
         }

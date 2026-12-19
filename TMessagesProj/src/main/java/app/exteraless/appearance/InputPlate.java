@@ -723,7 +723,11 @@ public final class InputPlate {
                 if (f instanceof BlurredBackgroundDrawableViewFactory factory) st.plateGlass = new PlateStyle(view, factory);
             }
             if (st.plateGlass != null) {
-                st.plateGlass.draw(canvas, l, t, r, b, st.plateRadii[0], st.plateRadii[4], st.plateArgb, st.plateArgb >>> 24, true);
+                if (BuiltInFeatures.plateStyle() == PlateStyle.CLASSIC && st.plateGlass.canDrawBlur(canvas)) {
+                    st.plateGlass.drawEdgeBlur(canvas, l, t, r, b, true, true);
+                } else {
+                    st.plateGlass.draw(canvas, l, t, r, b, st.plateRadii[0], st.plateRadii[4], st.plateArgb, st.plateArgb >>> 24, true);
+                }
                 return;
             }
         }

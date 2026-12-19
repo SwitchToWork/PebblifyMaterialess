@@ -231,7 +231,7 @@ public class AppIconTest extends TestFragment {
     static class PremiumPreviewFragment {static int PREMIUM_FEATURE_APPLICATION_ICONS;}
     static class FloatingDockConfig {static String tr(String ru, String en) {return en;}}
     static class R {
-        static class string {static int AppIconsKeep, AppIconsSelect;}
+        static class string {static int AppIconsApply;}
         static class raw {static int error = 1, info = 2;}
     }
     static class AppIconBulletinLayout {AppIconBulletinLayout(Object... args) {}}

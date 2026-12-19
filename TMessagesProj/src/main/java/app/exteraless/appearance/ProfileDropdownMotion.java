@@ -31,6 +31,10 @@ public final class ProfileDropdownMotion {
         return t * t * (3f - 2f * t);
     }
 
+    public static float controlsAlpha(float fraction) {
+        return alpha((fraction - .65f) / .32f);
+    }
+
     static int blurStep(float value) {
         return Math.round(12f * (float) Math.sin(Math.PI * progress(value)));
     }

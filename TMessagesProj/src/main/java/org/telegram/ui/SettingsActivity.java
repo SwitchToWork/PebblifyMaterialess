@@ -106,10 +106,11 @@ import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
-import org.telegram.ui.ActionBar.SimpleActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.ActionBar.SimpleActionBarMenu;
+import org.telegram.ui.ActionBar.SimpleActionBarMenuItem;
 import org.telegram.ui.ActionBar.INavigationLayout;
 import org.telegram.ui.ActionBar.SimpleTextView;
 import org.telegram.ui.ActionBar.Theme;
@@ -192,7 +193,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private SizeNotifierFrameLayout contentView;
     private UniversalRecyclerView listView;
 
-    private ActionBarMenuItem searchItem, otherItem;
+    private SimpleActionBarMenuItem searchItem;
+    private ActionBarMenuItem otherItem;
+    private ImageView floatingSearchButton;
     private String query;
     private ProfileActivity.SearchAdapter search;
 
@@ -224,8 +227,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     /** Подложка под верхней панелью в Expressive-режиме (вместо градиента-затухания). */
     private app.exteraless.appearance.HeaderPlate headerPlate;
     private int plateInsetTop;
-    /** Плотность заливки подложки шапки (0..1): больше — слабее просвечивает карточка профиля. */
-    private static final float PLATE_FILL_ALPHA = 0.88f;
 
     private int versionViewPressCount = 0;
 
@@ -363,11 +364,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         simpleActionBar.setBackground(null);
 
         final SimpleActionBarMenu menu = simpleActionBar.createMenu();
-        searchItem = menu.addItem(0, R.drawable.outline_header_search, resourceProvider).setIsSearchField(true).setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
+        searchItem = menu.addItem(0, R.drawable.outline_header_search, resourceProvider);
+        searchItem.setIsSearchField(true).setActionBarMenuItemSearchListener(new ActionBarMenuItem.ActionBarMenuItemSearchListener() {
 
             @Override
             public void onSearchCollapse() {
                 animatorSearchPageVisible.setValue(false, true);
+                updateFloatingSearchButton();
                 updateActionBarVisible();
                 listView.adapter.update(false);
             }
@@ -375,6 +378,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             @Override
             public void onSearchExpand() {
                 animatorSearchPageVisible.setValue(true, true);
+                updateFloatingSearchButton();
                 search.search(query = "");
                 updateActionBarVisible();
                 listView.adapter.update(false);
@@ -432,7 +436,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         // матовое стекло экрана (как подложка под шапкой чата): сильнее размывает карточку профиля под собой
         headerPlate = new app.exteraless.appearance.HeaderPlate(context,
                 app.exteraless.appearance.PlateStyle.factory(getBaseSimpleGlass().frostedFactory, getBaseSimpleGlass().factory));
-        headerPlate.setFillAlpha(PLATE_FILL_ALPHA);
+        headerPlate.setEdgeOnly(true);
         contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         contentView.addView(simpleActionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP));
 
@@ -550,6 +554,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             presentFragment(new DebugSettingsActivity());
             return true;
         });
+
+        floatingSearchButton = new ImageView(context);
+        floatingSearchButton.setImageResource(R.drawable.outline_header_search);
+        floatingSearchButton.setScaleType(ImageView.ScaleType.CENTER);
+        floatingSearchButton.setContentDescription(getString(R.string.Search));
+        floatingSearchButton.setOnClickListener(v -> simpleActionBar.openSearchField(true));
+        floatingSearchButton.setFocusable(true);
+        contentView.addView(floatingSearchButton, LayoutHelper.createFrame(52, 52, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 14, 12));
 
         navigationBar = new View(context);
 //        fragmentView.addView(navigationBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL));
@@ -677,7 +689,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         // как в шапке чата: у каждой кнопки своя сплошная подложка, отступы по краям одинаковые
         simpleActionBar.setSolidButtons(expressive != null);
         simpleActionBar.setSettingsTitlePlate(RecyclerListView.materialSettingsEnabled());
-        simpleActionBar.setMergeTitleAndSearch(expressive != null);
+        simpleActionBar.setFitTitlePlateToButtons(expressive != null);
+        searchItem.setShown(expressive == null, false);
+        updateFloatingSearchButton();
         if (searchItem != null && listView != null) {
             updateActionBarVisible(true, false);
         }
@@ -759,6 +773,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         titleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         subtitleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
         searchItem.updateColor();
+        if (floatingSearchButton != null) {
+            int surface = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourceProvider);
+            int icon = app.exteraless.appearance.ChatHeaderUiHelper.getButtonIconColor(resourceProvider);
+            floatingSearchButton.setBackground(Theme.createSimpleSelectorCircleDrawable(dp(52), surface, Theme.multAlpha(icon, .16f)));
+            floatingSearchButton.setColorFilter(icon, PorterDuff.Mode.SRC_IN);
+        }
 
         final int navigationBarColor = getThemedColor(Theme.key_windowBackgroundWhite);
         if (navigationBar.getBackground() == null || navigationBarColor != lastNavigationBarColor) {
@@ -1494,7 +1514,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         final boolean atTop = !listView.canScrollVertically(-1);
         navigationBarHeight = bottom;
         updateActionBarFadeHeight(top);
-        BaseFragmentSimpleGlass.setListViewParams(listView, top, bottom, dp(12), additionNavigationBarHeight + miniPlayerPadding);
+        BaseFragmentSimpleGlass.setListViewParams(listView, top, bottom, dp(12), settingsBottomPadding());
+        updateFloatingSearchButton();
         if (expressive != null) {
             scheduleItemsUpdate(false);
             if (atTop) {
@@ -1512,7 +1533,23 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
         miniPlayerPadding = padding;
         if (listView != null) {
-            listView.setPadding(0, listView.getPaddingTop(), 0, navigationBarHeight + additionNavigationBarHeight + miniPlayerPadding);
+            updateFloatingSearchButton();
+        }
+    }
+
+    private int settingsBottomPadding() {
+        return additionNavigationBarHeight + miniPlayerPadding
+                + (expressive != null && !simpleActionBar.isSearchFieldVisible() ? dp(64) : 0);
+    }
+
+    private void updateFloatingSearchButton() {
+        if (floatingSearchButton == null || listView == null) return;
+        floatingSearchButton.setVisibility(expressive != null && !simpleActionBar.isSearchFieldVisible() ? View.VISIBLE : View.GONE);
+        floatingSearchButton.setTranslationY(-navigationBarHeight - additionNavigationBarHeight - miniPlayerPadding);
+        int padding = navigationBarHeight + settingsBottomPadding()
+                + BaseFragmentSimpleGlass.getOverscan(navigationBarHeight);
+        if (padding != listView.getPaddingBottom()) {
+            listView.setPadding(listView.getPaddingLeft(), listView.getPaddingTop(), listView.getPaddingRight(), padding);
         }
     }
 

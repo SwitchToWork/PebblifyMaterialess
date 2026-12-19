@@ -58,7 +58,7 @@ public class InputPlateBlurTest {
         var normal=new BlurredBackgroundDrawableViewFactory();var liquid=new BlurredBackgroundDrawableViewFactory();
         setGlassFactory(view,PlateStyle.factory(normal,liquid));
         drawPlate(view,c);
-        expect(normal.glass.draws==1&&c.color==state(view).plateArgb&&c.depth==0&&c.strokes==0,"classic tint");
+        expect(normal.glass.draws==1&&c.color!=state(view).plateArgb&&c.depth==0&&c.strokes==0,"classic edge blur");
         view.inParent=true;
         drawPlate(view,c);
         expect(normal.glass.draws==1&&state(view).plateDrawable.draws==0,"double forward plate");

@@ -68,9 +68,12 @@ public final class PlateStyle {
                     if (factory == null) {
                         // Standalone bars are above the fragment. Fill both corners with the page background.
                         paintCorners(canvas, getBounds(), Theme.getColor(Theme.key_windowBackgroundGray, colors));
+                        plate.draw(canvas, getBounds().left, getBounds().top, getBounds().right, getBounds().bottom,
+                                0, ChatHeaderUiHelper.getPlateBottomRadius(), Theme.getColor(Theme.key_windowBackgroundWhite, colors), 211, false);
+                    } else {
+                        plate.drawEdgeBlur(canvas, getBounds().left, getBounds().top, getBounds().right, getBounds().bottom,
+                                false, BuiltInFeatures.headerPlateBlur());
                     }
-                    plate.draw(canvas, getBounds().left, getBounds().top, getBounds().right, getBounds().bottom,
-                            0, ChatHeaderUiHelper.getPlateBottomRadius(), Theme.getColor(Theme.key_windowBackgroundWhite, colors), 211, BuiltInFeatures.headerPlateBlur());
                 } finally {
                     if (save != -1) canvas.restoreToCount(save);
                 }
@@ -116,28 +119,36 @@ public final class PlateStyle {
         return ColorUtils.setAlphaComponent(color, blurred ? Math.max(0, Math.min(255, opacity)) : 255);
     }
 
+    public boolean canDrawBlur(Canvas canvas) {
+        return glass != null && Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()
+                && GlassEngine.getCurrentGlassSettings().isBlurEnabled && glass.shouldHaveDisplayList();
+    }
+
     /** Faded chat-edge blur. The source stays visible and there is no plate fill or border. */
     public void drawEdgeBlur(Canvas canvas, int left, int top, int right, int bottom, boolean bottomEdge, boolean blurEnabled) {
         if (right <= left || bottom <= top) return;
         int layer = canvas.saveLayer(left, top, right, bottom, null);
         try {
-            if (blurEnabled && glass != null && GlassEngine.getCurrentGlassSettings().isBlurEnabled
-                    && Build.VERSION.SDK_INT >= 31 && canvas.isHardwareAccelerated()) {
-                glass.setLiquidGlassEffectAllowed(false);
-                glass.setRadius(0);
+            if (blurEnabled && canDrawBlur(canvas)) {
+                if (!edgeBlurConfigured) {
+                    glass.setLiquidGlassEffectAllowed(false);
+                    glass.setRadius(0);
+                    edgeBlurConfigured = true;
+                    lastMode = -1;
+                }
                 glass.setBounds(left, top, right, bottom);
-                int blurLayer = canvas.saveLayerAlpha(left, top, right, bottom, 105);
+                int blurLayer = canvas.saveLayerAlpha(left, top, right, bottom, 218);
                 try {
                     glass.draw(canvas);
                 } catch (RuntimeException e) {
+                    glass = null;
                     FileLog.e(e);
                 } finally {
                     canvas.restoreToCount(blurLayer);
                 }
-                lastMode = -1;
             }
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Theme.isCurrentThemeDark() ? 0x30000000 : 0x16ffffff);
+            paint.setColor(Theme.isCurrentThemeDark() ? 0x42000000 : 0x19ffffff);
             canvas.drawRect(left, top, right, bottom, paint);
             if (edgeMaskTop != top || edgeMaskBottom != bottom
                     || edgeMaskFacesBottom != bottomEdge) {
@@ -147,7 +158,7 @@ public final class PlateStyle {
                 edgeMask.setShader(new LinearGradient(0, top, 0, bottom,
                         bottomEdge ? new int[]{0x00000000, 0xff000000, 0xff000000}
                                 : new int[]{0xff000000, 0xff000000, 0x00000000},
-                        bottomEdge ? new float[]{0f, .4f, 1f} : new float[]{0f, .6f, 1f},
+                        bottomEdge ? new float[]{0f, .55f, 1f} : new float[]{0f, .45f, 1f},
                         Shader.TileMode.CLAMP));
             }
             canvas.drawRect(left, top, right, bottom, edgeMask);
@@ -157,7 +168,7 @@ public final class PlateStyle {
     }
 
     private int edgeMaskTop, edgeMaskBottom;
-    private boolean edgeMaskFacesBottom;
+    private boolean edgeMaskFacesBottom, edgeBlurConfigured;
     private final Paint edgeMask = new Paint(Paint.ANTI_ALIAS_FLAG);
     {
         edgeMask.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
@@ -177,6 +188,7 @@ public final class PlateStyle {
             path.rewind();
             path.addRoundRect(rect, corners, Path.Direction.CW);
             if (glass != null) {
+                edgeBlurConfigured = false;
                 glass.setLiquidGlassEffectAllowed(mode == LIQUID || mode == CLASSIC && defaultLiquid);
                 if (mode == LIQUID) glass.setRadius(top, top, bottom, bottom, false);
                 else glass.setRadius(0);

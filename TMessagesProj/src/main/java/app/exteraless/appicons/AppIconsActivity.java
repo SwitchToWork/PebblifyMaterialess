@@ -9,21 +9,19 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.net.Uri;
-import android.text.TextUtils;
-import android.util.TypedValue;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 import app.exteraless.appearance.FloatingDockConfig;
 import org.telegram.ui.Components.BulletinFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.ViewConfiguration;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -99,8 +97,6 @@ public class AppIconsActivity extends BaseFragment {
     private GlassSourceColor glassSource;
     private int heroHeight;
     private int bottomInset;
-    private float collapse;
-    private float topFade;
 
     @Override
     public boolean isSupportEdgeToEdge() {
@@ -186,31 +182,57 @@ public class AppIconsActivity extends BaseFragment {
                 preview(icons.get(position - 1));
             }
         });
-        contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 124, Gravity.BOTTOM, 0, 0, 0, 86));
+        contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 58, Gravity.BOTTOM, 0, 0, 0, 82));
         heroView.setOnTouchListener(new View.OnTouchListener() {
-            private float downX;
-            @Override public boolean onTouch(View view, android.view.MotionEvent e) {
-                if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
-                    downX = e.getX();
-                    return true;
+            private final int slop = ViewConfiguration.get(context).getScaledTouchSlop();
+            private float downX, downY;
+            private boolean dragging, cancelled;
+
+            @Override
+            public boolean onTouch(View view, MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downX = event.getX();
+                        downY = event.getY();
+                        dragging = false;
+                        cancelled = false;
+                        heroView.setSwipeOffset(0);
+                        return true;
+                    case MotionEvent.ACTION_MOVE:
+                        if (cancelled) return true;
+                        float x = event.getX() - downX;
+                        float y = event.getY() - downY;
+                        dragging |= Math.abs(x) > slop && Math.abs(x) > Math.abs(y);
+                        if (dragging) {
+                            heroView.setSwipeOffset(x);
+                        }
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        if (cancelled) return true;
+                        float delta = event.getX() - downX;
+                        if (dragging && Math.abs(delta) >= AndroidUtilities.dp(32)) {
+                            movePreview(delta < 0 ? 1 : -1);
+                        } else if (!dragging && Math.abs(delta) <= slop && Math.abs(event.getY() - downY) <= slop) {
+                            movePreview(heroView.neighborDirection(event.getX(), event.getY()));
+                        }
+                        heroView.settleSwipe();
+                        return true;
+                    case MotionEvent.ACTION_CANCEL:
+                    case MotionEvent.ACTION_POINTER_DOWN:
+                        cancelled = true;
+                        heroView.settleSwipe();
+                        return true;
+                    default:
+                        return true;
                 }
-                if (e.getActionMasked() == android.view.MotionEvent.ACTION_UP) {
-                    float delta = e.getX() - downX;
-                    if (Math.abs(delta) > AndroidUtilities.dp(36)) {
-                        movePreview(delta < 0 ? 1 : -1);
-                    } else if (Math.abs(delta) < AndroidUtilities.dp(12)) {
-                        movePreview(heroView.neighborDirection(e.getX(), e.getY()));
-                    }
-                    return true;
-                }
-                return true;
             }
         });
 
         button = new ButtonWithCounterView(context, true, getResourceProvider());
         button.setRoundRadius(24);
+        button.setColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
+        button.setTextColor(getThemedColor(Theme.key_windowBackgroundWhite));
         button.setOnClickListener(v -> apply());
-        // «Сброс» слева на тёмной подложке, «Оставить эту» справа
         resetButton = new ButtonWithCounterView(context, true, getResourceProvider());
         resetButton.setRoundRadius(24);
         resetButton.setColor(getThemedColor(Theme.key_windowBackgroundGray));
@@ -229,7 +251,6 @@ public class AppIconsActivity extends BaseFragment {
         contentView.addView(buttonContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM));
 
         contentView.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
-        updateButtonFade();
         fragmentView = contentView;
         return contentView;
     }
@@ -304,7 +325,7 @@ public class AppIconsActivity extends BaseFragment {
             View child = listView.getChildAt(i);
             if (child instanceof AppIconCell) {
                 AppIconCell cell = (AppIconCell) child;
-                cell.set(cell.getIcon(), !customSelected && cell.getIcon() == previewIcon, true);
+                cell.set(cell.getIcon(), !customSelected && cell.getIcon() == previewIcon);
             } else if (child instanceof CustomCell) {
                 ((CustomCell) child).bind();
             }
@@ -380,7 +401,7 @@ public class AppIconsActivity extends BaseFragment {
             final View child = listView.getChildAt(i);
             if (child instanceof AppIconCell) {
                 final AppIconCell cell = (AppIconCell) child;
-                cell.set(cell.getIcon(), !customSelected && cell.getIcon() == previewIcon, true);
+                cell.set(cell.getIcon(), !customSelected && cell.getIcon() == previewIcon);
             } else if (child instanceof CustomCell) {
                 ((CustomCell) child).bind();
             }
@@ -503,8 +524,7 @@ public class AppIconsActivity extends BaseFragment {
                 button.setText(customDirty ? FloatingDockConfig.tr("Создать ярлык", "Create shortcut")
                         : FloatingDockConfig.tr("Оставить ярлык", "Keep shortcut"), animated);
             } else {
-                boolean keep = previewIcon == appliedIcon && !CustomAppIcon.hasSelection(getContext());
-                button.setText(getString(keep ? R.string.AppIconsKeep : R.string.AppIconsSelect), animated);
+                button.setText(getString(R.string.AppIconsApply), animated);
             }
         }
         if (resetButton != null) {
@@ -563,12 +583,6 @@ public class AppIconsActivity extends BaseFragment {
         }
     }
 
-    private void updateButtonFade() {
-        int color = getThemedColor(Theme.key_windowBackgroundWhite);
-        buttonContainer.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{ColorUtils.setAlphaComponent(color, 0), color, color}));
-    }
-
     private void updateListPadding() {
         if (listView == null) {
             return;
@@ -586,74 +600,19 @@ public class AppIconsActivity extends BaseFragment {
             // список стоял в самом начале (или ещё не разложен): после смены отступа
             // возвращаем его к началу, иначе он открывается прокрученным «с середины»
             final boolean empty = listView.getChildCount() == 0;
-            final boolean wasAtTop = isListAtTop();
             listView.setPadding(side, top, side, bottom);
             if (empty) {
                 layoutManager.scrollToPositionWithOffset(currentPreviewPosition(), 0);
-            } else if (wasAtTop) {
-                layoutManager.scrollToPositionWithOffset(0, 0);
             }
         }
-    }
-
-    private boolean isListAtTop() {
-        if (listView.getChildCount() == 0) {
-            return true;
-        }
-        for (int i = 0; i < listView.getChildCount(); i++) {
-            View child = listView.getChildAt(i);
-            if (listView.getChildAdapterPosition(child) == 0) {
-                return child.getTop() >= listView.getPaddingTop() - AndroidUtilities.dp(1);
-            }
-        }
-        return false;
-    }
-
-    private int collapseRange() {
-        return Math.max(0, heroHeight - ActionBar.getCurrentActionBarHeight() - AndroidUtilities.statusBarHeight);
-    }
-
-    private void updateCollapse() {
-        if (listView == null || heroView == null) {
-            return;
-        }
-        int scrolled = listView.getChildCount() > 0 ? Integer.MAX_VALUE / 2 : 0;
-        for (int i = 0; i < listView.getChildCount(); i++) {
-            View child = listView.getChildAt(i);
-            if (listView.getChildAdapterPosition(child) == 0) {
-                scrolled = listView.getPaddingTop() - child.getTop();
-                break;
-            }
-        }
-        scrolled = Math.max(0, scrolled);
-        int range = collapseRange();
-        float newCollapse = range <= 0 ? 0f : Math.min(1f, scrolled / (float) range);
-        float newFade = Math.min(1f, scrolled / (float) AndroidUtilities.dp(16));
-        if (Math.abs(newCollapse - collapse) > 0.0005f || Math.abs(newFade - topFade) > 0.0005f) {
-            collapse = newCollapse;
-            topFade = newFade;
-            heroView.setCollapse(collapse);
-            contentView.invalidate();
-        }
-    }
-
-    private int spanCount(int width) {
-        float available = width - AndroidUtilities.dp(8) * 2;
-        int count = Math.max(3, Math.min(8, Math.round(available / AndroidUtilities.dp(100))));
-        return count < 8 && available / count > AndroidUtilities.dp(112) ? count + 1 : count;
     }
 
     private class ContentView extends FrameLayout {
 
         private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Paint panelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path panelPath = new Path();
-        private final float[] radii = new float[8];
         private int glowColor;
         private float glowCy, glowCx;
         private int glowWidth;
-        private GradientDrawable topFadeDrawable;
-        private int topFadeColor;
 
         ContentView(Context context) {
             super(context);
@@ -667,7 +626,7 @@ public class AppIconsActivity extends BaseFragment {
             boolean wide = width > height && width >= AndroidUtilities.dp(560);
             int header = AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight();
             int bottomMargin = bottomInset + AndroidUtilities.dp(82);
-            int listHeight = AndroidUtilities.dp(136);
+            int listHeight = AndroidUtilities.dp(58);
             int heroWidth = wide ? width / 2 : width;
             FrameLayout.LayoutParams heroParams = (FrameLayout.LayoutParams) heroView.getLayoutParams();
             heroParams.width = wide ? heroWidth : LayoutHelper.MATCH_PARENT;
@@ -677,14 +636,15 @@ public class AppIconsActivity extends BaseFragment {
             listParams.height = listHeight;
             listParams.bottomMargin = bottomMargin;
             listParams.gravity = Gravity.BOTTOM | Gravity.RIGHT;
-            int topPadding = header + AndroidUtilities.dp(wide ? 8 : 24);
-            int bottomPadding = AndroidUtilities.dp(wide ? 8 : 16);
-            heroView.setPadding(0, topPadding, 0, bottomPadding);
-            int available = height - bottomMargin - (wide ? 0 : listHeight) - topPadding
-                    - bottomPadding - heroView.getTextBlockHeight();
-            int widthLimit = (int) ((heroWidth - AndroidUtilities.dp(44)) / 2.24f);
-            int previewSize = Math.min(available, widthLimit);
-            heroView.setPreviewSizeDp(Math.max(32, Math.min(AppIconHeroView.PREVIEW_DP, (int) (previewSize / AndroidUtilities.density))));
+            int minTop = header + AndroidUtilities.dp(8);
+            int textHeight = heroView.getTextBlockHeight();
+            int available = height - bottomMargin - (wide ? 0 : listHeight) - minTop - textHeight;
+            int widthLimit = (int) (heroWidth * .49f);
+            int previewSize = Math.max(AndroidUtilities.dp(32),
+                    Math.min(AndroidUtilities.dp(AppIconHeroView.PREVIEW_DP), Math.min(available, widthLimit)));
+            int topPadding = minTop + Math.max(0, Math.round((available - previewSize) * .55f));
+            heroView.setPadding(0, topPadding, 0, 0);
+            heroView.setPreviewSizeDp(Math.round(previewSize / AndroidUtilities.density));
             buttonContainer.setPadding(0, 0, 0, bottomInset);
 
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
@@ -696,14 +656,9 @@ public class AppIconsActivity extends BaseFragment {
         }
 
         @Override
-        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
-            super.onLayout(changed, left, top, right, bottom);
-        }
-
-        @Override
         protected void onDraw(Canvas canvas) {
             canvas.drawColor(baseColor());
-            if (tint == 0 || collapse >= 1f || heroHeight <= 0) {
+            if (tint == 0 || heroHeight <= 0) {
                 return;
             }
             float cy = heroView.previewCenterY();
@@ -718,40 +673,9 @@ public class AppIconsActivity extends BaseFragment {
                         new int[]{ColorUtils.setAlphaComponent(tint, 200), ColorUtils.setAlphaComponent(tint, 0)},
                         new float[]{0f, 1f}, Shader.TileMode.CLAMP));
             }
-            glowPaint.setAlpha((int) ((1f - collapse) * 255));
             canvas.drawRect(0, 0, getWidth(), getHeight(), glowPaint);
         }
 
-        @Override
-        protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
-            if (child != listView) {
-                return super.drawChild(canvas, child, drawingTime);
-            }
-            float radius = AndroidUtilities.dp(20);
-            radii[0] = radii[1] = radii[2] = radii[3] = radius;
-            float top = listView.getY();
-            AndroidUtilities.rectTmp.set(child.getLeft(), top, child.getRight(), getHeight());
-            panelPath.rewind();
-            panelPath.addRoundRect(AndroidUtilities.rectTmp, radii, Path.Direction.CW);
-            int white = getThemedColor(Theme.key_windowBackgroundWhite);
-            panelPaint.setColor(white);
-            canvas.drawPath(panelPath, panelPaint);
-            canvas.save();
-            canvas.clipPath(panelPath);
-            boolean result = super.drawChild(canvas, child, drawingTime);
-            if (topFade > 0f) {
-                if (topFadeDrawable == null || topFadeColor != white) {
-                    topFadeColor = white;
-                    topFadeDrawable = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                            new int[]{white, ColorUtils.setAlphaComponent(white, 0)});
-                }
-                topFadeDrawable.setBounds(child.getLeft(), (int) top, child.getRight(), (int) top + AndroidUtilities.dp(24));
-                topFadeDrawable.setAlpha((int) (topFade * 255));
-                topFadeDrawable.draw(canvas);
-            }
-            canvas.restore();
-            return result;
-        }
     }
 
     private class Adapter extends RecyclerListView.SelectionAdapter {
@@ -776,11 +700,11 @@ public class AppIconsActivity extends BaseFragment {
         public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             if (viewType == TYPE_CUSTOM) {
                 CustomCell custom = new CustomCell(parent.getContext());
-                custom.setLayoutParams(new RecyclerView.LayoutParams(AndroidUtilities.dp(96), ViewGroup.LayoutParams.WRAP_CONTENT));
+                custom.setLayoutParams(new RecyclerView.LayoutParams(AndroidUtilities.dp(58), AndroidUtilities.dp(AppIconCell.SIZE_DP)));
                 return new RecyclerListView.Holder(custom);
             }
             AppIconCell cell = new AppIconCell(parent.getContext(), getResourceProvider());
-            cell.setLayoutParams(new RecyclerView.LayoutParams(AndroidUtilities.dp(96), ViewGroup.LayoutParams.WRAP_CONTENT));
+            cell.setLayoutParams(new RecyclerView.LayoutParams(AndroidUtilities.dp(58), AndroidUtilities.dp(AppIconCell.SIZE_DP)));
             return new RecyclerListView.Holder(cell);
         }
 
@@ -791,14 +715,11 @@ public class AppIconsActivity extends BaseFragment {
                 return;
             }
             LauncherIcon icon = icons.get(position - 1);
-            ((AppIconCell) holder.itemView).set(icon, !customSelected && icon == previewIcon, false);
+            ((AppIconCell) holder.itemView).set(icon, !customSelected && icon == previewIcon);
         }
     }
 
-    /** Первая ячейка: выбор своего изображения; по размеру и отступам как остальные иконки. */
-    private class CustomCell extends LinearLayout {
-
-        private final FrameLayout box;
+    private class CustomCell extends FrameLayout {
         private final ImageView image;
         private final View plus;
         private final Paint selectionPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -806,85 +727,47 @@ public class AppIconsActivity extends BaseFragment {
         CustomCell(Context context) {
             super(context);
             setWillNotDraw(false);
-            setOrientation(VERTICAL);
-            setGravity(Gravity.CENTER_HORIZONTAL);
-            setPadding(AndroidUtilities.dp(4), AndroidUtilities.dp(10), AndroidUtilities.dp(4), AndroidUtilities.dp(12));
-            box = new FrameLayout(context);
-            // внутри контейнера 68dp кружок отступает на 5dp, как у остальных иконок
-            final FrameLayout circleBox = new FrameLayout(context);
-            final GradientDrawable circle = new GradientDrawable();
-            circle.setShape(GradientDrawable.OVAL);
-            circle.setColor(getThemedColor(Theme.key_windowBackgroundGray));
-            circleBox.setBackground(circle);
-            circleBox.setOutlineProvider(new android.view.ViewOutlineProvider() {
-                @Override
-                public void getOutline(View view, android.graphics.Outline outline) {
-                    outline.setOval(0, 0, view.getWidth(), view.getHeight());
-                }
-            });
-            circleBox.setClipToOutline(true);
+            setContentDescription(FloatingDockConfig.tr("Ярлык из фото", "Photo shortcut"));
+            FrameLayout box = new FrameLayout(context);
+            GradientDrawable surface = new GradientDrawable();
+            surface.setCornerRadius(AndroidUtilities.dp(10));
+            surface.setColor(getThemedColor(Theme.key_windowBackgroundGray));
+            box.setBackground(surface);
+            box.setClipToOutline(true);
             image = new ImageView(context);
             image.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            circleBox.addView(image, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-            // плюс рисуется линиями ровно по центру кружка (у символа «+» шрифт смещает его вверх)
-            final int plusColor = getThemedColor(Theme.key_featuredStickers_addButton);
+            box.addView(image, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
             plus = new View(context) {
                 private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
                 @Override
                 protected void onDraw(Canvas canvas) {
-                    final float cx = getWidth() / 2f, cy = getHeight() / 2f;
-                    final float half = Math.min(getWidth(), getHeight()) * 0.2f;
-                    paint.setColor(plusColor);
-                    paint.setStyle(Paint.Style.STROKE);
+                    float cx = getWidth() / 2f;
+                    float cy = getHeight() / 2f;
+                    float half = AndroidUtilities.dp(7);
+                    paint.setColor(getThemedColor(Theme.key_featuredStickers_addButton));
                     paint.setStrokeCap(Paint.Cap.ROUND);
-                    paint.setStrokeWidth(AndroidUtilities.dp(3.5f));
+                    paint.setStrokeWidth(AndroidUtilities.dp(3));
                     canvas.drawLine(cx - half, cy, cx + half, cy, paint);
                     canvas.drawLine(cx, cy - half, cx, cy + half, paint);
                 }
             };
-            circleBox.addView(plus, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-            box.addView(circleBox, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER, 5, 5, 5, 5));
-            addView(box, LayoutHelper.createLinear(68, 68, Gravity.CENTER_HORIZONTAL));
-            final TextView title = new TextView(context);
-            title.setGravity(Gravity.CENTER);
-            title.setMaxLines(2);
-            title.setEllipsize(TextUtils.TruncateAt.END);
-            title.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13);
-            title.setLineSpacing(0, 0.95f);
-            title.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
-            title.setText(FloatingDockConfig.tr("Ярлык\nиз фото", "Photo\nshortcut"));
-            addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
-                    Gravity.CENTER_HORIZONTAL, 0, 8, 0, 0));
-        }
-
-        @Override
-        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-            final int size = Math.max(AndroidUtilities.dp(40), Math.min(AndroidUtilities.dp(68),
-                    MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight()));
-            final LayoutParams params = (LayoutParams) box.getLayoutParams();
-            if (params.width != size) {
-                params.width = params.height = size;
-            }
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            box.addView(plus, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            addView(box, LayoutHelper.createFrame(42, 42, Gravity.CENTER));
         }
 
         @Override
         protected void onDraw(Canvas canvas) {
-            if (!customSelected) {
-                return;
+            if (isSelected()) {
+                AppIconCell.drawSelection(canvas, getWidth(), getHeight(), getResourceProvider(), selectionPaint);
             }
-            selectionPaint.setColor(ColorUtils.blendARGB(getThemedColor(Theme.key_windowBackgroundWhite),
-                    getThemedColor(Theme.key_featuredStickers_addButton), 0.07f));
-            AndroidUtilities.rectTmp.set(AndroidUtilities.dp(2), AndroidUtilities.dp(2),
-                    getWidth() - AndroidUtilities.dp(2), getHeight() - AndroidUtilities.dp(2));
-            canvas.drawRoundRect(AndroidUtilities.rectTmp, AndroidUtilities.dp(16), AndroidUtilities.dp(16), selectionPaint);
         }
 
         void bind() {
-            final Bitmap bitmap = CustomAppIcon.load(getContext());
+            Bitmap bitmap = CustomAppIcon.load(getContext());
             image.setImageBitmap(bitmap);
             plus.setVisibility(bitmap == null ? VISIBLE : GONE);
+            setSelected(customSelected);
             invalidate();
         }
     }

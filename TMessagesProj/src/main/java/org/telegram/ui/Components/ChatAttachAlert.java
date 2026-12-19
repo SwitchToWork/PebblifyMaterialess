@@ -3653,6 +3653,11 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             public int getFillColor() {
                 return getThemedColor(Theme.key_dialogFloatingButton);
             }
+            @Override
+            protected int getMediaForegroundColor() {
+                return app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                        ? app.exteraless.settingslist.ExpressiveStyle.ink(getFillColor()) : 0;
+            }
         };
         writeButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         writeButtonContainer.addView(writeButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));

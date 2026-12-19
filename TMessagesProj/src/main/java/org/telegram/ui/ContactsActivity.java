@@ -127,6 +127,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
     private SimpleActionBarMenuItem sortItem;
     private boolean sortByName;
+    private boolean sortInLeadingButton;
 
     private FragmentFloatingButton floatingButton;
     private boolean floatingButtonVisibleByScroll = true;
@@ -267,8 +268,16 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
             simpleActionBar.setTitle(getString(R.string.Contacts));
         }
 
+        sortItem = null;
+        final boolean materialContacts = hasMainTabs && RecyclerListView.materialSettingsEnabled();
+        sortInLeadingButton = materialContacts && !createSecretChat && !returnAsResult;
+        simpleActionBar.setSolidButtons(materialContacts);
+        simpleActionBar.setSettingsTitlePlate(materialContacts);
+        simpleActionBar.setFitTitlePlateToButtons(materialContacts);
         if (!hasMainTabs) {
             simpleActionBar.setBackButtonDrawable(new BackDrawable(false));
+        } else {
+            updateSortButton();
         }
 
         final SimpleActionBarMenu actionMode = simpleActionBar.createActionMode();
@@ -279,6 +288,8 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 if (id == -1) {
                     if (simpleActionBar.isActionModeShowed()) {
                         hideActionMode();
+                    } else if (sortInLeadingButton) {
+                        if (listViewAdapter != null && !listViewAdapter.isEmpty()) toggleSort();
                     } else {
                         finishFragment();
                     }
@@ -297,6 +308,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
             @Override
             public void onSearchExpand() {
                 searching = true;
+                updateSortButton();
                 checkUi_floatingButtonVisible();
             }
 
@@ -306,6 +318,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 searchQuery = null;
                 searching = false;
                 searchWas = false;
+                updateSortButton();
                 listView.setAdapter(listViewAdapter);
                 listView.setSectionsType(RecyclerListView.SECTIONS_TYPE_STICKY_HEADERS);
                 listViewAdapter.notifyDataSetChanged();
@@ -344,7 +357,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 }
             }
         });
-        if (!createSecretChat && !returnAsResult) {
+        if (!sortInLeadingButton && !createSecretChat && !returnAsResult) {
             sortItem = menu.addItem(sort_button, sortByName ? R.drawable.msg_contacts_time : R.drawable.msg_contacts_name);
             sortItem.setContentDescription(getString(R.string.AccDescrContactSorting));
         }
@@ -394,7 +407,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 return result;
             }
         };
-        listViewAdapter.setSortType(sortItem != null ? (sortByName ? 1 : 2) : 0, false);
+        listViewAdapter.setSortType(sortInLeadingButton || sortItem != null ? (sortByName ? 1 : 2) : 0, false);
         listViewAdapter.setSectionLetterTextSize(17);
         listViewAdapter.setDisableSections(disableSections);
         listViewAdapter.includeSearch = false;
@@ -858,6 +871,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
             AndroidUtilities.hideKeyboard(fragmentView.findFocus());
             simpleActionBar.setActionModeCount(selectedContacts.size(), false);
             simpleActionBar.showActionMode();
+            updateSortButton();
         }
 
         simpleActionBar.setActionModeCount(selectedContacts.size(), updateAnimated);
@@ -865,6 +879,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
     private void hideActionMode() {
         simpleActionBar.hideActionMode();
+        updateSortButton();
         int count = listView.getChildCount();
         for (int i = 0; i < count; i++) {
             View view = listView.getChildAt(i);
@@ -892,6 +907,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         if (sortItem != null) {
             AndroidUtilities.updateImageViewImageAnimated(sortItem.getIconView(), sortByName ? R.drawable.msg_contacts_time : R.drawable.msg_contacts_name);
         }
+        updateSortButton();
         if (sortAnimator != null) {
             sortAnimator.cancel();
         }
@@ -1408,6 +1424,14 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
     private boolean hintSet;
 
+
+    private void updateSortButton() {
+        if (!sortInLeadingButton) return;
+        boolean back = searching || simpleActionBar.isActionModeShowed();
+        simpleActionBar.setBackButtonImage(back ? R.drawable.ic_ab_back
+                : sortByName ? R.drawable.msg_contacts_time : R.drawable.msg_contacts_name);
+        simpleActionBar.setBackButtonContentDescription(getString(back ? R.string.AccDescrGoBack : R.string.AccDescrContactSorting));
+    }
 
     private void checkUi_sortItem() {
         if (sortItem != null) {

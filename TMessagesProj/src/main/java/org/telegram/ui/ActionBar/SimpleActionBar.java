@@ -452,11 +452,11 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (settingsTitlePlate && getSearchFactor() < 1f && getActionModeFactor() == 0f) {
             SimpleTextView title = titleLayout.titleViews[0];
             float left = settingsTitleInset;
-            float right = getWidth() - settingsTitleInset;
+            float right = getWidth() - settingsTitleRightInset;
             if (mergeTitleAndSearch && menu != null && searchItem != null && searchItem.getWidth() > 0) {
                 right = menu.getX() + searchItem.getX() + searchItem.getWidth() / 2f + dp(23);
             }
-            float halfWidth = title == null ? 0 : (right - left) / 2f;
+            float halfWidth = title == null ? 0 : Math.max(0, (right - left) / 2f);
             drawSolidCircle(canvas, (left + right) / 2f,
                     getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f,
                     halfWidth, dp(23), 1f - getSearchFactor());
@@ -662,7 +662,8 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     /** The centered title keeps this far from both edges, e.g. clear of a custom child at the right (a balance). */
     private boolean settingsTitlePlate;
-    private int settingsTitleInset;
+    private int settingsTitleInset, settingsTitleRightInset;
+    private boolean fitTitlePlateToButtons;
     private boolean mergeTitleAndSearch;
 
     public void setMergeTitleAndSearch(boolean value) {
@@ -670,6 +671,14 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         mergeTitleAndSearch = value;
         requestLayout();
         invalidate();
+    }
+
+    public void setFitTitlePlateToButtons(boolean fit) {
+        if (fitTitlePlateToButtons != fit) {
+            fitTitlePlateToButtons = fit;
+            requestLayout();
+            invalidate();
+        }
     }
 
     public void setSettingsTitlePlate(boolean value) {
@@ -710,13 +719,22 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         titleSide = Math.max(titleSide, titleMinSideInset);
         if (settingsTitlePlate) {
             settingsTitleInset = Math.max(titleSide, solidEdge() + dp(46) + app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap());
+            settingsTitleRightInset = settingsTitleInset;
             titleSide = settingsTitleInset + dp(10);
         }
         titleLayout.setSideInset(titleSide);
-        if (settingsTitlePlate && mergeTitleAndSearch && searchItem != null) {
+        if (settingsTitlePlate && solidButtons && fitTitlePlateToButtons) {
+            settingsTitleInset = solidEdge() + (hasBack ? dp(46) + app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap() : 0);
+            settingsTitleRightInset = solidEdge() + (menuWidth > 0 || doneSpace > 0
+                    ? Math.round(menuWidth + doneSpace) - (menuWidth > 0 ? dp(6) : 0)
+                    + app.exteraless.appearance.ChatHeaderUiHelper.getRightGap() : 0);
+            titleLayout.setSideInset(dp(10));
+            setMargins(titleLayout, settingsTitleInset, rowTop, settingsTitleRightInset);
+        } else if (settingsTitlePlate && mergeTitleAndSearch && searchItem != null) {
             settingsTitleInset = solidEdge() + (hasBack ? dp(46) + app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap() : 0);
             // Center the name in the whole shared pill, reserving room around the search icon.
             int right = solidEdge() + Math.max(0, (int) menuWidth - dp(48));
+            settingsTitleRightInset = right;
             int left = settingsTitleInset;
             titleLayout.setSideInset(dp(46));
             setMargins(titleLayout, left, rowTop, right);

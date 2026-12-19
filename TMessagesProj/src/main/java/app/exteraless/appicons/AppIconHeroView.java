@@ -15,7 +15,6 @@ import app.exteraless.appearance.FloatingDockConfig;
 import app.exteraless.settingslist.ExpressiveStyle;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.CubicBezierInterpolator;
@@ -24,8 +23,7 @@ import org.telegram.ui.LauncherIconController.LauncherIcon;
 
 public class AppIconHeroView extends LinearLayout {
 
-    public static final int PREVIEW_DP = 148;
-    private static final int COLLAPSED_DP = 40;
+    public static final int PREVIEW_DP = 164;
 
     private final Theme.ResourcesProvider resourcesProvider;
     private final IconPreviewView preview;
@@ -35,7 +33,6 @@ public class AppIconHeroView extends LinearLayout {
     private final AnimatedTextView title;
     private final AnimatedTextView subtitle;
     private LauncherIcon icon;
-    private float collapse;
 
     public AppIconHeroView(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
@@ -50,8 +47,8 @@ public class AppIconHeroView extends LinearLayout {
         strip.setClipToPadding(false);
         addView(strip, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, PREVIEW_DP, Gravity.CENTER_HORIZONTAL));
 
-        previousPreview = new IconPreviewView(context, 0);
-        nextPreview = new IconPreviewView(context, 0);
+        previousPreview = new IconPreviewView(context, 0, true);
+        nextPreview = new IconPreviewView(context, 0, true);
         int side = Math.round(PREVIEW_DP * .62f);
         strip.addView(previousPreview, LayoutHelper.createFrame(side, side, Gravity.LEFT | Gravity.CENTER_VERTICAL));
         strip.addView(nextPreview, LayoutHelper.createFrame(side, side, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
@@ -65,8 +62,11 @@ public class AppIconHeroView extends LinearLayout {
         customPreview.setVisibility(GONE);
         previousPreview.setVisibility(GONE);
         nextPreview.setVisibility(GONE);
+        previousPreview.setAlpha(.58f);
+        nextPreview.setAlpha(.58f);
+        customPreview.setAlpha(.58f);
 
-        preview = new IconPreviewView(context, 0);
+        preview = new IconPreviewView(context, 0, true);
         strip.addView(preview, LayoutHelper.createFrame(PREVIEW_DP, PREVIEW_DP, Gravity.CENTER));
         title = addText(22, true, 28, 18);
         subtitle = AppIcons.hasDescriptions() ? addText(14, false, 20, 6) : null;
@@ -131,11 +131,10 @@ public class AppIconHeroView extends LinearLayout {
         }
         nextPreview.setVisibility(next != null ? VISIBLE : GONE);
         if (next != null) nextPreview.setIcon(next, false);
-        applyCollapse();
     }
 
     public int neighborDirection(float x, float y) {
-        x -= strip.getLeft();
+        x -= strip.getX();
         y -= strip.getTop();
         if (hitsNeighbor(previousPreview, x, y) || hitsNeighbor(customPreview, x, y)) return -1;
         return hitsNeighbor(nextPreview, x, y) ? 1 : 0;
@@ -165,7 +164,7 @@ public class AppIconHeroView extends LinearLayout {
             }
         }
         LayoutParams stripParams = (LayoutParams) strip.getLayoutParams();
-        int stripWidth = size + side * 2 + AndroidUtilities.dp(44);
+        int stripWidth = size + side * 2 + AndroidUtilities.dp(60);
         if (stripParams.height != size || stripParams.width != stripWidth) {
             stripParams.height = size;
             stripParams.width = stripWidth;
@@ -181,42 +180,15 @@ public class AppIconHeroView extends LinearLayout {
         return getTop() + strip.getTop() + preview.getTop() + preview.getHeight() / 2f;
     }
 
-    public void setCollapse(float collapse) {
-        if (this.collapse != collapse) {
-            this.collapse = collapse;
-            applyCollapse();
-        }
+    public void setSwipeOffset(float distance) {
+        strip.animate().cancel();
+        float limit = AndroidUtilities.dp(42);
+        strip.setTranslationX(Math.max(-limit, Math.min(limit, distance * .35f)));
     }
 
-    @Override
-    protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        super.onLayout(changed, l, t, r, b);
-        applyCollapse();
-    }
-
-    private void applyCollapse() {
-        float text = Math.min(1f, collapse / 0.35f);
-        float neighborAlpha = .58f * (1f - text);
-        previousPreview.setAlpha(neighborAlpha);
-        nextPreview.setAlpha(neighborAlpha);
-        customPreview.setAlpha(neighborAlpha);
-        title.setAlpha(1f - text);
-        title.setTranslationY(-AndroidUtilities.dp(12) * text);
-        if (subtitle != null) {
-            subtitle.setAlpha(1f - text);
-            subtitle.setTranslationY(-AndroidUtilities.dp(12) * text);
-        }
-        int height = preview.getMeasuredHeight();
-        if (height <= 0) {
-            return;
-        }
-        float scale = AndroidUtilities.lerp(1f, AndroidUtilities.dp(COLLAPSED_DP) / (float) height, collapse);
-        preview.setPivotX(preview.getMeasuredWidth() / 2f);
-        preview.setPivotY(height / 2f);
-        preview.setScaleX(scale);
-        preview.setScaleY(scale);
-        float target = AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight() / 2f - getTop();
-        preview.setTranslationY((target - (strip.getTop() + preview.getTop() + height / 2f)) * collapse);
+    public void settleSwipe() {
+        strip.animate().translationX(0).setDuration(220)
+                .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).start();
     }
 
     public void invalidateShape() {
