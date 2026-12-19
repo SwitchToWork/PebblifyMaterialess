@@ -1,5 +1,8 @@
 ## 1.8.3
 **Changed**
+- **Profiles** Profiles slide down from the top with a fade and temporary blur of the previous chat. Closing reverses the movement.
+- **Message editor** Updated history controls, formatting, attachment and send surfaces in Material 3 Expressive.
+- **Channel management** Added tinted badges to the member, request, administrator, blocked user and settings icons.
 - **Gallery** The top bar uses the shared Material 3 Expressive button and title surfaces.
 - **Voice and video messages** The mini player in chats and the dialog list uses a pill with separate playback controls and an inset progress track.
 - **Chat picker folders** Updated the tab surface and selected folder indicator.

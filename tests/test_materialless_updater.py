@@ -225,6 +225,13 @@ class MateriallessUpdaterTests(unittest.TestCase):
         for property in ("setPivotX", "setPivotY", "getLocationOnScreen"):
             self.assertIn(property, position)
 
+    def test_profile_dropdown_motion_clears_the_background_blur(self):
+        source = (JAVA / "app/exteraless/appearance/ProfileDropdownMotion.java").read_text(encoding="utf-8")
+        motion = source[source.index("public final class ProfileDropdownMotion"):].replace(
+            "public final class ProfileDropdownMotion", "static final class ProfileDropdownMotion", 1).replace("@RequiresApi(31)", "")
+        harness = (ROOT / "tests/updater/ProfileDropdownMotionTest.java").read_text(encoding="utf-8")
+        self.run_java("ProfileDropdownMotionTest", harness.replace("// PRODUCTION_MOTION", motion))
+
     def test_expressive_profile_content_restores_final_alpha_and_offset(self):
         source = (JAVA / "org/telegram/ui/ProfileActivity.java").read_text(encoding="utf-8")
         start = source.index("        if (expressiveProfile != null) {\n            float contentProgress")

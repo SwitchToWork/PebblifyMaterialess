@@ -960,6 +960,17 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
         settingsBadge = imageView.getBackground();
     }
 
+    public void styleProfileManagementIcon(app.exteraless.settingslist.ExpressiveStyle colors, float hue) {
+        if (imageView.getVisibility() != VISIBLE || imageView.getDrawable() == null) return;
+        MaterialRowStyle.badge(imageView, colors);
+        int accent = colors.accent(hue);
+        int surface = app.exteraless.settingslist.ExpressiveStyle.mix(colors.hero, accent, .24f);
+        imageView.setBackground(app.exteraless.settingslist.ExpressiveStyle.shape(surface, 14, 14));
+        imageView.setColorFilter(accent);
+        settingsBadge = imageView.getBackground();
+        requestLayout();
+    }
+
     private boolean hasSettingsBadge() {
         return settingsBadge != null && imageView.getBackground() == settingsBadge;
     }

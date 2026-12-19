@@ -311,6 +311,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
     private FrameLayout topPanel;
     private ImageView backButton;
     private LinearLayout historyButtons;
+    private FrameLayout blockToolsPlate, formattingToolsPlate;
     private ImageView undoButton;
     private ImageView redoButton;
 
@@ -564,7 +565,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         backButton = new ImageView(context);
         backButton.setImageResource(R.drawable.ic_ab_back);
         backButton.setScaleType(ImageView.ScaleType.CENTER);
-        backButton.setBackground(withShadow(Theme.createRadSelectorDrawable(getThemedColor(Theme.key_windowBackgroundWhite), Theme.blendOver(getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_listSelector)), dp(22), dp(22))));
+        backButton.setBackground(editorActionPlate());
         ThemeBind.colorFilter(backButton, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider(), PorterDuff.Mode.SRC_IN);
         ScaleStateListAnimator.apply(backButton);
         backButton.setContentDescription(getString(R.string.AccDescrGoBack));
@@ -575,8 +576,8 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
 
         historyButtons = new LinearLayout(context);
         historyButtons.setOrientation(LinearLayout.HORIZONTAL);
-        historyButtons.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_windowBackgroundWhite))));
-        topPanel.addView(historyButtons, LayoutHelper.createFrame(82, 44, Gravity.TOP | Gravity.RIGHT, 8, 8, 8, 8));
+        historyButtons.setBackground(materialEditor() ? null : editorPlate(editorSurface()));
+        topPanel.addView(historyButtons, LayoutHelper.createFrame(materialEditor() ? 94 : 82, 44, Gravity.TOP | Gravity.RIGHT, 8, 8, 8, 8));
 
         undoButton = new ImageView(context);
         undoButton.setImageResource(R.drawable.iv_undo);
@@ -586,7 +587,8 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         ScaleStateListAnimator.apply(undoButton);
         undoButton.setContentDescription(getString(R.string.Undo));
         undoButton.setOnClickListener(v -> listView.undo());
-        historyButtons.addView(undoButton, LayoutHelper.createLinear(41, 41, Gravity.CENTER_VERTICAL));
+        if (materialEditor()) undoButton.setBackground(editorActionPlate());
+        historyButtons.addView(undoButton, LayoutHelper.createLinear(materialEditor() ? 44 : 41, materialEditor() ? 44 : 41, Gravity.CENTER_VERTICAL));
 
         redoButton = new ImageView(context);
         redoButton.setImageResource(R.drawable.iv_redo);
@@ -596,7 +598,8 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         ScaleStateListAnimator.apply(redoButton);
         redoButton.setContentDescription(getString(R.string.Redo));
         redoButton.setOnClickListener(v -> listView.redo());
-        historyButtons.addView(redoButton, LayoutHelper.createLinear(41, 41, Gravity.CENTER_VERTICAL));
+        if (materialEditor()) redoButton.setBackground(editorActionPlate());
+        historyButtons.addView(redoButton, LayoutHelper.createLinear(materialEditor() ? 44 : 41, materialEditor() ? 44 : 41, Gravity.CENTER_VERTICAL, materialEditor() ? 6 : 0, 0, 0, 0));
 
         bottomContainer = new FrameLayout(context);
         bottomContainer.setClipChildren(false);
@@ -621,7 +624,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         aiButton.setImageDrawable(new AiButtonDrawable(context));
         aiButton.setScaleType(ImageView.ScaleType.CENTER);
         ThemeBind.colorFilter(aiButton, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider(), PorterDuff.Mode.SRC_IN);
-        aiButton.setBackground(withShadow(Theme.createRadSelectorDrawable(getThemedColor(Theme.key_windowBackgroundWhite), Theme.blendOver(getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_listSelector)), dp(22), dp(22))));
+        aiButton.setBackground(editorActionPlate());
         bottomPanel.addView(aiButton, LayoutHelper.createLinear(44, 44, 0, Gravity.LEFT | Gravity.CENTER_VERTICAL, 0, 0, 8, 0));
         ScaleStateListAnimator.apply(aiButton);
         aiButton.setContentDescription(getString(R.string.AIEditor));
@@ -640,8 +643,8 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         blocksContainer2.setClipToPadding(false);
         blocksContainer2.setClipChildren(false);
 
-        final FrameLayout blocksContainer = new FrameLayout(context);
-        blocksContainer.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_windowBackgroundWhite))));
+        final FrameLayout blocksContainer = blockToolsPlate = new FrameLayout(context);
+        blocksContainer.setBackground(editorPlate(editorSurface()));
         blocksContainer2.addView(blocksContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 44, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
 
         blocksScrollView = new HorizontalScrollView(context) {
@@ -677,6 +680,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         ThemeBind.colorFilter(emojiButton, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider(), PorterDuff.Mode.SRC_IN);
         ThemeBind.selectorBackground(emojiButton, Theme.createRadSelectorDrawable(getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_listSelector), dp(20), dp(20)), ThemeBind.of(Theme.key_windowBackgroundWhite), ThemeBind.of(Theme.key_listSelector), getResourceProvider());
         emojiButton.setState(ChatActivityEnterViewAnimatedIconView.State.SMILE, false);
+        if (materialEditor()) emojiButton.setBackground(editorToolPlate());
         blocksLayout.addView(emojiButton, LayoutHelper.createLinear(38, 38, Gravity.CENTER_VERTICAL));
         ScaleStateListAnimator.apply(emojiButton);
         emojiButton.setContentDescription(getString(R.string.AccDescrEmojiButton));
@@ -804,6 +808,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         addButton.setScaleType(ImageView.ScaleType.CENTER);
         ThemeBind.colorFilter(addButton, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider(), PorterDuff.Mode.SRC_IN);
         ThemeBind.selectorBackground(addButton, Theme.createRadSelectorDrawable(getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_listSelector), dp(20), dp(20)), ThemeBind.of(Theme.key_windowBackgroundWhite), ThemeBind.of(Theme.key_listSelector), getResourceProvider());
+        if (materialEditor()) addButton.setBackground(editorToolPlate());
         blocksLayout.addView(addButton, LayoutHelper.createLinear(38, 38, Gravity.CENTER_VERTICAL, 2, 0, 0, 0));
         ScaleStateListAnimator.apply(addButton);
         addButton.setContentDescription(getString(R.string.AccDescrAttachButton));
@@ -866,11 +871,11 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         }
         trashPanelIcon.setScaleType(ImageView.ScaleType.CENTER);
         ThemeBind.colorFilter(trashPanelIcon, Theme.key_windowBackgroundWhiteBlackText, getResourceProvider(), PorterDuff.Mode.SRC_IN);
-        trashPanelIcon.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_windowBackgroundWhite))));
+        trashPanelIcon.setBackground(editorPlate(editorSurface()));
         trashPanel.addView(trashPanelIcon, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
-        final FrameLayout formattingStylesContainer = new FrameLayout(context);
-        formattingStylesContainer.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_windowBackgroundWhite))));
+        final FrameLayout formattingStylesContainer = formattingToolsPlate = new FrameLayout(context);
+        formattingStylesContainer.setBackground(editorPlate(editorSurface()));
         formattingPanel.addView(formattingStylesContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 44));
 
         formattingScrollView = new HorizontalScrollView(context) {
@@ -952,7 +957,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         formattingLayout2 = new LinearLayout(context);
         formattingLayout2.setOrientation(LinearLayout.HORIZONTAL);
         formattingLayout2.setPadding(dp(2), 0, dp(2), 0);
-        formattingLayout2.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_windowBackgroundWhite))));
+        formattingLayout2.setBackground(editorPlate(editorSurface()));
         formattingPanel.addView(formattingLayout2, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 44, Gravity.BOTTOM, 8, 0, 0, 0));
 
         linkButton = new Button(context, R.drawable.media_link_24, getResourceProvider());
@@ -967,7 +972,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         formattingLayout3 = new LinearLayout(context);
         formattingLayout3.setOrientation(LinearLayout.HORIZONTAL);
         formattingLayout3.setPadding(dp(2), 0, dp(2), 0);
-        formattingLayout3.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_windowBackgroundWhite))));
+        formattingLayout3.setBackground(editorPlate(editorSurface()));
         formattingPanel.addView(formattingLayout3, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 44, Gravity.BOTTOM, 8, 0, 0, 0));
 
         mathButton = new Button(context, R.drawable.iv_math, getResourceProvider());
@@ -980,7 +985,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         formattingLayout1 = new LinearLayout(context);
         formattingLayout1.setOrientation(LinearLayout.HORIZONTAL);
         formattingLayout1.setPadding(dp(2), 0, dp(2), 0);
-        formattingLayout1.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_windowBackgroundWhite))));
+        formattingLayout1.setBackground(editorPlate(editorSurface()));
         formattingPanel.addView(formattingLayout1, 0, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 44, Gravity.BOTTOM, 0, 0, 8, 0));
 
         aiStyleButton = new Button(context, 0, getResourceProvider());
@@ -1000,7 +1005,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
                 return RichEditor.this.isInScheduleMode();
             }
         };
-        sendButton.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_chat_messagePanelSend))));
+        sendButton.setBackground(editorPlate(getThemedColor(Theme.key_chat_messagePanelSend)));
         ScaleStateListAnimator.apply(sendButton);
         bottomPanel.addView(sendButton, LayoutHelper.createLinear(44, 44, 0, Gravity.RIGHT, 8, 0, 0, 0));
         sendButton.setContentDescription(getString(R.string.Send));
@@ -1535,6 +1540,18 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
 
         @Override
         public void updateColors() {
+            if (materialEditor()) {
+                int surface = backgroundColorKey == Theme.key_windowBackgroundWhite
+                        ? app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider)
+                        : Theme.getColor(backgroundColorKey, resourcesProvider);
+                int ink = Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+                int color = Theme.getColor(accent ? Theme.key_featuredStickers_addButton : Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+                int fill = app.exteraless.settingslist.ExpressiveStyle.mix(surface, selected ? color : ink, selected ? .25f : .07f);
+                setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(roundRadius), fill,
+                        Theme.getColor(Theme.key_listSelector, resourcesProvider)));
+                setColorFilter(new PorterDuffColorFilter(selected ? color : ink, PorterDuff.Mode.SRC_IN));
+                return;
+            }
             if (selected) {
                 final int color = Theme.getColor(accent ? Theme.key_featuredStickers_addButton : Theme.key_windowBackgroundWhiteBlackText);
                 setBackground(Theme.createRadSelectorDrawable(Theme.blendOver(Theme.getColor(backgroundColorKey, resourcesProvider), Theme.multAlpha(color, .10f)), Theme.multAlpha(color, .10f), dp(roundRadius), dp(roundRadius)));
@@ -1550,7 +1567,33 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
             colors.add(Theme.key_windowBackgroundWhiteBlackText);
             colors.add(Theme.key_listSelector);
             colors.add(backgroundColorKey);
+            colors.add(Theme.key_chat_messagePanelBackground);
         }
+    }
+
+    private static boolean materialEditor() {
+        return app.exteraless.features.BuiltInFeatures.expressiveSettings();
+    }
+
+    private int editorSurface() {
+        return materialEditor() ? app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(getResourceProvider())
+                : getThemedColor(Theme.key_windowBackgroundWhite);
+    }
+
+    private Drawable editorPlate(int color) {
+        Drawable plate = Theme.createRoundRectDrawable(dp(22), color);
+        return materialEditor() ? plate : withShadow(plate);
+    }
+
+    private Drawable editorToolPlate() {
+        int fill = app.exteraless.settingslist.ExpressiveStyle.mix(editorSurface(), getThemedColor(Theme.key_windowBackgroundWhiteBlackText), .07f);
+        return Theme.createSimpleSelectorRoundRectDrawable(dp(20), fill, getThemedColor(Theme.key_listSelector));
+    }
+
+    private Drawable editorActionPlate() {
+        if (materialEditor()) return Theme.createSimpleSelectorRoundRectDrawable(dp(23), editorSurface(), getThemedColor(Theme.key_listSelector));
+        int white = getThemedColor(Theme.key_windowBackgroundWhite);
+        return withShadow(Theme.createRadSelectorDrawable(white, Theme.blendOver(white, getThemedColor(Theme.key_listSelector)), dp(22), dp(22)));
     }
 
     public static Drawable withShadow(Drawable inner) {
@@ -2644,7 +2687,7 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
         return sheet;
     }
 
-    private int lastWhiteColor, lastSelectorColor, lastSendColor;
+    private int lastWhiteColor, lastSelectorColor, lastSendColor, lastEditorSurfaceColor;
     private boolean themeColorsApplied;
 
     @Override
@@ -2654,23 +2697,33 @@ public class RichEditor extends BaseFragment implements NotificationCenter.Notif
             final int white = getThemedColor(Theme.key_windowBackgroundWhite);
             final int selector = getThemedColor(Theme.key_listSelector);
             final int send = getThemedColor(Theme.key_chat_messagePanelSend);
-            if (themeColorsApplied && white == lastWhiteColor && selector == lastSelectorColor && send == lastSendColor) {
+            int surface = editorSurface();
+            if (themeColorsApplied && white == lastWhiteColor && selector == lastSelectorColor && send == lastSendColor && surface == lastEditorSurfaceColor) {
                 return;
             }
             themeColorsApplied = true;
             lastWhiteColor = white;
             lastSelectorColor = selector;
             lastSendColor = send;
+            lastEditorSurfaceColor = surface;
             if (topGradient != null) topGradient.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int [] { getThemedColor(Theme.key_windowBackgroundWhite), Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhite), 0.0f) }));
             if (bottomGradient != null) bottomGradient.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int [] { Theme.multAlpha(getThemedColor(Theme.key_windowBackgroundWhite), 0.0f), getThemedColor(Theme.key_windowBackgroundWhite) }));
-            if (backButton != null) backButton.setBackground(withShadow(Theme.createRadSelectorDrawable(getThemedColor(Theme.key_windowBackgroundWhite), Theme.blendOver(getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_listSelector)), dp(22), dp(22))));
-            if (historyButtons != null) historyButtons.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_windowBackgroundWhite))));
-            if (aiButton != null) aiButton.setBackground(withShadow(Theme.createRadSelectorDrawable(getThemedColor(Theme.key_windowBackgroundWhite), Theme.blendOver(getThemedColor(Theme.key_windowBackgroundWhite), getThemedColor(Theme.key_listSelector)), dp(22), dp(22))));
-            if (trashPanelIcon != null) trashPanelIcon.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_windowBackgroundWhite))));
-            if (formattingLayout2 != null) formattingLayout2.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_windowBackgroundWhite))));
-            if (formattingLayout3 != null) formattingLayout3.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_windowBackgroundWhite))));
-            if (formattingLayout1 != null) formattingLayout1.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_windowBackgroundWhite))));
-            if (sendButton != null) sendButton.setBackground(withShadow(Theme.createRoundRectDrawable(dp(22), getThemedColor(Theme.key_chat_messagePanelSend))));
+            if (backButton != null) backButton.setBackground(editorActionPlate());
+            if (historyButtons != null) historyButtons.setBackground(materialEditor() ? null : editorPlate(editorSurface()));
+            if (blockToolsPlate != null) blockToolsPlate.setBackground(editorPlate(editorSurface()));
+            if (formattingToolsPlate != null) formattingToolsPlate.setBackground(editorPlate(editorSurface()));
+            if (materialEditor()) {
+                if (undoButton != null) undoButton.setBackground(editorActionPlate());
+                if (redoButton != null) redoButton.setBackground(editorActionPlate());
+                if (emojiButton != null) emojiButton.setBackground(editorToolPlate());
+                if (addButton != null) addButton.setBackground(editorToolPlate());
+            }
+            if (aiButton != null) aiButton.setBackground(editorActionPlate());
+            if (trashPanelIcon != null) trashPanelIcon.setBackground(editorPlate(editorSurface()));
+            if (formattingLayout2 != null) formattingLayout2.setBackground(editorPlate(editorSurface()));
+            if (formattingLayout3 != null) formattingLayout3.setBackground(editorPlate(editorSurface()));
+            if (formattingLayout1 != null) formattingLayout1.setBackground(editorPlate(editorSurface()));
+            if (sendButton != null) sendButton.setBackground(editorPlate(getThemedColor(Theme.key_chat_messagePanelSend)));
     
         } catch (Exception e) {
             FileLog.e(e);

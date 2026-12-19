@@ -10994,6 +10994,58 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private float prevAvatarTranslation;
 
+    private BaseFragment profileDropdownSource() {
+        if (expressiveProfile == null || hasMainTabs || AndroidUtilities.isTablet() || isInLandscapeMode
+                || parentLayout == null || parentLayout.isSheet() || isPulledDown || disableProfileAnimation
+                || playProfileAnimation == 2 || !app.exteraless.appearance.MaterialMotion.enabled()) return null;
+        java.util.List<BaseFragment> stack = parentLayout.getFragmentStack();
+        if (stack.size() < 2) return null;
+        BaseFragment previous = stack.get(stack.size() - 2);
+        return previous.getFragmentView() != null ? previous : null;
+    }
+
+    private AnimatorSet animateProfileDropdown(boolean isOpen, Runnable callback, BaseFragment source) {
+        final View panel = fragmentView;
+        final View behind = source.getFragmentView();
+        if (panel == null || behind == null || listView == null) return null;
+        openAnimationInProgress = false;
+        avatarAnimationProgress = 1f;
+        listView.setAlpha(1f);
+        listView.setTranslationX(0f);
+        if (simpleActionBar != null) simpleActionBar.setAlpha(1f);
+        final float originalY = panel.getTranslationY();
+        final float originalAlpha = panel.getAlpha();
+        final int travel = Math.max(panel.getMeasuredHeight(), AndroidUtilities.displaySize.y);
+        final app.exteraless.appearance.ProfileDropdownMotion motion = new app.exteraless.appearance.ProfileDropdownMotion(behind);
+        ValueAnimator progress = ValueAnimator.ofFloat(isOpen ? 0f : 1f, isOpen ? 1f : 0f);
+        progress.addUpdateListener(a -> {
+            float value = (float) a.getAnimatedValue();
+            panel.setTranslationY(originalY + app.exteraless.appearance.ProfileDropdownMotion.offset(travel, value));
+            panel.setAlpha(originalAlpha * app.exteraless.appearance.ProfileDropdownMotion.alpha(value));
+            motion.update(value);
+        });
+        if (isOpen) {
+            panel.setTranslationY(originalY + app.exteraless.appearance.ProfileDropdownMotion.offset(travel, 0f));
+            panel.setAlpha(0f);
+        }
+        AnimatorSet animation = new AnimatorSet();
+        animation.playTogether(progress);
+        animation.setDuration(isOpen ? 340 : 260);
+        animation.setInterpolator(isOpen ? CubicBezierInterpolator.EmphasizedDecelerate : CubicBezierInterpolator.EmphasizedAccelerate);
+        animation.addListener(new AnimatorListenerAdapter() {
+            @Override
+            public void onAnimationEnd(Animator animator) {
+                motion.clear();
+                panel.setTranslationY(originalY);
+                panel.setAlpha(originalAlpha);
+                if (fragmentView != null) fragmentView.invalidate();
+                callback.run();
+            }
+        });
+        animation.start();
+        return animation;
+    }
+
     @Override
     public AnimatorSet onCustomTransitionAnimation(final boolean isOpen, final Runnable callback) {
         if (hasMainTabs) {
@@ -11001,6 +11053,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
 
         updateRowsIds();
+        BaseFragment dropdownSource = profileDropdownSource();
+        if (dropdownSource != null) {
+            AnimatorSet dropdown = animateProfileDropdown(isOpen, callback, dropdownSource);
+            if (dropdown != null) return dropdown;
+        }
 
         if (!(playProfileAnimation != 0 && allowProfileAnimation && !isPulledDown && !disableProfileAnimation)) {
             return null;
@@ -15139,8 +15196,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     textCell.setColors(Theme.key_windowBackgroundWhiteGrayIcon, Theme.key_windowBackgroundWhiteBlackText);
                     textCell.setTag(Theme.key_windowBackgroundWhiteBlackText);
                     boolean channelAction = expressiveProfile != null && ChatObject.isChannel(currentChat)
-                            && (position == subscribersRow || position == administratorsRow
-                            || position == channelBalanceRow || position == settingsRow);
+                            && (position == subscribersRow || position == administratorsRow || position == subscribersRequestsRow
+                            || position == blockedUsersRow || position == addMemberRow || position == channelBalanceRow || position == settingsRow);
                     if (channelAction) {
                         textCell.setBackground(Theme.createInsetRoundRectDrawable(
                                 app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider),
@@ -15348,6 +15405,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         textCell.setTextAndCheckAndColorfulIcon(LocaleController.getString(R.string.BotProfilePermissionEmojiStatus), userInfo != null && userInfo.bot_can_manage_emoji_status, R.drawable.filled_access_sleeping, getThemedColor(Theme.key_color_lightblue), botPermissionLocation != -1 || botPermissionBiometry != -1);
                     }
                     ThemeBind.textColor(textCell.valueTextView, Theme.key_windowBackgroundWhiteValueText, resourcesProvider);
+                    if (channelAction) {
+                        float hue = position == administratorsRow ? .18f : position == blockedUsersRow ? .52f
+                                : position == subscribersRequestsRow ? .32f : position == channelBalanceRow ? .68f : 0f;
+                        textCell.styleProfileManagementIcon(expressiveProfile.colors, hue);
+                    }
                     break;
                 case VIEW_TYPE_NOTIFICATIONS_CHECK:
                     NotificationsCheckCell checkCell = (NotificationsCheckCell) holder.itemView;
