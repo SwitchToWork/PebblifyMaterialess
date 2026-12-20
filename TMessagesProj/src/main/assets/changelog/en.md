@@ -27,6 +27,15 @@
 - Badge issuance has a new sheet with a larger preview, the recipient name and a separate caption field. Existing badge actions also open in a sheet.
 - App icon previews follow the drag and settle into place. The thumbnail strip scrolls to the selected icon.
 
+**Changes in v5**
+- Added an optional profile layout with a centered avatar and the name below it.
+- Global search matches the chat picker. The chat list stays in place when you long-press a chat.
+- The composer hint and typed text use the app’s selected font.
+- Redesigned the badge management screen.
+
+**Changes in v6**
+- The centered profile has a larger avatar with more space above it. The name and status sit lower, and the action buttons are closer to the status.
+
 ## 1.8.4
 **Appearance**
 - Pop-up menus expand from the button you tap. Actions share a rounded surface with thin, darker dividers.

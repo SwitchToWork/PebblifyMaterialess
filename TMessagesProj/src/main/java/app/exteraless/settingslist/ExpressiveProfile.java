@@ -46,6 +46,10 @@ public final class ExpressiveProfile {
     private final boolean channel, topic;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private static final int CARD_TOP_GAP = 12;
+    private static final int CENTERED_AVATAR_TOP = CARD_TOP_GAP + 20;
+    private static final int CENTERED_AVATAR_SIZE = 120;
+    private static final int CENTERED_TITLE_TOP = CENTERED_AVATAR_TOP + CENTERED_AVATAR_SIZE + 14;
+    private static final int CENTERED_STATUS_TOP = CENTERED_TITLE_TOP + 28;
     private final Path header = new Path();
     private final Path flower = new Path();
     private final Path sparkle = new Path();
@@ -88,6 +92,19 @@ public final class ExpressiveProfile {
     }
 
     public static int avatarSize(int width) { return Math.max(dp(72), Math.min(dp(92), width - dp(248))); }
+    public static int centeredAvatarSize() { return dp(CENTERED_AVATAR_SIZE); }
+
+    public static float centeredPortraitTop(float bar) {
+        return bar + dp(CENTERED_AVATAR_TOP);
+    }
+
+    public static float centeredTitleTop(float bar) {
+        return bar + dp(CENTERED_TITLE_TOP);
+    }
+
+    public static float centeredStatusTop(float bar) { return bar + dp(CENTERED_STATUS_TOP); }
+    public static int centeredHeaderHeight() { return dp(CENTERED_STATUS_TOP + 18); }
+
     public static int titleStart(int width) { return dp(50) + avatarSize(width); }
     public static int titleWidth(int width) { return Math.max(dp(48), width - titleStart(width) - dp(32)); }
 

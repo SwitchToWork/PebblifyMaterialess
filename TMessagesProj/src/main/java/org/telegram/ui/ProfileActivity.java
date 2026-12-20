@@ -6677,7 +6677,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private boolean centeredMaterialProfile;
 
     private int getHeaderOnlyExtraHeight() {
-        if (expressiveProfile != null) return dp(centeredMaterialProfile ? 178 : 134);
+        if (expressiveProfile != null) return centeredMaterialProfile ? ExpressiveProfile.centeredHeaderHeight() : dp(134);
         if (getActionsExtraHeight() == 0) {
             return dp(168f);
         }
@@ -9385,19 +9385,21 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             float h = openAnimationInProgress ? initialAnimationExtraHeight : extraHeight;
             if (expressiveProfile != null && !(openAnimationInProgress && playProfileAnimation == 2)) {
-                avatarY = ExpressiveProfile.portraitTop(listView.getMeasuredWidth(), newTop, h - getActionsExtraHeight(), diff);
-                if (centeredMaterialProfile) {
-                    avatarY = lerp(-dp(29), newTop + dp(12), diff);
-                }
+                avatarY = centeredMaterialProfile
+                        ? lerp(-dp(29), ExpressiveProfile.centeredPortraitTop(newTop), diff)
+                        : ExpressiveProfile.portraitTop(listView.getMeasuredWidth(), newTop, h - getActionsExtraHeight(), diff);
             }
             if (centeredMaterialProfile) {
                 avatarContainer.setAlpha(Math.max(currentExpandAnimatorValue, Utilities.clamp01(diff / .4f)));
             }
             if (h > headerExtraHeight || isPulledDown) {
-                expandProgress = Math.max(0f, Math.min(1f, (h - headerExtraHeight) / (listView.getMeasuredWidth() - newTop - getHeaderOnlyExtraHeight())));
+                float expansionHeight = Math.max(1f, listView.getMeasuredWidth() - newTop - getHeaderOnlyExtraHeight());
+                expandProgress = Utilities.clamp01((h - headerExtraHeight) / expansionHeight);
                 avatarScale = lerp(96 / 42f, 138 / 42f, Math.min(1f, expandProgress * 3f)) / 100f * 42f;
                 if (expressiveProfile != null && !(openAnimationInProgress && playProfileAnimation == 2)) {
-                    avatarScale = ExpressiveProfile.avatarSize(listView.getMeasuredWidth()) / (float) dp(100);
+                    int width = listView.getMeasuredWidth();
+                    int size = centeredMaterialProfile ? ExpressiveProfile.centeredAvatarSize() : ExpressiveProfile.avatarSize(width);
+                    avatarScale = size / (float) dp(100);
                 }
                 pullUpProgress = 0.0f;
 
@@ -9686,13 +9688,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (expressiveProfile != null) {
                     final int width = listView.getMeasuredWidth();
-                    final float size = ExpressiveProfile.avatarSize(width);
+                    final int size = centeredMaterialProfile ? ExpressiveProfile.centeredAvatarSize() : ExpressiveProfile.avatarSize(width);
                     final float hidden = avatarGooey.getHiddenAvatarSizeDp() / 100f;
-                    avatarScale = lerp(hidden, size / dp(100), diff);
+                    avatarScale = lerp(hidden, size / (float) dp(100), diff);
                     if (!openAnimationInProgress) {
                         float centerY = avatarGooey.getHiddenAvatarCenterY(-dp(16));
                         avatarY = lerp(centerY, newTop + dp(144) * .5f, diff) - dp(100) * avatarScale * .5f;
-                        if (centeredMaterialProfile) avatarY = lerp(centerY - dp(12), newTop + dp(12), diff);
+                        if (centeredMaterialProfile) avatarY = lerp(centerY - dp(12), ExpressiveProfile.centeredPortraitTop(newTop), diff);
                         avatarImage.invalidate();
                     }
                 }
@@ -9902,9 +9904,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             float toolbar = newTop - ActionBar.getCurrentActionBarHeight() / 2f * (1f - diff)
                     - dp(21) + actionBar.getTranslationY();
             float center = newTop + dp(giftsView != null && !giftsView.gifts.isEmpty() ? 54 : 72);
-            float centeredTitle = newTop + dp(19) + ExpressiveProfile.avatarSize(listView.getMeasuredWidth());
-            nameY = lerp(toolbar + dp(1.3f), centeredMaterialProfile ? centeredTitle : center - dp(26), diff);
-            onlineY = lerp(toolbar + dp(24), centeredMaterialProfile ? centeredTitle + dp(28) : center + dp(7), diff);
+            nameY = lerp(toolbar + dp(1.3f), centeredMaterialProfile ? ExpressiveProfile.centeredTitleTop(newTop) : center - dp(26), diff);
+            onlineY = lerp(toolbar + dp(24), centeredMaterialProfile ? ExpressiveProfile.centeredStatusTop(newTop) : center + dp(7), diff);
             return;
         }
         float scale;

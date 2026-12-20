@@ -36,6 +36,30 @@ class MateriallessUpdaterTests(unittest.TestCase):
         self.run_java("ReleaseChangelogTest", source,
                       JAVA / "app/exteraless/updater/ReleaseChangelog.java")
 
+    def test_centered_profile_keeps_portrait_clear_of_card_edge_and_actions(self):
+        source = (JAVA / "app/exteraless/settingslist/ExpressiveProfile.java").read_text(encoding="utf-8")
+        dimensions = re.findall(r"private static final int (?:CARD_TOP_GAP|CENTERED_\w+) = [^;]+;", source)
+        methods = re.findall(r"public static (?:int|float) centered\w+\([^)]*\) \{[^}]*\}", source)
+        geometry = "\n".join(dimensions + methods)
+        self.run_java("CenteredProfileGeometryTest", """
+public class CenteredProfileGeometryTest {
+    static int dp(int value) { return value; }
+    // GEOMETRY
+
+    public static void main(String[] args) {
+        int bar = 80;
+        float inset = centeredPortraitTop(bar) - (bar + CARD_TOP_GAP);
+        float titleGap = centeredTitleTop(bar) - centeredPortraitTop(bar) - centeredAvatarSize();
+        // The Material row occupies 92dp, of which 74dp is the row and 8dp its top padding.
+        float actionTop = bar + centeredHeaderHeight() + 92 - 74 + 8;
+        float statusGap = actionTop - (centeredStatusTop(bar) + 20);
+        if (inset < 16 || titleGap < 12 || statusGap < 16 || statusGap > 30) {
+            throw new AssertionError("Unexpected profile card spacing");
+        }
+    }
+}
+""".replace("// GEOMETRY", geometry))
+
     def test_release_notes_format_multiple_links(self):
         source = (JAVA / "app/exteraless/updater/UpdateSheet.java").read_text(encoding="utf-8")
         start = source.index("    public static CharSequence format(String text)")
