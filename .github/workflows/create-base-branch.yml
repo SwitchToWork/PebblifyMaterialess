@@ -17,5 +17,12 @@ jobs:
           set -e
           git remote add upstream https://github.com/bodyaga1/materialless.git
           git fetch --no-tags upstream main
-          git push --force origin refs/remotes/upstream/main:refs/heads/base
-          echo "base -> $(git rev-parse --short refs/remotes/upstream/main)"
+          git checkout -B base refs/remotes/upstream/main
+          # GITHUB_TOKEN may not create or update workflow files, so the snapshot
+          # drops .github/workflows; everything else is upstream as-is.
+          git rm -rq --cached .github/workflows || true
+          rm -rf .github/workflows
+          git -c user.name="MockUpToAlive" -c user.email="SAOFFICIAL.IN@GMAIL.COM" \
+              commit -q -m "base: upstream materialless snapshot (CI workflows omitted)"
+          git push --force origin base:base
+          echo "base -> $(git rev-parse --short HEAD) from upstream $(git rev-parse --short refs/remotes/upstream/main)"
