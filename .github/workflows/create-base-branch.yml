@@ -1,0 +1,21 @@
+name: create-base-branch
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Copy upstream into the base branch, server-side
+        run: |
+          set -e
+          git remote add upstream https://github.com/bodyaga1/materialless.git
+          git fetch --no-tags upstream main
+          git push --force origin refs/remotes/upstream/main:refs/heads/base
+          echo "base -> $(git rev-parse --short refs/remotes/upstream/main)"
