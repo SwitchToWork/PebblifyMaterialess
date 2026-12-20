@@ -143,6 +143,10 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     BuiltInFeatures::materialMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, !BuiltInFeatures.materialMotion()));
             toggle("profileDropdownMotion", tr("Анимация открытия профилей", "Profile opening animation"), R.drawable.msg_openprofile,
                     BuiltInFeatures::profileDropdownMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.PROFILE_DROPDOWN_MOTION, !BuiltInFeatures.profileDropdownMotion()));
+            if (BuiltInFeatures.expressiveSettings()) {
+                toggle("centeredProfile", tr("Аватар по центру в профиле", "Centered profile avatar"), R.drawable.msg_openprofile,
+                        BuiltInFeatures::centeredProfile, () -> BuiltInFeatures.setBool(BuiltInFeatures.CENTERED_PROFILE, !BuiltInFeatures.centeredProfile()));
+            }
             toggle("scrollAppear", tr("Появление карточек при прокрутке", "Card appearance on scroll"), R.drawable.msg_list,
                     BuiltInFeatures::scrollAppear, () -> BuiltInFeatures.setBool(BuiltInFeatures.SCROLL_APPEAR, !BuiltInFeatures.scrollAppear()));
             link("scrollAnimationEditor", tr("Редактор анимаций списков", "List animation editor"),

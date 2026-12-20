@@ -1,11 +1,20 @@
 package app.exteraless.settings;
 
+import static org.telegram.messenger.AndroidUtilities.dp;
+
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import java.util.ArrayList;
 
@@ -14,6 +23,8 @@ import app.exteraless.badges.BadgesConfig;
 import app.exteraless.badges.BadgesCrypto;
 import app.exteraless.badges.BadgePicker;
 import app.exteraless.badges.BadgesRepository;
+import app.exteraless.features.BuiltInFeatures;
+import app.exteraless.settingslist.ExpressiveStyle;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
@@ -55,6 +66,8 @@ public class BadgesAdminActivity extends BaseFragment {
     private static final int ID_USER = 1_000_000;
 
     private UniversalRecyclerView listView;
+    private boolean materialDashboard;
+    private int dashboardCanvas, dashboardSurface, dashboardAccent, dashboardText, dashboardSecondary;
 
     private static String tr(String ru, String en) {
         return FloatingDockConfig.tr(ru, en);
@@ -62,21 +75,38 @@ public class BadgesAdminActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
+        materialDashboard = BuiltInFeatures.expressiveSettings();
+        final boolean dark = getResourceProvider() != null ? getResourceProvider().isDark() : Theme.isCurrentThemeDark();
+        dashboardCanvas = dark ? 0xff1d1413 : 0xfffff5f2;
+        dashboardSurface = dark ? 0xff2b201e : 0xfff6e5e0;
+        dashboardAccent = dark ? 0xffffb5a7 : 0xff933f32;
+        dashboardText = ExpressiveStyle.ink(dashboardCanvas);
+        dashboardSecondary = ExpressiveStyle.mix(dashboardText, dashboardCanvas, .30f);
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
-        actionBar.setTitle(tr("Бейджи", "Badges"));
+        actionBar.setTitle(materialDashboard ? null : tr("Бейджи", "Badges"));
+        if (materialDashboard) {
+            actionBar.createMenu().addItem(ID_REFRESH, R.drawable.msg_retry)
+                    .setContentDescription(tr("Обновить список", "Refresh list"));
+        }
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {
                     finishFragment();
+                } else if (id == ID_REFRESH) {
+                    runAction(id);
                 }
             }
         });
         final FrameLayout content = new FrameLayout(context);
-        content.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        content.setBackgroundColor(materialDashboard ? dashboardCanvas : Theme.getColor(Theme.key_windowBackgroundGray));
         listView = new UniversalRecyclerView(this, this::fillItems, this::onItemClick, (item, view, position, x, y) -> false);
-        listView.setSettingsSections();
+        if (materialDashboard) {
+            listView.adapter.setApplyBackground(false);
+        } else {
+            listView.setSettingsSections();
+        }
         content.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         if (!applyStandaloneSettingsHeader(listView)) {
             actionBar.setAdaptiveBackground(listView);
@@ -99,6 +129,10 @@ public class BadgesAdminActivity extends BaseFragment {
     }
 
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
+        if (materialDashboard) {
+            fillDashboard(items);
+            return;
+        }
         final boolean owner = BadgesConfig.isOwner();
 
         items.add(UItem.asHeader(tr("Ключ подписи", "Signing key")));
@@ -152,6 +186,224 @@ public class BadgesAdminActivity extends BaseFragment {
         return tr("каждые ", "every ") + minutes + tr(" мин", " min");
     }
 
+    private void fillDashboard(ArrayList<UItem> items) {
+        Context context = actionBar.getContext();
+        TextView heading = ExpressiveStyle.label(context, tr("Бейджи", "Badges"), 32, dashboardText, true);
+        addDashboardRow(items, -420, heading, 12, 14);
+
+        final boolean owner = BadgesConfig.isOwner();
+        LinearLayout keyCard = dashboardColumn(context);
+        final int keySurface = ExpressiveStyle.mix(dashboardSurface, dashboardAccent, .21f);
+        keyCard.setBackground(ExpressiveStyle.shape(keySurface, 24, 24));
+        keyCard.setPadding(dp(13), dp(14), dp(13), dp(12));
+        keyCard.addView(dashboardTile(context, R.drawable.baseline_vpn_key_24, tr("Ключ подписи", "Signing key"),
+                owner ? tr("Приватный ключ только на этом устройстве", "Private key stored on this device")
+                        : tr("Ключ ещё не добавлен", "No key configured"), false, null));
+        LinearLayout controls = new LinearLayout(context);
+        keyControl(controls, R.drawable.msg_retry, tr("Новая пара", "New pair"), ID_GENERATE, true, true);
+        keyControl(controls, R.drawable.msg_copy, tr("Копировать", "Copy"), ID_COPY_PUBLIC, false, owner);
+        keyControl(controls, R.drawable.msg_download, tr("Импорт", "Import"), ID_IMPORT, false, true);
+        keyCard.addView(controls, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 0));
+        addDashboardRow(items, ID_GENERATE, keyCard, 0, 14);
+
+        addDashboardSection(items, context, -421, "GitHub", null);
+        addDashboardRow(items, ID_REPO, dashboardTile(context, R.drawable.github_logo_white, BadgesConfig.repo().isEmpty()
+                        ? tr("не задан", "not set") : BadgesConfig.repo(), tr("Репозиторий", "Repository"), true,
+                () -> runAction(ID_REPO)), 0, 7);
+        LinearLayout fileBranch = new LinearLayout(context);
+        addSideTile(fileBranch, dashboardTile(context, 0, BadgesConfig.path(), tr("Файл", "File"), true, () -> runAction(ID_PATH)), 0);
+        addSideTile(fileBranch, dashboardTile(context, 0, BadgesConfig.branch(), tr("Ветка", "Branch"), true, () -> runAction(ID_BRANCH)), 7);
+        addDashboardRow(items, ID_PATH, fileBranch, 0, 7);
+        addDashboardRow(items, ID_TOKEN, dashboardTile(context, R.drawable.baseline_lock_24, mask(BadgesConfig.token()),
+                tr("Токен · Contents: Read and write", "Token · Contents: Read and write"), true, () -> runAction(ID_TOKEN)), 0, 14);
+
+        addDashboardSection(items, context, -422, tr("Обновление у пользователей", "Updates for users"), null);
+        LinearLayout schedule = dashboardColumn(context);
+        schedule.setPadding(dp(13), dp(10), dp(13), dp(12));
+        schedule.setBackground(ExpressiveStyle.shape(dashboardSurface, 24, 24));
+        final int minutes = BadgesConfig.autoMinutes();
+        LinearLayout stepper = new LinearLayout(context);
+        stepper.setGravity(Gravity.CENTER_VERTICAL);
+        stepper.addView(intervalStep(context, "−", tr("Проверять чаще", "Check more often"), -1));
+        LinearLayout interval = dashboardColumn(context);
+        TextView value = ExpressiveStyle.label(context, minutes > 0 ? Integer.toString(minutes) : tr("Запуск", "Startup"), 34, dashboardText, true);
+        value.setGravity(Gravity.CENTER);
+        interval.addView(value);
+        TextView unit = ExpressiveStyle.label(context, minutes > 0
+                ? tr("минут между проверками", "minutes between checks") : tr("проверка при запуске", "check when the app starts"),
+                13, dashboardSecondary, false);
+        unit.setGravity(Gravity.CENTER);
+        interval.addView(unit);
+        interval.setContentDescription(autoLabel(minutes));
+        interval.setOnClickListener(v -> chooseAuto());
+        stepper.addView(interval, new LinearLayout.LayoutParams(0, LayoutHelper.WRAP_CONTENT, 1));
+        stepper.addView(intervalStep(context, "+", tr("Проверять реже", "Check less often"), 1));
+        schedule.addView(stepper);
+        TextView push = dashboardButton(context, tr("Обновить у всех сейчас", "Update everyone now"), dashboardAccent);
+        push.setOnClickListener(v -> runAction(ID_PUSH));
+        schedule.addView(push, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46, 0, 12, 0, 0));
+        addDashboardRow(items, ID_AUTO, schedule, 0, 14);
+
+        var entries = BadgesRepository.INSTANCE.list();
+        addDashboardSection(items, context, -423, tr("Выданные бейджи", "Issued badges"), Integer.toString(entries.size()));
+        for (BadgesRepository.Entry entry : entries) {
+            LinearLayout row = dashboardTile(context, 0, dashboardRecipient(entry.id), badgeCaptions(entry), false, () -> {
+                BadgesRepository.Entry current = BadgesRepository.INSTANCE.get(entry.id);
+                if (current != null) showEntryMenu(current);
+                else update();
+            });
+            row.addView(new BadgeCountView(context, entry.badges.size()), 0, LayoutHelper.createLinear(44, 44));
+            UItem item = addDashboardRow(items, ID_USER, row, 0, 7);
+            item.dialogId = entry.id;
+        }
+        TextView give = dashboardButton(context, tr("+  Выдать бейдж", "+  Give a badge"), dashboardAccent);
+        give.setPadding(dp(18), 0, dp(18), 0);
+        give.setOnClickListener(v -> runAction(ID_GIVE));
+        FrameLayout giveRow = new FrameLayout(context);
+        giveRow.addView(give, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 52, Gravity.END));
+        addDashboardRow(items, ID_GIVE, giveRow, 5, 10);
+        TextView note = ExpressiveStyle.label(context, tr(
+                "Изменения публикуются сразу. Бейдж появится у пользователя при следующей проверке списка.",
+                "Changes are published immediately. The badge appears for the recipient on their next check."),
+                14, dashboardSecondary, false);
+        addDashboardRow(items, -424, note, 2, 16);
+    }
+
+    private LinearLayout dashboardColumn(Context context) {
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        return column;
+    }
+
+    private UItem addDashboardRow(ArrayList<UItem> items, int id, View view, int top, int bottom) {
+        FrameLayout wrapper = new FrameLayout(view.getContext());
+        wrapper.addView(view, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
+                Gravity.TOP, 14, top, 14, bottom));
+        UItem item = UItem.asCustom(id, wrapper).setEnabled(false);
+        item.intValue = LayoutHelper.WRAP_CONTENT;
+        items.add(item);
+        return item;
+    }
+
+    private void addDashboardSection(ArrayList<UItem> items, Context context, int id, CharSequence label, String count) {
+        LinearLayout row = new LinearLayout(context);
+        row.addView(ExpressiveStyle.label(context, label, 14, dashboardAccent, true),
+                new LinearLayout.LayoutParams(0, LayoutHelper.WRAP_CONTENT, 1));
+        if (count != null) row.addView(ExpressiveStyle.label(context, count, 14, dashboardSecondary, false));
+        addDashboardRow(items, id, row, 5, 7);
+    }
+
+    private LinearLayout dashboardTile(Context context, int icon, CharSequence title, CharSequence subtitle,
+                                       boolean labelFirst, Runnable action) {
+        LinearLayout tile = new LinearLayout(context);
+        tile.setGravity(Gravity.CENTER_VERTICAL);
+        tile.setPadding(dp(13), dp(9), dp(13), dp(9));
+        tile.setMinimumHeight(dp(58));
+        if (action != null) {
+            tile.setBackground(ExpressiveStyle.button(dashboardSurface, 22, 0));
+            tile.setOnClickListener(v -> action.run());
+        }
+        if (icon != 0) {
+            ImageView image = new ImageView(context);
+            image.setImageResource(icon);
+            image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            image.setColorFilter(dashboardAccent);
+            image.setPadding(dp(9), dp(9), dp(9), dp(9));
+            image.setBackground(ExpressiveStyle.shape(ExpressiveStyle.mix(dashboardSurface, dashboardAccent, .14f), 14, 14));
+            tile.addView(image, LayoutHelper.createLinear(39, 39));
+        }
+        LinearLayout labels = dashboardColumn(context);
+        labels.setPaddingRelative(dp(icon != 0 || !labelFirst && action != null ? 11 : 0), 0, 0, 0);
+        TextView main = ExpressiveStyle.label(context, title, 16, dashboardText, true);
+        TextView detail = ExpressiveStyle.label(context, subtitle, 13, dashboardSecondary, false);
+        main.setMaxLines(2);
+        main.setEllipsize(TextUtils.TruncateAt.END);
+        detail.setMaxLines(2);
+        detail.setEllipsize(TextUtils.TruncateAt.END);
+        labels.addView(labelFirst ? detail : main);
+        labels.addView(labelFirst ? main : detail);
+        tile.addView(labels, new LinearLayout.LayoutParams(0, LayoutHelper.WRAP_CONTENT, 1));
+        return tile;
+    }
+
+    private void addSideTile(LinearLayout row, View tile, int spacing) {
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, LayoutHelper.MATCH_PARENT, 1);
+        params.setMarginStart(dp(spacing));
+        row.addView(tile, params);
+    }
+
+    private void keyControl(LinearLayout row, int icon, CharSequence label, int id, boolean primary, boolean enabled) {
+        LinearLayout control = dashboardColumn(row.getContext());
+        control.setGravity(Gravity.CENTER_HORIZONTAL);
+        ImageView image = new ImageView(row.getContext());
+        int fill = primary ? dashboardAccent : dashboardSurface;
+        image.setImageResource(icon);
+        image.setContentDescription(label);
+        image.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        image.setColorFilter(ExpressiveStyle.ink(fill));
+        image.setBackground(ExpressiveStyle.button(fill, 16, 0));
+        image.setOnClickListener(v -> runAction(id));
+        image.setEnabled(enabled);
+        control.addView(image, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
+        TextView caption = ExpressiveStyle.label(row.getContext(), label, 12, dashboardText, false);
+        caption.setGravity(Gravity.CENTER);
+        control.addView(caption, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 5, 0, 0));
+        control.setAlpha(enabled ? 1f : .45f);
+        addSideTile(row, control, primary ? 0 : 7);
+    }
+
+    private TextView dashboardButton(Context context, CharSequence label, int fill) {
+        TextView button = ExpressiveStyle.label(context, label, 15, ExpressiveStyle.ink(fill), true);
+        button.setGravity(Gravity.CENTER);
+        button.setBackground(ExpressiveStyle.button(fill, 20, 0));
+        return button;
+    }
+
+    private TextView intervalStep(Context context, String glyph, String label, int direction) {
+        TextView button = dashboardButton(context, glyph, ExpressiveStyle.mix(dashboardSurface, dashboardAccent, .12f));
+        button.setLayoutParams(LayoutHelper.createLinear(40, 40));
+        button.setContentDescription(label);
+        button.setOnClickListener(v -> {
+            final int minutes = BadgesConfig.autoMinutes();
+            int current = 0;
+            while (current < AUTO_MINUTES.length - 1 && AUTO_MINUTES[current] != minutes) current++;
+            int next = Math.max(0, Math.min(AUTO_MINUTES.length - 1, current + direction));
+            if (next != current) saveAutoInterval(AUTO_MINUTES[next]);
+        });
+        return button;
+    }
+
+    private final class BadgeCountView extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF ring = new RectF();
+        private final int count;
+
+        BadgeCountView(Context context, int count) {
+            super(context);
+            this.count = count;
+            setContentDescription(count + "/" + BadgesRepository.MAX_BADGES);
+        }
+
+        @Override protected void onDraw(Canvas canvas) {
+            float cx = getWidth() / 2f, cy = getHeight() / 2f;
+            float radius = Math.min(cx, cy) - dp(4);
+            ring.set(cx - radius, cy - radius, cx + radius, cy + radius);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(dp(4));
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setColor(ExpressiveStyle.mix(dashboardSurface, dashboardAccent, .20f));
+            canvas.drawOval(ring, paint);
+            paint.setColor(dashboardAccent);
+            canvas.drawArc(ring, -90, 360f * count / BadgesRepository.MAX_BADGES, false, paint);
+            paint.setStyle(Paint.Style.FILL);
+            paint.setTypeface(AndroidUtilities.bold());
+            paint.setTextSize(dp(13));
+            paint.setTextAlign(Paint.Align.CENTER);
+            paint.setColor(dashboardText);
+            canvas.drawText(count + "/" + BadgesRepository.MAX_BADGES, cx, cy - (paint.ascent() + paint.descent()) / 2f, paint);
+        }
+    }
+
     private void chooseAuto() {
         final CharSequence[] labels = new CharSequence[AUTO_MINUTES.length];
         for (int i = 0; i < labels.length; i++) {
@@ -159,17 +411,23 @@ public class BadgesAdminActivity extends BaseFragment {
         }
         AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity());
         b.setTitle(tr("Как часто проверять", "Check frequency"));
-        b.setItems(labels, (d, which) -> {
-            BadgesConfig.setAutoMinutes(AUTO_MINUTES[which]);
-            update();
-            if (ready()) {
-                publish(tr("Интервал сохранён и опубликован", "Interval saved and published"));
-            }
-        });
+        b.setItems(labels, (d, which) -> saveAutoInterval(AUTO_MINUTES[which]));
         showDialog(b.create());
     }
 
+    private void saveAutoInterval(int minutes) {
+        BadgesConfig.setAutoMinutes(minutes);
+        update();
+        if (ready()) {
+            publish(tr("Интервал сохранён и опубликован", "Interval saved and published"));
+        }
+    }
+
     private String entrySubtitle(BadgesRepository.Entry e) {
+        return e.badges.size() + "/" + BadgesRepository.MAX_BADGES + ": " + badgeCaptions(e);
+    }
+
+    private String badgeCaptions(BadgesRepository.Entry e) {
         StringBuilder sb = new StringBuilder();
         for (BadgesRepository.Badge b : e.badges) {
             if (sb.length() > 0) {
@@ -177,7 +435,16 @@ public class BadgesAdminActivity extends BaseFragment {
             }
             sb.append(b.text.isEmpty() ? "—" : b.text);
         }
-        return e.badges.size() + "/" + BadgesRepository.MAX_BADGES + ": " + sb;
+        return sb.toString();
+    }
+
+    private CharSequence dashboardRecipient(long id) {
+        if (id < 0) {
+            TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-id);
+            return chat != null ? chat.title : String.valueOf(id);
+        }
+        TLObject peer = MessagesController.getInstance(currentAccount).getUserOrChat(id);
+        return peer instanceof TLRPC.User user ? UserObject.getUserName(user) : String.valueOf(id);
     }
 
     private CharSequence userTitle(long id) {
@@ -202,7 +469,12 @@ public class BadgesAdminActivity extends BaseFragment {
             else update();
             return;
         }
-        switch (item.id) {
+        runAction(item.id);
+    }
+
+    private void runAction(int id) {
+        if (getParentActivity() == null) return;
+        switch (id) {
             case ID_GENERATE:
                 confirmGenerate();
                 break;

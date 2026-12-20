@@ -241,6 +241,7 @@ public class EditTextBoldCursor extends EditTextEffects {
         hintAnimatedDrawable.setEllipsizeByGradient(true);
         hintAnimatedDrawable.setTextColor(hintColor);
         hintAnimatedDrawable.setTextSize(getPaint().getTextSize());
+        hintAnimatedDrawable.setTypeface(getTypeface());
 
         hintAnimatedDrawable2 = new AnimatedTextView.AnimatedTextDrawable() {
             @Override
@@ -251,6 +252,29 @@ public class EditTextBoldCursor extends EditTextEffects {
         hintAnimatedDrawable2.setGravity(Gravity.RIGHT);
         hintAnimatedDrawable2.setTextColor(hintColor);
         hintAnimatedDrawable2.setTextSize(getPaint().getTextSize());
+        hintAnimatedDrawable2.setTypeface(getTypeface());
+    }
+
+    @Override
+    public void setTypeface(android.graphics.Typeface typeface) {
+        android.graphics.Typeface previous = getTypeface();
+        super.setTypeface(typeface);
+        if (previous == getTypeface()) return;
+        if (hintAnimatedDrawable != null) {
+            remeasureAnimatedHint(hintAnimatedDrawable);
+            remeasureAnimatedHint(hintAnimatedDrawable2);
+        } else if (hintLayout != null) {
+            hintLayout = null;
+            setHintText(hint, false);
+        }
+    }
+
+    private void remeasureAnimatedHint(AnimatedTextView.AnimatedTextDrawable drawable) {
+        if (drawable == null) return;
+        CharSequence text = drawable.getText();
+        drawable.setTypeface(getTypeface());
+        drawable.setText(null, false);
+        drawable.setText(text, false);
     }
 
     @Override

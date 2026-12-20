@@ -2767,6 +2767,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         boolean group = chatId != 0 && currentChat != null && !ChatObject.isChannelAndNotMegaGroup(currentChat);
         boolean hasProfileActions = userId == 0 || imageUpdater == null || myProfile;
         photoTitleAlpha = 1f;
+        centeredMaterialProfile = BuiltInFeatures.centeredProfile() && hasProfileActions;
         expressiveProfile = BuiltInFeatures.expressiveSettings() && hasProfileActions
                 ? new ExpressiveProfile(context, resourcesProvider, group, chatId != 0 && !group && !isTopic,
                         isTopic, this::onExpressiveAction) : null;
@@ -6673,8 +6674,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
     }
 
+    private boolean centeredMaterialProfile;
+
     private int getHeaderOnlyExtraHeight() {
-        if (expressiveProfile != null) return dp(134);
+        if (expressiveProfile != null) return dp(centeredMaterialProfile ? 178 : 134);
         if (getActionsExtraHeight() == 0) {
             return dp(168f);
         }
@@ -6967,6 +6970,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private void layoutPhotoFrame(float progress, int newTop) {
         final float value = expressiveProfile != null ? ExpressiveProfile.photoFrameProgress(progress) : progress;
+        if (centeredMaterialProfile) {
+            avatarContainer.setAlpha(Math.max(value, Utilities.clamp01(calculateHeaderExtraDiff() / .4f)));
+        }
         avatarContainer.setScaleX(avatarScale);
         avatarContainer.setScaleY(avatarScale);
         avatarContainer.setTranslationY(lerp((float) Math.ceil(avatarY), 0f, value));
@@ -9380,6 +9386,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             float h = openAnimationInProgress ? initialAnimationExtraHeight : extraHeight;
             if (expressiveProfile != null && !(openAnimationInProgress && playProfileAnimation == 2)) {
                 avatarY = ExpressiveProfile.portraitTop(listView.getMeasuredWidth(), newTop, h - getActionsExtraHeight(), diff);
+                if (centeredMaterialProfile) {
+                    avatarY = lerp(-dp(29), newTop + dp(12), diff);
+                }
+            }
+            if (centeredMaterialProfile) {
+                avatarContainer.setAlpha(Math.max(currentExpandAnimatorValue, Utilities.clamp01(diff / .4f)));
             }
             if (h > headerExtraHeight || isPulledDown) {
                 expandProgress = Math.max(0f, Math.min(1f, (h - headerExtraHeight) / (listView.getMeasuredWidth() - newTop - getHeaderOnlyExtraHeight())));
@@ -9680,6 +9692,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if (!openAnimationInProgress) {
                         float centerY = avatarGooey.getHiddenAvatarCenterY(-dp(16));
                         avatarY = lerp(centerY, newTop + dp(144) * .5f, diff) - dp(100) * avatarScale * .5f;
+                        if (centeredMaterialProfile) avatarY = lerp(centerY - dp(12), newTop + dp(12), diff);
                         avatarImage.invalidate();
                     }
                 }
@@ -9688,7 +9701,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     avatarContainer.setScaleX(avatarScale);
                     avatarContainer.setScaleY(avatarScale);
                     if (expressiveProfile != null) {
-                        float edge = ExpressiveProfile.portraitLeft(listView.getMeasuredWidth(), dp(100) * avatarScale);
+                        float edge = expressiveAvatarX();
                         float centerX = avatarGooey.notchInfo != null
                                 ? avatarGooey.notchInfo.bounds.centerX() : listView.getMeasuredWidth() * .5f;
                         float hiddenLeft = centerX - dp(100) * avatarScale * .5f;
@@ -9742,8 +9755,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 float onlineX = viewportWidth / 2f - (params2.leftMargin + onlinePadding + Math.min(onlineTextView.getExactWidth(), onlineMaxWidth) * 0.5f);
 
                 if (expressiveProfile != null) {
-                    nameX = ExpressiveProfile.textLeft(viewportWidth, Math.min(nameTextView.getExactWidth(), params1.width) * nameScale, diff) - params1.leftMargin;
-                    onlineX = ExpressiveProfile.textLeft(viewportWidth, Math.min(onlineTextView.getExactWidth(), onlineMaxWidth), diff) - params2.leftMargin - lerp(onlinePadding, dp(4), diff);
+                    if (!centeredMaterialProfile) {
+                        nameX = ExpressiveProfile.textLeft(viewportWidth, Math.min(nameTextView.getExactWidth(), params1.width) * nameScale, diff) - params1.leftMargin;
+                        onlineX = ExpressiveProfile.textLeft(viewportWidth, Math.min(onlineTextView.getExactWidth(), onlineMaxWidth), diff) - params2.leftMargin - lerp(onlinePadding, dp(4), diff);
+                    }
                     if (userId != 0) {
                         // The button for a hidden status fades out on collapse. Center the text itself at that endpoint.
                         float statusWidth = Math.min(onlineTextView.getPaint().measureText(onlineTextView.getText().toString()),
@@ -9878,7 +9893,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private float expressiveAvatarX() {
         int width = listView.getMeasuredWidth();
-        return ExpressiveProfile.portraitLeft(width, dp(100) * avatarScale);
+        float size = dp(100) * avatarScale;
+        return centeredMaterialProfile ? (width - size) / 2f : ExpressiveProfile.portraitLeft(width, size);
     }
 
     private void refreshNameAndOnlineYBasedOnExpand(float diff, float newTop) {
@@ -9886,8 +9902,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             float toolbar = newTop - ActionBar.getCurrentActionBarHeight() / 2f * (1f - diff)
                     - dp(21) + actionBar.getTranslationY();
             float center = newTop + dp(giftsView != null && !giftsView.gifts.isEmpty() ? 54 : 72);
-            nameY = lerp(toolbar + dp(1.3f), center - dp(26), diff);
-            onlineY = lerp(toolbar + dp(24), center + dp(7), diff);
+            float centeredTitle = newTop + dp(19) + ExpressiveProfile.avatarSize(listView.getMeasuredWidth());
+            nameY = lerp(toolbar + dp(1.3f), centeredMaterialProfile ? centeredTitle : center - dp(26), diff);
+            onlineY = lerp(toolbar + dp(24), centeredMaterialProfile ? centeredTitle + dp(28) : center + dp(7), diff);
             return;
         }
         float scale;
@@ -9955,7 +9972,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             int actual = listView.getMeasuredWidth();
             viewWidth = actual;
             float title = ExpressiveProfile.photoTitleProgress(currentExpandAnimatorValue);
-            minOnlineWidth = maxOnlineWidth = lerp(ExpressiveProfile.columnWidth(actual, titleSide, diff), actual - dp(18) * 2, title);
+            int columnWidth = centeredMaterialProfile
+                    ? lerp(Math.max(dp(48), actual - titleSide * 2), actual - dp(18) * 2, diff)
+                    : ExpressiveProfile.columnWidth(actual, titleSide, diff);
+            minOnlineWidth = maxOnlineWidth = lerp(columnWidth, actual - dp(18) * 2, title);
             maxScale = Math.max(.1f, nameTextView.getScaleX());
             minWidth = (int) (minOnlineWidth / maxScale);
         }

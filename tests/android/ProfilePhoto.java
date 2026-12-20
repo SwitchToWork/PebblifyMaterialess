@@ -15,6 +15,7 @@ class ProfilePhoto extends FrameLayout {
     final Gallery avatarsViewPager;
     final TextView nameTextView, onlineTextView, gram;
     final ExpressiveProfile expressiveProfile;
+    boolean centeredMaterialProfile;
     final int userId = 1, newTop = ActionBar.getCurrentActionBarHeight();
     final Object imageUpdater = null;
     final ProfilePhoto giftsView = this;

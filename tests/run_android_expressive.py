@@ -35,7 +35,8 @@ def photo_probe():
         'private void drawViewWithRenderNode(',
         'private float getRenderNodeScale()')).replace('ProfileActivity.', ''))
     probe = probe.replace('// PADDING', between(gallery, 'setPadding(0, 0, 0, blurView', '        if (blurView != null)'))
-    probe = probe.replace('// ROWS', between(profile, 'balanceView.invalidate();', '\n        }\n    }\n\n    private void showProfileMusicDesignDialog').split(';', 1)[1])
+    probe = probe.replace('// ROWS', between(profile, 'if (avatarImage != null) avatarImage.createBlurEffect(getActionsExtraHeight());',
+                                            '\n        }'))
     probe = probe.replace('// TITLE_LAYER', between(profile, 'final boolean label = child == nameTextView', '                return super.drawChild(canvas, child, drawingTime);'))
     return probe
 

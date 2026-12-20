@@ -9297,10 +9297,10 @@ public class ChatActivityEnterView extends FrameLayout implements
         messageEditText.setIncludeFontPadding(false);
         messageEditText.setImeOptions(flags);
         messageEditText.setInputType(commonInputType = (messageEditText.getInputType() | EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES | EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE));
-        updateFieldHint(false);
+        messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
         messageEditText.setSingleLine(false);
         messageEditText.setMaxLines(6);
-        messageEditText.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 18);
+        updateFieldHint(false);
         messageEditText.setGravity(Gravity.BOTTOM);
         messageEditText.setPadding(0, dp(9), 0, dp(10));
         messageEditText.setBackgroundDrawable(null);
@@ -11721,6 +11721,7 @@ public class ChatActivityEnterView extends FrameLayout implements
 
     public void onResume() {
         app.exteraless.appearance.InputPlate.onHook(this); // materialless: подложка под панелью ввода
+        refreshComposerTypeface();
         isPaused = false;
         // [VOICE-FIELD-KEEP] a paused voice restored in this chat brings its field text back (the draft may land a bit later)
         if (org.telegram.ui.VoiceLive.VoiceLive.isFieldMode()) {
@@ -11935,11 +11936,18 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     public final ColoredImageSpan[] spans = new ColoredImageSpan[1];
+    private void refreshComposerTypeface() {
+        if (messageEditText == null) return;
+        android.graphics.Typeface face = AndroidUtilities.regular();
+        if (messageEditText.getTypeface() != face) messageEditText.setTypeface(face);
+    }
+
     public void updateFieldHint(boolean animated) {
         if (messageEditText == null) {
             return;
         }
         if (overrideHint != null) {
+            refreshComposerTypeface();
             messageEditText.setHintText(overrideHint, animated);
             messageEditText.setHintText2(overrideHint2, animated);
             return;
@@ -11951,6 +11959,7 @@ public class ChatActivityEnterView extends FrameLayout implements
             messageEditText.setText(null);
             messageEditText.setEnabled(false);
             messageEditText.setInputType(EditorInfo.IME_ACTION_NONE);
+            refreshComposerTypeface();
             return;
         } else {
             messageEditText.setEnabled(true);
@@ -11958,6 +11967,7 @@ public class ChatActivityEnterView extends FrameLayout implements
                 messageEditText.setInputType(commonInputType);
             }
         }
+        refreshComposerTypeface();
         updateSendButtonPaid();
         final boolean isPostSuggestions = parentFragment != null && parentFragment.getChatMode() == ChatActivity.MODE_SUGGESTIONS && parentFragment.isSubscriberSuggestions;
         long paidMessagesStarsPrice = (parentFragment != null ? parentFragment.getMessagesController().getSendPaidMessagesStars(parentFragment.getDialogId()) : 0);

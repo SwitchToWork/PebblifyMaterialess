@@ -54,6 +54,8 @@ public class SettingsNavigationTest {
         static int plateStyle(){return style;} static int style;
         static boolean garland(){return bool(GARLAND);} static boolean materialMotion(){return bool(MATERIAL_MOTION);}
         static boolean profileDropdownMotion(){return values.getOrDefault(PROFILE_DROPDOWN_MOTION,true);}
+        static final String CENTERED_PROFILE="centered_profile";
+        static boolean centeredProfile(){return expressiveSettings() && values.getOrDefault(CENTERED_PROFILE,true);}
         static boolean scrollAppear(){return values.getOrDefault(SCROLL_APPEAR,true);}
         static boolean scrollBlur(){return values.getOrDefault(SCROLL_BLUR,true);}
         static int scrollBlurStrength(){return 1;}
@@ -134,6 +136,16 @@ public class SettingsNavigationTest {
         expect(!BuiltInFeatures.profileDropdownMotion() && BuiltInFeatures.scrollAppear(), "profile animation has its own preference");
         appearance.open("profileDropdownMotion");
         expect(BuiltInFeatures.profileDropdownMotion(), "profile animation can be restored");
+        boolean expressiveBeforeProfileCheck = BuiltInFeatures.expressiveSettings();
+        BuiltInFeatures.setBool(BuiltInFeatures.EXPRESSIVE_SETTINGS, true);
+        appearance.updateRows();
+        expect(appearance.find("centeredProfile").checked.getAsBoolean(), "centered profile is enabled by default");
+        appearance.open("centeredProfile");
+        expect(!BuiltInFeatures.centeredProfile(), "side layout can be restored");
+        appearance.open("centeredProfile");
+        expect(BuiltInFeatures.centeredProfile(), "centered profile can be enabled again");
+        BuiltInFeatures.setBool(BuiltInFeatures.EXPRESSIVE_SETTINGS, expressiveBeforeProfileCheck);
+        appearance.updateRows();
         expect(appearance.find("scrollAppear").checked.getAsBoolean(), "scroll appearance is enabled by default");
         appearance.open("scrollAppear");
         expect(!BuiltInFeatures.scrollAppear(), "scroll appearance can be disabled independently");

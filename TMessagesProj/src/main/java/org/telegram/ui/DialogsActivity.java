@@ -960,10 +960,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             if (hasStories) {
                 int storiesHeight = dp(DialogStoriesCell.HEIGHT_IN_DP);
-                h += storiesHeight * (1f - searchAnimationProgress) * (1f - rightSlidingProgress) * (1f - progressToActionMode);
+                h += storiesHeight * (1f - searchAnimationProgress) * (1f - rightSlidingProgress) * (1f - headerCollapseForSelection());
             }
             h += storiesOverscroll;
-            h += getIdleSearchFieldHeight() * (1f - progressToActionMode) * (1f - searchAnimationProgress) * (1f - rightSlidingProgress);
+            h += getIdleSearchFieldHeight() * (1f - headerCollapseForSelection()) * (1f - searchAnimationProgress) * (1f - rightSlidingProgress);
 
             return (int) h;
         }
@@ -974,7 +974,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment()) {
                 rightSlidingProgress = rightSlidingDialogContainer.openedProgress;
             }
-            scrollY *= (1f - progressToActionMode) * (1f - rightSlidingProgress);
+            scrollY *= (1f - headerCollapseForSelection()) * (1f - rightSlidingProgress);
             return (int) (-getY() + scrollY * (1f - searchAnimationProgress));
         }
 
@@ -1144,7 +1144,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             storiesYOffset = 0;
             tabsYOffset -= Math.min(
                 dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchFieldHeight() + scrollYOffset,
-                progressToActionMode * (dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchFieldHeight())
+                headerCollapseForSelection() * (dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchFieldHeight())
             );
             storiesYOffset = tabsYOffset;
             if ((rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment())) {
@@ -1177,8 +1177,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             } else {
                 if (fragmentSearchField != null) {
                     fragmentSearchField.setTranslationY(lerp(
-                        scrollYOffset + tabsYOffset + storiesOverscroll - dp(4),
-                        -dp(dialogsSearchFieldHeight() + (hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0)),
+                        scrollYOffset + tabsYOffset + storiesOverscroll + idleSearchFieldOffset(),
+                        activeSearchFieldOffset() - dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0),
                         searchAnimationProgress
                     ));
                 }
@@ -1732,19 +1732,33 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private float getSearchFieldAdditionOffset() {
-        int idleOffset = usesMaterialFolderSpacing() && fragmentSearchField != null
+        return lerp(idleSearchFieldOffset(), activeSearchFieldOffset(), animatorSearchVisible.getFloatValue());
+    }
+
+    private int idleSearchFieldOffset() {
+        return usesMaterialFolderSpacing() && fragmentSearchField != null
                 ? getDialogsHeaderGapOffset() - dp(2) - fragmentSearchField.getPaddingTop() : -dp(4);
-        return lerp(idleOffset, -dp(dialogsSearchFieldHeight()), animatorSearchVisible.getFloatValue());
+    }
+
+    private int activeSearchFieldOffset() {
+        if (!usesMaterialFolderSpacing() || fragmentSearchField == null) return -dp(dialogsSearchFieldHeight());
+        final int rowHeight = ActionBar.getCurrentActionBarHeight();
+        return (rowHeight - dp(46)) / 2 - rowHeight - actionBar.getExtraHeight()
+                - dp(2) - fragmentSearchField.getPaddingTop();
+    }
+
+    private float headerCollapseForSelection() {
+        return usesMaterialFolderSpacing() ? 0f : progressToActionMode;
     }
 
     private void updateStoriesViewAlpha(float alpha) {
         final float factorSearch = Utilities.clamp(searchAnimationProgress * 2, 1f, 0f);
-        dialogStoriesCell.setAlpha((1f - progressToActionMode) * alpha * progressToDialogStoriesCell * (1f - factorSearch));
+        dialogStoriesCell.setAlpha((1f - headerCollapseForSelection()) * alpha * progressToDialogStoriesCell * (1f - factorSearch));
         float containersAlpha;
 
         if (hasStories || animateToHasStories) {
             float p = Utilities.clamp(-scrollYOffset / dp(DialogStoriesCell.HEIGHT_IN_DP), 1f, 0f);
-            if (progressToActionMode == 1f) {
+            if (headerCollapseForSelection() == 1f) {
                 p = 1f;
             }
             float pHalf = Utilities.clamp(p / 0.5f, 1f, 0f);
@@ -2175,10 +2189,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         private int calculatePaddingTop(float filterTabsVisibility) {
             int t = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
-            if (hasStories && !actionModeFullyShowed) {
+            if (hasStories && (!actionModeFullyShowed || usesMaterialFolderSpacing())) {
                 t += dp(DialogStoriesCell.HEIGHT_IN_DP);
             }
-            if (!actionModeFullyShowed) {
+            if (!actionModeFullyShowed || usesMaterialFolderSpacing()) {
                 t += getIdleSearchFieldHeight();
             }
             final float topPanelsVisibility = topPanelLayout != null ? topPanelLayout.getMetadata().getTotalVisibility() : 0f;
@@ -3452,7 +3466,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         fragmentSearchField = new FragmentSearchField(context, resourceProvider) {
             @Override
             public boolean dispatchTouchEvent(MotionEvent ev) {
-                if (ev.getAction() == MotionEvent.ACTION_DOWN && getAlpha() < 0.25f) {
+                if (ev.getAction() == MotionEvent.ACTION_DOWN
+                        && (getAlpha() < 0.25f || actionBar.isActionModeShowed())) {
                     return false;
                 }
                 return super.dispatchTouchEvent(ev);
@@ -9648,14 +9663,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         float translateListHeight = 0;
-        setScrollY(-getMaxScrollYOffset());
+        final boolean keepHeader = usesMaterialFolderSpacing();
+        if (!keepHeader) setScrollY(-getMaxScrollYOffset());
         for (int i = 0; i < viewPages.length; i++) {
             if (viewPages[i] != null) {
                 viewPages[i].listView.cancelClickRunnables(true);
             }
         }
         translateListHeight = Math.max(0, dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchFieldHeight() + scrollYOffset);
-        float finalTranslateListHeight = translateListHeight;
+        float finalTranslateListHeight = keepHeader ? 0 : translateListHeight;
         actionBarColorAnimator = ValueAnimator.ofFloat(progressToActionMode, 0);
         actionBarColorAnimator.addUpdateListener(valueAnimator -> {
             viewPages[0].setTranslationY(finalTranslateListHeight * (1f - progressToActionMode));
@@ -9679,9 +9695,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 actionBarColorAnimator = null;
                 actionModeFullyShowed = false;
                 invalidateScrollY = true;
-                fixScrollYAfterArchiveOpened = true;
                 fragmentView.invalidate();
-                scrollAdditionalOffset = -(dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchFieldHeight() - finalTranslateListHeight);
+                if (!keepHeader) {
+                    fixScrollYAfterArchiveOpened = true;
+                    scrollAdditionalOffset = -(dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchFieldHeight() - finalTranslateListHeight);
+                }
                 viewPages[0].setTranslationY(0);
                 for (int i = 0; i < viewPages.length; i++) {
                     if (viewPages[i] != null) {
@@ -10833,7 +10851,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     viewPages[i].listView.cancelClickRunnables(true);
                 }
             }
-            translateListHeight = Math.max(0, dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchFieldHeight() + scrollYOffset);
+            final boolean keepHeader = usesMaterialFolderSpacing();
+            translateListHeight = keepHeader ? 0 : Math.max(0,
+                    dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchFieldHeight() + scrollYOffset);
             if (translateListHeight != 0) {
                 actionModeAdditionalHeight = (int) translateListHeight;
                 fragmentView.requestLayout();
@@ -10861,14 +10881,16 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     actionBarColorAnimator = null;
                     actionModeAdditionalHeight = 0;
                     actionModeFullyShowed = true;
-                    scrollAdditionalOffset = dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchFieldHeight() - finalTranslateListHeight;
+                    if (!keepHeader) {
+                        scrollAdditionalOffset = dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchFieldHeight() - finalTranslateListHeight;
+                    }
                     viewPages[0].setTranslationY(0);
                     for (int i = 0; i < viewPages.length; i++) {
                         if (viewPages[i] != null) {
                             viewPages[i].listView.requestLayout();
                         }
                     }
-                    dialogStoriesCell.setProgressToCollapse(1f, false);
+                    if (!keepHeader) dialogStoriesCell.setProgressToCollapse(1f, false);
                     fragmentView.requestLayout();
                 }
             });
@@ -14788,7 +14810,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final int idleSearchHeight = getIdleSearchFieldHeight();
         final float alphaByScrollOffset = idleSearchHeight > 0 ? 1f - MathUtils.clamp((-scrollYOffset - maxScrollWithoutSearch) / idleSearchHeight, 0, 1) : 0f;
 
-        final float actionModeVisible = Math.max(progressToActionMode, animatorActionModeVisible.getFloatValue());
+        final float actionModeVisible = usesMaterialFolderSpacing() ? 0f
+                : Math.max(progressToActionMode, animatorActionModeVisible.getFloatValue());
         final float searchFieldVisible = animatorSearchVisible.getFloatValue();
 
         final float factor0 = isSupportSearch() ? 1 : 0;
