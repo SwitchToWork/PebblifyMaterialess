@@ -3582,14 +3582,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (child == blurredView) {
                     return true;
                 }
-                if (expressiveProfile != null && (child == listView || child == searchListView)) {
-                    // Overscanned rows must not paint into the transparent toolbar.
-                    final int save = canvas.save();
-                    canvas.clipRect(0, getHeaderBarHeight(), getWidth(), getHeight());
-                    final boolean drawn = super.drawChild(canvas, child, drawingTime);
-                    canvas.restoreToCount(save);
-                    return drawn;
-                }
                 return super.drawChild(canvas, child, drawingTime);
             }
 
@@ -4201,7 +4193,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         fragmentView.setWillNotDraw(false);
         contentView = ((NestedFrameLayout) fragmentView);
-        // Classic media pages slide under the header. Expressive profiles clip the list itself.
+        // Keep overscanned rows and media visible behind the floating header controls.
         contentView.setClipChildren(false);
 
         listView = new ClippedListView(context, resourcesProvider) {
@@ -4320,10 +4312,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (expressiveProfile != null) listView.setSections(dp(14), dp(24), false);
         else listView.setSections();
         listView.applyPaddingToSections = false;
-        if (expressiveProfile == null) {
-            // The classic header's blur samples the rows above the list's top.
-            listView.setSectionsOverscanTop(AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight());
-        }
+        listView.setSectionsOverscanTop(getHeaderBarHeight());
         ThemeBind.backgroundColor(listView, Theme.key_windowBackgroundGray, resourcesProvider);
         listView.setVerticalScrollBarEnabled(false);
         final IBlur3Capture listViewCapture = new ViewGroupPartRenderer(listView, (ViewGroup) fragmentView, (canvas, child, drawingTime) -> {
@@ -6572,7 +6561,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         if (expressiveProfile != null) {
-            // The stationary fade softens the list's clip edge under the controls.
             headerBlurView.setAlpha(headerBlurFactor);
             return;
         }
@@ -8701,7 +8689,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (expressiveProfile == null) {
             headerBlurView.setBackground(glass.createActionBarFadeDrawable(headerBlurView));
         } else {
-            headerBlurView.setBackground(glass.createHeaderContinuation(headerBlurView, dp(24), 255));
+            headerBlurView.setBackground(glass.createHeaderContinuation(headerBlurView, dp(24)));
         }
         contentView.addView(headerBlurView, contentView.indexOfChild(avatarContainer2), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         glassEngine.addScrolledView(listView);
@@ -17556,12 +17544,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
 
         @Override
-        protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
-            super.onSizeChanged(width, height, oldWidth, oldHeight);
-            if (expressiveProfile != null) {
-                // Keep the list's RenderNode clipped when scroll blur adds or removes its effect.
-                setClipBounds(new Rect(0, 0, width, height));
-            }
+        protected boolean allowsScrollBlur() {
+            // A whole-list RenderEffect clips its output to the viewport during a fling.
+            return expressiveProfile == null && super.allowsScrollBlur();
         }
 
         @Override

@@ -171,6 +171,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
         final LinearLayout page = new LinearLayout(context);
         page.setOrientation(LinearLayout.VERTICAL);
+        page.setClipChildren(false);
         contentView.addView(page, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
         listView = new UniversalRecyclerView(this, this::fillItems, (item, view, position, x, y) -> {
@@ -194,7 +195,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         final org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory plateFactory =
                 app.exteraless.appearance.PlateStyle.factory(getBaseSimpleGlass().frostedFactory, getBaseSimpleGlass().factory);
         headerBackdrop = new View(context);
-        headerBackdrop.setBackground(getBaseSimpleGlass().createHeaderContinuation(headerBackdrop, dp(24), 200));
+        headerBackdrop.setBackground(getBaseSimpleGlass().createHeaderContinuation(headerBackdrop, dp(24)));
         contentView.addView(headerBackdrop, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         contentView.addView(simpleActionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP));
 

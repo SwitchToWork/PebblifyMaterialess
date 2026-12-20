@@ -182,17 +182,19 @@ public class BaseFragmentSimpleGlass {
         return glassBlurredFadeDrawable;
     }
 
-    @NonNull
-    public Drawable createHeaderContinuation(View view, int fadeHeight, int overlayAlpha) {
+    @Nullable
+    public Drawable createHeaderContinuation(View view, int fadeHeight) {
+        if (!app.exteraless.features.BuiltInFeatures.headerPlateBlur()) return null;
         final GlassFadeBlurredDrawable drawable = new GlassFadeBlurredDrawable(glassSourceForFadeDrawable);
         final GlassFadeRangeParams fade = new GlassFadeRangeParams(
                 fadeHeight, GlassFadeRangeParams.Gravity.START, 0, 0);
         drawable.setDirection(GlassFadeDirection.TOP);
         drawable.setOverlayColorSource(glassBackgroundSourceColor);
-        drawable.setOverlayAlpha(overlayAlpha);
+        drawable.setAlpha(72);
+        drawable.setOverlayAlpha(160);
         drawable.setMaskRange(fade);
         drawable.setOverlayRange(fade);
-        drawable.setOverlayOnlyAlpha(overlayAlpha);
+        drawable.setOverlayOnlyAlpha(160);
         drawable.setOverlayOnlyRange(fade);
         glassEngine.registerDrawable(view, drawable);
         return drawable;

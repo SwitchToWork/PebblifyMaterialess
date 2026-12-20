@@ -45,7 +45,7 @@ final class ChangelogActivity extends BaseFragment {
         headerBackdrop = null;
         if (BuiltInFeatures.expressiveSettings()) {
             headerBackdrop = new View(context);
-            headerBackdrop.setBackground(glass.createHeaderContinuation(headerBackdrop, dp(24), 200));
+            headerBackdrop.setBackground(glass.createHeaderContinuation(headerBackdrop, dp(24)));
             frame.addView(headerBackdrop, -1, 0);
             glass.setViews(frame, actionBar, getResourceProvider());
             actionBar.setSymmetricTitlePill(true);

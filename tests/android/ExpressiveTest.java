@@ -78,6 +78,8 @@ public class ExpressiveTest extends Instrumentation {
         int toolbarHeight = ActionBar.getCurrentActionBarHeight() + fragment.actionBar.getExtraHeight();
         check(((ScrollView) sheet.getChildAt(0)).getPaddingTop() == toolbarHeight,
                 "changelog content should start below the toolbar");
+        check(!((ScrollView) sheet.getChildAt(0)).getClipToPadding(),
+                "changelog content should remain visible behind the toolbar when scrolling");
         check(frame.getChildAt(1).getHeight() == toolbarHeight + dp(24),
                 "changelog fade should continue below the toolbar");
         MotionEvent center=MotionEvent.obtain(0,20,0,width/2f,dp(128),0);

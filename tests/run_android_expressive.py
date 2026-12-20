@@ -365,8 +365,8 @@ class BaseFragment {
     void setViews(android.widget.FrameLayout root,ActionBar bar,Theme.ResourcesProvider colors){
         if (bar != null) bar.setCenterTitleAndGlass(true);
     }
-    android.graphics.drawable.Drawable createHeaderContinuation(View view,int height,int alpha){
-        return new android.graphics.drawable.ColorDrawable(alpha << 24);
+    android.graphics.drawable.Drawable createHeaderContinuation(View view,int height){
+        return new android.graphics.drawable.ColorDrawable(72 << 24);
     }
     void setCapture(Capture capture){}
     BlurredBackgroundDrawableViewFactory factory,frostedFactory;

@@ -35,5 +35,5 @@
 ## 1.8.4 v3
 
 **Headers**
-- Profile tiles fade beneath the toolbar during scrolling and stay clear of its buttons and the status bar.
-- The Update and Changelog header backgrounds fade into the content below their buttons.
+- After the profile card collapses, tiles scroll behind the toolbar and stay visible between its controls. Update and Changelog behave the same way.
+- Update and Changelog respect the “Blur behind the header” setting.

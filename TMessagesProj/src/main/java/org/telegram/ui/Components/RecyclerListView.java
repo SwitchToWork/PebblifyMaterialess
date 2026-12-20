@@ -178,6 +178,10 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private app.exteraless.appearance.ScrollMotion materialScroll;
     private app.exteraless.appearance.ScrollBlur scrollBlur;
 
+    protected boolean allowsScrollBlur() {
+        return app.exteraless.appearance.ScrollBlur.enabled(this);
+    }
+
     private void resetScrollMotion() {
         materialScroll = null;
         if (scrollBlur != null) scrollBlur.clear();
@@ -1599,7 +1603,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                                 || grid.getSpanCount() == 1);
                     boolean motion = unifiedChatMotion ? app.exteraless.appearance.MaterialMotion.expressive()
                             : app.exteraless.appearance.MaterialMotion.scrollAppear();
-                    if (!verticalList || (!motion && !app.exteraless.appearance.ScrollBlur.enabled(RecyclerListView.this))) {
+                    if (!verticalList || (!motion && !allowsScrollBlur())) {
                         resetScrollMotion();
                     } else if (materialScroll == null) {
                         materialScroll = new app.exteraless.appearance.ScrollMotion();
@@ -1619,7 +1623,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                         if (scrollBlur != null) scrollBlur.clear();
                     } else if (dy != 0) {
                         materialScroll.scroll(dy, getHeight());
-                        if (app.exteraless.appearance.ScrollBlur.enabled(RecyclerListView.this)) {
+                        if (allowsScrollBlur()) {
                             if (scrollBlur == null) scrollBlur = new app.exteraless.appearance.ScrollBlur(RecyclerListView.this);
                             scrollBlur.request(materialScroll);
                         }
