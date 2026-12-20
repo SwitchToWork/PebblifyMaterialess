@@ -13,6 +13,13 @@
 - The reaction row matches the message menu width. It shows up to five reactions and an arrow to open the full picker.
 - The bot command menu and slash-command suggestions use a solid background and align with the outer buttons of the materialless composer.
 
+**Changes in v3**
+- The header, search pill, folders, and first chat use consistent spacing with the search pill expanded or collapsed. The search pill has one fully rounded surface.
+- The main profile card recalculates its height when music or a balance arrives after opening.
+- In channel direct messages, the edit confirmation button lines up with the composer. The paperclip opens the media editor when the message allows it.
+- The quick reaction row uses the Telegram or active icon pack chevron and has balanced padding with no tail. Narrow menus show up to four reactions.
+- The new badge sheet combines the emoji grid, preview, and optional caption with an Apply button.
+
 ## 1.8.4
 **Appearance**
 - Pop-up menus expand from the button you tap. Actions share a rounded surface with thin, darker dividers.

@@ -17,13 +17,11 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.SelectAnimatedEmojiDialog;
 
 /**
  * Выдача бейджей прямо из чата (меню сообщения) и из профиля. Только для владельца: нужны ключ подписи,
@@ -87,14 +85,14 @@ public final class BadgeGrant {
             toast(f, false, tr("Уже три бейджа. Забери один или замени.", "Already three badges. Revoke or replace one."));
             return;
         }
-        pickEmoji(f, documentId -> prompt(f, tr("Подпись бейджа (по нажатию)", "Badge text (shown on tap)"), "", text -> {
+        BadgePicker.show(f, 0, "", (documentId, text) -> {
             if (!ready(f)) return;
             if (!BadgesRepository.INSTANCE.addBadge(id, documentId, text)) {
                 toast(f, false, tr("Уже три бейджа", "Already three badges"));
                 return;
             }
             publish(f, tr("Бейдж выдан", "Badge issued"));
-        }));
+        });
     }
 
     private static void showEntryMenu(BaseFragment f, BadgesRepository.Entry e) {
@@ -148,8 +146,8 @@ public final class BadgeGrant {
                 return;
             }
             if (which == 0) {
-                pickEmoji(f, doc -> {
-                    if (ready(f) && changed(f, BadgesRepository.INSTANCE.setBadge(e, index, doc, badge.text))) {
+                BadgePicker.show(f, badge.documentId, badge.text, (doc, text) -> {
+                    if (ready(f) && changed(f, BadgesRepository.INSTANCE.setBadge(e, index, doc, text))) {
                         publish(f, tr("Бейдж обновлён", "Badge updated"));
                     }
                 });
@@ -192,33 +190,6 @@ public final class BadgeGrant {
         });
         b.setNegativeButton(context.getString(R.string.Cancel), null);
         f.showDialog(b.create());
-    }
-
-    private static void pickEmoji(BaseFragment f, Utilities.Callback<Long> onPicked) {
-        final View anchor = f.getFragmentView();
-        if (anchor == null || f.getParentActivity() == null) {
-            return;
-        }
-        final SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[] popup = new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[1];
-        final int popupWidth = (int) Math.min(AndroidUtilities.dp(340 - 16), AndroidUtilities.displaySize.x * .95f);
-        final int xoff = Math.max(0, (AndroidUtilities.displaySize.x - popupWidth) / 2);
-        final int yoff = -(anchor.getMeasuredHeight() - AndroidUtilities.dp(120));
-        SelectAnimatedEmojiDialog layout = new SelectAnimatedEmojiDialog(f, f.getParentActivity(), false, null,
-                SelectAnimatedEmojiDialog.TYPE_EMOJI_STATUS, true, null, 16) {
-            @Override
-            protected void onEmojiSelected(View emojiView, Long documentId, TLRPC.Document document, TL_stars.TL_starGiftUnique gift, Integer until) {
-                if (documentId == null || gift != null) {
-                    return;
-                }
-                if (popup[0] != null) {
-                    popup[0].dismiss();
-                }
-                onPicked.run(documentId);
-            }
-        };
-        popup[0] = new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow(layout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
-        popup[0].showAsDropDown(anchor, xoff, yoff, Gravity.TOP | Gravity.LEFT);
-        popup[0].dimBehind();
     }
 
     private static void toast(BaseFragment f, boolean ok, String text) {

@@ -202,6 +202,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     private boolean solidFill;
     private final android.graphics.Paint solidPaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     private final android.graphics.RectF solidRect = new android.graphics.RectF();
+    private final android.graphics.Path solidOutline = new android.graphics.Path();
 
     public void setSolidFill(boolean value) {
         if (solidFill != value) {
@@ -213,7 +214,7 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         canvas.save();
-        if (bg != null) {
+        if (!solidFill && bg != null) {
             bg.setBounds(
                 getPaddingLeft(),
                 getPaddingTop(),
@@ -223,15 +224,13 @@ public class FragmentSearchField extends FrameLayout implements FactorAnimator.T
             bg.draw(canvas);
         }
         if (solidFill) {
-            final int alpha = blurredBackgroundDrawable != null ? blurredBackgroundDrawable.getAlpha() : 255;
-            if (alpha > 0) {
-                final int color = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
-                solidPaint.setColor(color);
-                solidPaint.setAlpha(Math.round(android.graphics.Color.alpha(color) * alpha / 255f));
-                solidRect.set(getPaddingLeft(), getPaddingTop(), getWidth() - getPaddingRight(), getHeight() - getPaddingBottom());
-                final float r = solidRect.height() / 2f;
-                canvas.drawRoundRect(solidRect, r, r, solidPaint);
-            }
+            solidRect.set(getPaddingLeft(), getPaddingTop(), getWidth() - getPaddingRight(), getHeight() - getPaddingBottom());
+            final float radius = solidRect.height() / 2f;
+            solidOutline.rewind();
+            solidOutline.addRoundRect(solidRect, radius, radius, android.graphics.Path.Direction.CW);
+            canvas.clipPath(solidOutline);
+            solidPaint.setColor(app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider));
+            canvas.drawPath(solidOutline, solidPaint);
         } else if (blurredBackgroundDrawable != null) {
             blurredBackgroundDrawable.setBounds(
                     getPaddingLeft() - dp(4),

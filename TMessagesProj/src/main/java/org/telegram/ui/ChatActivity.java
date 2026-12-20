@@ -9031,14 +9031,7 @@ public class ChatActivity extends BaseFragment implements
                 if (editingMessageObject.needResendWhenEdit() && !isButtonPress) {
                     showSuggestionOfferForEditMessage(messageSuggestionParams != null ? messageSuggestionParams: MessageSuggestionParams.empty());
                 } else if (editingMessageObject.canEditMedia() && editingMessageObjectReqId == 0) {
-                    Utilities.Callback<Integer> open = type -> {
-                        if (chatAttachAlert == null) {
-                            createChatAttachView();
-                        }
-                        chatAttachAlert.setEditingMessageObject(type, editingMessageObject);
-                        openAttachMenu();
-                    };
-                    open.run(ChatAttachAlert.EDITMEDIA_TYPE_ANY);
+                    openEditingAttachments();
                 } else {
                     scrollToMessageId(editingMessageObject.getId(), 0, true, 0, true, 0);
                 }
@@ -38702,6 +38695,15 @@ public class ChatActivity extends BaseFragment implements
         selectedObjectGroup = null;
         selectedObjectToEditCaption = null;
         closeMenu(!preserveDim);
+    }
+
+    public void openEditingAttachments() {
+        if (editingMessageObject == null || !editingMessageObject.canEditMedia() || editingMessageObjectReqId != 0) {
+            return;
+        }
+        if (chatAttachAlert == null) createChatAttachView();
+        chatAttachAlert.setEditingMessageObject(ChatAttachAlert.EDITMEDIA_TYPE_ANY, editingMessageObject);
+        openAttachMenu();
     }
 
     public void showSuggestionOfferForEditMessage(MessageSuggestionParams oldParams) {

@@ -30,6 +30,7 @@ def generate(out):
                'private void updateBotButton(', 'private void beginDelayedTransition()',
                'public app.exteraless.components.ComposerActionButton updatePlateComposerAction(')]
     methods += [java_block(enter, sig) for sig in ('public boolean canShowPlateAction(',
+                'public boolean canShowPlateEditAttachment(',
                 'private boolean plateOwnsBotMenu(', 'private void resetPlateBotMenu(',
                 'private boolean checkBotButton(', 'public void keepPlateBotButtonVisible(')]
     measure = between(enter, 'int wasHeight = textFieldContainer.getMeasuredHeight();', '        updateBotCommandsMenuContainerTopPadding();')

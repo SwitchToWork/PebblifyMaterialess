@@ -58,6 +58,7 @@ public class ChatScrimPopupContainerLayout extends LinearLayout {
             reactionsLayout.getLayoutParams().width = 0;
             super.onMeasure(widthMeasureSpec, heightMeasureSpec);
             final int contentWidth = popupWindowLayout.getMenuContent().getMeasuredWidth();
+            reactionsLayout.fitCompactMessageMenu(contentWidth);
             reactionsLayout.getLayoutParams().width = contentWidth + reactionsLayout.getPaddingLeft() + reactionsLayout.getPaddingRight();
             reactionsLayout.bigCircleOffset = dp(36);
             reactionsLayout.measureHint();

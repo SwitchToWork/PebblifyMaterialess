@@ -1732,7 +1732,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private float getSearchFieldAdditionOffset() {
-        return -lerp(dp(4), dp(dialogsSearchFieldHeight()), animatorSearchVisible.getFloatValue());
+        int idleOffset = usesMaterialFolderSpacing() && fragmentSearchField != null
+                ? getDialogsHeaderGapOffset() - dp(2) - fragmentSearchField.getPaddingTop() : -dp(4);
+        return lerp(idleOffset, -dp(dialogsSearchFieldHeight()), animatorSearchVisible.getFloatValue());
     }
 
     private void updateStoriesViewAlpha(float alpha) {
@@ -2180,12 +2182,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 t += getIdleSearchFieldHeight();
             }
             final float topPanelsVisibility = topPanelLayout != null ? topPanelLayout.getMetadata().getTotalVisibility() : 0f;
-            final float filterTabsHeight = dp(36 + 14) + (filterTabsView != null ? filterTabsView.getUnreadOnlyBannerHeight() : 0);
+            final float filterTabsHeight = getFolderListInset();
             t += (int) (filterTabsHeight * filterTabsVisibility);
             if (topPanelLayout != null) {
                 t += (int) topPanelLayout.getAnimatedHeightWithPadding(lerp((float) dp(14), dp(7), filterTabsVisibility));
             }
-            t -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
+            t += getFolderListSpacingAdjustment(filterTabsVisibility, topPanelsVisibility);
             t += miniPlayerTopPadding;
             return t;
         }
@@ -2220,12 +2222,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             ignoreLayout = true;
             final float filterTabsVisibility = getFilterTabsVisibilityFactor(false);
             final float topPanelsVisibility = topPanelLayout != null ? topPanelLayout.getMetadata().getTotalVisibility() : 0f;
-            final float filterTabsHeight = dp(36 + 14) + (filterTabsView != null ? filterTabsView.getUnreadOnlyBannerHeight() : 0);
+            final float filterTabsHeight = getFolderListInset();
             additionalPadding = (int) (filterTabsHeight * filterTabsVisibility);
             if (topPanelLayout != null) {
                 additionalPadding += (int) topPanelLayout.getAnimatedHeightWithPadding(lerp((float) dp(14), dp(7), filterTabsVisibility));
             }
-            additionalPadding -= dp(5 * Math.max(filterTabsVisibility, topPanelsVisibility));
+            additionalPadding += getFolderListSpacingAdjustment(filterTabsVisibility, topPanelsVisibility);
             t = calculatePaddingTop(filterTabsVisibility);
 
             final int b = calculateListViewPaddingBottom();
@@ -6092,7 +6094,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
 
                 if (actionBarHeightNoSearch < scrollY && scrollY < actionBarHeight) {
-                    int h = dp(dialogsSearchFieldHeight());
+                    int h = getIdleSearchFieldHeight();
                     int s = scrollY - actionBarHeightNoSearch;
                     if (s < h / 2) {
                         viewPage.scroller.smoothScrollBy(-s);
@@ -6992,7 +6994,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (fragmentSearchField != null && fragmentSearchField.getVisibility() == View.VISIBLE) {
             searchVisibility = fragmentSearchField.getAlpha();
         }
-        float searchOffset = dp(app.exteraless.features.BuiltInFeatures.expressiveSettings() ? 6 : 4) * searchVisibility;
+        float searchOffset = usesMaterialFolderSpacing()
+                ? (dp(7) - getDialogsHeaderGapOffset()) * (1f - searchAnimationProgress)
+                : dp(4) * searchVisibility;
 
 
         float filtersTabHeight = 0;
@@ -14781,7 +14785,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         final int maxScrollWithoutSearch = getMaxScrollYOffsetWithoutSearch();
-        final float alphaByScrollOffset = shouldShowIdleSearchField() ? 1f - MathUtils.clamp((-scrollYOffset - maxScrollWithoutSearch) / dp(dialogsSearchFieldHeight()), 0, 1) : 0f;
+        final int idleSearchHeight = getIdleSearchFieldHeight();
+        final float alphaByScrollOffset = idleSearchHeight > 0 ? 1f - MathUtils.clamp((-scrollYOffset - maxScrollWithoutSearch) / idleSearchHeight, 0, 1) : 0f;
 
         final float actionModeVisible = Math.max(progressToActionMode, animatorActionModeVisible.getFloatValue());
         final float searchFieldVisible = animatorSearchVisible.getFloatValue();
@@ -15355,7 +15360,26 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private int getIdleSearchFieldHeight() {
-        return shouldShowIdleSearchField() ? dp(dialogsSearchFieldHeight()) : 0;
+        if (!shouldShowIdleSearchField()) return 0;
+        return usesMaterialFolderSpacing() ? dp(46) + dp(7) : dp(dialogsSearchFieldHeight());
+    }
+
+    private boolean usesMaterialFolderSpacing() {
+        return app.exteraless.features.BuiltInFeatures.expressiveSettings();
+    }
+
+    private int getDialogsHeaderGapOffset() {
+        return dp(7) - (ActionBar.getCurrentActionBarHeight() - dp(46)) / 2;
+    }
+
+    private float getFolderListInset() {
+        return dp(36) + dp(usesMaterialFolderSpacing() ? 7 : 14)
+                + (filterTabsView != null ? filterTabsView.getUnreadOnlyBannerHeight() : 0);
+    }
+
+    private int getFolderListSpacingAdjustment(float foldersVisible, float panelsVisible) {
+        return usesMaterialFolderSpacing() ? getDialogsHeaderGapOffset()
+                : -dp(5 * Math.max(foldersVisible, panelsVisible));
     }
 
 

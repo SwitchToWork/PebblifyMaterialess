@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import app.exteraless.appearance.FloatingDockConfig;
 import app.exteraless.badges.BadgesConfig;
 import app.exteraless.badges.BadgesCrypto;
+import app.exteraless.badges.BadgePicker;
 import app.exteraless.badges.BadgesRepository;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.MessagesController;
@@ -20,7 +21,6 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -30,7 +30,6 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
-import org.telegram.ui.SelectAnimatedEmojiDialog;
 
 /**
  * Меню владельца: ключ подписи, доступ к GitHub и выдача бейджей пользователям.
@@ -361,15 +360,14 @@ public class BadgesAdminActivity extends BaseFragment {
 
     /** Выбор эмодзи и подписи, затем добавление ещё одного бейджа (максимум три на человека). */
     private void addBadgeTo(long id) {
-        pickEmoji(documentId -> prompt(tr("Подпись бейджа (по нажатию)", "Badge text (shown on tap)"), "", false,
-                text -> {
-                    if (!ready()) return;
-                    if (!BadgesRepository.INSTANCE.addBadge(id, documentId, text)) {
-                        toast(false, tr("У пользователя уже 3 бейджа", "The user already has 3 badges"));
-                        return;
-                    }
-                    publish(tr("Бейдж выдан", "Badge issued"));
-                }));
+        BadgePicker.show(this, 0, "", (documentId, text) -> {
+            if (!ready()) return;
+            if (!BadgesRepository.INSTANCE.addBadge(id, documentId, text)) {
+                toast(false, tr("У пользователя уже 3 бейджа", "The user already has 3 badges"));
+                return;
+            }
+            publish(tr("Бейдж выдан", "Badge issued"));
+        });
     }
 
     private long resolveUser(String input) {
@@ -452,8 +450,8 @@ public class BadgesAdminActivity extends BaseFragment {
                 return;
             }
             if (which == 0) {
-                pickEmoji(doc -> {
-                    if (ready() && changed(BadgesRepository.INSTANCE.setBadge(e, index, doc, badge.text))) {
+                BadgePicker.show(this, badge.documentId, badge.text, (doc, text) -> {
+                    if (ready() && changed(BadgesRepository.INSTANCE.setBadge(e, index, doc, text))) {
                         publish(tr("Бейдж обновлён", "Badge updated"));
                     }
                 });
@@ -500,29 +498,6 @@ public class BadgesAdminActivity extends BaseFragment {
         });
         b.setNegativeButton(context.getString(R.string.Cancel), null);
         showDialog(b.create());
-    }
-
-    private void pickEmoji(Utilities.Callback<Long> onPicked) {
-        final SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[] popup = new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow[1];
-        final int popupWidth = (int) Math.min(AndroidUtilities.dp(340 - 16), AndroidUtilities.displaySize.x * .95f);
-        final int xoff = Math.max(0, (AndroidUtilities.displaySize.x - popupWidth) / 2);
-        final int yoff = -(fragmentView.getMeasuredHeight() - AndroidUtilities.dp(120));
-        SelectAnimatedEmojiDialog layout = new SelectAnimatedEmojiDialog(this, getParentActivity(), false, null,
-                SelectAnimatedEmojiDialog.TYPE_EMOJI_STATUS, true, getResourceProvider(), 16) {
-            @Override
-            protected void onEmojiSelected(View emojiView, Long documentId, TLRPC.Document document, TL_stars.TL_starGiftUnique gift, Integer until) {
-                if (documentId == null || gift != null) {
-                    return;
-                }
-                if (popup[0] != null) {
-                    popup[0].dismiss();
-                }
-                onPicked.run(documentId);
-            }
-        };
-        popup[0] = new SelectAnimatedEmojiDialog.SelectAnimatedEmojiDialogWindow(layout, LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT);
-        popup[0].showAsDropDown(fragmentView, xoff, yoff, Gravity.TOP | Gravity.LEFT);
-        popup[0].dimBehind();
     }
 
     private void toast(boolean ok, String text) {

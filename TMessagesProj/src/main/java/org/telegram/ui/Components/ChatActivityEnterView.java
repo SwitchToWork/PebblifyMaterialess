@@ -20955,6 +20955,11 @@ public class ChatActivityEnterView extends FrameLayout implements
                 && (botWebViewButton == null || botWebViewButton.getVisibility() != VISIBLE);
     }
 
+    public boolean canShowPlateEditAttachment() {
+        return canShowPlateAction() && editingMessageObject != null && editingMessageObject.canEditMedia()
+                && parentFragment != null && ChatObject.isMonoForum(parentFragment.getCurrentChat());
+    }
+
     private boolean plateOwnsBotMenu() {
         return app.exteraless.appearance.InputPlate.styled(this)
                 && (botWebViewButton == null || botWebViewButton.getVisibility() != VISIBLE);
@@ -20976,7 +20981,7 @@ public class ChatActivityEnterView extends FrameLayout implements
     public app.exteraless.components.ComposerActionButton updatePlateComposerAction(int diameter, boolean visible) {
         visible = visible && canShowPlateAction();
         final boolean bot = botMenuButtonType != BotMenuButtonType.NO_BUTTON && dialog_id > 0;
-        final boolean channel = DialogObject.isChatDialog(dialog_id) && canWriteToChannel
+        final boolean channel = editingMessageObject == null && DialogObject.isChatDialog(dialog_id) && canWriteToChannel
                 && notifyButton != null && !isInScheduleMode();
         if (visible && bot) createBotCommandsMenuButton();
         if (visible && plateComposerAction == null) {
@@ -20986,6 +20991,8 @@ public class ChatActivityEnterView extends FrameLayout implements
                         public void onPrimary(app.exteraless.components.ComposerActionState.Action action) {
                             if (action == app.exteraless.components.ComposerActionState.Action.BOT) {
                                 if (botCommandsMenuButton != null) botCommandsMenuButton.performClick();
+                            } else if (canShowPlateEditAttachment()) {
+                                parentFragment.openEditingAttachments();
                             } else if (botMenuButtonType != BotMenuButtonType.NO_BUTTON && delegate != null) {
                                 delegate.didPressAttachButton();
                             } else if (attachButton != null) {

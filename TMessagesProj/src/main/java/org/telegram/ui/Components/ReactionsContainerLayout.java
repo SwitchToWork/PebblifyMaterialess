@@ -237,6 +237,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
     private boolean showExpandableReactions;
     private static final int COMPACT_MESSAGE_REACTION_LIMIT = 5;
     private boolean compactMessageMenu;
+    private int compactReactionLimit = COMPACT_MESSAGE_REACTION_LIMIT;
     private boolean allReactionsIsDefault;
     private final Paint selectedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint starSelectedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -479,10 +480,21 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
 
     public void setCompactMessageMenu(boolean compact) {
         compactMessageMenu = compact;
+        if (compact) recyclerListView.setPadding(dp(4), 0, dp(4), 0);
     }
 
     public boolean isCompactMessageMenu() {
         return compactMessageMenu;
+    }
+
+    public void fitCompactMessageMenu(int width) {
+        final int slots = showCustomEmojiReaction() ? COMPACT_MESSAGE_REACTION_LIMIT + 1 : COMPACT_MESSAGE_REACTION_LIMIT;
+        final int available = width - recyclerListView.getPaddingLeft() - recyclerListView.getPaddingRight();
+        final int limit = available >= slots * dp(36) ? COMPACT_MESSAGE_REACTION_LIMIT : COMPACT_MESSAGE_REACTION_LIMIT - 1;
+        if (compactReactionLimit != limit) {
+            compactReactionLimit = limit;
+            setVisibleReactionsList(new ArrayList<>(allReactionsList), false);
+        }
     }
 
     public void setShowExpandableReactions(boolean showExpandableReactions) {
@@ -625,7 +637,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
         this.visibleReactionsList.clear();
         if (showCustomEmojiReaction()) {
             int i = 0;
-            int n = compactMessageMenu ? COMPACT_MESSAGE_REACTION_LIMIT
+            int n = compactMessageMenu ? compactReactionLimit
                     : Math.max(1, Math.min(7, (AndroidUtilities.displaySize.x - dp(36)) / dp(34)));
             for (; i < Math.min(visibleReactionsList.size(), n); i++) {
                 this.visibleReactionsList.add(visibleReactionsList.get(i));
@@ -946,7 +958,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
     }
 
     private void drawBubbles(Canvas canvas, float br, float cPr, float sr, int alpha) {
-        if (type == TYPE_STORY) {
+        if (type == TYPE_STORY || compactMessageMenu) {
             return;
         }
         canvas.save();
@@ -1297,7 +1309,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
         }
         filterReactions(visibleReactions);
         showExpandableReactions = !hitLimit && (!allReactionsAvailable && visibleReactions.size() > 16 || allReactionsAvailable && !UserConfig.getInstance(currentAccount).isPremium() && MessagesController.getInstance(currentAccount).premiumFeaturesBlocked());
-        if (compactMessageMenu && !allReactionsAvailable && visibleReactions.size() > COMPACT_MESSAGE_REACTION_LIMIT) {
+        if (compactMessageMenu && !allReactionsAvailable && visibleReactions.size() >= COMPACT_MESSAGE_REACTION_LIMIT) {
             // Restricted chats open the picker populated only with their allowed reactions.
             showExpandableReactions = true;
         }
@@ -2765,8 +2777,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
                 case VIEW_TYPE_CUSTOM_EMOJI_BUTTON:
                     customReactionsContainer = new CustomReactionsContainer(getContext());
                     customEmojiReactionsIconView = new InternalImageView(getContext());
-                    customEmojiReactionsIconView.setImageResource(compactMessageMenu
-                            ? R.drawable.baseline_keyboard_arrow_down_24 : R.drawable.msg_reactions_expand);
+                    customEmojiReactionsIconView.setImageResource(R.drawable.msg_reactions_expand);
                     customEmojiReactionsIconView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
                     if (type == TYPE_STORY || type == TYPE_STORY_LIKES || type == TYPE_STICKER_SET_EMOJI) {
                         customEmojiReactionsIconView.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.MULTIPLY));
@@ -2774,7 +2785,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
                         ThemeBind.colorFilter(customEmojiReactionsIconView, Theme.key_dialogBackground, PorterDuff.Mode.MULTIPLY);
                     }
                     ThemeBind.selectorBackground(customEmojiReactionsIconView, Theme.createSimpleSelectorCircleDrawable(dp(28), Color.TRANSPARENT, ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_listSelector), 40)), null, ThemeBind.alpha(Theme.key_listSelector, 40));
-                    customEmojiReactionsIconView.setPadding(dp(2), dp(2), dp(2), dp(2));
+                    if (!compactMessageMenu) customEmojiReactionsIconView.setPadding(dp(2), dp(2), dp(2), dp(2));
                     customEmojiReactionsIconView.setContentDescription(LocaleController.getString(R.string.AccDescrExpandPanel));
                     customReactionsContainer.addView(customEmojiReactionsIconView, LayoutHelper.createFrame(30, 30, Gravity.CENTER));
                     customEmojiReactionsIconView.setOnClickListener(v -> {

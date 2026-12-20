@@ -66,6 +66,10 @@ class LocaleController {
 }
 class FloatingDockConfig {static String tr(String a,String b){return a;}}
 class DialogObject {static boolean isChatDialog(long id){return id<0;}}
+class ChatObject {
+    static boolean isMonoForum(Boolean chat) { return Boolean.TRUE.equals(chat); }
+}
+
 class ChatActivityEnterView extends FrameLayout {
     int getThemedColor(int key){return Theme.getColor(key);}
     Theme.ResourcesProvider resourcesProvider;
@@ -76,7 +80,14 @@ class ChatActivityEnterView extends FrameLayout {
     static class SendButton extends View {
         SendButton(Context c){super(c);} void setCircleSize(int size){} void setCirclePadding(float a,float b){} void setPlate(int d,int color){}
     }
-    static class Parent {boolean openAnimationEnded=true; void refreshInputPlateInset(){}}
+    static class Parent {
+        boolean openAnimationEnded=true, channelInbox;
+        int editAttachmentTaps;
+        void refreshInputPlateInset(){}
+        Boolean getCurrentChat(){return channelInbox;}
+        void openEditingAttachments(){editAttachmentTaps++;}
+    }
+    static class EditMessage { boolean canEditMedia(){return true;} }
     static class Field extends EditText {
         int cancellations;
         Field(Context c){super(c);}
@@ -100,7 +111,8 @@ class ChatActivityEnterView extends FrameLayout {
     final ImageView attachButton,emojiButton,notifyButton;
     ImageView botButton,scheduledButton,giftButton;
     View senderSelectView,recordedAudioPanel,deleteRichDraftButton,richDraftPreview,botWebViewButton;
-    Object editingMessageObject,audioToSend,videoToSendMessageObject;
+    EditMessage editingMessageObject;
+    Object audioToSend,videoToSendMessageObject;
     Field messageEditText;
     Menu botCommandsMenuButton;
     final Icon botButtonDrawable=new Icon();
@@ -258,7 +270,8 @@ public class ComposerLayoutTest extends Instrumentation {
         check(v.plateComposerAction.getWidth()>v.plateComposerAction.getHeight(),"keyboard dismissed");
         v.menu(COMMANDS);layout(v,width);check("Меню".contentEquals(v.plateComposerAction.getContentDescription()),"stale web title");
         v.recordingAudioVideo=true;layout(v,width);check(v.plateComposerAction.getVisibility()==View.GONE,"recording");
-        v.recordingAudioVideo=false;v.editingMessageObject=new Object();layout(v,width);check(v.plateComposerAction.getVisibility()==View.GONE,"edit");
+        v.recordingAudioVideo=false;v.editingMessageObject=new ChatActivityEnterView.EditMessage();layout(v,width);
+        check(v.plateComposerAction.getVisibility()==View.GONE,"edit");
         v.editingMessageObject=null;v.newVoiceActive=true;v.audioToSend=new Object();layout(v,width);check(v.plateComposerAction.getVisibility()==View.GONE,"preview");
         v.newVoiceActive=false;v.audioToSend=null;v.botWebViewButton=new View(c);layout(v,width);check(v.plateComposerAction.getVisibility()==View.GONE,"mini app");
         v.botWebViewButton=null;v.menu(NO_BUTTON);layout(v,width);check("Attach".contentEquals(v.plateComposerAction.getContentDescription()),"menu removed");
@@ -270,6 +283,17 @@ public class ComposerLayoutTest extends Instrumentation {
         InputPlate.release(v);
         BuiltInFeatures.on=false;v=new ChatActivityEnterView(c);v.setDialogId(1,0);v.menu(COMMANDS);layout(v,width);
         check(!InputPlate.styled(v)&&v.plateComposerAction==null && v.botCommandsMenuButton.isEnabled() && v.messageEditText.getLeft()>dp(100),"native mode");
+        BuiltInFeatures.on=true;
+        v=new ChatActivityEnterView(c);
+        v.setDialogId(-2,0);
+        v.parentFragment.channelInbox=true;
+        v.editingMessageObject=new ChatActivityEnterView.EditMessage();
+        v.attachLayout.setVisibility(View.GONE);
+        layout(v,width);
+        check(v.plateComposerAction!=null && v.plateComposerAction.getVisibility()==View.VISIBLE,"channel message edit attachment missing");
+        v.plateComposerAction.performClick();
+        check(v.parentFragment.editAttachmentTaps==1 && v.attachments==0,"channel edit attachment opened new-message media");
+        InputPlate.release(v);
     }
     void drag(ComposerActionButton button,int action,float dy) {
         int[] xy=new int[2];button.getLocationOnScreen(xy);

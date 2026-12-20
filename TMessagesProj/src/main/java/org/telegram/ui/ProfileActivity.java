@@ -3280,6 +3280,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
 
             private boolean wasPortrait;
+            private int laidOutHeaderExtraHeight;
 
             @Override
             protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -3477,6 +3478,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     if ((actionBar.isSearchFieldVisible() || openSimilar) && sharedMediaRow >= 0) {
                         layoutManager.scrollToPositionWithOffset(sharedMediaRow, -paddingTop);
                         layout = true;
+                    } else if (expressiveProfile != null && !isPulledDown && pos == 0
+                            && laidOutHeaderExtraHeight > 0 && laidOutHeaderExtraHeight != getHeaderExtraHeight()
+                            && Math.abs(top - laidOutHeaderExtraHeight) <= 1) {
+                        // Balance and music can arrive after opening. Keep a fully visible card fully expanded.
+                        layoutManager.scrollToPositionWithOffset(0, getHeaderExtraHeight() - paddingTop);
+                        layout = true;
                     } else if (invalidateScroll || currentPaddingTop != paddingTop) {
                         if (savedScrollPosition >= 0) {
                             layoutManager.scrollToPositionWithOffset(savedScrollPosition, savedScrollOffset - paddingTop);
@@ -3502,6 +3509,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             FileLog.e(e);
                         }
                     }
+                    laidOutHeaderExtraHeight = getHeaderExtraHeight();
                     ignoreLayout = false;
                 }
 
@@ -3520,6 +3528,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
                 super.onLayout(changed, left, top, right, bottom);
+                if (laidOutHeaderExtraHeight == 0) laidOutHeaderExtraHeight = getHeaderExtraHeight();
                 savedScrollPosition = -1;
                 firstLayout = false;
                 invalidateScroll = false;
@@ -10791,6 +10800,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     @Override
     public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
+        transitionAnimationInProress = false;
         if (isOpen) {
             setDropdownControlsAlpha(1f);
             if (!backward) {
@@ -10829,7 +10839,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 blurredView.setBackground(null);
             }
         }
-        transitionAnimationInProress = false;
         checkPhotoDescriptionAlpha();
     }
 
@@ -11684,6 +11693,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     public void updateRowsIds() {
         updateNotifications(false);
+        final int previousHeaderExtraHeight = getHeaderExtraHeight();
 
         boolean hasJoinRow = false;
 
@@ -12372,6 +12382,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             musicView.invalidate();
             balanceView.invalidate();
             if (avatarImage != null) avatarImage.createBlurEffect(getActionsExtraHeight());
+        }
+        if (expressiveProfile != null && fragmentView != null && previousHeaderExtraHeight != getHeaderExtraHeight()) {
+            fragmentView.requestLayout();
         }
     }
 

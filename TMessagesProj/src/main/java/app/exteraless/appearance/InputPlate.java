@@ -761,7 +761,7 @@ public final class InputPlate {
         if (att == null || emo.getWidth() <= 0 || cont.getWidth() <= 0) {
             return;
         }
-        if (att.getWidth() <= 0 && !noAttach(view, st)) {
+        if (att.getWidth() <= 0 && !noAttach(view, st) && !view.canShowPlateEditAttachment()) {
             return;
         }
 
@@ -1155,7 +1155,8 @@ public final class InputPlate {
         float s = scale(view.getWidth());
         float D = DIAM * s;
 
-        if (noAttach(view, st)) {
+        final boolean editAttachment = view.canShowPlateEditAttachment();
+        if (noAttach(view, st) && !editAttachment) {
             st.actionVisible = false;
             st.actionExtra = 0;
             view.updatePlateComposerAction(Math.round(D), false);
@@ -1170,8 +1171,8 @@ public final class InputPlate {
 
         // Telegram при наборе текста прячет, сдвигает и гасит контейнер скрепки: возвращаем
         boolean preview = voicePreviewActive(view);
-        final boolean showAction = !busy && !preview && view.canShowPlateAction();
-        if (showAction) {
+        final boolean showAction = editAttachment || !busy && !preview && view.canShowPlateAction();
+        if (showAction && !editAttachment) {
             view.keepPlateBotButtonVisible();
             LinearLayout al = st.al;
             if (al != null && (View) al != view) {
@@ -1189,17 +1190,17 @@ public final class InputPlate {
             // в предпросмотре голосового слева мусорка: скрепку прячем
             att.setVisibility(View.INVISIBLE);
         }
-        if (att.getWidth() <= 0) {
+        if (!editAttachment && att.getWidth() <= 0) {
             return;
         }
 
         att.setPivotX(att.getWidth() / 2f);
         att.setPivotY(att.getHeight() / 2f);
-        float f = D / Math.max(att.getWidth(), att.getHeight());
+        float f = D / Math.max(1, Math.max(att.getWidth(), att.getHeight()));
         att.setScaleX(f);
         att.setScaleY(f);
         // общий центр строки: скрепка, «таблетка», эмодзи, текст и круг справа
-        final float cy = rowCenter(view, att, s);
+        final float cy = rowCenter(view, editAttachment ? emo : att, s);
         st.cy = cy;
         adjustTopViewRoom(view, st, s, cy);
         updatePlateTop(view, st, s, cy);
@@ -1254,7 +1255,8 @@ public final class InputPlate {
             // столько же откладываем от левого края (210); так в любой высоте поля
             final float emoGap = D / 2f - 1.5f * s;
             emo.setTranslationX(210f * s + emoGap + shift * s - emo.getWidth() / 2f - emo.getLeft());
-            emo.setTranslationY(att.getTranslationY() + 1.5f * s);
+            float rowOffset = editAttachment ? cy - nativeCenterY(view, emo) : att.getTranslationY();
+            emo.setTranslationY(rowOffset + 1.5f * s);
         }
 
         // колокольчик (канал): своя тёмная подложка-круг над подложкой панели, вне «таблетки»
@@ -1297,7 +1299,7 @@ public final class InputPlate {
 
         if (edit != null) {
             edit.setTranslationX((367f + shift) * s - edit.getLeft());
-            edit.setTranslationY(att.getTranslationY() - 2.5f * s);
+            edit.setTranslationY(editAttachment ? emo.getTranslationY() - 4f * s : att.getTranslationY() - 2.5f * s);
             try {
                 fitEdit(st, edit, s, rightEdge, 367f + shift);
             } catch (Throwable e) {
@@ -1311,6 +1313,7 @@ public final class InputPlate {
         // предпросмотр голосового: мусорка на подложке слева, ползунок размером с «таблетку», отправка в баре на том же уровне
         placePreview(view, st, s, cy, preview);
         placeRight(view, st, s, cy);
+        if (view.editingMessageObject != null) placeDone(view, st, s, cy);
     }
 
     /** Насколько подложка выше верха «таблетки» (зазор над кнопками): стрелку вниз и «@» ставят над подложкой. */
@@ -1633,6 +1636,12 @@ public final class InputPlate {
             }
         }
 
+        placeDone(view, st, s, cy);
+        placeRight(view, st, s, cy);
+        st.noattActive = true;
+    }
+
+    private static void placeDone(ChatActivityEnterView view, State st, float s, float cy) {
         // «галочка» редактирования: круг DONE_DIAM с центром (RIGHT_CX, cy),
         // тот же механизм, что у кнопки справа; масштаб не трогаем (у неё своя анимация входа)
         View done = (View) asType(field(view, "doneButton"), View.class);
@@ -1672,9 +1681,6 @@ public final class InputPlate {
                 FileLog.e(e);
             }
         }
-
-        placeRight(view, st, s, cy);
-        st.noattActive = true;
     }
 
     private static void leaveNoAttach(ChatActivityEnterView view, State st) {
