@@ -50,7 +50,7 @@ final class ExpressiveChangelog extends FrameLayout {
     private final HorizontalScrollView strip, revisionStrip;
     private final FrameLayout footer;
     private PlateStyle footerPlate;
-    private int navigationInset;
+    private int headerInset, navigationInset;
     private final TextView subtitle, number;
     private final Stamp stamp;
     private int page;
@@ -163,6 +163,12 @@ final class ExpressiveChangelog extends FrameLayout {
         bind(false);
     }
 
+    void setHeaderInset(int inset) {
+        if (headerInset == inset) return;
+        headerInset = inset;
+        requestLayout();
+    }
+
     void setNavigationInset(int inset) {
         if (navigationInset == inset) return;
         navigationInset = inset;
@@ -195,7 +201,7 @@ final class ExpressiveChangelog extends FrameLayout {
         int side = Math.max(dp(16), (MeasureSpec.getSize(w) - dp(640)) / 2);
         footer.setPadding(side, dp(12), side, dp(12) + navigationInset);
         measureChild(footer, w, h);
-        scroll.setPadding(side, 0, side, footer.getMeasuredHeight() + dp(12));
+        scroll.setPadding(side, headerInset, side, footer.getMeasuredHeight() + dp(12));
         super.onMeasure(w, h);
     }
 

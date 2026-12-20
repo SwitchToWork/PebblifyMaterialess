@@ -94,7 +94,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
     private TextView installButton;
     private TextView checkButton;
     private SizeNotifierFrameLayout contentView;
-    private HeaderPlate headerPlate;
+    private View headerBackdrop;
     private HeaderPlate bottomPlate;
     private UniversalRecyclerView listView;
     private FrameLayout contentHost;
@@ -193,9 +193,9 @@ public class MateriallessUpdateActivity extends BaseFragment {
         // подложка и панель поверх списка, как на экране настроек
         final org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory plateFactory =
                 app.exteraless.appearance.PlateStyle.factory(getBaseSimpleGlass().frostedFactory, getBaseSimpleGlass().factory);
-        headerPlate = new HeaderPlate(context, plateFactory);
-        headerPlate.setFillAlpha(0.88f);
-        contentView.addView(headerPlate, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
+        headerBackdrop = new View(context);
+        headerBackdrop.setBackground(getBaseSimpleGlass().createHeaderContinuation(headerBackdrop, dp(24), 200));
+        contentView.addView(headerBackdrop, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         contentView.addView(simpleActionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL | Gravity.TOP));
 
         // ------------------------------------------------------------ карточка статуса
@@ -355,16 +355,15 @@ public class MateriallessUpdateActivity extends BaseFragment {
     }
 
     private void applyInsets() {
-        if (headerPlate == null) {
+        if (headerBackdrop == null) {
             return;
         }
-        final int plateBottom = plateBottomPx();
-        final ViewGroup.LayoutParams params = headerPlate.getLayoutParams();
-        if (params != null && params.height != plateBottom) {
-            params.height = plateBottom;
-            headerPlate.setLayoutParams(params);
+        final int headerHeight = plateBottomPx() + dp(24);
+        final ViewGroup.LayoutParams params = headerBackdrop.getLayoutParams();
+        if (params.height != headerHeight) {
+            params.height = headerHeight;
+            headerBackdrop.setLayoutParams(params);
         }
-        headerPlate.setPlateBottom(plateBottom);
         final int edge = ChatHeaderUiHelper.getEdgeMargin();
         bottomBar.setPadding(edge, edge, edge, insetBottom + edge);
         updateListInsets();
@@ -485,7 +484,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         final int accent = release != null ? tertiary : primary;
 
         contentView.setBackgroundColor(bg);
-        headerPlate.updateColors();
+        headerBackdrop.invalidate();
         bottomPlate.updateColors();
 
         // карточка статуса

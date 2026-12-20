@@ -31,3 +31,9 @@
 **Builds**
 - Pull requests run regression tests and build when Android XML changes.
 - Rerunning publication resumes a draft or skips a finished release.
+
+## 1.8.4 v3
+
+**Headers**
+- Profile tiles fade beneath the toolbar during scrolling and stay clear of its buttons and the status bar.
+- The Update and Changelog header backgrounds fade into the content below their buttons.

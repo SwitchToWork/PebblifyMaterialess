@@ -341,6 +341,7 @@ class Utilities {
 }
 class ActionBar {
     boolean getOccupyStatusBar(){return false;} float getTranslationY(){return 0;}
+    int getExtraHeight(){return AndroidUtilities.dp(6);}
     boolean doNotDrawCenterGlass;
     boolean material, symmetricTitlePill, transparentHeaderSurface;
     void setCenterTitleAndGlass(boolean value){material=value;}
@@ -361,7 +362,12 @@ class SectionsScrollView extends android.widget.ScrollView {
 }
 class BaseFragment {
     interface Capture {void draw(Canvas c,RectF p);}
-    void setViews(android.widget.FrameLayout root,ActionBar bar,Theme.ResourcesProvider colors){}
+    void setViews(android.widget.FrameLayout root,ActionBar bar,Theme.ResourcesProvider colors){
+        if (bar != null) bar.setCenterTitleAndGlass(true);
+    }
+    android.graphics.drawable.Drawable createHeaderContinuation(View view,int height,int alpha){
+        return new android.graphics.drawable.ColorDrawable(alpha << 24);
+    }
     void setCapture(Capture capture){}
     BlurredBackgroundDrawableViewFactory factory,frostedFactory;
     final BaseFragment glassEngine=this;

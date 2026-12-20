@@ -1,7 +1,7 @@
 package app.exteraless.updater;
 
-
 import static app.exteraless.appearance.FloatingDockConfig.tr;
+import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
 import android.view.View;
@@ -11,7 +11,6 @@ import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
-import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 
 import java.util.List;
 
@@ -22,6 +21,7 @@ final class ChangelogActivity extends BaseFragment {
     private final List<String> versions, bodies;
     private final int start;
     private ExpressiveChangelog document;
+    private View headerBackdrop;
 
     ChangelogActivity(List<String> versions, List<String> bodies, int start) {
         this.versions = versions;
@@ -32,15 +32,6 @@ final class ChangelogActivity extends BaseFragment {
     @Override public View createView(Context context) {
         actionBar.setTitle(tr("Лог изменений", "Changelog"));
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        if (BuiltInFeatures.expressiveSettings()) {
-            actionBar.setCenterTitleAndGlass(true);
-            actionBar.setSymmetricTitlePill(true);
-            actionBar.doNotDrawCenterGlass = false;
-            actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
-                    BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
-            getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
-            actionBar.setTransparentHeaderSurface(true);
-        }
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
@@ -51,7 +42,18 @@ final class ChangelogActivity extends BaseFragment {
                 this::finishFragment);
         frame.addView(document, -1, -1);
         var glass = getBaseSimpleGlass();
-        glass.setViews(frame, null, getResourceProvider());
+        headerBackdrop = null;
+        if (BuiltInFeatures.expressiveSettings()) {
+            headerBackdrop = new View(context);
+            headerBackdrop.setBackground(glass.createHeaderContinuation(headerBackdrop, dp(24), 200));
+            frame.addView(headerBackdrop, -1, 0);
+            glass.setViews(frame, actionBar, getResourceProvider());
+            actionBar.setSymmetricTitlePill(true);
+            glass.applyMaterialHeader(actionBar, getResourceProvider());
+            actionBar.setTransparentHeaderSurface(true);
+        } else {
+            glass.setViews(frame, null, getResourceProvider());
+        }
         glass.setCapture((canvas, position) -> document.captureDocument(canvas));
         document.setupFooter(glass.frostedFactory, glass.factory, glassEngine::invalidate);
         onInsets(mSystemInsets.left, mSystemInsets.top, mSystemInsets.right, mSystemInsets.bottom);
@@ -62,7 +64,18 @@ final class ChangelogActivity extends BaseFragment {
 
     @Override public void onInsets(int left, int top, int right, int bottom) {
         if (fragmentView != null) fragmentView.setPadding(left, 0, right, 0);
-        if (document != null) document.setNavigationInset(bottom);
+        if (document == null) return;
+        document.setNavigationInset(bottom);
+        if (headerBackdrop == null) return;
+        final int headerHeight = (actionBar.getOccupyStatusBar() ? top : 0)
+                + ActionBar.getCurrentActionBarHeight() + actionBar.getExtraHeight();
+        document.setHeaderInset(headerHeight);
+        final int backdropHeight = headerHeight + dp(24);
+        final var params = headerBackdrop.getLayoutParams();
+        if (params.height != backdropHeight) {
+            params.height = backdropHeight;
+            headerBackdrop.setLayoutParams(params);
+        }
     }
 
 }

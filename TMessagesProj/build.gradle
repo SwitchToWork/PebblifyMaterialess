@@ -28,6 +28,7 @@ def shortCommit = commitId?.take(7) ?: ''
 def appVersionName = '1.8.4'
 // Count every main-line interval in which the current base version was active.
 // Returning to a previous base version resumes its revision numbering.
+// A maintenance build can keep the previous revision with the Release-Revision: reuse trailer.
 def appSubVersion = 1
 try {
     def transitions = providers.exec {
@@ -40,15 +41,16 @@ try {
     int total = 0
     for (int i = 0; i < transitions.size(); i += 2) {
         boolean active = i + 1 == transitions.size()
-        def end = active ? 'HEAD' : transitions[i + 1]
+        def end = active ? 'HEAD' : transitions[i + 1] + '^1'
         def revisions = providers.exec {
             workingDir rootProject.projectDir
-            commandLine 'git', 'rev-list', '--first-parent', '--count', "${transitions[i]}..${end}"
+            commandLine 'git', 'rev-list', '--first-parent', '--count',
+                    '--invert-grep', '--grep=^Release-Revision: reuse$', "${transitions[i]}..${end}"
             ignoreExitValue = true
         }.standardOutput.asText.get().trim()
         if (!revisions.isInteger()) throw new IllegalStateException('Cannot count release revisions')
-        // The end commit of a closed interval introduces a different version.
-        total += revisions.toInteger() + (active ? 1 : 0)
+        // The interval's first commit always starts a revision.
+        total += revisions.toInteger() + 1
     }
     // A version chosen in the working tree has not yet been committed.
     if (transitions.size() % 2 == 0) total++

@@ -87,13 +87,14 @@ def generate(output):
         return
     initial = transitions[0]
     transition_set = set(transitions)
+    reused = set(git('log', '--first-parent', '--format=%H', '--grep=^Release-Revision: reuse$').splitlines())
     paths = {lang: f'TMessagesProj/src/main/assets/changelog/{lang}.md' for lang in ('en', 'ru')}
     changed = {lang: set(git('log', '--first-parent', '--format=%H', f'{initial}..HEAD', '--', path).splitlines())
                for lang, path in paths.items()}
     snapshots = {lang: git('show', f'{initial}:{path}') for lang, path in paths.items()}
     counts = defaultdict(int)
     previous = {lang: {} for lang in ('en', 'ru')}
-    revisions = {lang: [] for lang in previous}
+    revisions = {lang: {} for lang in previous}
     current = None
     # Sections beyond the first explicit appVersionName have no recoverable revision numbering.
     history = git('show', '-s', '--format=%H%x09%s', initial) + git('log', '--first-parent', '--reverse', '--format=%H%x09%s', f'{initial}..HEAD')
@@ -104,7 +105,8 @@ def generate(output):
             current = match[1] if match else None
         if current is None:
             continue
-        counts[current] += 1
+        if sha in transition_set or sha not in reused:
+            counts[current] += 1
         revision = counts[current]
         for lang in previous:
             if sha in changed[lang]:
@@ -116,10 +118,12 @@ def generate(output):
                 heading = 'Изменения в сборке' if lang == 'ru' else 'Build changes'
                 delta = f'**{heading}**\n- {subject}'
             label = f"{current} v{revision}"
-            revisions[lang].append(f'## {label}\n{curated_notes(label, lang) or delta}')
+            existing = revisions[lang].get(label)
+            revisions[lang][label] = f'{existing}\n\n{delta}' if existing else delta
     output.mkdir(parents=True, exist_ok=True)
     for lang, notes in revisions.items():
-        (output / f'revisions-{lang}.md').write_text('\n\n'.join(reversed(notes)) + '\n', encoding='utf-8')
+        sections = [f'## {label}\n{curated_notes(label, lang) or notes[label]}' for label in reversed(notes)]
+        (output / f'revisions-{lang}.md').write_text('\n\n'.join(sections) + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':

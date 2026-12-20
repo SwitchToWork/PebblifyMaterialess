@@ -6572,10 +6572,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         if (expressiveProfile != null) {
-            // The profile controls already have their own tonal surfaces. Do not layer a second
-            // full-width plate over the list while its rows and the media tabs move underneath.
-            headerFadeView.setVisibility(View.GONE);
-            headerBlurView.setVisibility(View.GONE);
+            // The stationary fade softens the list's clip edge under the controls.
+            headerBlurView.setAlpha(headerBlurFactor);
             return;
         }
         final boolean media = sharedMediaLayout != null && sharedMediaLayout.getParent() == listView && sharedMediaLayout.isAttachedToWindow();
@@ -8703,7 +8701,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (expressiveProfile == null) {
             headerBlurView.setBackground(glass.createActionBarFadeDrawable(headerBlurView));
         } else {
-            headerBlurView.setVisibility(View.GONE);
+            headerBlurView.setBackground(glass.createHeaderContinuation(headerBlurView, dp(24), 255));
         }
         contentView.addView(headerBlurView, contentView.indexOfChild(avatarContainer2), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
         glassEngine.addScrolledView(listView);
@@ -8754,8 +8752,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             extra = sharedMediaLayout.getParent() == listView ? Math.max(0, shift - Math.max(0, (int) sharedMediaLayout.getY())) : shift;
         }
         final int height = headerBlurBaseHeight + extra;
-        int plateHeight = expressiveProfile == null ? height : getHeaderBarHeight()
-                + Math.round(app.exteraless.appearance.ChatHeaderUiHelper.getPlateBottomExtra(actionBar));
+        int plateHeight = expressiveProfile == null ? height : getHeaderBarHeight() + dp(24);
         setHeaderBlurHeight(headerBlurView, plateHeight);
         setHeaderBlurHeight(headerFadeView, height);
     }

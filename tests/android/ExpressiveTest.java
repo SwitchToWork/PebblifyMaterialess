@@ -75,6 +75,11 @@ public class ExpressiveTest extends Instrumentation {
         check(fragment.actionBar.material,"missing changelog header");
         check(fragment.actionBar.symmetricTitlePill && fragment.actionBar.transparentHeaderSurface,
                 "changelog title pill should be centered over a transparent header");
+        int toolbarHeight = ActionBar.getCurrentActionBarHeight() + fragment.actionBar.getExtraHeight();
+        check(((ScrollView) sheet.getChildAt(0)).getPaddingTop() == toolbarHeight,
+                "changelog content should start below the toolbar");
+        check(frame.getChildAt(1).getHeight() == toolbarHeight + dp(24),
+                "changelog fade should continue below the toolbar");
         MotionEvent center=MotionEvent.obtain(0,20,0,width/2f,dp(128),0);
         check(fragment.isSwipeBackEnabled(center),"back gesture blocked in the document");center.recycle();
         check(sheet.getHeight()==height && sheet.getWidth()==width, "release notes not full screen");
