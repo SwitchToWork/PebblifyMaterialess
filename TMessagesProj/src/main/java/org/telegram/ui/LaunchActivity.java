@@ -7256,7 +7256,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     @Override
-    @Override
     public boolean dispatchTouchEvent(MotionEvent ev) {
         if (app.exteraless.appearance.ReachabilityController.onTouch(ev)) {
             return true;
