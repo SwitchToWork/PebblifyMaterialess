@@ -63,7 +63,7 @@ import java.util.HashMap;
 
 public class ActionBarPopupWindow extends PopupWindow {
 
-    public static final int MENU_CORNER_DP = 24;
+    public static final int MENU_CORNER_DP = 23;
 
     private static Method layoutInScreenMethod;
     private static final Field superListenerField;
@@ -233,19 +233,31 @@ public class ActionBarPopupWindow extends PopupWindow {
                     customSurfacePaint.setColor(surface);
                     canvas.drawPath(menuOutline, customSurfacePaint);
                     super.dispatchDraw(canvas);
+                    customSurfacePaint.setColor(androidx.core.graphics.ColorUtils.blendARGB(surface, Color.BLACK, .24f));
+                    boolean previousRow = false;
+                    for (int i = 0; i < getChildCount(); i++) {
+                        final View row = getChildAt(i);
+                        if (row.getVisibility() != VISIBLE || isMenuSpacer(row)) continue;
+                        if (previousRow) {
+                            customSurfacePaint.setAlpha(Math.round(255 * row.getAlpha()));
+                            final float y = row.getY();
+                            canvas.drawRect(0, y, getWidth(), y + 1, customSurfacePaint);
+                        }
+                        previousRow = true;
+                    }
                     canvas.restoreToCount(save);
                 }
 
                 @Override
                 protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                    boolean expressive = app.exteraless.features.BuiltInFeatures.expressiveSettings();
+                    boolean expressive = hasExpressiveActions();
                     for (int i = 0; i < getChildCount(); i++) {
                         View child = getChildAt(i);
                         if (!isMenuSpacer(child)) continue;
                         ViewGroup.LayoutParams params = child.getLayoutParams();
                         if (expressive) {
                             if (!spacerHeights.containsKey(child)) spacerHeights.put(child, params.height);
-                            params.height = dp(1);
+                            params.height = 0;
                         } else {
                             Integer originalHeight = spacerHeights.remove(child);
                             if (originalHeight != null) params.height = originalHeight;
@@ -276,8 +288,10 @@ public class ActionBarPopupWindow extends PopupWindow {
                                 continue;
                             } else if (tag instanceof Integer) {
                                 fixWidth = Math.max((Integer) tag, view.getMeasuredWidth());
-                                gapStartY = view.getMeasuredHeight();
-                                gapEndY = gapStartY + dp(6);
+                                if (!expressive) {
+                                    gapStartY = view.getMeasuredHeight();
+                                    gapEndY = gapStartY + dp(6);
+                                }
                             }
                             if (viewsToFix == null) {
                                 viewsToFix = new ArrayList<>();
@@ -296,9 +310,6 @@ public class ActionBarPopupWindow extends PopupWindow {
                 @Override
                 protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
                     if (drawExpressiveSurfaces && isMenuSpacer(child)) {
-                        int base = getThemedColor(Theme.key_actionBarDefaultSubmenuBackground) | 0xff000000;
-                        customSurfacePaint.setColor(androidx.core.graphics.ColorUtils.blendARGB(base, Color.BLACK, .24f));
-                        canvas.drawRect(0, child.getY(), getWidth(), child.getY() + child.getHeight(), customSurfacePaint);
                         return false;
                     }
                     if (child instanceof GapView && backgroundDrawable != null) return false;

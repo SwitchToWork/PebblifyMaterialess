@@ -1235,7 +1235,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             avatars.setStyle(currentStyle);
             avatars.setLayoutParams(LayoutHelper.createFrame(108, getStyleHeight(), Gravity.LEFT | Gravity.TOP));
         }
-        frameLayout.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, getStyleHeight(), Gravity.TOP | Gravity.LEFT, 0, 0, 0, 0));
+        updateStyleLayout();
         if (topPadding > 0 && topPadding != AndroidUtilities.dp2(getStyleHeight())) {
             setTopPadding(AndroidUtilities.dp2(getStyleHeight()));
         }
@@ -1564,7 +1564,20 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        super.onMeasure(widthMeasureSpec, AndroidUtilities.dp2(getStyleHeight()));
+        final int height = AndroidUtilities.dp2(getStyleHeight());
+        super.onMeasure(widthMeasureSpec, hasChatVoicePill()
+                ? MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY) : height);
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        final float offset = hasChatVoicePill() ? dp(5) : 0f;
+        if (playButton != null) playButton.setTranslationY(offset);
+        if (titleTextView != null) titleTextView.setTranslationY(offset);
+        if (playbackSpeedButton != null) playbackSpeedButton.setTranslationY(offset);
+        if (silentButton != null) silentButton.setTranslationY(offset);
+        if (closeButton != null) closeButton.setTranslationY(offset);
     }
 
     @Override
@@ -1662,7 +1675,14 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     float micAmplitude;
 
     public int getStyleHeight() {
+        if (hasChatVoicePill()) return 46;
         return currentStyle == STYLE_INACTIVE_GROUP_CALL ? 48 : md3Music ? app.exteraless.player.PlayerBarView.HEIGHT_DP : 36;
+    }
+
+    private void updateStyleLayout() {
+        final boolean chatVoicePill = hasChatVoicePill();
+        frameLayout.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, chatVoicePill ? 36 : getStyleHeight(),
+                Gravity.LEFT | (chatVoicePill ? Gravity.CENTER_VERTICAL : Gravity.TOP)));
     }
 
     private app.exteraless.player.PlayerBarView md3Bar;
@@ -1694,7 +1714,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             }
         }
         if (changed) {
-            frameLayout.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, getStyleHeight(), Gravity.TOP | Gravity.LEFT, 0, 0, 0, 0));
+            updateStyleLayout();
             if (topPadding > 0 && topPadding != AndroidUtilities.dp2(getStyleHeight())) {
                 setTopPadding(AndroidUtilities.dp2(getStyleHeight()));
             }
@@ -2733,6 +2753,11 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 && app.exteraless.features.BuiltInFeatures.expressiveSettings();
     }
 
+    private boolean hasChatVoicePill() {
+        return hasMaterialVoiceBar() && fragment instanceof ChatActivity
+                && app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+    }
+
     private void drawVoiceControlPlate(Canvas canvas, View control, int color) {
         if (control == null || control.getVisibility() != VISIBLE) return;
         voicePlatePaint.setColor(color);
@@ -2775,7 +2800,8 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         if (materialVoice) {
             int fill = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider) | 0xff000000;
             voicePlatePaint.setColor(fill);
-            voicePlateRect.set(dp(1), 0, getWidth() - dp(1), getHeight());
+            final int inset = hasChatVoicePill() ? 0 : dp(1);
+            voicePlateRect.set(inset, 0, getWidth() - inset, getHeight());
             canvas.drawRoundRect(voicePlateRect, getHeight() / 2f, getHeight() / 2f, voicePlatePaint);
             int button = app.exteraless.settingslist.ExpressiveStyle.mix(fill, getThemedColor(Theme.key_inappPlayerTitle), .13f);
             drawVoiceControlPlate(canvas, playButton, button);

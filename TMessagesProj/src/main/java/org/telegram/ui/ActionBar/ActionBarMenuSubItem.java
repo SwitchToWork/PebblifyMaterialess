@@ -72,14 +72,8 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
         invalidate();
     }
 
-    private final android.graphics.Paint menuDividerPaint = new android.graphics.Paint();
-
     @Override protected void dispatchDraw(android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
-        if (hasExpressiveMenuSurface() && !bottom) {
-            menuDividerPaint.setColor(androidx.core.graphics.ColorUtils.blendARGB(expressiveSurfaceColor, android.graphics.Color.BLACK, .24f));
-            canvas.drawRect(0, getHeight() - dp(1), getWidth(), getHeight(), menuDividerPaint);
-        }
         if (previewDivider) {
             canvas.drawRect(dp(16), getHeight() - 1, getWidth() - dp(16), getHeight(), Theme.dividerPaint);
         }

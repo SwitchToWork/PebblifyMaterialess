@@ -788,7 +788,6 @@ public class ChatActivity extends BaseFragment implements
     private Runnable hideAlertViewRunnable;
     private TextView alertNameTextView;
     private TextView alertTextView;
-    private final int searchContainerHeight = 44;
     private FrameLayout searchContainer;
     private ImageView searchCalendarButton;
     private ImageView searchUserButton;
@@ -3017,8 +3016,6 @@ public class ChatActivity extends BaseFragment implements
         }
         if (app.exteraless.appearance.HeaderPlate.enabled() || app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
             actionBar.setCornerMenu(BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));
-        } else {
-            actionBar.setMenuRise(dp(8));
         }
         headerItem.setSubMenuOverlayProvider(this::getSimpleMenuOverlay);
     }
@@ -8324,7 +8321,21 @@ public class ChatActivity extends BaseFragment implements
                     topPanelLayout.setViewVisible(fragmentLocationContextViewWrapper, visibility == VISIBLE);
                 }
             };
-            fragmentContextViewWrapper = new FrameLayout(context);
+            fragmentContextViewWrapper = new FrameLayout(context) {
+                @Override
+                protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+                    final boolean voicePill = fragmentContextView != null && fragmentContextView.hasMaterialVoiceBar()
+                            && app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+                    final int edge = voicePill ? Math.max(0,
+                            app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() - topPanelLayout.getPaddingRight()) : 0;
+                    final int gap = voicePill && pinnedMessageView != null && topPanelLayout.isViewVisible(pinnedMessageView)
+                            ? app.exteraless.appearance.ChatHeaderUiHelper.getTopPanelPillGap() : 0;
+                    if (getPaddingLeft() != edge || getPaddingTop() != gap || getPaddingRight() != edge) {
+                        setPadding(edge, gap, edge, 0);
+                    }
+                    super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+                }
+            };
             topPanelLayout.addView(fragmentContextViewWrapper);
             topPanelLayout.setPriority(fragmentContextViewWrapper, 5);
             topPanelLayout.setDebugName(fragmentContextViewWrapper, "fragment context");
@@ -12069,11 +12080,49 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
 
+        final boolean separateSearch = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+        final int searchHeight = separateSearch ? 46 : 44;
+        final String listLabel = getString(R.string.SearchAsList);
+        final String chatLabel = getString(R.string.SearchAsChat);
         searchContainer = new FrameLayout(getContext()) {
+            private final Paint searchPlatePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                super.onDraw(canvas);
+                if (separateSearch) {
+                    searchPlatePaint.setColor(app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(getResourceProvider()));
+                    float radius = getHeight() / 2f;
+                    canvas.drawRoundRect(0, 0, getWidth(), getHeight(), radius, radius, searchPlatePaint);
+                }
+            }
+
+            private int searchActionWidth(int availableWidth) {
+                float textWidth = Math.max(searchExpandList.getPaint().measureText(listLabel),
+                        searchExpandList.getPaint().measureText(chatLabel));
+                return Math.min(availableWidth / 3, (int) Math.ceil(textWidth) + dp(20));
+            }
+
+            private int searchButtonRight(View button) {
+                if (button == null || button.getVisibility() == GONE) return 0;
+                MarginLayoutParams params = (MarginLayoutParams) button.getLayoutParams();
+                return params.leftMargin + params.width;
+            }
 
             @Override
             protected void measureChildWithMargins(View child, int parentWidthMeasureSpec, int widthUsed, int parentHeightMeasureSpec, int heightUsed) {
-                if (child == searchCountText) {
+                if (separateSearch && (child == searchCountText || child == searchExpandList)) {
+                    final int actionWidth = searchActionWidth(MeasureSpec.getSize(parentWidthMeasureSpec));
+                    final MarginLayoutParams params = (MarginLayoutParams) child.getLayoutParams();
+                    if (child == searchExpandList) {
+                        params.width = actionWidth;
+                    } else {
+                        int iconsRight = Math.max(searchButtonRight(searchFilterButton),
+                                Math.max(searchButtonRight(searchCalendarButton), searchButtonRight(searchUserButton)));
+                        params.leftMargin = iconsRight + dp(4);
+                        params.rightMargin = actionWidth + dp(4);
+                    }
+                } else if (child == searchCountText) {
                     int leftMargin = 18;
                     if (searchCalendarButton != null && searchCalendarButton.getVisibility() != GONE) {
                         leftMargin += 48;
@@ -12101,8 +12150,8 @@ public class ChatActivity extends BaseFragment implements
         searchCountText.setTypeface(AndroidUtilities.bold());
         ThemeBind.textColor(searchCountText, Theme.key_chat_searchPanelText, getResourceProvider());
         searchCountText.setGravity(Gravity.LEFT);
-        searchContainer.addView(searchCountText, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 30, Gravity.CENTER_VERTICAL, 0, -1, 97.33f, 0));
-        chatInputBubbleContainer.addView(searchContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, searchContainerHeight, Gravity.BOTTOM, 7, 0, 7, 0));
+        searchContainer.addView(searchCountText, LayoutHelper.createFrame(separateSearch ? LayoutHelper.MATCH_PARENT : LayoutHelper.WRAP_CONTENT, 30, Gravity.CENTER_VERTICAL, 0, -1, 97.33f, 0));
+        chatInputBubbleContainer.addView(searchContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, searchHeight, Gravity.BOTTOM, 7, 0, 7, 0));
 
         searchExpandList = new AnimatedTextView(getContext(), true, false, true);
         searchExpandList.setAnimationProperties(0, 0, 420, CubicBezierInterpolator.EASE_OUT_QUINT);
@@ -12113,7 +12162,8 @@ public class ChatActivity extends BaseFragment implements
         ThemeBind.textColor(searchExpandList, Theme.key_windowBackgroundWhiteBlueText2, getResourceProvider());
         searchExpandList.setText(LocaleController.getString(isMessagesSearchListVisible() ? R.string.SearchAsChat : R.string.SearchAsList));
         searchExpandList.adaptWidth = false;
-        searchExpandList.setPadding(dp(15.33f), 0, dp(15.33f), 0);
+        final int actionPadding = separateSearch ? dp(10) : dp(15.33f);
+        searchExpandList.setPadding(actionPadding, 0, actionPadding, 0);
         searchExpandList.setOnClickListener(v -> {
             toggleMesagesSearchListView();
         });
@@ -12135,8 +12185,7 @@ public class ChatActivity extends BaseFragment implements
         searchOtherButton.setAlpha(0f);
         searchContainer.addView(searchOtherButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
 
-        if (app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()) {
-            applySearchButtonPlate(searchExpandList);
+        if (separateSearch) {
             applySearchButtonPlate(searchOtherButton);
             searchExpandList.setGravity(Gravity.CENTER);
             searchCountText.setGravity(Gravity.CENTER);
@@ -12149,7 +12198,7 @@ public class ChatActivity extends BaseFragment implements
             ThemeBind.colorFilter(searchUserButton, Theme.key_chat_searchPanelIcons, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
             ThemeBind.selectorBackground(searchUserButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), 1), null, ThemeBind.of(Theme.key_actionBarActionModeDefaultSelector), getResourceProvider());
             applySearchButtonPlate(searchUserButton);
-            searchContainer.addView(searchUserButton, LayoutHelper.createFrame(44, 44, Gravity.LEFT | Gravity.TOP, 48, 0, 0, 0));
+            searchContainer.addView(searchUserButton, LayoutHelper.createFrame(searchHeight, searchHeight, Gravity.LEFT | Gravity.CENTER_VERTICAL, 48, 0, 0, 0));
             searchUserButton.setOnClickListener(view -> {
                 if (mentionContainer != null) {
                     mentionContainer.setReversed(true);
@@ -12177,7 +12226,7 @@ public class ChatActivity extends BaseFragment implements
             ThemeBind.colorFilter(searchCalendarButton, Theme.key_chat_searchPanelIcons, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
             ThemeBind.selectorBackground(searchCalendarButton, Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), 1), null, ThemeBind.of(Theme.key_actionBarActionModeDefaultSelector), getResourceProvider());
             applySearchButtonPlate(searchCalendarButton);
-            searchContainer.addView(searchCalendarButton, LayoutHelper.createFrame(44, 44, Gravity.LEFT | Gravity.TOP, 2.66f, 0, 0, 0));
+            searchContainer.addView(searchCalendarButton, LayoutHelper.createFrame(searchHeight, searchHeight, Gravity.LEFT | Gravity.CENTER_VERTICAL, 2.66f, 0, 0, 0));
             searchCalendarButton.setOnClickListener(view -> {
                 if (getParentActivity() == null) {
                     return;
@@ -12200,9 +12249,8 @@ public class ChatActivity extends BaseFragment implements
             searchFilterButton.setColorFilter(new PorterDuffColorFilter(getThemedColor(Theme.key_chat_searchPanelIcons), PorterDuff.Mode.MULTIPLY));
             searchFilterButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_actionBarActionModeDefaultSelector), 1));
             applySearchButtonPlate(searchFilterButton);
-            final boolean separateSearch = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
-            searchContainer.addView(searchFilterButton, LayoutHelper.createFrame(separateSearch ? 44 : 48, separateSearch ? 44 : 48,
-                    Gravity.LEFT | Gravity.TOP, searchUserButton != null ? (separateSearch ? 93.33f : 96 - 2.66f) : 48, 0, 0, 0));
+            searchContainer.addView(searchFilterButton, LayoutHelper.createFrame(separateSearch ? 46 : 48, separateSearch ? 46 : 48,
+                    Gravity.LEFT | (separateSearch ? Gravity.CENTER_VERTICAL : Gravity.TOP), searchUserButton != null ? (separateSearch ? 93.33f : 96 - 2.66f) : 48, 0, 0, 0));
             searchFilterButton.setOnClickListener(view -> {
                 if (getParentActivity() == null) {
                     return;
@@ -14219,7 +14267,9 @@ public class ChatActivity extends BaseFragment implements
 
         float searchExpandOffset = 0;
         if (searchExpandProgress != 0 && chatActivityEnterView != null && chatActivityEnterView.getVisibility() == View.VISIBLE) {
-            chatListViewPaddingTop -= (searchExpandOffset = searchExpandProgress * (chatActivityEnterView.getMeasuredHeight() - AndroidUtilities.dp(searchContainerHeight)));
+            final int searchHeight = searchContainer != null ? searchContainer.getLayoutParams().height : dp(44);
+            searchExpandOffset = searchExpandProgress * (chatActivityEnterView.getMeasuredHeight() - searchHeight);
+            chatListViewPaddingTop -= searchExpandOffset;
         }
 
         if (infoTopView != null) {

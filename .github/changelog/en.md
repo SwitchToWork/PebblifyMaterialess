@@ -37,3 +37,10 @@
 **Headers**
 - After the profile card collapses, tiles scroll behind the toolbar and stay visible between its controls. Update and Changelog behave the same way.
 - Update and Changelog respect the “Blur behind the header” setting.
+
+## 1.8.4 v4
+
+**Chats and menus**
+- The search result count is back in the middle of the bar. “As list” sits on the right, and the bar matches the header buttons in height.
+- The voice and round-video player lines up with the pinned message card and uses the same spacing.
+- Grouped header buttons have no outline. Popup menus align with their buttons and use thin separators between rows.

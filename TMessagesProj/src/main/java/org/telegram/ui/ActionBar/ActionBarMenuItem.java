@@ -2253,6 +2253,26 @@ public class ActionBarMenuItem extends FrameLayout {
             popupLayout.scrollToTop();
         }
 
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                && popupWindow.getContentView() == popupLayout && !forceSmoothKeyboard && !layoutInScreen) {
+            final View button = anchor != null ? anchor : showSubMenuFrom != null ? showSubMenuFrom : this;
+            final int menuWidth = popupLayout.getMeasuredWidth();
+            final int menuHeight = popupLayout.getMeasuredHeight();
+            final int horizontalInset = button instanceof ActionBarMenuItem ? Math.max(0, (button.getWidth() - dp(46)) / 2) : 0;
+            final int verticalInset = button instanceof ActionBarMenuItem ? Math.max(0, (button.getHeight() - dp(46)) / 2) : 0;
+            final int x = (subMenuOpenSide == 1
+                    ? horizontalInset - popupLayout.getPaddingLeft()
+                    : button.getWidth() - horizontalInset - menuWidth + popupLayout.getPaddingRight())
+                    + additionalXOffset + xOffset;
+            final int y = (showOnTop
+                    ? -verticalInset - menuHeight + popupLayout.getPaddingBottom()
+                    : verticalInset - button.getHeight() - popupLayout.getPaddingTop())
+                    + additionalYOffset + yOffset;
+            if (show) popupWindow.showAsDropDown(button, x, y, Gravity.TOP | Gravity.LEFT);
+            if (update) popupWindow.update(button, x, y, -1, -1);
+            return;
+        }
+
         if (anchor != null) {
             if (subMenuOpenSide == 0) {
                 //if (anchor.getParent() != null) {

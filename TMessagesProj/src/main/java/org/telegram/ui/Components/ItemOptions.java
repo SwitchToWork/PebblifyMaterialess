@@ -333,6 +333,20 @@ public class ItemOptions {
         return this;
     }
 
+    private boolean alignsWithButton() {
+        return app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                && scrimView != null && !ignoreX && !allowMoveScrim
+                && (headerMenuAnimation || scrimView.isClickable()
+                        && scrimView.getWidth() <= dp(64) && scrimView.getHeight() <= dp(64));
+    }
+
+    private int alignButtonMenuX(ViewGroup container, float x, RectF buttonBounds, RectF menuBounds) {
+        final boolean alignRight = gravity == Gravity.RIGHT
+                || gravity != Gravity.LEFT && x + buttonBounds.width() / 2f > container.getWidth() / 2f;
+        return Math.round(container.getX() + x + (alignRight
+                ? buttonBounds.width() - menuBounds.right : -menuBounds.left));
+    }
+
     private boolean scaleOut;
     public ItemOptions setScaleOut(boolean scaleOut) {
         this.scaleOut = scaleOut;
@@ -1647,7 +1661,9 @@ public class ItemOptions {
         }
         int X;
         if (scrimView != null) {
-            if (gravity == Gravity.LEFT) {
+            if (alignsWithButton() && gravity != Gravity.CENTER_HORIZONTAL) {
+                X = alignButtonMenuX(container, x, scrimViewBounds, layoutBounds);
+            } else if (gravity == Gravity.LEFT) {
                 X = (int) (container.getX() + x);
             } else if (gravity == Gravity.RIGHT) {
                 X = (int) (container.getX() + x + scrimViewBounds.width() - layoutBounds.right);
@@ -1695,6 +1711,9 @@ public class ItemOptions {
             Y = (int) (y + scrimHeight + container.getY()); // under scrimView
         } else {
             Y = (container.getHeight() - layout.getMeasuredHeight()) / 2; // at the center
+        }
+        if (alignsWithButton()) {
+            Y += (above || forceBottom) ? layoutPadding.bottom : -layoutPadding.top;
         }
         if (swipeback && above && !overridenSwipebackGravity && lastLayout != null) {
             lastLayout.swipeBackGravityBottom = true;
@@ -1896,7 +1915,9 @@ public class ItemOptions {
             x -= container.getPaddingLeft();
         }
         int X;
-        if (gravity == Gravity.LEFT) {
+        if (alignsWithButton() && gravity != Gravity.CENTER_HORIZONTAL) {
+            X = alignButtonMenuX(container, x, scrimViewBounds, layoutBounds);
+        } else if (gravity == Gravity.LEFT) {
             X = (int) (container.getX() + x);
         } else if (gravity == Gravity.RIGHT) {
             X = (int) (container.getX() + x + scrimViewBounds.width() - layoutBounds.right);
@@ -1910,18 +1931,24 @@ public class ItemOptions {
             }
         }
         int Y;
+        boolean above = false;
         float scrimHeight = onTopOfScrim ? 0 : scrimViewBounds.height();
         if (forceBottom) {
             Y = (int) (Math.min(y + scrimHeight, AndroidUtilities.displaySize.y) - layout.getMeasuredHeight() + container.getY());
         } else {
             if (forceTop || y + scrimHeight + layout.getMeasuredHeight() + dp(16) > AndroidUtilities.displaySize.y - AndroidUtilities.navigationBarHeight) {
+                above = true;
                 y -= scrimHeight;
                 y -= layout.getMeasuredHeight();
                 if (allowCenter && Math.max(0, y + scrimHeight) + layout.getMeasuredHeight() > point[1] + scrimViewBounds.top && scrimViewBounds.height() == scrimView.getHeight()) {
+                    above = false;
                     y = (container.getHeight() - layout.getMeasuredHeight()) / 2f - scrimHeight - container.getY();
                 }
             }
             Y = (int) (y + scrimHeight + container.getY());
+        }
+        if (alignsWithButton()) {
+            Y += (above || forceBottom) ? layoutPadding.bottom : -layoutPadding.top;
         }
 
         offsetX = X + translateX;

@@ -4,15 +4,12 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
 
-import androidx.core.graphics.ColorUtils;
-
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.ActionBar.Theme;
 
 /** Draws one surface per run of adjacent header actions, using their rendered positions. */
 public final class HeaderButtonPills {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final float[] centers = new float[16];
     private final float[] radii = new float[16];
     private final float[] alphas = new float[16];
@@ -38,9 +35,6 @@ public final class HeaderButtonPills {
         if (count == 0 || alpha <= 0f) return;
         int color = ChatHeaderUiHelper.getButtonFillColor(provider);
         fill.setColor(color);
-        stroke.setStyle(Paint.Style.STROKE);
-        stroke.setStrokeWidth(AndroidUtilities.dpf2(1f));
-        stroke.setColor(ColorUtils.blendARGB(color, ChatHeaderUiHelper.getButtonIconColor(provider), .16f));
         for (int first = 0; first < count; ) {
             float left = centers[first] - radii[first];
             float right = centers[first] + radii[first];
@@ -58,12 +52,6 @@ public final class HeaderButtonPills {
             int drawAlpha = Math.round(Color.alpha(color) * opacity * alpha);
             fill.setAlpha(drawAlpha);
             canvas.drawRoundRect(left, centerY - radius, right, centerY + radius, radius, radius, fill);
-            if (next - first > 1) {
-                float halfStroke = stroke.getStrokeWidth() / 2f;
-                stroke.setAlpha(drawAlpha);
-                canvas.drawRoundRect(left + halfStroke, centerY - radius + halfStroke, right - halfStroke,
-                        centerY + radius - halfStroke, radius - halfStroke, radius - halfStroke, stroke);
-            }
             first = next;
         }
     }

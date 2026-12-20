@@ -14258,7 +14258,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             io.setBlur(false, true);
             io.setRoundRadius(23);
             io.useHeaderMenuAnimation();
-            io.translate(0, -dp(64));
+            io.setOnTopOfScrim();
         }
 
         final Activity activity = getParentActivity();

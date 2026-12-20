@@ -551,12 +551,20 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
         if (bar != null && content != null && content.getParent() == this) {
             computeStartRect();
             computeRoom(height);
-            // the whole room of the screen: a menu that does not fit on its side of the button moves over it
-            final int maxHeight = pillBelow
+            int maxHeight = pillBelow
                 ? Math.max(roomBottom, getRawContentBottom()) - roomTop
                 : roomBottom - Math.min(getRawContentTop(), roomTop);
+            int maxWidth = width - dp(16);
+            if (!pillBelow && !centered) {
+                final int belowAnchor = roomBottom - Math.max(roomTop, getRawContentTop());
+                if (belowAnchor >= dp(48)) maxHeight = belowAnchor;
+                final int toEdge = Math.round(startRect.centerX() <= width / 2f
+                        ? width - startRect.left : startRect.right) - dp(8);
+                maxWidth = Math.max(0, Math.min(maxWidth, toEdge));
+            }
             final int cap = bar.getMenuMaxHeight(); // [VOICE-LIVE] rows scroll past it
-            content.measure(MeasureSpec.makeMeasureSpec(width - dp(16), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Math.max(dp(48), cap > 0 ? Math.min(cap, maxHeight) : maxHeight), MeasureSpec.AT_MOST));
+            content.measure(MeasureSpec.makeMeasureSpec(maxWidth, MeasureSpec.AT_MOST),
+                    MeasureSpec.makeMeasureSpec(Math.max(dp(48), cap > 0 ? Math.min(cap, maxHeight) : maxHeight), MeasureSpec.AT_MOST));
         }
     }
 
@@ -582,8 +590,10 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
                 }
                 content.layout(menuLeft, menuTop, menuLeft + w, menuTop + h);
             } else {
-                final int r = (int) startRect.right, t = getContentTop(h);
-                final int l = Math.max(dp(8), r - w);
+                final int t = getContentTop(h);
+                final int preferred = Math.round(startRect.centerX() <= getWidth() / 2f
+                        ? startRect.left : startRect.right - w);
+                final int l = Math.max(dp(8), Math.min(getWidth() - dp(8) - w, preferred));
                 content.layout(l, t, l + w, t + h);
             }
         }
