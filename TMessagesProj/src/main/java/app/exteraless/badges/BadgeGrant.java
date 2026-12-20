@@ -85,7 +85,7 @@ public final class BadgeGrant {
             toast(f, false, tr("Уже три бейджа. Забери один или замени.", "Already three badges. Revoke or replace one."));
             return;
         }
-        BadgePicker.show(f, 0, "", (documentId, text) -> {
+        BadgePicker.show(f, title(f, id), 0, "", (documentId, text) -> {
             if (!ready(f)) return;
             if (!BadgesRepository.INSTANCE.addBadge(id, documentId, text)) {
                 toast(f, false, tr("Уже три бейджа", "Already three badges"));
@@ -106,9 +106,7 @@ public final class BadgeGrant {
             labels.add(tr("Бейдж ", "Badge ") + (i + 1) + ": " + (badge.text.isEmpty() ? "—" : badge.text));
         }
         labels.add(tr("Забрать все бейджи", "Revoke all badges"));
-        AlertDialog.Builder b = new AlertDialog.Builder(f.getParentActivity());
-        b.setTitle(title(f, e.id));
-        b.setItems(labels.toArray(new CharSequence[0]), (d, which) -> {
+        BadgePicker.showActions(f, title(f, e.id), labels.toArray(new CharSequence[0]), which -> {
             if (!ready(f)) {
                 return;
             }
@@ -120,7 +118,6 @@ public final class BadgeGrant {
                 showBadgeMenu(f, e, which - (canAdd ? 1 : 0));
             }
         });
-        f.showDialog(b.create());
     }
 
     private static boolean changed(BaseFragment f, boolean applied) {
@@ -135,18 +132,16 @@ public final class BadgeGrant {
             return;
         }
         final BadgesRepository.Badge badge = e.badges.get(index);
-        AlertDialog.Builder b = new AlertDialog.Builder(f.getParentActivity());
-        b.setTitle(tr("Бейдж ", "Badge ") + (index + 1));
-        b.setItems(new CharSequence[]{
+        BadgePicker.showActions(f, tr("Бейдж ", "Badge ") + (index + 1), new CharSequence[]{
                 tr("Сменить эмодзи", "Change emoji"),
                 tr("Изменить подпись", "Edit text"),
                 tr("Забрать этот бейдж", "Revoke this badge")
-        }, (d, which) -> {
+        }, which -> {
             if (!ready(f)) {
                 return;
             }
             if (which == 0) {
-                BadgePicker.show(f, badge.documentId, badge.text, (doc, text) -> {
+                BadgePicker.show(f, title(f, e.id), badge.documentId, badge.text, (doc, text) -> {
                     if (ready(f) && changed(f, BadgesRepository.INSTANCE.setBadge(e, index, doc, text))) {
                         publish(f, tr("Бейдж обновлён", "Badge updated"));
                     }
@@ -161,7 +156,6 @@ public final class BadgeGrant {
                 if (changed(f, BadgesRepository.INSTANCE.removeBadge(e, index))) publish(f, tr("Бейдж забран", "Badge revoked"));
             }
         });
-        f.showDialog(b.create());
     }
 
     private static void publish(BaseFragment f, String successText) {

@@ -613,7 +613,7 @@ public class MaterialSettingsListActivity extends BaseFragment {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
         actionBar.setTitle(tr("Список настроек", "Settings list"));
-        applyStandaloneSettingsHeader();
+        applyStandaloneSettingsHeader(listView);
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {

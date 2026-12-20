@@ -361,6 +361,7 @@ class ActionBar {
 class SectionsScrollView extends android.widget.ScrollView {
     SectionsScrollView(android.content.Context c,android.widget.LinearLayout child,Theme.ResourcesProvider colors){super(c);int p=AndroidUtilities.dp(12);child.setPadding(p,p,p,p);}
     void setDrawBackground(boolean value){}
+    void setDrawSectionSurfaces(boolean value){}
     void setDrawSectionCorners(boolean value){}
 }
 class BaseFragment {
@@ -383,6 +384,9 @@ class BaseFragment {
     BaseFragment getBaseSimpleGlass(){return this;}
     void applyMaterialHeader(ActionBar bar,Theme.ResourcesProvider colors){}
     boolean applyStandaloneSettingsHeader(){return false;}
+    boolean applyStandaloneSettingsHeader(android.view.ViewGroup view){return false;}
+    protected boolean drawSimpleGlassNavigationBar(){return true;}
+    protected int getSimpleGlassBottomInset(){return 0;}
     ActionBar actionBar=new ActionBar();View fragmentView;boolean isFinished;
     public View createView(android.content.Context c){return null;}
     Theme.ResourcesProvider getResourceProvider(){return null;}
@@ -425,7 +429,7 @@ class BaseFragmentSimpleGlass {
                    + java_block(update, 'private static void applyMarker('))
           .replace('// LIST_INSETS', 'static int dp(int value) { return AndroidUtilities.dp(value); }\n'
                    + java_block(source(glass + 'BaseFragmentSimpleGlass.java'), 'public static int getOverscan(')
-                   + java_block(source(glass + 'BaseFragmentSimpleGlass.java'), 'public static void setListViewParams(')
+                   + between(source(glass + 'BaseFragmentSimpleGlass.java'), '    public static void setListViewParams(', '\n}')
                      .replace('AndroidUtilities.setViewLayoutMargins', 'setViewLayoutMargins')
                    + java_block(utilities, 'public static void setViewLayoutMargins(')))
     test = (ROOT / 'tests/android/ExpressiveTest.java').read_text(encoding='utf-8')

@@ -396,7 +396,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
 
     private void prepareContent(ActionBarPopupWindow.ActionBarPopupWindowLayout content) {
         // the glass is drawn by the overlay: no popup background, rows to the edges of the shape
-        takeOffPopupLook(content, dp(5));
+        takeOffPopupLook(content, fromCorner() && app.exteraless.features.BuiltInFeatures.expressiveSettings() ? 0 : dp(5));
         content.setTranslationX(0);
         content.setTranslationY(0);
         content.setAlpha(1f);
@@ -602,6 +602,7 @@ public class SimpleActionBarMenuOverlay extends FrameLayout {
     /** The top of a menu growing down out of the button: it rises by the host's value, staying on the screen. */
     private int getRawContentTop() {
         final int top = (int) startRect.top;
+        if (fromCorner() && app.exteraless.features.BuiltInFeatures.expressiveSettings()) return top;
         return Math.max(Math.min(top, 0), top - bar.getMenuRise());
     }
 

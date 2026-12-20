@@ -1,5 +1,8 @@
 package app.exteraless.appicons;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -33,6 +36,8 @@ public class AppIconHeroView extends LinearLayout {
     private final AnimatedTextView title;
     private final AnimatedTextView subtitle;
     private LauncherIcon icon;
+    private ValueAnimator settleAnimator;
+    private float swipePosition;
 
     public AppIconHeroView(Context context, Theme.ResourcesProvider resourcesProvider) {
         super(context);
@@ -97,12 +102,16 @@ public class AppIconHeroView extends LinearLayout {
     }
 
     public void set(LauncherIcon icon) {
+        set(icon, true);
+    }
+
+    public void set(LauncherIcon icon, boolean fadeIcon) {
         if (this.icon == icon) {
             return;
         }
         boolean animated = this.icon != null;
         this.icon = icon;
-        preview.setIcon(icon, animated);
+        preview.setIcon(icon, animated && fadeIcon);
         title.setText(AppIcons.title(icon), animated);
         if (subtitle != null) {
             CharSequence description = AppIcons.description(icon);
@@ -189,14 +198,79 @@ public class AppIconHeroView extends LinearLayout {
     }
 
     public void setSwipeOffset(float distance) {
-        strip.animate().cancel();
-        float limit = AndroidUtilities.dp(42);
-        strip.setTranslationX(Math.max(-limit, Math.min(limit, distance * .35f)));
+        int direction = distance < 0 ? 1 : -1;
+        View incoming = neighbor(direction);
+        float progress = distance / swipeDistance(direction);
+        if (incoming.getVisibility() != VISIBLE) progress *= .16f;
+        updateSwipePosition(Math.max(-1f, Math.min(1f, progress)));
     }
 
     public void settleSwipe() {
-        strip.animate().translationX(0).setDuration(220)
-                .setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT).start();
+        settleSwipe(0, null);
+    }
+
+    public boolean isSettling() {
+        return settleAnimator != null;
+    }
+
+    public void resetSwipe() {
+        if (settleAnimator != null) {
+            ValueAnimator animation = settleAnimator;
+            settleAnimator = null;
+            animation.cancel();
+        }
+        updateSwipePosition(0f);
+    }
+
+    public void settleSwipe(int direction, Runnable onSelected) {
+        if (settleAnimator != null) return;
+        ValueAnimator animation = ValueAnimator.ofFloat(swipePosition, -direction);
+        settleAnimator = animation;
+        animation.setDuration(300);
+        animation.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        animation.addUpdateListener(a -> updateSwipePosition((float) a.getAnimatedValue()));
+        animation.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animator) {
+                if (settleAnimator != animation) return;
+                settleAnimator = null;
+                if (onSelected != null) onSelected.run();
+                updateSwipePosition(0f);
+            }
+        });
+        animation.start();
+    }
+
+    private View neighbor(int direction) {
+        return direction > 0 ? nextPreview : customPreview.getVisibility() == VISIBLE ? customPreview : previousPreview;
+    }
+
+    private float swipeDistance(int direction) {
+        View side = neighbor(direction);
+        float distance = Math.abs(side.getLeft() + side.getWidth() / 2f - preview.getLeft() - preview.getWidth() / 2f);
+        return Math.max(preview.getWidth(), distance);
+    }
+
+    private void updateSwipePosition(float position) {
+        swipePosition = position;
+        int direction = position < 0 ? 1 : -1;
+        View incoming = neighbor(direction);
+        float progress = Math.abs(position);
+        strip.setTranslationX(position * swipeDistance(direction));
+        float sideScale = incoming.getVisibility() == VISIBLE && preview.getWidth() > 0 && incoming.getWidth() > 0
+                ? (float) incoming.getWidth() / preview.getWidth() : .62f;
+        preview.setScaleX(AndroidUtilities.lerp(1f, sideScale, progress));
+        preview.setScaleY(preview.getScaleX());
+        preview.setAlpha(AndroidUtilities.lerp(1f, .58f, progress));
+        updateNeighbor(previousPreview, incoming, progress, sideScale);
+        updateNeighbor(nextPreview, incoming, progress, sideScale);
+        updateNeighbor(customPreview, incoming, progress, sideScale);
+    }
+
+    private void updateNeighbor(View side, View incoming, float progress, float sideScale) {
+        float amount = side == incoming ? progress : 0f;
+        side.setScaleX(AndroidUtilities.lerp(1f, 1f / sideScale, amount));
+        side.setScaleY(side.getScaleX());
+        side.setAlpha(AndroidUtilities.lerp(.58f, 1f, amount));
     }
 
     public void invalidateShape() {

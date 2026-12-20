@@ -319,6 +319,34 @@ public class BaseFragmentSimpleGlass {
         header.setBackground(app.exteraless.appearance.PlateStyle.header(header, source, colors));
     }
 
+    public void installSettingsHeaderContinuation(FrameLayout root, View header) {
+        if (header instanceof ActionBar bar) {
+            bar.setSymmetricTitlePill(true);
+            bar.setTransparentHeaderSurface(true);
+            bar.setDrawBlurBackdrop(false);
+        }
+        header.setBackground(null);
+        View continuation = new View(root.getContext());
+        Drawable backdrop = createHeaderContinuation(continuation, dp(24));
+        if (backdrop == null) return;
+        continuation.setBackground(backdrop);
+        int height = ActionBar.getCurrentActionBarHeight();
+        if (header instanceof ActionBar bar) {
+            height += bar.getExtraHeight() + (bar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
+        } else if (header instanceof SimpleActionBar bar) {
+            height += bar.getExtraHeight() + (bar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
+        }
+        root.addView(continuation, root.indexOfChild(header),
+                new FrameLayout.LayoutParams(LayoutHelper.MATCH_PARENT, height + dp(24), Gravity.TOP));
+        header.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> {
+            int backdropHeight = b + dp(24);
+            if (continuation.getLayoutParams().height != backdropHeight) {
+                continuation.getLayoutParams().height = backdropHeight;
+                continuation.requestLayout();
+            }
+        });
+    }
+
     public void setCapture(IBlur3Capture capture) {
         this.capture = capture;
     }
@@ -374,9 +402,13 @@ public class BaseFragmentSimpleGlass {
     }
 
     public static void setListViewParams(ViewGroup listView, int insetTop, int insetBottom, int paddingTop, int paddingBottom) {
+        setListViewParams(listView, insetTop, insetBottom, paddingTop, paddingBottom, true);
+    }
+
+    public static void setListViewParams(ViewGroup listView, int insetTop, int insetBottom, int paddingTop, int paddingBottom, boolean overscanBottom) {
         final int mT = -getOverscan(insetTop);
         final int pT = insetTop + paddingTop - mT;
-        final int mB = -getOverscan(insetBottom);
+        final int mB = overscanBottom ? -getOverscan(insetBottom) : 0;
         final int pB = insetBottom + paddingBottom - mB;
 
         AndroidUtilities.setViewLayoutMargins(listView, 0, mT, 0, mB);

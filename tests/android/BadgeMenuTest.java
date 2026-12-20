@@ -1,6 +1,8 @@
 import app.exteraless.badges.BadgesRepository;
 import java.util.ArrayList;
 import java.util.function.Consumer;
+import java.util.function.BiConsumer;
+import java.util.function.IntConsumer;
 
 class BadgeMenuTest {
     boolean closed, isFinished;
@@ -30,6 +32,14 @@ class BadgeMenuTest {
     void update() {}
     void toast(boolean ok, String message) {assert !ok;}
     static class BaseFragment extends BadgeMenuTest {}
+    static class BadgePicker {
+        static void showActions(BadgeMenuTest host, CharSequence title, CharSequence[] labels, IntConsumer select) {
+            host.action = (dialog, index) -> select.accept(index);
+        }
+        static void show(BadgeMenuTest host, CharSequence recipient, long id, String text, BiConsumer<Long, String> apply) {
+            host.emoji = document -> apply.accept(document, text);
+        }
+    }
     static boolean ready(BaseFragment f) {return f.ready();}
     static String title(BaseFragment f, long id) {return f.userTitle(id);}
     static void addBadge(BaseFragment f, long id) {f.addBadgeTo(id);}

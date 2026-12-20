@@ -177,14 +177,7 @@ public class PluginsActivity extends BaseFragment {
         listView.adapter.setApplyBackground(false);
         contentView.addView(listView,
                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        if (org.telegram.ui.Components.RecyclerListView.materialSettingsEnabled()) {
-            actionBar.setCenterTitleAndGlass(true);
-            actionBar.setDrawGlassMiddlePill(false);
-            actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
-                    org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
-            getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
-            actionBar.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
-        } else {
+        if (!applyStandaloneSettingsHeader(listView)) {
             actionBar.setAdaptiveBackground(listView);
         }
 

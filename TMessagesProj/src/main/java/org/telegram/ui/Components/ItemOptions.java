@@ -340,6 +340,24 @@ public class ItemOptions {
                         && scrimView.getWidth() <= dp(64) && scrimView.getHeight() <= dp(64));
     }
 
+    private boolean replacesButton() {
+        return alignsWithButton() && !forceBottom;
+    }
+
+    private void insetButtonBounds(RectF bounds) {
+        if (replacesButton() && scrimView instanceof org.telegram.ui.ActionBar.ActionBarMenuItem
+                && !(scrimView instanceof ScrimView)) {
+            bounds.inset(Math.max(0, (bounds.width() - dp(46)) / 2f),
+                    Math.max(0, (bounds.height() - dp(46)) / 2f));
+        }
+    }
+
+    private boolean buttonMenuOpensAbove(float top, float buttonHeight, int menuHeight, android.graphics.Rect padding,
+                                         int bottomLimit) {
+        return forceTop || top + menuHeight - padding.top > bottomLimit
+                && top + buttonHeight - menuHeight + padding.bottom >= 0;
+    }
+
     private int alignButtonMenuX(ViewGroup container, float x, RectF buttonBounds, RectF menuBounds) {
         final boolean alignRight = gravity == Gravity.RIGHT
                 || gravity != Gravity.LEFT && x + buttonBounds.width() / 2f > container.getWidth() / 2f;
@@ -1537,6 +1555,7 @@ public class ItemOptions {
         } else {
             scrimViewBounds.set(0, 0, scrimView.getMeasuredWidth(), scrimView.getMeasuredHeight());
         }
+        insetButtonBounds(scrimViewBounds);
         x += scrimViewBounds.left;
         y += scrimViewBounds.top;
         if (ignoreX) {
@@ -1641,6 +1660,10 @@ public class ItemOptions {
             actionBarPopupWindow.setAnimationEnabled(true);
             actionBarPopupWindow.setRevealAnchor(scrimView);
         }
+        if (replacesButton()) {
+            actionBarPopupWindow.setRevealAnchor(scrimView);
+            actionBarPopupWindow.setReplaceRevealAnchor(true);
+        }
         if (allowShowingOnTopOfKeyboard) {
             actionBarPopupWindow.setInputMethodMode(ActionBarPopupWindow.INPUT_METHOD_NOT_NEEDED);
             actionBarPopupWindow.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_UNSPECIFIED);
@@ -1691,7 +1714,12 @@ public class ItemOptions {
         int Y;
         float scrimHeight = onTopOfScrim ? 0 : scrimViewBounds.height();
         boolean above = false;
-        if (forceBottom) {
+        if (replacesButton()) {
+            float top = y + container.getY();
+            above = buttonMenuOpensAbove(top, scrimViewBounds.height(), layout.getMeasuredHeight(), layoutPadding, bottomLimit);
+            Y = Math.round(above ? top + scrimViewBounds.height() - layout.getMeasuredHeight() + layoutPadding.bottom
+                    : top - layoutPadding.top);
+        } else if (forceBottom) {
             if (allowMoveScrim) {
                 Y = (int) (y + scrimHeight);
             } else {
@@ -1712,7 +1740,7 @@ public class ItemOptions {
         } else {
             Y = (container.getHeight() - layout.getMeasuredHeight()) / 2; // at the center
         }
-        if (alignsWithButton()) {
+        if (alignsWithButton() && !replacesButton()) {
             Y += (above || forceBottom) ? layoutPadding.bottom : -layoutPadding.top;
         }
         if (swipeback && above && !overridenSwipebackGravity && lastLayout != null) {
@@ -1896,6 +1924,7 @@ public class ItemOptions {
         } else {
             scrimViewBounds.set(0, 0, scrimView.getMeasuredWidth(), scrimView.getMeasuredHeight());
         }
+        insetButtonBounds(scrimViewBounds);
         x += scrimViewBounds.left;
         y += scrimViewBounds.top;
         if (ignoreX) {
@@ -1933,7 +1962,13 @@ public class ItemOptions {
         int Y;
         boolean above = false;
         float scrimHeight = onTopOfScrim ? 0 : scrimViewBounds.height();
-        if (forceBottom) {
+        if (replacesButton()) {
+            float top = y + container.getY();
+            int bottomLimit = AndroidUtilities.displaySize.y - AndroidUtilities.navigationBarHeight;
+            above = buttonMenuOpensAbove(top, scrimViewBounds.height(), layout.getMeasuredHeight(), layoutPadding, bottomLimit);
+            Y = Math.round(above ? top + scrimViewBounds.height() - layout.getMeasuredHeight() + layoutPadding.bottom
+                    : top - layoutPadding.top);
+        } else if (forceBottom) {
             Y = (int) (Math.min(y + scrimHeight, AndroidUtilities.displaySize.y) - layout.getMeasuredHeight() + container.getY());
         } else {
             if (forceTop || y + scrimHeight + layout.getMeasuredHeight() + dp(16) > AndroidUtilities.displaySize.y - AndroidUtilities.navigationBarHeight) {
@@ -1947,7 +1982,7 @@ public class ItemOptions {
             }
             Y = (int) (y + scrimHeight + container.getY());
         }
-        if (alignsWithButton()) {
+        if (alignsWithButton() && !replacesButton()) {
             Y += (above || forceBottom) ? layoutPadding.bottom : -layoutPadding.top;
         }
 
@@ -2443,7 +2478,7 @@ public class ItemOptions {
                 canvas.drawColor(Theme.multAlpha(dim, dimProgress));
             }
 
-            if (!drawScrim) {
+            if (!drawScrim || ActionBarPopupWindow.isReplacedAnchor(scrimView)) {
             } else if (cachedBitmap != null && scrimView.getParent() instanceof View) {
                 canvas.save();
                 if (clipTop < 1) {

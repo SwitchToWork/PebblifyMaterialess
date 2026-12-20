@@ -52,6 +52,12 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
     private int bitmapSize;
     private int bitmapBackgroundColor;
     private boolean drawBackground;
+    private boolean drawSectionSurfaces = true;
+
+    public void setDrawSectionSurfaces(boolean draw) {
+        drawSectionSurfaces = draw;
+        invalidate();
+    }
     private boolean drawCorners = true;
 
     public void setDrawSectionCorners(boolean draw) {
@@ -434,7 +440,7 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
         collectSections();
         if (drawBackground) {
             drawOptimizedBackground(canvas);
-        } else {
+        } else if (drawSectionSurfaces) {
             drawSectionsBackgrounds(canvas);
         }
         super.dispatchDraw(canvas);
@@ -476,7 +482,7 @@ public class SectionsScrollView extends ScrollView implements IBlur3Capture {
         try {
             canvas.clipRect(position);
             canvas.translate(-scrollX, -scrollY);
-            for (int i = 0; i < sectionsCount; i += SECTION_VALUES_COUNT) {
+            for (int i = 0; drawSectionSurfaces && i < sectionsCount; i += SECTION_VALUES_COUNT) {
                 if (!captureRect.intersects(
                         sections[i], sections[i + 1], sections[i + 2], sections[i + 3])) {
                     continue;

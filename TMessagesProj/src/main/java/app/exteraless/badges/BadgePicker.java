@@ -5,6 +5,7 @@ import static org.telegram.messenger.LocaleController.getString;
 
 import android.content.Context;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
@@ -27,6 +28,8 @@ import org.telegram.ui.Components.AnimatedEmojiDrawable;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.SelectAnimatedEmojiDialog;
 
+import java.util.function.IntConsumer;
+
 public final class BadgePicker extends BottomSheet {
 
     public interface OnApply {
@@ -35,13 +38,45 @@ public final class BadgePicker extends BottomSheet {
 
     private long selectedDocument;
 
-    public static void show(BaseFragment fragment, long documentId, String text, OnApply apply) {
+    public static void show(BaseFragment fragment, CharSequence recipient, long documentId, String text, OnApply apply) {
         Context context = fragment.getParentActivity();
         if (context == null || fragment.isFinished || fragment.isRemovingFromStack()) return;
-        fragment.showDialog(new BadgePicker(fragment, context, documentId, text, apply));
+        fragment.showDialog(new BadgePicker(fragment, context, recipient, documentId, text, apply));
     }
 
-    private BadgePicker(BaseFragment fragment, Context context, long documentId, String text, OnApply apply) {
+    public static void showActions(BaseFragment fragment, CharSequence title, CharSequence[] actions, IntConsumer onSelect) {
+        Context context = fragment.getParentActivity();
+        if (context == null || fragment.isFinished || fragment.isRemovingFromStack()) return;
+        BottomSheet sheet = new BottomSheet(context, false, fragment.getResourceProvider());
+        int ink = fragment.getThemedColor(Theme.key_dialogTextBlack);
+        int surface = ExpressiveStyle.mix(fragment.getThemedColor(Theme.key_dialogBackground), ink, .07f);
+        LinearLayout rows = new LinearLayout(context);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        rows.setPadding(dp(16), dp(12), dp(16), dp(8));
+        TextView heading = ExpressiveStyle.label(context, title, 22, ink, true);
+        rows.addView(heading, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 0, 4, 12));
+        for (int i = 0; i < actions.length; i++) {
+            final int index = i;
+            boolean destructive = i == actions.length - 1;
+            int rowInk = destructive ? fragment.getThemedColor(Theme.key_text_RedRegular) : ink;
+            TextView row = ExpressiveStyle.label(context, actions[i], 16, rowInk, true);
+            row.setMinHeight(dp(52));
+            row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+            row.setMaxLines(2);
+            row.setEllipsize(TextUtils.TruncateAt.END);
+            row.setPaddingRelative(dp(16), dp(8), dp(16), dp(8));
+            row.setBackground(ExpressiveStyle.button(surface, 17, 0));
+            row.setOnClickListener(v -> {
+                sheet.dismiss();
+                onSelect.accept(index);
+            });
+            rows.addView(row, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 0, 4));
+        }
+        sheet.setCustomView(rows);
+        fragment.showDialog(sheet);
+    }
+
+    private BadgePicker(BaseFragment fragment, Context context, CharSequence recipient, long documentId, String text, OnApply apply) {
         super(context, true, fragment.getResourceProvider());
         selectedDocument = documentId;
         setBackgroundColorKey(Theme.key_dialogBackground);
@@ -51,64 +86,71 @@ public final class BadgePicker extends BottomSheet {
             @Override
             protected void onMeasure(int widthSpec, int heightSpec) {
                 int maxHeight = MeasureSpec.getMode(heightSpec) == MeasureSpec.UNSPECIFIED
-                        ? dp(500) : MeasureSpec.getSize(heightSpec);
-                super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(Math.min(dp(500), maxHeight), MeasureSpec.EXACTLY));
+                        ? dp(550) : MeasureSpec.getSize(heightSpec);
+                super.onMeasure(widthSpec, MeasureSpec.makeMeasureSpec(Math.min(dp(550), maxHeight), MeasureSpec.EXACTLY));
             }
         };
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(dp(16), dp(12), dp(16), dp(8));
         content.setFocusableInTouchMode(true);
 
-        TextView title = new TextView(context);
-        title.setText(documentId == 0 ? FloatingDockConfig.tr("Новый бейдж", "New badge")
-                : FloatingDockConfig.tr("Редактировать бейдж", "Edit badge"));
-        title.setTextSize(21);
-        title.setTypeface(AndroidUtilities.bold());
-        title.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
-        content.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 0, 4, 12));
-
         int surface = ExpressiveStyle.mix(getThemedColor(Theme.key_dialogBackground),
                 getThemedColor(Theme.key_dialogTextBlack), .07f);
+        int accent = getThemedColor(Theme.key_featuredStickers_addButton) | 0xff000000;
+        int heroColor = ExpressiveStyle.mix(surface, accent, .19f);
         LinearLayout previewRow = new LinearLayout(context);
         previewRow.setGravity(Gravity.CENTER_VERTICAL);
-        previewRow.setBackground(Theme.createRoundRectDrawable(dp(20), surface));
-        content.addView(previewRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 60, 0, 0, 0, 8));
+        previewRow.setBackground(Theme.createRoundRectDrawable(dp(26), heroColor));
+        previewRow.setPaddingRelative(dp(14), dp(10), dp(14), dp(10));
+        content.addView(previewRow, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 86, 0, 0, 0, 10));
 
         FrameLayout previewTile = new FrameLayout(context);
-        previewTile.setBackground(Theme.createRoundRectDrawable(dp(14),
-                ExpressiveStyle.mix(surface, getThemedColor(Theme.key_featuredStickers_addButton), .18f)));
-        previewRow.addView(previewTile, LayoutHelper.createLinear(44, 44, 8, 0, 4, 0));
+        previewTile.setBackground(Theme.createRoundRectDrawable(dp(20), ExpressiveStyle.mix(heroColor, accent, .26f)));
+        previewRow.addView(previewTile, LayoutHelper.createLinear(62, 62));
 
         ImageView previewView = new ImageView(context);
         AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable preview =
-                new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(previewView, dp(30));
+                new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(previewView, dp(43));
         previewView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         previewView.setImageDrawable(preview);
-        previewTile.addView(previewView, LayoutHelper.createFrame(32, 32, Gravity.CENTER));
+        previewTile.addView(previewView, LayoutHelper.createFrame(46, 46, Gravity.CENTER));
 
         ImageView placeholder = new ImageView(context);
         placeholder.setImageResource(R.drawable.msg_emoji_smiles);
         placeholder.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         placeholder.setColorFilter(getThemedColor(Theme.key_dialogTextGray2));
-        previewTile.addView(placeholder, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+        previewTile.addView(placeholder, LayoutHelper.createFrame(32, 32, Gravity.CENTER));
+
+        LinearLayout labels = new LinearLayout(context);
+        labels.setOrientation(LinearLayout.VERTICAL);
+        labels.setPaddingRelative(dp(14), 0, 0, 0);
+        previewRow.addView(labels, new LinearLayout.LayoutParams(0, LayoutHelper.WRAP_CONTENT, 1f));
+        int heroInk = ExpressiveStyle.ink(heroColor);
+        TextView title = ExpressiveStyle.label(context, documentId == 0 ? FloatingDockConfig.tr("Выдать бейдж", "Give a badge")
+                : FloatingDockConfig.tr("Изменить бейдж", "Edit badge"), 20, heroInk, true);
+        labels.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+        TextView name = ExpressiveStyle.label(context, recipient, 14, Theme.multAlpha(heroInk, .72f), false);
+        name.setSingleLine(true);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        labels.addView(name, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 3, 0, 0));
 
         EditText caption = new EditText(context);
         caption.setSingleLine(true);
         caption.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        caption.setBackground(null);
+        caption.setBackground(Theme.createRoundRectDrawable(dp(17), surface));
+        caption.setPaddingRelative(dp(15), 0, dp(15), 0);
         caption.setTextSize(15);
         caption.setTextColor(getThemedColor(Theme.key_dialogTextBlack));
         caption.setHintTextColor(getThemedColor(Theme.key_dialogTextGray2));
         caption.setHint(FloatingDockConfig.tr("Подпись (необязательно)", "Caption (optional)"));
         caption.setText(text);
-        previewRow.addView(caption, new LinearLayout.LayoutParams(0, LayoutHelper.MATCH_PARENT, 1f));
+        content.addView(caption, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 0, 0, 6));
 
         TextView confirm = new TextView(context);
-        confirm.setText(getString(R.string.Apply));
+        confirm.setText(documentId == 0 ? FloatingDockConfig.tr("Выдать бейдж", "Give badge") : getString(R.string.Save));
         confirm.setTextSize(16);
         confirm.setTypeface(AndroidUtilities.bold());
         confirm.setGravity(Gravity.CENTER);
-        int accent = getThemedColor(Theme.key_featuredStickers_addButton) | 0xff000000;
         confirm.setTextColor(ExpressiveStyle.ink(accent));
         confirm.setBackground(Theme.createSimpleSelectorRoundRectDrawable(dp(25), accent,
                 ExpressiveStyle.mix(accent, getThemedColor(Theme.key_dialogTextBlack), .12f)));

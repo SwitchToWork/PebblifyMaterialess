@@ -145,7 +145,7 @@ public class FeedChannelsActivity extends BaseFragment implements NotificationCe
         });
         contentView.addView(listView,
                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        if (!applyStandaloneSettingsHeader()) actionBar.setAdaptiveBackground(listView);
+        if (!applyStandaloneSettingsHeader(listView)) actionBar.setAdaptiveBackground(listView);
 
         fragmentView = contentView;
         reloadChannels();

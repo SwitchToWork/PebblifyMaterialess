@@ -65,3 +65,11 @@
 - In channel direct messages, the edit confirmation button lines up with the composer. The paperclip opens the media editor when the message allows it.
 - The quick reaction row uses the Telegram or active icon pack chevron and has balanced padding with no tail. Narrow menus show up to four reactions.
 - The new badge sheet combines the emoji grid, preview, and optional caption with an Apply button.
+
+## 1.8.5 v4
+
+- Settings screens with a single back button use the same symmetrical title pill. Content scrolls under the header and the fading backdrop respects the header blur setting.
+- Button menus expand from the button edge and hide their source while open.
+- The font screen drops the shared backing surface and fixes Choose font and Apply to the bottom edge.
+- Badge issuance has a new sheet with a larger preview, the recipient name and a separate caption field. Existing badge actions also open in a sheet.
+- App icon previews follow the drag and settle into place. The thumbnail strip scrolls to the selected icon.

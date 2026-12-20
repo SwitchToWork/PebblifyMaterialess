@@ -78,7 +78,7 @@ public class PluginsInfoActivity extends BaseFragment {
         listView.adapter.setApplyBackground(false);
         contentView.addView(listView,
                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        if (!applyStandaloneSettingsHeader()) actionBar.setAdaptiveBackground(listView);
+        if (!applyStandaloneSettingsHeader(listView)) actionBar.setAdaptiveBackground(listView);
 
         fragmentView = contentView;
         return fragmentView;

@@ -60,6 +60,7 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.WeakHashMap;
 
 public class ActionBarPopupWindow extends PopupWindow {
 
@@ -79,6 +80,65 @@ public class ActionBarPopupWindow extends PopupWindow {
     private boolean expressiveHeaderReveal;
     private View revealAnchor;
     private boolean explicitRevealAnchor;
+    private boolean replaceRevealAnchor;
+    private View replacedAnchor;
+    private static final WeakHashMap<View, AnchorAppearance> replacedAnchors = new WeakHashMap<>();
+
+    private static final class AnchorAppearance {
+        final float alpha;
+        int menus;
+
+        AnchorAppearance(float alpha) {
+            this.alpha = alpha;
+        }
+    }
+
+    public static boolean isReplacedAnchor(View view) {
+        return replacedAnchors.containsKey(view);
+    }
+
+    public void setReplaceRevealAnchor(boolean replace) {
+        replaceRevealAnchor = replace;
+    }
+
+    private void replaceAnchorIfShowing() {
+        if (!isShowing() || !replaceRevealAnchor || revealAnchor == null || replacedAnchor != null) return;
+        replacedAnchor = revealAnchor;
+        AnchorAppearance appearance = replacedAnchors.get(replacedAnchor);
+        if (appearance == null) {
+            appearance = new AnchorAppearance(replacedAnchor.getAlpha());
+            replacedAnchors.put(replacedAnchor, appearance);
+        }
+        appearance.menus++;
+        replacedAnchor.setAlpha(0f);
+        invalidateAnchorBar(replacedAnchor);
+    }
+
+    private void restoreAnchor() {
+        if (replacedAnchor == null) return;
+        View anchor = replacedAnchor;
+        replacedAnchor = null;
+        AnchorAppearance appearance = replacedAnchors.get(anchor);
+        if (appearance != null && --appearance.menus == 0) {
+            replacedAnchors.remove(anchor);
+            if (anchor.getAlpha() == 0f) anchor.setAlpha(appearance.alpha);
+            invalidateAnchorBar(anchor);
+        }
+    }
+
+    private static void invalidateAnchorBar(View anchor) {
+        for (View view = anchor; view != null; view = view.getParent() instanceof View parent ? parent : null) {
+            view.invalidate();
+            if (view instanceof ActionBar || view instanceof SimpleActionBar) break;
+        }
+    }
+
+    @Override public void setOnDismissListener(OnDismissListener listener) {
+        super.setOnDismissListener(() -> {
+            restoreAnchor();
+            if (listener != null) listener.onDismiss();
+        });
+    }
 
     static {
         Field f = null;
@@ -960,6 +1020,7 @@ public class ActionBarPopupWindow extends PopupWindow {
             boolean reveal = canRevealFromAnchor();
             if (reveal) setAnimationStyle(0);
             super.showAsDropDown(anchor, xoff, yoff, gravity);
+            replaceAnchorIfShowing();
             registerListener(anchor);
             if (reveal) startAnimation();
         } catch (Exception e) {
@@ -1264,6 +1325,7 @@ public class ActionBarPopupWindow extends PopupWindow {
         boolean reveal = canRevealFromAnchor();
         if (reveal) setAnimationStyle(0);
         super.showAtLocation(parent, gravity, x, y);
+        replaceAnchorIfShowing();
         unregisterListener();
         if (reveal) startAnimation();
     }

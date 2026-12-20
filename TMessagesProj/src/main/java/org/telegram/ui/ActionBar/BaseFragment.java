@@ -300,12 +300,15 @@ public abstract class BaseFragment {
     }
 
     private View performCreateViewImpl(Context context) {
+        standaloneSettingsScroll = null;
+        standaloneMaterialSettingsHeader = false;
         final View view = createView(context);
 
         final RecyclerListView listViewForGlass = getListViewForSimpleGlass();
         final SectionsScrollView scrollViewForGlass = getScrollViewForSimpleGlass();
 
-        listViewForSimpleGlass = listViewForGlass != null ? listViewForGlass : scrollViewForGlass;
+        listViewForSimpleGlass = listViewForGlass != null ? listViewForGlass
+                : scrollViewForGlass != null ? scrollViewForGlass : standaloneSettingsScroll;
         if (listViewForSimpleGlass != null && view instanceof FrameLayout) {
             final BaseFragmentSimpleGlass simpleGlass = getBaseSimpleGlass();
 
@@ -314,20 +317,26 @@ public abstract class BaseFragment {
                 simpleGlass.setViews((FrameLayout) view, listViewForGlass, header, resourceProvider);
             } else if (scrollViewForGlass != null) {
                 simpleGlass.setViews((FrameLayout) view, scrollViewForGlass, header, resourceProvider);
+            } else if (standaloneSettingsScroll instanceof RecyclerListView recycler) {
+                simpleGlass.setViews((FrameLayout) view, recycler, header, resourceProvider);
+            } else if (standaloneSettingsScroll instanceof SectionsScrollView scroll) {
+                simpleGlass.setViews((FrameLayout) view, scroll, header, resourceProvider);
             }
 
             if (useFadeDrawableForActionBar() && header != null) {
-                if (app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                if (useMaterialSettingsHeaderContinuation() || app.exteraless.features.BuiltInFeatures.expressiveSettings()
                         || (listViewForGlass != null && listViewForGlass.hasMaterialSettings())) {
                     simpleGlass.applyMaterialHeader(header, getResourceProvider());
-                    if (standaloneMaterialSettingsHeader) header.setBackground(null);
+                    if (useMaterialSettingsHeaderContinuation()) {
+                        simpleGlass.installSettingsHeaderContinuation((FrameLayout) view, header);
+                    }
                 } else {
                     header.setBackground(simpleGlass.createActionBarFadeDrawable(header));
                 }
             }
-            BaseFragmentSimpleGlass.setListViewParams(listViewForSimpleGlass, mSystemInsets.top, mSystemInsets.bottom, ActionBar.getCurrentActionBarHeight() + getSettingsHeaderGap(), 0);
+            updateSimpleGlassListInsets();
 
-            if (drawEdgeNavigationBar()) {
+            if (drawEdgeNavigationBar() && drawSimpleGlassNavigationBar()) {
                 navigationBarFadeView = new View(context);
                 navigationBarFadeView.setBackground(simpleGlass.createNavigationBarFadeDrawable(navigationBarFadeView));
                 FrameLayout.LayoutParams lp = LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM);
@@ -341,6 +350,10 @@ public abstract class BaseFragment {
     }
 
     protected int getSettingsHeaderGap() { return 0; }
+
+    protected boolean useMaterialSettingsHeaderContinuation() { return standaloneMaterialSettingsHeader; }
+
+    protected boolean drawSimpleGlassNavigationBar() { return true; }
 
     protected boolean useFadeDrawableForActionBar() {
         return true;
@@ -1577,11 +1590,31 @@ public abstract class BaseFragment {
 
     private @Nullable BaseFragmentSimpleGlass simpleGlass;
     private boolean standaloneMaterialSettingsHeader;
+    private ViewGroup standaloneSettingsScroll;
+
+    protected boolean applyStandaloneSettingsHeader(ViewGroup scroll) {
+        if (!applyStandaloneSettingsHeader()) return false;
+        standaloneSettingsScroll = scroll;
+        return true;
+    }
+
+    private void updateSimpleGlassListInsets() {
+        int top = mSystemInsets.top;
+        if (standaloneSettingsScroll != null && actionBar != null) {
+            top = actionBar.getOccupyStatusBar() ? Math.max(top, AndroidUtilities.statusBarHeight) : 0;
+        }
+        BaseFragmentSimpleGlass.setListViewParams(listViewForSimpleGlass, top,
+                getSimpleGlassBottomInset(), ActionBar.getCurrentActionBarHeight() + getSettingsHeaderGap(), 0,
+                drawSimpleGlassNavigationBar());
+    }
+
+    protected int getSimpleGlassBottomInset() { return mSystemInsets.bottom; }
 
     protected boolean applyStandaloneSettingsHeader() {
         standaloneMaterialSettingsHeader = RecyclerListView.materialSettingsEnabled();
         actionBar.setTransparentHeaderSurface(standaloneMaterialSettingsHeader);
         if (!standaloneMaterialSettingsHeader) return false;
+        actionBar.setSymmetricTitlePill(true);
         actionBar.setCenterTitleAndGlass(true);
         actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
                 org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
@@ -1760,7 +1793,7 @@ public abstract class BaseFragment {
         final Insets insets = AndroidUtilities.getDefaultWindowInsets(windowInsets, false);
         mSystemInsets = insets;
         if (listViewForSimpleGlass != null) {
-            BaseFragmentSimpleGlass.setListViewParams(listViewForSimpleGlass, mSystemInsets.top, mSystemInsets.bottom, ActionBar.getCurrentActionBarHeight() + getSettingsHeaderGap(), 0);
+            updateSimpleGlassListInsets();
         }
         if (navigationBarFadeView != null) {
             final int visibility = mSystemInsets.bottom >= dp(40) ? View.VISIBLE : View.GONE;
@@ -1769,6 +1802,7 @@ public abstract class BaseFragment {
         }
 
         onInsets(insets.left, insets.top, insets.right, bottomInset = insets.bottom);
+        if (standaloneSettingsScroll != null && listViewForSimpleGlass != null) updateSimpleGlassListInsets();
         return WindowInsetsCompat.CONSUMED;
     }
 

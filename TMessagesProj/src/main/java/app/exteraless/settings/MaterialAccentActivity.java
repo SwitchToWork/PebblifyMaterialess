@@ -12,14 +12,15 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.telegram.ui.Components.SectionsScrollView;
 
 import java.util.ArrayList;
 import java.util.Locale;
@@ -35,17 +36,24 @@ final class MaterialAccentActivity extends BaseFragment {
     private LinearLayout presetButtons;
     private int preset, presetCount;
 
+    @Override public boolean isSupportEdgeToEdge() { return true; }
+
     @Override public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle(tr("Акценты темы", "Theme accents"));
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
-        applyStandaloneSettingsHeader();
         colors = new ExpressiveStyle(getResourceProvider());
-        ScrollView scroll = new ScrollView(context);
-        scroll.setBackgroundColor(colors.canvas);
+        FrameLayout root = new FrameLayout(context);
+        root.setBackgroundColor(colors.canvas);
         LinearLayout form = new LinearLayout(context);
+        SectionsScrollView scroll = new SectionsScrollView(context, form, getResourceProvider());
+        scroll.setDrawBackground(false);
+        scroll.setDrawSectionSurfaces(false);
+        scroll.setDrawSectionCorners(false);
+        root.addView(scroll, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        applyStandaloneSettingsHeader(scroll);
         form.setOrientation(LinearLayout.VERTICAL);
         form.setPadding(dp(16), dp(12), dp(16), dp(16));
         form.setFocusableInTouchMode(true);
@@ -84,7 +92,7 @@ final class MaterialAccentActivity extends BaseFragment {
         addButton(form, tr("Цвета обоев", "Use wallpaper colors"), colors.surface, () -> setAccents(""));
         selectPreset(preset);
         form.requestFocus();
-        return fragmentView = scroll;
+        return fragmentView = root;
     }
 
     private void addButton(LinearLayout form, String text, int color, Runnable action) {

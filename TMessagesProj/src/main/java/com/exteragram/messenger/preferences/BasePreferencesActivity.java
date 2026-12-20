@@ -72,7 +72,7 @@ public abstract class BasePreferencesActivity extends BaseFragment {
         layoutManager = (LinearLayoutManager) listView.getLayoutManager();
         contentView.addView(listView,
                 LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        if (!applyStandaloneSettingsHeader()) actionBar.setAdaptiveBackground(listView);
+        if (!applyStandaloneSettingsHeader(listView)) actionBar.setAdaptiveBackground(listView);
 
         fragmentView = contentView;
         return fragmentView;

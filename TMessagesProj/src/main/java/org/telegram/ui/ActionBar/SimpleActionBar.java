@@ -200,7 +200,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
         if (menu != null && menu.getVisibility() != GONE && s < 1f) {
             for (int i = 0, n = menu.getChildCount(); i < n; i++) {
                 final View item = menu.getChildAt(i);
-                if (!(item instanceof SimpleActionBarMenuItem) || item.getVisibility() != VISIBLE || item.getWidth() <= 0 || item.getAlpha() <= 0f) {
+                if (!(item instanceof SimpleActionBarMenuItem) || item == openMenuItem || item.getVisibility() != VISIBLE || item.getWidth() <= 0 || item.getAlpha() <= 0f) {
                     continue;
                 }
                 if (mergeTitleAndSearch && settingsTitlePlate && item == searchItem && a == 0f) continue;
@@ -618,7 +618,7 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
 
     @Override
     protected boolean drawChild(@NonNull Canvas canvas, View child, long drawingTime) {
-        if (child == menu && isMenuPillInOverlay()) {
+        if (child == menu && !solidButtons && isMenuPillInOverlay()) {
             return false; // the overlay draws the buttons inside the menu growing out of their pill
         }
         if (child == searchLayout && getSearchFactor() < 1f) {

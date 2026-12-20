@@ -222,6 +222,10 @@ public class LiteModeSettingsActivity extends BaseFragment {
         return listView;
     }
 
+    @Override protected boolean useMaterialSettingsHeaderContinuation() {
+        return RecyclerListView.materialSettingsEnabled();
+    }
+
     @Override
     public void onBecomeFullyVisible() {
         super.onBecomeFullyVisible();

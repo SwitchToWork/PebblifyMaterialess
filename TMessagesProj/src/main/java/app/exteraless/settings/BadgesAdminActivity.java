@@ -37,6 +37,8 @@ import org.telegram.ui.Components.UniversalRecyclerView;
  */
 public class BadgesAdminActivity extends BaseFragment {
 
+    @Override public boolean isSupportEdgeToEdge() { return true; }
+
     private static final int ID_GENERATE = -401;
     private static final int ID_COPY_PUBLIC = -402;
     private static final int ID_IMPORT = -403;
@@ -76,7 +78,7 @@ public class BadgesAdminActivity extends BaseFragment {
         listView = new UniversalRecyclerView(this, this::fillItems, this::onItemClick, (item, view, position, x, y) -> false);
         listView.setSettingsSections();
         content.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        if (!applyStandaloneSettingsHeader()) {
+        if (!applyStandaloneSettingsHeader(listView)) {
             actionBar.setAdaptiveBackground(listView);
         }
         fragmentView = content;
@@ -360,7 +362,7 @@ public class BadgesAdminActivity extends BaseFragment {
 
     /** Выбор эмодзи и подписи, затем добавление ещё одного бейджа (максимум три на человека). */
     private void addBadgeTo(long id) {
-        BadgePicker.show(this, 0, "", (documentId, text) -> {
+        BadgePicker.show(this, userTitle(id), 0, "", (documentId, text) -> {
             if (!ready()) return;
             if (!BadgesRepository.INSTANCE.addBadge(id, documentId, text)) {
                 toast(false, tr("У пользователя уже 3 бейджа", "The user already has 3 badges"));
@@ -408,9 +410,7 @@ public class BadgesAdminActivity extends BaseFragment {
             labels.add(tr("Бейдж ", "Badge ") + (i + 1) + ": " + (badge.text.isEmpty() ? "—" : badge.text));
         }
         labels.add(tr("Забрать все бейджи", "Revoke all badges"));
-        AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity());
-        b.setTitle(userTitle(e.id));
-        b.setItems(labels.toArray(new CharSequence[0]), (d, which) -> {
+        BadgePicker.showActions(this, userTitle(e.id), labels.toArray(new CharSequence[0]), which -> {
             if (!ready()) {
                 return;
             }
@@ -423,7 +423,6 @@ public class BadgesAdminActivity extends BaseFragment {
                 showBadgeMenu(e, index);
             }
         });
-        showDialog(b.create());
     }
 
     private boolean changed(boolean applied) {
@@ -439,18 +438,16 @@ public class BadgesAdminActivity extends BaseFragment {
             return;
         }
         final BadgesRepository.Badge badge = e.badges.get(index);
-        AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity());
-        b.setTitle(tr("Бейдж ", "Badge ") + (index + 1));
-        b.setItems(new CharSequence[]{
+        BadgePicker.showActions(this, tr("Бейдж ", "Badge ") + (index + 1), new CharSequence[]{
                 tr("Сменить эмодзи", "Change emoji"),
                 tr("Изменить подпись", "Edit text"),
                 tr("Забрать этот бейдж", "Revoke this badge")
-        }, (d, which) -> {
+        }, which -> {
             if (!ready()) {
                 return;
             }
             if (which == 0) {
-                BadgePicker.show(this, badge.documentId, badge.text, (doc, text) -> {
+                BadgePicker.show(this, userTitle(e.id), badge.documentId, badge.text, (doc, text) -> {
                     if (ready() && changed(BadgesRepository.INSTANCE.setBadge(e, index, doc, text))) {
                         publish(tr("Бейдж обновлён", "Badge updated"));
                     }
@@ -465,7 +462,6 @@ public class BadgesAdminActivity extends BaseFragment {
                 if (changed(BadgesRepository.INSTANCE.removeBadge(e, index))) publish(tr("Бейдж забран", "Badge revoked"));
             }
         });
-        showDialog(b.create());
     }
 
     private void publish(String successText) {

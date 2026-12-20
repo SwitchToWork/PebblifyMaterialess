@@ -51,12 +51,13 @@ public final class MaterialFontsActivity extends BaseFragment {
 
     @Override public boolean isSupportEdgeToEdge() { return true; }
 
-    @Override protected SectionsScrollView getScrollViewForSimpleGlass() { return scroll; }
+    @Override protected boolean drawSimpleGlassNavigationBar() { return false; }
+
+    @Override protected int getSimpleGlassBottomInset() { return 0; }
 
     @Override public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setTitle(tr("Шрифт интерфейса", "Interface font"));
-        applyStandaloneSettingsHeader();
         actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override public void onItemClick(int id) { if (id == -1) finishFragment(); }
         });
@@ -70,9 +71,11 @@ public final class MaterialFontsActivity extends BaseFragment {
         column.setOrientation(LinearLayout.VERTICAL);
         scroll = new SectionsScrollView(context, column, getResourceProvider());
         scroll.setDrawBackground(false);
+        scroll.setDrawSectionSurfaces(false);
         scroll.setDrawSectionCorners(false);
         scroll.addView(column, MATCH_PARENT, WRAP_CONTENT);
         screen.addView(scroll, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
+        applyStandaloneSettingsHeader(scroll);
 
         LinearLayout hero = new LinearLayout(context);
         hero.setOrientation(LinearLayout.VERTICAL);
@@ -99,7 +102,6 @@ public final class MaterialFontsActivity extends BaseFragment {
         footer = new LinearLayout(context);
         footer.setOrientation(LinearLayout.VERTICAL);
         onInsets(mSystemInsets.left, mSystemInsets.top, mSystemInsets.right, mSystemInsets.bottom);
-        footer.setBackgroundColor(colors.canvas);
         screen.addView(footer, MATCH_PARENT, WRAP_CONTENT);
         pick = button(context, tr("Выбрать шрифт", "Choose font"), colors.surface);
         pick.setOnClickListener(v -> openFile());
@@ -269,7 +271,7 @@ public final class MaterialFontsActivity extends BaseFragment {
     }
 
     @Override public void onInsets(int left, int top, int right, int bottom) {
-        if (footer != null) footer.setPadding(dp(16) + left, dp(8), dp(16) + right, dp(12) + bottom);
+        if (footer != null) footer.setPadding(dp(16) + left, dp(6), dp(16) + right, dp(6) + bottom);
     }
 
 

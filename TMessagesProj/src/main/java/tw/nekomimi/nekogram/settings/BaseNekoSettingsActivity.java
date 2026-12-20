@@ -101,6 +101,8 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     protected LinearLayoutManager layoutManager;
     private boolean materialHeader;
 
+    @Override protected boolean useMaterialSettingsHeaderContinuation() { return materialHeader; }
+
     @Override protected RecyclerListView getListViewForSimpleGlass() {
         return materialHeader ? listView : null;
     }

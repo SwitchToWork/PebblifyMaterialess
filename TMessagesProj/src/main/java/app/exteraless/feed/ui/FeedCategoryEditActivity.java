@@ -182,7 +182,7 @@ public class FeedCategoryEditActivity extends BaseFragment {
         listView.setClipToPadding(false);
         listView.setPadding(0, 0, 0, AndroidUtilities.dp(72));
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-        if (!applyStandaloneSettingsHeader()) actionBar.setAdaptiveBackground(listView);
+        if (!applyStandaloneSettingsHeader(listView)) actionBar.setAdaptiveBackground(listView);
 
         ButtonWithCounterView button = new ButtonWithCounterView(context, true, getResourceProvider());
         button.setRound();

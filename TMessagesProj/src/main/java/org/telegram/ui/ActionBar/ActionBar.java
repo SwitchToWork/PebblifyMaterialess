@@ -413,7 +413,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             for (int i = 0, n = menu.getChildCount(); i < n; i++) {
                 final View item = menu.getChildAt(i);
                 if (!(item instanceof ActionBarMenuItem) || item.getVisibility() != VISIBLE
-                        || item.getWidth() <= 0 || item.getAlpha() <= 0f) continue;
+                        || item.getWidth() <= 0 || item.getAlpha() <= 0f && !ActionBarPopupWindow.isReplacedAnchor(item)) continue;
                 final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
                 right = Math.min(right, cx - s / 2f - gapR);
             }
@@ -3079,7 +3079,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             for (int i = 0, n = menu.getChildCount(); i < n && separateCount < separateCx.length; i++) {
                 final View item = menu.getChildAt(i);
                 if (!(item instanceof ActionBarMenuItem) || item.getVisibility() != VISIBLE
-                        || item.getWidth() <= 0 || item.getAlpha() <= 0f) continue;
+                        || item.getWidth() <= 0 || item.getAlpha() <= 0f && !ActionBarPopupWindow.isReplacedAnchor(item)) continue;
                 final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
                 if (item instanceof ActionBarMenuItem search && search.isSearchField()
                         && dialogsTitlePill) {
@@ -3087,7 +3087,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                     continue;
                 }
                 separateCx[separateCount] = cx;
-                separateAlpha[separateCount] = item.getAlpha();
+                separateAlpha[separateCount] = item == openMenuItem ? 0f : item.getAlpha();
                 separateMinLeft = Math.min(separateMinLeft, Math.round(cx) - s / 2 - p);
                 separateCount++;
             }

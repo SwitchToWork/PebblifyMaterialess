@@ -122,7 +122,7 @@ public class BaseNekoXSettingsActivity extends BaseFragment {
         frameLayout.addView(tooltip, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.BOTTOM | Gravity.LEFT, 8, 0, 8, 8));
 
         listView.setSettingsSections(true);
-        if (!applyStandaloneSettingsHeader()) actionBar.setAdaptiveBackground(listView);
+        if (!applyStandaloneSettingsHeader(listView)) actionBar.setAdaptiveBackground(listView);
         return fragmentView;
     }
 

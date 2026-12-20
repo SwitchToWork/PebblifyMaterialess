@@ -30,6 +30,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -68,6 +69,7 @@ public class AppIconsActivity extends BaseFragment {
     private int iconSection;
 
     private void updateIconSection() {
+        if (heroView != null) heroView.resetSwipe();
         icons.clear();
         String family = ICON_FAMILIES[iconSection];
         for (LauncherIcon icon : AppIcons.available(currentAccount)) {
@@ -172,7 +174,7 @@ public class AppIconsActivity extends BaseFragment {
         listView.setVerticalScrollBarEnabled(false);
         listView.setSelectorDrawableColor(Color.TRANSPARENT);
         listView.setOnItemClickListener((view, position) -> {
-            if (changing) return;
+            if (changing || heroView.isSettling()) return;
             if (position == 0) {
                 // фото уже выбрано: просто выбираем его; выбор нового только после сброса
                 if (getParentActivity() != null && CustomAppIcon.exists(getParentActivity())) {
@@ -194,6 +196,7 @@ public class AppIconsActivity extends BaseFragment {
             public boolean onTouch(View view, MotionEvent event) {
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
+                        if (changing || heroView.isSettling()) return false;
                         if (event.getY() < heroView.carouselTop()
                                 || event.getY() >= heroView.carouselTop() + heroView.carouselHeight()) return false;
                         view.getParent().requestDisallowInterceptTouchEvent(true);
@@ -219,8 +222,9 @@ public class AppIconsActivity extends BaseFragment {
                             movePreview(delta < 0 ? 1 : -1);
                         } else if (!dragging && Math.abs(delta) <= slop && Math.abs(event.getY() - downY) <= slop) {
                             movePreview(heroView.neighborDirection(event.getX(), event.getY()));
+                        } else {
+                            heroView.settleSwipe();
                         }
-                        heroView.settleSwipe();
                         return true;
                     case MotionEvent.ACTION_CANCEL:
                     case MotionEvent.ACTION_POINTER_DOWN:
@@ -237,13 +241,17 @@ public class AppIconsActivity extends BaseFragment {
         button.setRoundRadius(24);
         button.setColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         button.setTextColor(getThemedColor(Theme.key_windowBackgroundWhite));
-        button.setOnClickListener(v -> apply());
+        button.setOnClickListener(v -> {
+            if (!heroView.isSettling()) apply();
+        });
         resetButton = new ButtonWithCounterView(context, true, getResourceProvider());
         resetButton.setRoundRadius(24);
         resetButton.setColor(getThemedColor(Theme.key_windowBackgroundGray));
         resetButton.setTextColorKey(Theme.key_featuredStickers_addButton);
         resetButton.setText(FloatingDockConfig.tr("Сброс", "Reset"), false);
-        resetButton.setOnClickListener(v -> resetCustom());
+        resetButton.setOnClickListener(v -> {
+            if (!heroView.isSettling()) resetCustom();
+        });
         final LinearLayout buttons = new LinearLayout(context);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.addView(resetButton, LayoutHelper.createLinear(0, 48, 1f, 0, 0, 8, 0));
@@ -280,6 +288,7 @@ public class AppIconsActivity extends BaseFragment {
 
     @Override
     public void onFragmentDestroy() {
+        if (heroView != null) heroView.resetSwipe();
         cancelTintAnimation();
         super.onFragmentDestroy();
     }
@@ -312,17 +321,33 @@ public class AppIconsActivity extends BaseFragment {
     }
 
     private void movePreview(int direction) {
-        if (changing) return;
+        if (changing || heroView.isSettling()) return;
         int position = currentPreviewPosition();
         int next = Math.max(0, Math.min(icons.size(), position + direction));
-        if (next == position) return;
-        if (next == 0) {
-            if (getParentActivity() != null && CustomAppIcon.exists(getParentActivity())) selectSavedCustom();
-            else pickCustomIcon();
-        } else {
-            preview(icons.get(next - 1));
+        if (next == position) {
+            heroView.settleSwipe();
+            return;
         }
-        if (listView != null) listView.smoothScrollToPosition(next);
+        if (next == 0 && (getParentActivity() == null || !CustomAppIcon.exists(getParentActivity()))) {
+            heroView.settleSwipe();
+            pickCustomIcon();
+            return;
+        }
+        centerThumbnail(next);
+        heroView.settleSwipe(direction, () -> {
+            if (next == 0) selectSavedCustom();
+            else preview(icons.get(next - 1), false);
+        });
+    }
+
+    private void centerThumbnail(int position) {
+        LinearSmoothScroller scroller = new LinearSmoothScroller(listView.getContext()) {
+            @Override public int calculateDtToFit(int start, int end, int boxStart, int boxEnd, int snap) {
+                return (boxStart + boxEnd - start - end) / 2;
+            }
+        };
+        scroller.setTargetPosition(position);
+        layoutManager.startSmoothScroll(scroller);
     }
 
     private void updateHeroNeighbors() {
@@ -336,12 +361,16 @@ public class AppIconsActivity extends BaseFragment {
     }
 
     private void preview(LauncherIcon icon) {
+        preview(icon, true);
+    }
+
+    private void preview(LauncherIcon icon, boolean fadeIcon) {
         if (icon == previewIcon && !customSelected) {
             return;
         }
         customSelected = false;
         previewIcon = icon;
-        heroView.set(icon);
+        heroView.set(icon, fadeIcon);
         animateTint(AppIcons.tint(AppIcons.accent(getContext(), icon)));
         updateButton(true);
         for (int i = 0; i < listView.getChildCount(); i++) {
