@@ -510,6 +510,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         frameLayout.setClipToPadding(false);
         frameLayout.setClipChildren(false);
         setContentView(frameLayout);
+        app.exteraless.appearance.ReachabilityController.attach(frameLayout);
         if (savedInstanceState == null && !startSplashShown) {
             startSplashShown = true;
             // заставку ставим синхронно в onPostCreate, до первого кадра: через post() она появлялась уже после него,
@@ -7255,7 +7256,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     @Override
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (app.exteraless.appearance.ReachabilityController.onTouch(ev)) {
+            return true;
+        }
+        return super.dispatchTouchEvent(ev);
+    }
+
     protected void onPause() {
+        app.exteraless.appearance.ReachabilityController.reset();
         // Пауза голосовых и кружков при сворачивании приложения.
         // exteraGram зовёт это из didReceivedNotification по stopAllHeavyOperations(4096);
         // у нас такой ветки нет, а onPause наступает ровно в тот же момент.

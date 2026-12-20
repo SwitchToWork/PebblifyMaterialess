@@ -263,6 +263,17 @@ object AppearanceConfig {
         return app.exteraless.features.BuiltInFeatures.redesignsEnabled() && newNavigationBarStyle.Bool()
     }
 
+    /** Режим досягаемости: свайп тремя пальцами вниз опускает экран к большому пальцу. */
+    @JvmField
+    val oneHandedReachability =
+        addConfig("OEAppearanceOneHandedReachability", ConfigItem.configTypeBool, true)
+
+    @JvmStatic
+    fun oneHandedReachability(): Boolean {
+        ensureLoaded()
+        return oneHandedReachability.Bool()
+    }
+
     @JvmField
     val md3Player =
         addConfig("OEAppearanceMd3Player", ConfigItem.configTypeBool, true)

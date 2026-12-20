@@ -122,6 +122,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private int md3SwitchRow;
     private int md3ChatHeaderRow;
     private int md3NavBarRow;
+    private int oneHandedRow;
     private int md3ListItemsRow;
     private int md3PlayerRow;
     private int md3MiniPlayerRow;
@@ -237,6 +238,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             md3LoadingRow = md3SliderRow = md3SwitchRow = md3ChatHeaderRow = md3NavBarRow = md3ListItemsRow = -1;
             md3PlayerRow = md3MiniPlayerRow = md3QrScannerRow = -1;
         }
+        oneHandedRow = addRow("oneHanded");
         iosGroupRow = addRow("iosStyles");
         if (iosExpanded) {
             iosNavBarRow = addRow("iosNavBar");
@@ -692,6 +694,10 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             AppearanceConfig.md3QrScanner.setConfigBool(!AppearanceConfig.md3QrScanner.Bool());
             rebuildAllAndSelf(view, AppearanceConfig.md3QrScanner.Bool());
             return;
+        } else if (position == oneHandedRow) {
+            AppearanceConfig.oneHandedReachability.setConfigBool(!AppearanceConfig.oneHandedReachability.Bool());
+            rebuildAllAndSelf(view, AppearanceConfig.oneHandedReachability.Bool());
+            return;
         } else if (position == iosGroupRow) {
             iosExpanded = !iosExpanded;
             rebuildRowsAndNotify();
@@ -1069,6 +1075,9 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     } else if (position == md3NavBarRow) {
                         cell.setText(getString(R.string.OEAppearanceNewNavigationBarStyle), "",
                                 AppearanceConfig.newNavigationBarStyle.Bool(), true, true);
+                    } else if (position == oneHandedRow) {
+                        cell.setText(getString(R.string.OEAppearanceOneHandedReachability), "",
+                                AppearanceConfig.oneHandedReachability.Bool(), true, true);
                     } else if (position == md3ListItemsRow) {
                         cell.setText(getString(R.string.OEAppearanceM3ListItems), "",
                                 AppearanceConfig.m3ListItems.Bool(), true, true);
@@ -1215,7 +1224,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     || position == md3SwitchRow || position == md3ChatHeaderRow
                     || position == md3NavBarRow || position == md3ListItemsRow
                     || position == md3PlayerRow || position == md3MiniPlayerRow
-                    || position == md3QrScannerRow
+                    || position == md3QrScannerRow || position == oneHandedRow
                     || position == iosNavBarRow || position == iosChatHeaderRow) {
                 return TYPE_ROUND_CHECK;
             } else if (position == dividerStyleRow || position == glassOutlineRow
