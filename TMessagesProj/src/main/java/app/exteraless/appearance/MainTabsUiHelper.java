@@ -4,6 +4,7 @@ import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.ShapeDrawable;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
@@ -34,6 +35,19 @@ public final class MainTabsUiHelper {
     /** Плавающий dock приоритетнее M3 и iOS-стиля; при скрытой панели не действует. */
     public static boolean isFloatingDock() {
         return AppearanceConfig.floatingDock() && !MainTabsLayout.isBottomNavigationHidden();
+    }
+
+    /** Как в PebbleGram: 60dp, в компактном режиме (без подписей) — 48dp. */
+    public static final int M3_BAR_HEIGHT = 60;
+    public static final int M3_COMPACT_BAR_HEIGHT = 48;
+    /** Прозрачность подложки выбранной вкладки. */
+    public static final float M3_INDICATOR_ALPHA = 0.2f;
+    public static final float M3_INDICATOR_APPEAR_SCALE_X = 0.92f;
+    public static final float M3_LABEL_TEXT_SIZE = 13f;
+
+    /** Высота M3-панели: 48dp в компактном режиме, иначе 60dp. */
+    public static int getM3BarHeightDp() {
+        return MainTabsHelper.isMainTabsHideTitleStyle() ? M3_COMPACT_BAR_HEIGHT : M3_BAR_HEIGHT;
     }
 
     public static boolean isMaterial3NavigationBar() {
@@ -68,7 +82,7 @@ public final class MainTabsUiHelper {
         if (isFloatingDock()) {
             return Math.max(MainTabsHelper.getMainTabsHeightWithMargins(), getFloatingDockOccupiedDp());
         }
-        return isMaterial3NavigationBar() ? 64 : MainTabsHelper.getMainTabsHeightWithMargins();
+        return isMaterial3NavigationBar() ? getM3BarHeightDp() : MainTabsHelper.getMainTabsHeightWithMargins();
     }
 
     /** Сколько dp от низа занимает док Floating Dock: высота капсулы + подъём над низом + зазор. */
@@ -83,7 +97,7 @@ public final class MainTabsUiHelper {
             return AndroidUtilities.dp(getTabsViewHeightDp());
         }
         return isMaterial3NavigationBar()
-                ? AndroidUtilities.dp(64) + bottomInset
+                ? AndroidUtilities.dp(getM3BarHeightDp()) + bottomInset
                 : AndroidUtilities.dp(MainTabsHelper.getMainTabsHeightWithMargins());
     }
 
@@ -119,7 +133,7 @@ public final class MainTabsUiHelper {
         if (isFloatingDock()) {
             return getFloatingDockOccupiedDp() - 4;
         }
-        return isMaterial3NavigationBar() ? 64 : MainTabsHelper.getMainTabsHeight() + MainTabsHelper.getMainTabsMargin();
+        return isMaterial3NavigationBar() ? getM3BarHeightDp() : MainTabsHelper.getMainTabsHeight() + MainTabsHelper.getMainTabsMargin();
     }
 
     /** В M3 и iOS-стиле панель во всю ширину (в M3 ещё и без внутренних отступов). */
@@ -172,7 +186,7 @@ public final class MainTabsUiHelper {
         final int top;
         if (isMaterial3NavigationBar()) {
             bottom = view.getMeasuredHeight();
-            top = bottom - AndroidUtilities.dp(64) - bottomInset;
+            top = bottom - AndroidUtilities.dp(getM3BarHeightDp()) - bottomInset;
         } else {
             bottom = view.getMeasuredHeight() - bottomInset - AndroidUtilities.dp(MainTabsHelper.getMainTabsMargin());
             top = bottom - AndroidUtilities.dp(MainTabsHelper.getMainTabsHeight());
@@ -191,7 +205,7 @@ public final class MainTabsUiHelper {
     }
 
     public static int getMainTabSelectedIndicatorColor(int color, float factor) {
-        return Theme.multAlpha(color, Math.max(0f, Math.min(1f, factor)) * (Theme.isCurrentThemeDark() ? .26f : .18f));
+        return Theme.multAlpha(color, Math.max(0f, Math.min(1f, factor)) * M3_INDICATOR_ALPHA);
     }
 
     public static float getMaterial3MainTabIconTopDp() {
@@ -212,7 +226,7 @@ public final class MainTabsUiHelper {
     }
 
     public static float getSelectedBackgroundScaleX(boolean material3, float factor) {
-        return AndroidUtilities.lerp(material3 ? .68f : .6f, 1.0f, factor);
+        return AndroidUtilities.lerp(material3 ? M3_INDICATOR_APPEAR_SCALE_X : .6f, 1.0f, factor);
     }
 
     public static float getSelectedBackgroundScaleY(boolean material3, float factor) {
@@ -223,6 +237,7 @@ public final class MainTabsUiHelper {
         animator.setDuration(MaterialMotion.EMPHASIS);
         animator.setInterpolator(CubicBezierInterpolator.Emphasized);
         textView.setIncludeFontPadding(false);
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, M3_LABEL_TEXT_SIZE);
         textView.setLetterSpacing(0.012f);
         textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 16.0f, 49, 0.0f, 42.0f, 0.0f, 0.0f));
     }
@@ -239,7 +254,7 @@ public final class MainTabsUiHelper {
         final int color = Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
         final ShapeDrawable drawable = circle
                 ? Theme.createCircleDrawable(AndroidUtilities.dp(40), color)
-                : Theme.createRoundRectDrawable(AndroidUtilities.dp(28), color);
+                : Theme.createRoundRectDrawable(AndroidUtilities.dp(isMaterial3NavigationBar() ? 16 : 28), color);
         drawable.getPaint().setShadowLayer(AndroidUtilities.dp(6), 0, AndroidUtilities.dp(1), Theme.multAlpha(0xFF000000, 0.15f));
         if (!isMaterial3NavigationBar()) {
             return drawable;
