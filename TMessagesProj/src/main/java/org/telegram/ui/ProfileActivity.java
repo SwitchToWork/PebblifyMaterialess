@@ -3261,7 +3261,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
 
             private boolean ignoreLayout;
-            private final Paint classicHeaderPaint = new Paint();
+            private final Paint headerBackgroundPaint = new Paint();
 
             @Override
             public boolean hasOverlappingRendering() {
@@ -3532,9 +3532,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             protected void dispatchDraw(Canvas canvas) {
-                if (expressiveProfile == null && headerBlurFactor > 0) {
-                    classicHeaderPaint.setColor(getThemedColor(Theme.key_windowBackgroundGray));
-                    canvas.drawRect(0, 0, getMeasuredWidth(), getHeaderBarHeight(), classicHeaderPaint);
+                if (expressiveProfile != null ? !openAnimationInProgress : headerBlurFactor > 0) {
+                    // Clear the previous frame before drawing the overscanned rows or moving portrait.
+                    headerBackgroundPaint.setColor(getThemedColor(Theme.key_windowBackgroundGray));
+                    canvas.drawRect(0, 0, getWidth(), getHeaderBarHeight(), headerBackgroundPaint);
                 }
                 super.dispatchDraw(canvas);
                 if (scrimPaint.getAlpha() > 0) {
@@ -3581,6 +3582,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
                 if (child == blurredView) {
                     return true;
+                }
+                if (expressiveProfile != null && !showRowsBehindProfileHeader()
+                        && (child == listView || child == searchListView)) {
+                    final int save = canvas.save();
+                    canvas.clipRect(0, getHeaderBarHeight(), getWidth(), getHeight());
+                    try {
+                        return super.drawChild(canvas, child, drawingTime);
+                    } finally {
+                        canvas.restoreToCount(save);
+                    }
                 }
                 return super.drawChild(canvas, child, drawingTime);
             }
@@ -6139,6 +6150,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     idDateHint.hide();
                 }
                 checkListViewScroll();
+                if (expressiveProfile != null && dy != 0) {
+                    // Some of the visible rows lie above RecyclerView's invalidation bounds.
+                    contentView.invalidate();
+                }
                 if (participantsMap != null && !usersEndReached && layoutManager.findLastVisibleItemPosition() > membersEndRow - 8) {
                     getChannelParticipants(false);
                 }
@@ -6438,6 +6453,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return (actionBar != null && actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0) + ActionBar.getCurrentActionBarHeight();
     }
 
+    private boolean showRowsBehindProfileHeader() {
+        return extraHeight <= 0f && !isPulledDown && currentExpandAnimatorValue == 0f && !openAnimationInProgress;
+    }
+
     private int profileIconsColor;
     /** The colors the header's state gives the name and the status, before the glass of the hidden avatar. */
     private int nameTextColor, onlineTextColor;
@@ -6561,7 +6580,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         if (expressiveProfile != null) {
-            headerBlurView.setAlpha(headerBlurFactor);
+            headerBlurView.setAlpha(showRowsBehindProfileHeader() ? headerBlurFactor : 0f);
             return;
         }
         final boolean media = sharedMediaLayout != null && sharedMediaLayout.getParent() == listView && sharedMediaLayout.isAttachedToWindow();
@@ -6950,6 +6969,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
         final int newTop = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
         final float value = currentExpandAnimatorValue = AndroidUtilities.lerp(expandAnimatorValues, currentExpanAnimatorFracture = animatedFracture);
+        if (expressiveProfile != null && contentView != null) {
+            contentView.invalidate();
+        }
         checkPhotoDescriptionAlpha();
 
         layoutPhotoFrame(value, newTop);

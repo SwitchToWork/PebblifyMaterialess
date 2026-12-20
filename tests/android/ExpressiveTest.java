@@ -20,6 +20,8 @@ public class ExpressiveTest extends Instrumentation {
     private String error;
     private ExpressiveAbout about;
     private LinearLayout listView;
+    private View headerBackdrop;
+    private final ActionBar actionBar = new ActionBar();
     // INSETS
 
     private void check(boolean condition, String message) {
@@ -476,8 +478,11 @@ public class ExpressiveTest extends Instrumentation {
 
     private void about(int width, int height, String id) throws Exception {
         listView = new LinearLayout(context);
+        FrameLayout root = new FrameLayout(context);
+        root.addView(listView, -1, -2);
         listView.setOrientation(LinearLayout.VERTICAL);
         about = null;
+        headerBackdrop = null;
         onInsets(0, dp(44), 0, dp(25));
         check(listView.getPaddingTop() == 0, "classic top gap");
         about = new ExpressiveAbout(context, url -> {}, key -> Theme.getColor(key, null));
@@ -485,12 +490,22 @@ public class ExpressiveTest extends Instrumentation {
         ArrayList<UItem> items = new ArrayList<>();
         about.addTo(items);
         for (UItem i:items) listView.addView(i.view, -1, -2);
+        headerBackdrop = new View(context);
+        root.addView(headerBackdrop, -1, 0);
+        actionBar.occupyStatusBar = true;
         onInsets(dp(2), dp(44), dp(4), dp(25));
         onInsets(dp(2), dp(20), dp(4), dp(25));
         layout(listView, width, 0);
         ViewGroup first = (ViewGroup)listView.getChildAt(0);
-        check(first.getTop() + first.getChildAt(0).getTop() <= dp(13) && first.getHeight() > dp(130), "About title or gap");
-        check(listView.getPaddingLeft() == dp(2) && listView.getPaddingBottom() == dp(25), "lost edge insets");
+        FrameLayout.LayoutParams listParams = (FrameLayout.LayoutParams) listView.getLayoutParams();
+        int toolbar = dp(20) + ActionBar.getCurrentActionBarHeight() + actionBar.getExtraHeight();
+        check(listParams.topMargin < 0 && listParams.topMargin + listView.getPaddingTop() == toolbar + dp(8),
+                "About list should scroll under the toolbar and start below it");
+        check(first.getTop() + first.getChildAt(0).getTop() - listView.getPaddingTop() <= dp(13)
+                && first.getHeight() > dp(130), "About title or gap");
+        check(listView.getPaddingLeft() == dp(2) && listParams.bottomMargin + listView.getPaddingBottom() == dp(25),
+                "lost edge insets");
+        check(headerBackdrop.getLayoutParams().height == toolbar + dp(24), "About toolbar fade height");
         checkText(listView);
         save(listView, "about-" + id, height);
         FrameLayout bar=new FrameLayout(context);

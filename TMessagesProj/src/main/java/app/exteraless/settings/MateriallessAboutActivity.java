@@ -1,6 +1,6 @@
 package app.exteraless.settings;
 
-
+import static org.telegram.messenger.AndroidUtilities.dp;
 import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
@@ -19,6 +19,7 @@ import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.UItem;
 import org.telegram.ui.Components.UniversalAdapter;
 import org.telegram.ui.Components.UniversalRecyclerView;
+import org.telegram.utils.glass.BaseFragmentSimpleGlass;
 
 import java.util.ArrayList;
 
@@ -35,6 +36,7 @@ public class MateriallessAboutActivity extends BaseFragment {
 
     private UniversalRecyclerView listView;
     private ExpressiveAbout about;
+    private View headerBackdrop;
 
     @Override
     public View createView(Context context) {
@@ -55,7 +57,6 @@ public class MateriallessAboutActivity extends BaseFragment {
         frameLayout.setBackgroundColor(getThemedColor(Theme.key_windowBackgroundGray));
         fragmentView = frameLayout;
         if (BuiltInFeatures.expressiveSettings()) {
-            styleHeader();
             about = new ExpressiveAbout(context,
                     url -> Browser.openUrl(getParentActivity(), url), this::getThemedColor);
             about.setHeroTexts("materialless", FloatingDockConfig.tr(
@@ -78,22 +79,22 @@ public class MateriallessAboutActivity extends BaseFragment {
         else listView.setSections();
         listView.setSectionsDrawBackground(true);
         listView.setClipToPadding(false);
-        // ActionBarLayout measures the fragment below the bar, including the status bar.
-        onInsets(mSystemInsets.left, mSystemInsets.top, mSystemInsets.right, mSystemInsets.bottom);
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
                 LayoutHelper.MATCH_PARENT, Gravity.FILL));
+        headerBackdrop = null;
+        if (about != null) {
+            final BaseFragmentSimpleGlass glass = getBaseSimpleGlass();
+            headerBackdrop = new View(context);
+            headerBackdrop.setBackground(glass.createHeaderContinuation(headerBackdrop, dp(24)));
+            frameLayout.addView(headerBackdrop, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
+            glass.setViews(frameLayout, listView, actionBar, getResourceProvider());
+            actionBar.setSymmetricTitlePill(true);
+            glass.applyMaterialHeader(actionBar, getResourceProvider());
+            actionBar.setTransparentHeaderSurface(true);
+        }
+        onInsets(mSystemInsets.left, mSystemInsets.top, mSystemInsets.right, mSystemInsets.bottom);
 
         return fragmentView;
-    }
-
-    private void styleHeader() {
-        actionBar.setCenterTitleAndGlass(true);
-        actionBar.setSymmetricTitlePill(true);
-        actionBar.doNotDrawCenterGlass = false;
-        actionBar.setupGlass(getBaseSimpleGlass().factoryColor,
-                org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl.simpleActionBar(getResourceProvider()));
-        getBaseSimpleGlass().applyMaterialHeader(actionBar, getResourceProvider());
-        actionBar.setTransparentHeaderSurface(true);
     }
 
     private void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
@@ -147,8 +148,20 @@ public class MateriallessAboutActivity extends BaseFragment {
 
     @Override
     public void onInsets(int left, int top, int right, int bottom) {
-        if (listView != null) {
-            listView.setPadding(left, about == null ? 0 : AndroidUtilities.dp(8), right, bottom);
+        if (listView == null) return;
+        if (headerBackdrop == null) {
+            listView.setPadding(left, 0, right, bottom);
+            return;
+        }
+        final int toolbarInset = actionBar.getOccupyStatusBar() ? top : 0;
+        final int toolbarHeight = ActionBar.getCurrentActionBarHeight() + actionBar.getExtraHeight();
+        BaseFragmentSimpleGlass.setListViewParams(listView, toolbarInset, bottom, toolbarHeight + dp(8), 0);
+        listView.setPadding(left, listView.getPaddingTop(), right, listView.getPaddingBottom());
+        final int backdropHeight = toolbarInset + toolbarHeight + dp(24);
+        final var params = headerBackdrop.getLayoutParams();
+        if (params.height != backdropHeight) {
+            params.height = backdropHeight;
+            headerBackdrop.setLayoutParams(params);
         }
     }
 }

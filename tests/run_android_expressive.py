@@ -156,6 +156,7 @@ def generate(out):
 import android.text.*;
 import android.text.style.*;
 import android.view.View;
+import android.view.ViewGroup;
 import java.util.regex.*;
 class AndroidUtilities {
     static Point displaySize = new Point();
@@ -340,7 +341,8 @@ class Utilities {
     static float clamp01(float v){return Math.max(0f,Math.min(1f,v));}
 }
 class ActionBar {
-    boolean getOccupyStatusBar(){return false;} float getTranslationY(){return 0;}
+    boolean occupyStatusBar;
+    boolean getOccupyStatusBar(){return occupyStatusBar;} float getTranslationY(){return 0;}
     int getExtraHeight(){return AndroidUtilities.dp(6);}
     boolean doNotDrawCenterGlass;
     boolean material, symmetricTitlePill, transparentHeaderSurface;
@@ -413,10 +415,18 @@ class ProfileActionsView { // KEYS
 class UpdateSheet {
     // FORMAT
 }
+class BaseFragmentSimpleGlass {
+    // LIST_INSETS
+}
 '''.replace('// FONTS', between(utilities, 'public final static String TYPEFACE_ROBOTO_MEDIUM', 'public static Typeface mediumTypeface')).replace('// KEYS', keys)
           .replace('// FORMAT', between(update, 'private static final Pattern LINK', 'private final Delegate delegate')
                    + java_block(update, 'public static CharSequence format(').replace('URLSpanNoUnderline', 'URLSpan')
-                   + java_block(update, 'private static void applyMarker(')))
+                   + java_block(update, 'private static void applyMarker('))
+          .replace('// LIST_INSETS', 'static int dp(int value) { return AndroidUtilities.dp(value); }\n'
+                   + java_block(source(glass + 'BaseFragmentSimpleGlass.java'), 'public static int getOverscan(')
+                   + java_block(source(glass + 'BaseFragmentSimpleGlass.java'), 'public static void setListViewParams(')
+                     .replace('AndroidUtilities.setViewLayoutMargins', 'setViewLayoutMargins')
+                   + java_block(utilities, 'public static void setViewLayoutMargins(')))
     test = (ROOT / 'tests/android/ExpressiveTest.java').read_text(encoding='utf-8')
     route = source('org/telegram/ui/ActionBar/ActionBarLayout.java')
     navigation = source('app/exteraless/settings/OpenExteraAppNavigationActivity.java')
