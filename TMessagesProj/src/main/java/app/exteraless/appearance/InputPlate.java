@@ -276,6 +276,10 @@ public final class InputPlate {
         return DIAM * scale(viewWidth);
     }
 
+    public static int buttonEdgeInsetPx(int viewWidth) {
+        return Math.round((1080f - RIGHT_CX - DIAM / 2f) * scale(viewWidth));
+    }
+
     /** Цвет круглой подложки кнопок (как под скрепкой): затемнённый цвет подложки панели. */
     public static int circleColor() {
         return headerFill();

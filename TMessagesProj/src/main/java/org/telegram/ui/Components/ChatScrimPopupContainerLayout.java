@@ -3,6 +3,7 @@ package org.telegram.ui.Components;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
+import android.graphics.Rect;
 import android.util.Log;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -22,6 +23,7 @@ public class ChatScrimPopupContainerLayout extends LinearLayout {
     private float bottomViewYOffset;
     private float expandSize;
     private float bottomViewReactionsOffset;
+    private final Rect mainMenuBounds = new Rect();
 
     public ChatScrimPopupContainerLayout(Context context) {
         super(context);
@@ -31,6 +33,12 @@ public class ChatScrimPopupContainerLayout extends LinearLayout {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
+        if (reactionsLayout != null && reactionsLayout.isCompactMessageMenu() && popupWindowLayout != null) {
+            View menuContent = popupWindowLayout.getMenuContent();
+            mainMenuBounds.set(0, 0, menuContent.getWidth(), menuContent.getHeight());
+            offsetDescendantRectToMyCoords(menuContent, mainMenuBounds);
+            reactionsLayout.offsetLeftAndRight(mainMenuBounds.left - reactionsLayout.getPaddingLeft() - reactionsLayout.getLeft());
+        }
         updateBottomViewPosition();
     }
 
@@ -46,7 +54,15 @@ public class ChatScrimPopupContainerLayout extends LinearLayout {
             final LayoutParams popupLayoutParams = (LayoutParams) popupWindowLayout.getLayoutParams();
             tooSmall = popupWindowLayout.getMeasuredWidth() + popupLayoutParams.leftMargin + popupLayoutParams.rightMargin > MeasureSpec.getSize(widthMeasureSpec);
         }
-        if (reactionsLayout != null && popupWindowLayout != null) {
+        if (reactionsLayout != null && reactionsLayout.isCompactMessageMenu() && popupWindowLayout != null) {
+            reactionsLayout.getLayoutParams().width = 0;
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+            final int contentWidth = popupWindowLayout.getMenuContent().getMeasuredWidth();
+            reactionsLayout.getLayoutParams().width = contentWidth + reactionsLayout.getPaddingLeft() + reactionsLayout.getPaddingRight();
+            reactionsLayout.bigCircleOffset = dp(36);
+            reactionsLayout.measureHint();
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        } else if (reactionsLayout != null && popupWindowLayout != null) {
             reactionsLayout.getLayoutParams().width = LayoutHelper.WRAP_CONTENT;
             ((LayoutParams) reactionsLayout.getLayoutParams()).rightMargin = 0;
             popupLayoutLeftOffset = 0;

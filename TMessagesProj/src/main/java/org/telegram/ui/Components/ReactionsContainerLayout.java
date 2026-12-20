@@ -235,6 +235,8 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
     HashSet<View> lastVisibleViewsTmp = new HashSet<>();
     private boolean allReactionsAvailable;
     private boolean showExpandableReactions;
+    private static final int COMPACT_MESSAGE_REACTION_LIMIT = 5;
+    private boolean compactMessageMenu;
     private boolean allReactionsIsDefault;
     private final Paint selectedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint starSelectedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -301,6 +303,16 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
         linearLayoutManager = new LinearLayoutManager(context, LinearLayoutManager.HORIZONTAL, false) {
 
             @Override
+            public void measureChildWithMargins(@NonNull View child, int widthUsed, int heightUsed) {
+                if (compactMessageMenu && getWidth() > 0 && getItemCount() > 0) {
+                    int available = getWidth() - getPaddingLeft() - getPaddingRight();
+                    int remainder = available % getItemCount();
+                    child.getLayoutParams().width = available / getItemCount() + (getPosition(child) < remainder ? 1 : 0);
+                }
+                super.measureChildWithMargins(child, widthUsed, heightUsed);
+            }
+
+            @Override
             public int scrollHorizontallyBy(int dx, RecyclerView.Recycler recycler, RecyclerView.State state) {
                 if (dx < 0 && pullingLeftOffset != 0) {
                     float oldProgress = getPullingLeftProgress();
@@ -325,7 +337,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
                     recyclerListView.invalidate();
                 }
                 int scrolled = super.scrollHorizontallyBy(dx, recycler, state);
-                if (dx > 0 && scrolled == 0 && recyclerListView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING && showCustomEmojiReaction()) {
+                if (!compactMessageMenu && dx > 0 && scrolled == 0 && recyclerListView.getScrollState() == RecyclerView.SCROLL_STATE_DRAGGING && showCustomEmojiReaction()) {
                     if (pullingDownBackAnimator != null) {
                         pullingDownBackAnimator.removeAllListeners();
                         pullingDownBackAnimator.cancel();
@@ -358,7 +370,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
             @Override
             public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
                 super.getItemOffsets(outRect, view, parent, state);
-                if (!showCustomEmojiReaction()) {
+                if (!compactMessageMenu && !showCustomEmojiReaction()) {
                     int position = parent.getChildAdapterPosition(view);
                     if (position == 0) {
                         outRect.left = dp(6);
@@ -418,6 +430,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
         recyclerListView.addItemDecoration(new RecyclerView.ItemDecoration() {
             @Override
             public void getItemOffsets(@NonNull Rect outRect, @NonNull View view, @NonNull RecyclerView parent, @NonNull RecyclerView.State state) {
+                if (compactMessageMenu) return;
                 int i = parent.getChildAdapterPosition(view);
                 if (i == 0)
                     outRect.left = dp(8);
@@ -462,6 +475,14 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
 
     public boolean showExpandableReactions() {
         return showExpandableReactions;
+    }
+
+    public void setCompactMessageMenu(boolean compact) {
+        compactMessageMenu = compact;
+    }
+
+    public boolean isCompactMessageMenu() {
+        return compactMessageMenu;
     }
 
     public void setShowExpandableReactions(boolean showExpandableReactions) {
@@ -604,13 +625,8 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
         this.visibleReactionsList.clear();
         if (showCustomEmojiReaction()) {
             int i = 0;
-            int n = (AndroidUtilities.displaySize.x - dp(36)) / dp(34);
-            if (n > 7) {
-                n = 7;
-            }
-            if (n < 1) {
-                n = 1;
-            }
+            int n = compactMessageMenu ? COMPACT_MESSAGE_REACTION_LIMIT
+                    : Math.max(1, Math.min(7, (AndroidUtilities.displaySize.x - dp(36)) / dp(34)));
             for (; i < Math.min(visibleReactionsList.size(), n); i++) {
                 this.visibleReactionsList.add(visibleReactionsList.get(i));
             }
@@ -1281,6 +1297,10 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
         }
         filterReactions(visibleReactions);
         showExpandableReactions = !hitLimit && (!allReactionsAvailable && visibleReactions.size() > 16 || allReactionsAvailable && !UserConfig.getInstance(currentAccount).isPremium() && MessagesController.getInstance(currentAccount).premiumFeaturesBlocked());
+        if (compactMessageMenu && !allReactionsAvailable && visibleReactions.size() > COMPACT_MESSAGE_REACTION_LIMIT) {
+            // Restricted chats open the picker populated only with their allowed reactions.
+            showExpandableReactions = true;
+        }
         if (type == TYPE_TAGS && !UserConfig.getInstance(currentAccount).isPremium()) {
             showExpandableReactions = false;
         }
@@ -2680,7 +2700,8 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
             float cx = getMeasuredWidth() / 2f;
             View child = getChildAt(0);
 
-            float sizeHalf = (getMeasuredWidth() - AndroidUtilities.dpf2(6)) / 2f;
+            float itemSize = compactMessageMenu ? Math.min(getMeasuredWidth(), dp(40)) : getMeasuredWidth();
+            float sizeHalf = (itemSize - AndroidUtilities.dpf2(6)) / 2f;
 
             float expandSize = expandSize();
             AndroidUtilities.rectTmp.set(cx - sizeHalf, cy - sizeHalf - expandSize, cx + sizeHalf, cy + sizeHalf + expandSize);
@@ -2744,7 +2765,8 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
                 case VIEW_TYPE_CUSTOM_EMOJI_BUTTON:
                     customReactionsContainer = new CustomReactionsContainer(getContext());
                     customEmojiReactionsIconView = new InternalImageView(getContext());
-                    customEmojiReactionsIconView.setImageResource(R.drawable.msg_reactions_expand);
+                    customEmojiReactionsIconView.setImageResource(compactMessageMenu
+                            ? R.drawable.baseline_keyboard_arrow_down_24 : R.drawable.msg_reactions_expand);
                     customEmojiReactionsIconView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
                     if (type == TYPE_STORY || type == TYPE_STORY_LIKES || type == TYPE_STICKER_SET_EMOJI) {
                         customEmojiReactionsIconView.setColorFilter(new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.MULTIPLY));

@@ -7,6 +7,12 @@
 - Fixed the shape of profile avatars with an active story. A separate ring with a gap marks the story.
 - Set Profile Photo uses a pinned-message-style pill. The bot keyboard button stays on the right while typing.
 
+**Changes in v2**
+- Connection states use the chat list title pill. The last-seen status is centered in collapsed user profiles.
+- Reduced the gap between the latest message and the materialless composer.
+- The reaction row matches the message menu width. It shows up to five reactions and an arrow to open the full picker.
+- The bot command menu and slash-command suggestions use a solid background and align with the outer buttons of the materialless composer.
+
 ## 1.8.4
 **Appearance**
 - Pop-up menus expand from the button you tap. Actions share a rounded surface with thin, darker dividers.

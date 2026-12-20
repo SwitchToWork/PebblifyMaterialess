@@ -325,6 +325,7 @@ import org.telegram.ui.Components.blur3.DownscaleScrollableNoiseSuppressor;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProviderThemed;
 import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundColorProvider;
+import org.telegram.ui.Components.blur3.drawable.color.BlurredBackgroundProviderBuilder;
 import org.telegram.ui.Components.blur3.drawable.color.impl.BlurredBackgroundProviderImpl;
 import org.telegram.utils.glass.source.GlassSourceWrapped;
 import org.telegram.utils.glass.source.GlassSourceCrossfade;
@@ -8013,6 +8014,9 @@ public class ChatActivity extends BaseFragment implements
         }
         mentionContainer.setDialogId(dialog_id);
         mentionContainer.setBackgroundDrawable(glassBackgroundDrawableFactoryFrosted.create(mentionContainer, blurredBackgroundColorProviderWhite));
+        if (app.exteraless.features.BuiltInFeatures.redesignsEnabled()) {
+            mentionContainer.setCommandBackgroundDrawable(createBotCommandBackground(), this::botCommandPanelInset);
+        }
         {
             final int indexToAdd = chatActivityFadeView != null ? contentView.indexOfChild(chatActivityFadeView) : -1;
             contentView.addView(mentionContainer, indexToAdd, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 110, Gravity.LEFT | Gravity.BOTTOM));
@@ -14370,7 +14374,8 @@ public class ChatActivity extends BaseFragment implements
         if (isInsideContainer && parentChatActivity == null && chatMode != MODE_SEARCH) {
             paddingBottom = AndroidUtilities.navigationBarHeight;
         } else {
-            paddingBottom = blurredViewBottomOffset + dp(9 + 7)
+            final int messageGap = app.exteraless.appearance.InputPlate.styled(chatActivityEnterView) ? dp(9) : dp(16);
+            paddingBottom = blurredViewBottomOffset + messageGap
                 + inputIslandHeightCurrent
                 + getTopicTabsSideSize(TopicsTabsView.Position.BOTTOM)
                 + windowInsetsStateHolder.getAnimatedMaxBottomInset()
@@ -20214,8 +20219,13 @@ public class ChatActivity extends BaseFragment implements
             }
             if (chatActivityEnterView != null && child == chatActivityEnterView.botCommandsMenuContainer) {
                 BotCommandsMenuContainer botCommandsMenuContainer = (BotCommandsMenuContainer) child;
-                final BlurredBackgroundDrawable drawable = glassBackgroundDrawableFactory.create(botCommandsMenuContainer.listView, blurredBackgroundColorProviderWhite);
-                botCommandsMenuContainer.setBackgroundDrawable(drawable);
+                if (app.exteraless.features.BuiltInFeatures.redesignsEnabled()) {
+                    botCommandsMenuContainer.setBackgroundDrawable(createBotCommandBackground(), ChatActivity.this::botCommandPanelInset);
+                } else {
+                    botCommandsMenuContainer.setBackgroundDrawable(
+                            glassBackgroundDrawableFactory.create(botCommandsMenuContainer.listView, blurredBackgroundColorProviderWhite),
+                            () -> dp(5));
+                }
             }
             if (chatActivityEnterView != null && child == chatActivityEnterView.controlsView) {
                 chatActivityEnterView.controlsView.setBlurredBackgroundFactory(glassBackgroundDrawableFactory);
@@ -36164,8 +36174,10 @@ public class ChatActivity extends BaseFragment implements
                     }));
                 }
                 if (isReactionsAvailable && (!tags || (!getMessagesController().premiumFeaturesBlocked() && (getUserConfig().isPremium())))) {
+                    final boolean compactReactions = !tags && app.exteraless.features.BuiltInFeatures.redesignsEnabled();
+                    reactionsLayout.setCompactMessageMenu(compactReactions);
                     int pad = 22;
-                    int sPad = 24;
+                    int sPad = compactReactions ? 0 : 24;
                     reactionsLayout.setPadding(dp(4) + (LocaleController.isRTL ? 0 : sPad), dp(4), dp(4) + (LocaleController.isRTL ? sPad : 0), dp(pad));
 
                     ReactionsContainerLayout finalReactionsLayout = reactionsLayout;
@@ -52793,6 +52805,20 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private final int[] botMenuLocation = new int[2];
+
+    private BlurredBackgroundDrawable createBotCommandBackground() {
+        return new BlurredBackgroundDrawable(org.telegram.utils.glass.source.GlassSourceEmpty.INSTANCE)
+                .setColorProvider(new BlurredBackgroundProviderBuilder(getResourceProvider())
+                        .setBackgroundColor((r, dark) -> getThemedColor(Theme.key_chat_messagePanelBackground) | 0xff000000)
+                        .build());
+    }
+
+    private int botCommandPanelInset() {
+        if (app.exteraless.appearance.InputPlate.styled(chatActivityEnterView)) {
+            return app.exteraless.appearance.InputPlate.buttonEdgeInsetPx(chatActivityEnterView.getWidth());
+        }
+        return dp(5);
+    }
 
     private void checkUi_botMenuPosition() {
         final float margin = windowInsetsStateHolder.getAnimatedMaxBottomInset()

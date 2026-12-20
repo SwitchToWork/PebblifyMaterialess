@@ -9735,6 +9735,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (expressiveProfile != null) {
                     nameX = ExpressiveProfile.textLeft(viewportWidth, Math.min(nameTextView.getExactWidth(), params1.width) * nameScale, diff) - params1.leftMargin;
                     onlineX = ExpressiveProfile.textLeft(viewportWidth, Math.min(onlineTextView.getExactWidth(), onlineMaxWidth), diff) - params2.leftMargin - lerp(onlinePadding, dp(4), diff);
+                    if (userId != 0) {
+                        // The button for a hidden status fades out on collapse. Center the text itself at that endpoint.
+                        float statusWidth = Math.min(onlineTextView.getPaint().measureText(onlineTextView.getText().toString()),
+                                Math.max(0, onlineMaxWidth - onlineTextView.getPaddingLeft() - onlineTextView.getPaddingRight()));
+                        float centeredOnlineX = (viewportWidth - statusWidth) / 2f - params2.leftMargin - onlineTextView.getPaddingLeft();
+                        onlineX = lerp(centeredOnlineX, onlineX, diff);
+                    }
                     refreshNameAndOnlineYBasedOnExpand(diff, newTop);
                 }
 

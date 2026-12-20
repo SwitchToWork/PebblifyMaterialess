@@ -32,6 +32,8 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 
+import java.util.function.IntSupplier;
+
 public class BotCommandsMenuContainer extends FrameLayout implements NestedScrollingParent {
 
     private ObjectAnimator currentAnimation = null;
@@ -285,9 +287,11 @@ public class BotCommandsMenuContainer extends FrameLayout implements NestedScrol
 
 
     private @Nullable BlurredBackgroundDrawable backgroundDrawable;
+    private IntSupplier backgroundInset;
 
-    public void setBackgroundDrawable(@NonNull BlurredBackgroundDrawable backgroundDrawable) {
+    public void setBackgroundDrawable(@NonNull BlurredBackgroundDrawable backgroundDrawable, @NonNull IntSupplier backgroundInset) {
         this.backgroundDrawable = backgroundDrawable;
+        this.backgroundInset = backgroundInset;
         this.backgroundDrawable.setRadius(dp(22));
         this.backgroundDrawable.setPadding(dp(5));
 
@@ -296,10 +300,11 @@ public class BotCommandsMenuContainer extends FrameLayout implements NestedScrol
 
     private void checkBackgroundBounds() {
         if (backgroundDrawable != null) {
+            final int inset = backgroundInset.getAsInt() - dp(5);
             backgroundDrawable.setBounds(
-                0,
+                inset,
                 (int) scrollYOffset - dp(20 + 5),
-                getMeasuredWidth(),
+                getMeasuredWidth() - inset,
                 getMeasuredHeight() + dp(5)
             );
 

@@ -3073,6 +3073,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         int separateCount = 0;
         int separateMinLeft = Integer.MAX_VALUE;
         int titleSearchRight = -1;
+        final boolean dialogsTitlePill = supportsHolidayImage
+                && "materialless".equalsIgnoreCase(String.valueOf(lastTitle));
         if (separate) {
             for (int i = 0, n = menu.getChildCount(); i < n && separateCount < separateCx.length; i++) {
                 final View item = menu.getChildAt(i);
@@ -3080,8 +3082,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         || item.getWidth() <= 0 || item.getAlpha() <= 0f) continue;
                 final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
                 if (item instanceof ActionBarMenuItem search && search.isSearchField()
-                        && supportsHolidayImage && titleTextView[0] != null
-                        && "materialless".equalsIgnoreCase(String.valueOf(titleTextView[0].getText()))) {
+                        && dialogsTitlePill) {
                     titleSearchRight = Math.round(cx) + s / 2 + p;
                     continue;
                 }
@@ -3103,9 +3104,8 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         // видимый левый край плашки = правый край круга «назад» + gapLeft (-p на тень)
         final int stretchedLeft = edgeMargin - p + (hasBackButton ? s + gapLeft : additionalTextLeft);
 
-        if (!suppressIdlePills && separateStyle && supportsHolidayImage && !titleOverlayShown
-                && titlesContainer != null && (titlesContainer.getVisibility() == VISIBLE || searchFactor > 0f)
-                && titleTextView[0] != null && "materialless".equalsIgnoreCase(String.valueOf(titleTextView[0].getText()))) {
+        if (!suppressIdlePills && separateStyle && dialogsTitlePill && titleTextView[0] != null
+                && titlesContainer != null && (titlesContainer.getVisibility() == VISIBLE || searchFactor > 0f)) {
             int left = stretchedLeft;
             int right = separateCount > 0 ? separateMinLeft + 2 * p - gapRight : getWidth() - edgeMargin + p;
             if (titleSearchRight >= left) right = Math.max(right, titleSearchRight);

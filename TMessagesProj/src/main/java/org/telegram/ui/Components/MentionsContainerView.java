@@ -327,7 +327,11 @@ public class MentionsContainerView extends FrameLayout implements NotificationCe
 
     @Override
     public void dispatchDraw(@NonNull Canvas canvas) {
+        final BlurredBackgroundDrawable backgroundDrawable = getPanelBackground();
         if (backgroundDrawable != null) {
+            if (backgroundDrawable != activePanelBackground || getPanelInset(backgroundDrawable) != activePanelInset) {
+                checkBackgroundBounds();
+            }
             backgroundDrawable.draw(canvas);
             canvas.save();
             canvas.clipPath(clipPath);
@@ -934,6 +938,25 @@ public class MentionsContainerView extends FrameLayout implements NotificationCe
 
 
     private @Nullable BlurredBackgroundDrawable backgroundDrawable;
+    private @Nullable BlurredBackgroundDrawable commandBackgroundDrawable;
+    private java.util.function.IntSupplier commandBackgroundInset;
+    private BlurredBackgroundDrawable activePanelBackground;
+    private int activePanelInset;
+
+    public void setCommandBackgroundDrawable(@NonNull BlurredBackgroundDrawable background,
+                                             @NonNull java.util.function.IntSupplier inset) {
+        commandBackgroundDrawable = background.setRadius(dp(22)).setPadding(dp(5));
+        commandBackgroundInset = inset;
+    }
+
+    private BlurredBackgroundDrawable getPanelBackground() {
+        return commandBackgroundDrawable != null && adapter != null && adapter.isBotCommands()
+                ? commandBackgroundDrawable : backgroundDrawable;
+    }
+
+    private int getPanelInset(BlurredBackgroundDrawable background) {
+        return background == commandBackgroundDrawable ? commandBackgroundInset.getAsInt() - dp(5) : 0;
+    }
 
     public void setBackgroundDrawable(@NonNull BlurredBackgroundDrawable backgroundDrawable) {
         this.backgroundDrawable = backgroundDrawable;
@@ -972,11 +995,15 @@ public class MentionsContainerView extends FrameLayout implements NotificationCe
             containerBottom = getMeasuredHeight();
         }
 
+        final BlurredBackgroundDrawable backgroundDrawable = getPanelBackground();
         if (backgroundDrawable != null) {
+            final int inset = getPanelInset(backgroundDrawable);
+            activePanelBackground = backgroundDrawable;
+            activePanelInset = inset;
             backgroundDrawable.setBounds(
-                0,
+                inset,
                 (int) containerTop - dp(5),
-                getMeasuredWidth(),
+                getMeasuredWidth() - inset,
                 (int) containerBottom + dp(5)
             );
 

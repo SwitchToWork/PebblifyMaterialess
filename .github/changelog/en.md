@@ -44,3 +44,13 @@
 - The search result count is back in the middle of the bar. “As list” sits on the right, and the bar matches the header buttons in height.
 - The voice and round-video player lines up with the pinned message card and uses the same spacing.
 - Grouped header buttons have no outline. Popup menus align with their buttons and use thin separators between rows.
+
+## 1.8.5 v2
+
+**Chats and profiles**
+- Connecting, Updating, and Waiting for network use the same title pill as the chat list.
+- Reduced the gap between the latest message and the materialless composer. The last-seen status is centered in collapsed user profiles.
+
+**Reactions and bot commands**
+- The quick reaction row matches the message menu width. It shows up to five reactions, and the arrow opens the full list of available reactions.
+- The bot command menu and slash-command suggestions use a solid background and align with the outer buttons of the materialless composer.
