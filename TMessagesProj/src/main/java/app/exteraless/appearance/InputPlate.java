@@ -1168,6 +1168,7 @@ public final class InputPlate {
         boolean preview = voicePreviewActive(view);
         final boolean showAction = !busy && !preview && view.canShowPlateAction();
         if (showAction) {
+            view.keepPlateBotButtonVisible();
             LinearLayout al = st.al;
             if (al != null && (View) al != view) {
                 al.setClipChildren(false);

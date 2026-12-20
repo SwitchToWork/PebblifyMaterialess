@@ -10947,7 +10947,17 @@ public class ChatActivity extends BaseFragment implements
         sb.append(" ");
         sb.append(getString(R.string.SetProfilePhoto));
         addProfilePictureButton.setText(sb);
-        ThemeBind.selectorBackground(addProfilePictureButton, Theme.createInsetRoundRectDrawable(Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), .10f), dp(15), dp(3)), null, ThemeBind.multAlpha(Theme.key_featuredStickers_addButton, .10f), getResourceProvider());
+        final boolean separate = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+        if (separate) {
+            final int inset = Math.max(0, app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() - dp(7));
+            final Drawable pill = Theme.createSimpleSelectorRoundRectDrawable(dp(23),
+                    getThemedColor(Theme.key_chat_messagePanelBackground), getThemedColor(Theme.key_listSelector));
+            ThemeBind.selectorBackground(addProfilePictureButton, new InsetDrawable(pill, inset, 0, inset, 0),
+                    null, ThemeBind.of(Theme.key_chat_messagePanelBackground), getResourceProvider());
+            ThemeBind.textColor(addProfilePictureButton, Theme.key_chat_searchPanelText, getResourceProvider());
+        } else {
+            ThemeBind.selectorBackground(addProfilePictureButton, Theme.createInsetRoundRectDrawable(Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), .10f), dp(15), dp(3)), null, ThemeBind.multAlpha(Theme.key_featuredStickers_addButton, .10f), getResourceProvider());
+        }
         addProfilePictureButton.setOnClickListener(v -> {
             final Bundle args = new Bundle();
             args.putLong("user_id", getDialogId());
@@ -10964,7 +10974,7 @@ public class ChatActivity extends BaseFragment implements
             });
         });
         ScaleStateListAnimator.apply(addProfilePictureButton, 0.04f, 1.5f);
-        topPanelLayout.addView(addProfilePictureButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.BOTTOM));
+        topPanelLayout.addView(addProfilePictureButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, separate ? 46 : 36, Gravity.LEFT | Gravity.BOTTOM));
         topPanelLayout.setPriority(addProfilePictureButton, 12);
         topPanelLayout.setDebugName(addProfilePictureButton, "add profile picture button");
     }

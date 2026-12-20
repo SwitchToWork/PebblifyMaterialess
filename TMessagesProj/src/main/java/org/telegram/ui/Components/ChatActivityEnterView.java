@@ -20960,6 +20960,19 @@ public class ChatActivityEnterView extends FrameLayout implements
                 && (botWebViewButton == null || botWebViewButton.getVisibility() != VISIBLE);
     }
 
+    public void keepPlateBotButtonVisible() {
+        if (attachLayout == null || botReplyMarkup == null) return;
+        if (botReplyMarkup.is_persistent && isPopupShowing() && currentPopupContentType == POPUP_CONTENT_BOT_KEYBOARD) return;
+        if (botButton != null && botButton.getVisibility() == VISIBLE && botButton.getAlpha() == 1f
+                && botButton.getScaleX() == 1f && botButton.getScaleY() == 1f) return;
+        createBotButton();
+        if (!checkBotButton()) return;
+        if (botButton.getVisibility() != VISIBLE) botButton.setVisibility(VISIBLE);
+        if (botButton.getAlpha() != 1f) botButton.setAlpha(1f);
+        if (botButton.getScaleX() != 1f) botButton.setScaleX(1f);
+        if (botButton.getScaleY() != 1f) botButton.setScaleY(1f);
+    }
+
     public app.exteraless.components.ComposerActionButton updatePlateComposerAction(int diameter, boolean visible) {
         visible = visible && canShowPlateAction();
         final boolean bot = botMenuButtonType != BotMenuButtonType.NO_BUTTON && dialog_id > 0;

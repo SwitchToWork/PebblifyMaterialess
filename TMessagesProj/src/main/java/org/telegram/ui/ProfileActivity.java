@@ -1198,6 +1198,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             foregroundImageReceiver.setRoundRadius(value);
         }
 
+        protected float getMaterialStoryMaskProgress() {
+            return -1f;
+        }
+
         @Override
         protected void onDraw(Canvas canvas) {
             int thisWidth = getMeasuredWidth();
@@ -1232,6 +1236,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (shouldDrawBlur && avatarScale > 0f) {
                 // Reverse the same crop even if the list has not yet settled at a square photo.
                 thisHeight = Math.max(1, thisHeight - Math.round(blurView.actionSize * blurSizeFraction / avatarScale));
+            }
+            final float storyMaskProgress = getMaterialStoryMaskProgress();
+            if (storyMaskProgress >= 0f && storyMaskProgress < 1f) {
+                final float radius = Math.max(0f, Math.min(thisWidth, thisHeight) / 2f - inset) * (1f - storyMaskProgress);
+                clipPath.rewind();
+                clipPath.addRoundRect(inset, inset, thisWidth - inset, thisHeight - inset, radius, radius, Path.Direction.CW);
+                canvas.clipPath(clipPath);
             }
 
             float alpha = 1.0f;
@@ -5687,6 +5698,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             private int maskWidth, maskHeight;
             private float maskProgress = -1, maskCollapse = -1;
 
+            @Override
+            protected float getMaterialStoryMaskProgress() {
+                return expressiveProfile != null && needInsetForStories()
+                        ? ExpressiveProfile.photoFrameProgress(currentExpandAnimatorValue) : -1f;
+            }
+
             @Override public void draw(Canvas canvas) {
                 final float frame = ExpressiveProfile.photoFrameProgress(currentExpandAnimatorValue);
                 if (expressiveProfile == null || frame >= 1f || needInsetForStories()) {
@@ -6042,6 +6059,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 openAvatar(false);
             }
         };
+        storyView.setMaterialStoryRing(expressiveProfile != null);
         updateStoriesViewBounds(false);
         if (userInfo != null) {
             storyView.setStories(userInfo.stories);

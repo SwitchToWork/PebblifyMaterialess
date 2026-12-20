@@ -20,10 +20,7 @@ def generate(out):
 
     for name in ('ComposerActionState', 'ComposerActionButton', 'ChatActivityEnterViewStaticIconView', 'VerticalImageSpan'):
         write(name, source('app/exteraless/components/' + name + '.java'))
-    plate = source('app/exteraless/appearance/InputPlate.java')
-    plate = plate.replace(java_block(plate, 'private static void setSystemBarHidden('),
-                          'private static void setSystemBarHidden(ChatActivityEnterView v, boolean hidden) {}')
-    write('InputPlate', plate)
+    write('InputPlate', source('app/exteraless/appearance/InputPlate.java'))
     enter = source('org/telegram/ui/Components/ChatActivityEnterView.java')
     test = (ROOT / 'tests/android/ComposerLayoutTest.java').read_text(encoding='utf-8')
     animated = source('org/telegram/ui/Components/ChatActivityEnterViewAnimatedIconView.java')
@@ -33,7 +30,8 @@ def generate(out):
                'private void updateBotButton(', 'private void beginDelayedTransition()',
                'public app.exteraless.components.ComposerActionButton updatePlateComposerAction(')]
     methods += [java_block(enter, sig) for sig in ('public boolean canShowPlateAction(',
-                'private boolean plateOwnsBotMenu(', 'private void resetPlateBotMenu(')]
+                'private boolean plateOwnsBotMenu(', 'private void resetPlateBotMenu(',
+                'private boolean checkBotButton(', 'public void keepPlateBotButtonVisible(')]
     measure = between(enter, 'int wasHeight = textFieldContainer.getMeasuredHeight();', '        updateBotCommandsMenuContainerTopPadding();')
     dialog = between(enter, 'public void setDialogId(long id, int account) {', '        dialog_id = id;')
     test = test.replace('// PRODUCTION', '\n'.join(methods)).replace('// MARGINS', measure)

@@ -15,6 +15,14 @@ import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 public class SearchTabsAndFiltersLayout extends FrameLayout implements Theme.Colorable {
     private final Path clipPath = new Path();
     private BlurredBackgroundDrawable blurredBackgroundDrawable;
+    private boolean materialFolderStyle;
+
+    public void setMaterialFolderStyle(boolean enabled) {
+        if (materialFolderStyle == enabled) return;
+        materialFolderStyle = enabled;
+        setBlurredBackground(blurredBackgroundDrawable);
+        invalidate();
+    }
 
     public SearchTabsAndFiltersLayout(@NonNull Context context) {
         super(context);
@@ -30,6 +38,10 @@ public class SearchTabsAndFiltersLayout extends FrameLayout implements Theme.Col
 
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (materialFolderStyle) {
+            super.dispatchDraw(canvas);
+            return;
+        }
         canvas.save();
         canvas.clipPath(clipPath);
         super.dispatchDraw(canvas);
@@ -38,7 +50,9 @@ public class SearchTabsAndFiltersLayout extends FrameLayout implements Theme.Col
 
     public void setBlurredBackground(BlurredBackgroundDrawable drawable) {
         blurredBackgroundDrawable = drawable;
-        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+        if (materialFolderStyle) {
+            setBackground(null);
+        } else if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
             setBackground(Theme.createRoundRectDrawable(dp(24), Theme.getColor(Theme.key_windowBackgroundWhite)));
         } else {
             setBackground(drawable);
@@ -47,6 +61,9 @@ public class SearchTabsAndFiltersLayout extends FrameLayout implements Theme.Col
 
     @Override
     public void updateColors() {
+        if (materialFolderStyle) {
+            return;
+        }
         if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
             setBackground(Theme.createRoundRectDrawable(dp(24), Theme.getColor(Theme.key_windowBackgroundWhite)));
         } else if (blurredBackgroundDrawable != null) {

@@ -1,3 +1,12 @@
+## 1.8.5
+**Search and folders**
+- The chat list and search screen use the same search field height. Spacing between the header, search field and folders is consistent.
+- The folder strip lines up with chat cards. Search categories match folder tabs, and Clear has its own pill.
+
+**Profiles and chats**
+- Fixed the shape of profile avatars with an active story. A separate ring with a gap marks the story.
+- Set Profile Photo uses a pinned-message-style pill. The bot keyboard button stays on the right while typing.
+
 ## 1.8.4
 **Appearance**
 - Pop-up menus expand from the button you tap. Actions share a rounded surface with thin, darker dividers.

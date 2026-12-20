@@ -1159,6 +1159,18 @@ public class ExpressiveTest extends Instrumentation {
     }
 
     private void photoLayout(int width) {
+        ProfilePhoto story = new ProfilePhoto(context, true);
+        story.storyAvatar = true;
+        story.avatarImage.hasStories = true;
+        story.avatarImage.progressToInsets = 1f;
+        int avatarSize = dp(100);
+        layout(story.avatarImage, avatarSize, avatarSize);
+        Bitmap avatar = Bitmap.createBitmap(avatarSize, avatarSize, Bitmap.Config.ARGB_8888);
+        story.avatarImage.draw(new Canvas(avatar));
+        check(Color.alpha(avatar.getPixel(dp(8), dp(8))) == 0
+                && Color.alpha(avatar.getPixel(avatarSize / 2, avatarSize / 2)) == 255, "story avatar mask");
+        avatar.recycle();
+
         for (boolean material : new boolean[]{false,true}) {
             ProfilePhoto photo = new ProfilePhoto(context, material);
             photo.nameTextView.setText(LocaleController.isRTL ? "عبد الرحمن خالد محمد خالد" : "Александра Константинопольская");

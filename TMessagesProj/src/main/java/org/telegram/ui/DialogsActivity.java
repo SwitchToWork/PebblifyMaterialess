@@ -1178,7 +1178,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 if (fragmentSearchField != null) {
                     fragmentSearchField.setTranslationY(lerp(
                         scrollYOffset + tabsYOffset + storiesOverscroll - dp(4),
-                        -dp(SEARCH_FIELD_HEIGHT + (hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0)),
+                        -dp(dialogsSearchFieldHeight() + (hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0)),
                         searchAnimationProgress
                     ));
                 }
@@ -1392,7 +1392,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                         childTop += getIdleSearchFieldHeight();
                     }
                     //if (rightSlidingDialogContainer != null && rightSlidingDialogContainer.hasFragment() && (child == searchTabsView || child == filtersView)) {
-                    //    childTop -= dp(SEARCH_FIELD_HEIGHT);
+                    //    childTop -= dp(dialogsSearchFieldHeight());
                     //}
                     if (hasStories && child == fragmentSearchField) {
                         childTop += dp(DialogStoriesCell.HEIGHT_IN_DP);
@@ -1732,7 +1732,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private float getSearchFieldAdditionOffset() {
-        return -lerp(dp(4), dp(SEARCH_FIELD_HEIGHT), animatorSearchVisible.getFloatValue());
+        return -lerp(dp(4), dp(dialogsSearchFieldHeight()), animatorSearchVisible.getFloatValue());
     }
 
     private void updateStoriesViewAlpha(float alpha) {
@@ -5495,12 +5495,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     fragmentView.invalidate();
                 }
             });
-            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, 4, 0, 4, 0));
+            final int folderInset = app.exteraless.features.BuiltInFeatures.expressiveSettings() ? 0 : 4;
+            contentView.addView(filterTabsView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP, folderInset, 0, folderInset, 0));
         }
 
         if (fragmentSearchField != null) {
             fragmentSearchField.setupBlurredBackground(iBlur3FactoryLiquidGlass.create(fragmentSearchField, BlurredBackgroundProviderImpl.topPanel(resourceProvider)));
-            if (headerPlateOn) {
+            if (headerPlateOn || app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
                 fragmentSearchField.setSolidFill(true);
             }
         }
@@ -5691,7 +5692,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             contentView.addView(animatedStatusView, LayoutHelper.createFrame(20, 20, Gravity.LEFT | Gravity.TOP));
         }
         if (fragmentSearchField != null) {
-            contentView.addView(fragmentSearchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.TOP, 7, -2, 7, 0));
+            contentView.addView(fragmentSearchField, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, dialogsSearchFieldHeight(), Gravity.TOP, 7, -2, 7, 0));
         }
 
 
@@ -6091,7 +6092,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 }
 
                 if (actionBarHeightNoSearch < scrollY && scrollY < actionBarHeight) {
-                    int h = dp(SEARCH_FIELD_HEIGHT);
+                    int h = dp(dialogsSearchFieldHeight());
                     int s = scrollY - actionBarHeightNoSearch;
                     if (s < h / 2) {
                         viewPage.scroller.smoothScrollBy(-s);
@@ -6991,7 +6992,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (fragmentSearchField != null && fragmentSearchField.getVisibility() == View.VISIBLE) {
             searchVisibility = fragmentSearchField.getAlpha();
         }
-        float searchOffset = dp(4) * searchVisibility;
+        float searchOffset = dp(app.exteraless.features.BuiltInFeatures.expressiveSettings() ? 6 : 4) * searchVisibility;
 
 
         float filtersTabHeight = 0;
@@ -7009,7 +7010,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         if (topPanelLayout != null) {
-            final float searchTopPanelOffset = dp(SEARCH_FIELD_HEIGHT) - getIdleSearchFieldHeight();
+            final float searchTopPanelOffset = dp(dialogsSearchFieldHeight()) - getIdleSearchFieldHeight();
             topPanelLayout.setTranslationY(lerp(
                 totalOffset - searchOffset,
                 searchTopPanelOffset - dp(3) - (searchTabsView == null ? dp(44) : 0),
@@ -8019,10 +8020,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             if (searchTabsView == null && searchViewPager != null && !onlyDialogsAdapter && communityId == 0) {
                 searchTabsView = searchViewPager.createTabsView(false, ViewPagerFixed.SELECTOR_TYPE_BUBBLE_STYLE);
+                searchTabsView.setMaterialFolderStyle(app.exteraless.features.BuiltInFeatures.expressiveSettings());
                 searchTabsAndFiltersLayout.addView(searchTabsView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
             } else if (searchTabsAndFiltersLayout != null && onlyDialogsAdapter && communityId == 0) {
                 AndroidUtilities.removeFromParent(searchTabsView);
                 searchTabsView = null;
+            }
+            if (searchTabsAndFiltersLayout != null) {
+                searchTabsAndFiltersLayout.setMaterialFolderStyle(searchTabsView != null
+                        && app.exteraless.features.BuiltInFeatures.expressiveSettings());
             }
             if (searchViewPager != null) {
                 checkUi_searchPagesPaddings(false);
@@ -8086,7 +8092,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (searchViewPager != null) {
                 animators.add(ObjectAnimator.ofFloat(searchViewPager, View.ALPHA, show ? 1.0f : 0.0f));
                 if (hasStories) {
-                    float translationY = dp(DialogStoriesCell.HEIGHT_IN_DP) + scrollYOffset + dp(SEARCH_FIELD_HEIGHT);
+                    float translationY = dp(DialogStoriesCell.HEIGHT_IN_DP) + scrollYOffset + dp(dialogsSearchFieldHeight());
                     animators.add(ObjectAnimator.ofFloat(searchViewPager, SEARCH_TRANSLATION_Y, show ? translationY : 0, show ? 0 : translationY));
                 }
                 if (!budget) {
@@ -14775,7 +14781,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
 
         final int maxScrollWithoutSearch = getMaxScrollYOffsetWithoutSearch();
-        final float alphaByScrollOffset = shouldShowIdleSearchField() ? 1f - MathUtils.clamp((-scrollYOffset - maxScrollWithoutSearch) / dp(SEARCH_FIELD_HEIGHT), 0, 1) : 0f;
+        final float alphaByScrollOffset = shouldShowIdleSearchField() ? 1f - MathUtils.clamp((-scrollYOffset - maxScrollWithoutSearch) / dp(dialogsSearchFieldHeight()), 0, 1) : 0f;
 
         final float actionModeVisible = Math.max(progressToActionMode, animatorActionModeVisible.getFloatValue());
         final float searchFieldVisible = animatorSearchVisible.getFloatValue();
@@ -14792,7 +14798,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_searchFieldStyle() {
-        fragmentSearchField.setBlurredBackgroundVisibility(animatorSearchVisible.getFloatValue());
+        final boolean folderStyle = app.exteraless.features.BuiltInFeatures.expressiveSettings();
+        fragmentSearchField.setBlurredBackgroundVisibility(folderStyle ? 1f : animatorSearchVisible.getFloatValue());
     }
 
     private void checkUi_searchFieldHint() {
@@ -15342,8 +15349,13 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         return !NaConfig.INSTANCE.getHideDialogsSearchField().Bool();
     }
 
+    private int dialogsSearchFieldHeight() {
+        // FragmentSearchField leaves four dp of padding above and below its visible pill.
+        return app.exteraless.features.BuiltInFeatures.expressiveSettings() ? 46 + 2 * 4 : SEARCH_FIELD_HEIGHT;
+    }
+
     private int getIdleSearchFieldHeight() {
-        return shouldShowIdleSearchField() ? dp(SEARCH_FIELD_HEIGHT) : 0;
+        return shouldShowIdleSearchField() ? dp(dialogsSearchFieldHeight()) : 0;
     }
 
 

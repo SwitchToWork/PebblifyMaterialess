@@ -79,6 +79,25 @@ public class GraySectionCell extends FrameLayout implements Theme.Colorable {
     }
 
     private boolean noBackground;
+    private boolean rightActionPill;
+
+    public void setRightActionPill(boolean enabled) {
+        if (rightActionPill == enabled) return;
+        rightActionPill = enabled;
+        rightTextView.setPadding(dp(enabled ? 10 : 2), 0, dp(enabled ? 10 : 2), 0);
+        rightTextViewLayoutParams.height = enabled ? dp(28) : LayoutHelper.MATCH_PARENT;
+        rightTextViewLayoutParams.gravity = (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT)
+                | (enabled ? Gravity.CENTER_VERTICAL : Gravity.TOP);
+        rightTextView.setLayoutParams(rightTextViewLayoutParams);
+        updateRightActionBackground();
+    }
+
+    private void updateRightActionBackground() {
+        final int fill = getThemedColor(Theme.key_chat_messagePanelBackground);
+        rightTextView.setBackground(rightActionPill
+                ? Theme.createSimpleSelectorRoundRectDrawable(dp(14), fill, getThemedColor(Theme.key_listSelector))
+                : null);
+    }
     public void setNoBackground(boolean no) {
         this.noBackground = no;
         updateColors();
@@ -88,6 +107,7 @@ public class GraySectionCell extends FrameLayout implements Theme.Colorable {
         setBackgroundColor(noBackground ? 0 : getThemedColor(Theme.key_graySection));
         textView.setTextColor(getThemedColor(Theme.key_graySectionText));
         rightTextView.setTextColor(getThemedColor(Theme.key_graySectionText));
+        if (rightActionPill) updateRightActionBackground();
     }
 
     @Override

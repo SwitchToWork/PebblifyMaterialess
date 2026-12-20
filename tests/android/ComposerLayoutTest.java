@@ -59,7 +59,11 @@ class NaConfig {
     static final NaConfig INSTANCE=new NaConfig(); boolean hide;
     NaConfig getHideBotButtonInInputField(){return this;} boolean Bool(){return hide;}
 }
-class LocaleController {static boolean isRTL;static String getString(String id){return id.equals("AccDescrAttachButton")?"Attach":id;}}
+class LocaleController {
+    static boolean isRTL;
+    static String getString(String id){return id.equals("AccDescrAttachButton")?"Attach":id;}
+    static String getString(String id,String fallback){return getString(id);}
+}
 class FloatingDockConfig {static String tr(String a,String b){return a;}}
 class DialogObject {static boolean isChatDialog(long id){return id<0;}}
 class ChatActivityEnterView extends FrameLayout {
@@ -236,7 +240,11 @@ public class ComposerLayoutTest extends Instrumentation {
         check(v.messageEditText.getClipBounds()!=null && v.messageEditText.getX()+v.messageEditText.getClipBounds().width()<=start,"text under keyboard icon");
         check(start>v.emojiButton.getX()+v.emojiButton.getWidth() && start+v.botButton.getWidth()<width*.82f,"keyboard slot");
         tap(v,start+dp(3),y);tap(v,start+v.botButton.getWidth()-dp(3),y);check(v.keyboardTaps==2,"keyboard touch bounds");
-        v.messageEditText.setText("Пример ответа");layout(v,width);save(v,"commands-"+size);
+        v.messageEditText.setText("Пример ответа");
+        v.botButton.setVisibility(View.GONE);
+        layout(v,width);
+        check(v.botButton.getVisibility()==View.VISIBLE,"typing hid bot keyboard toggle");
+        save(v,"commands-"+size);
         check(v.plateComposerAction.getWidth()==v.plateComposerAction.getHeight() && v.messageEditText.getLineCount()<=2,"compact command label while typing");
         v.currentPopupContentType=1;v.keyboard(true,true);layout(v,width);
         check(v.botButton.getVisibility()==View.GONE,"persistent keyboard must stay open");

@@ -73,6 +73,13 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
     private final boolean isTopic;
     private final View avatarContainer;
     private final ProfileActivity.AvatarImageView avatarImage;
+    private final Theme.ResourcesProvider resourcesProvider;
+    private boolean materialStoryRing;
+
+    public void setMaterialStoryRing(boolean enabled) {
+        materialStoryRing = enabled;
+        invalidate();
+    }
 
     private final AnimatedTextView.AnimatedTextDrawable titleDrawable = new AnimatedTextView.AnimatedTextDrawable(false, true, true);
 
@@ -158,6 +165,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
         this.isTopic = isTopic;
         this.avatarContainer = avatarContainer;
         this.avatarImage = avatarImage;
+        this.resourcesProvider = resourcesProvider;
         avatarImage.getImageReceiver().setVisibleInvalidate(this::invalidate);
         storiesController = MessagesController.getInstance(currentAccount).getStoriesController();
 
@@ -611,7 +619,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
                 paint.setStrokeWidth(AndroidUtilities.dp(2));
                 paint.setAlpha((int) (255 * segmentsAlpha));
                 boolean isForum = ChatObject.isForum(UserConfig.selectedAccount, dialogId);
-                if (isForum || useAvatarCornersRing()) {
+                if (!materialStoryRing && (isForum || useAvatarCornersRing())) {
                     float r = avatarCornersRingRadius(rect2, isForum);
                     canvas.drawRoundRect(rect2, r, r, paint);
                 } else {
@@ -640,6 +648,9 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
 
                 final float widthAngle = (360 - Math.max(0, animcount) * separatorAngle) / Math.max(1, animcount);
                 readPaint.setColor(ColorUtils.blendARGB(0x5affffff, 0x3a000000, actionBarProgress));
+                if (materialStoryRing) {
+                    readPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider), .65f));
+                }
                 readPaintAlpha = readPaint.getAlpha();
                 float a = -90 - separatorAngle / 2f;
 
@@ -919,7 +930,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
 
     private void drawArc(Canvas canvas, RectF oval, float startAngle, float sweepAngle, boolean useCenter, Paint paint) {
         boolean isForum = ChatObject.isForum(UserConfig.selectedAccount, dialogId);
-        if (isForum || useAvatarCornersRing()) {
+        if (!materialStoryRing && (isForum || useAvatarCornersRing())) {
             float r = avatarCornersRingRadius(oval, isForum);
             if (Math.abs(sweepAngle) == 360) {
                 canvas.drawRoundRect(oval, r, r, paint);

@@ -26,7 +26,8 @@ def photo_probe():
                'private void layoutPhotoFrame(')
     probe = probe.replace('// PROFILE', '\n'.join(java_block(profile, m) for m in methods))
     probe = probe.replace('// AVATAR', '\n'.join(java_block(avatar, m) for m in (
-        'public void createBlurEffect(', 'public void setBlurRadiusProgressForExpand(', 'protected void onDraw(')))
+        'public void createBlurEffect(', 'public void setBlurRadiusProgressForExpand(', 'protected void onDraw('))
+        + '\n' + java_block(profile, 'protected float getMaterialStoryMaskProgress()', 'avatarImage = new AvatarImageView(context)'))
     probe = probe.replace('// MASK', java_block(profile, 'public void draw(Canvas canvas)', 'avatarImage = new AvatarImageView(context)'))
     probe = probe.replace('// BLUR', '\n'.join(java_block(blur, m) for m in (
         'public void setSize(', 'protected void onMeasure(', 'private void initRenderNode()',

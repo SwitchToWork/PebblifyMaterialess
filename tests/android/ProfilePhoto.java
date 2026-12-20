@@ -21,7 +21,7 @@ class ProfilePhoto extends FrameLayout {
     final ArrayList<Integer> gifts = new ArrayList<>();
     boolean myProfile, hasMusic, hasBalance, isPulledDown;
     float extraHeight, nameY, onlineY, nameX, onlineX, onlineTextRatingPadding;
-    float avatarX, avatarY, avatarScale, currentExpandAnimatorValue;
+    float avatarX, avatarY, avatarScale, currentExpandAnimatorValue, pullUpProgress;
     float photoTitleAlpha = 1, headerTitlesAlpha = 1;
     View animatedStatusView, collectibleHint, actionsView, musicView, balanceView;
     android.animation.ValueAnimator expandAnimator;
@@ -81,7 +81,8 @@ class ProfilePhoto extends FrameLayout {
     float getOnlineTextViewTranslationXWithOffsets(float x, float padding) { return x; }
     float getOnlineTextViewTranslationYWithOffsets(float y) { return y; }
     void fixAvatarImageInCenter() {}
-    boolean needInsetForStories() { return false; }
+    boolean storyAvatar;
+    boolean needInsetForStories() { return storyAvatar; }
     int getSmallAvatarRoundRadius() { return 0; }
 
     void frame(float value, boolean opening, float height) {
@@ -169,7 +170,7 @@ class ProfilePhoto extends FrameLayout {
     class AvatarImageView extends View {
         boolean blurEnabled, isPulledDown, hasStories, drawAvatar = true, drawForeground = true;
         int roundRadiusExpand, maskWidth, maskHeight;
-        float avatarScale, blurSizeFraction, foregroundAlpha, crossfadeProgress, progressToExpand, progressToInsets, bounceScale=1, maskProgress=-1;
+        float avatarScale, blurSizeFraction, foregroundAlpha, crossfadeProgress, progressToExpand, progressToInsets, bounceScale=1, maskProgress=-1, maskCollapse=-1;
         final Path mask=new Path(), clipPath=new Path(); final RectF rect=new RectF();
         final Paint placeholderPaint=new Paint();
         ImageReceiver animateFromImageReceiver, animatedEmojiDrawable, imageReceiver=new ImageReceiver(), foregroundImageReceiver=new ImageReceiver();

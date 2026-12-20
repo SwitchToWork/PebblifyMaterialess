@@ -1634,7 +1634,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                 view = new ProfileSearchCell(mContext).showPremiumBlock(dialogsType == DialogsActivity.DIALOGS_TYPE_FORWARD);
                 break;
             case VIEW_TYPE_GRAY_SECTION:
-                view = new GraySectionCell(mContext);
+                view = new GraySectionCell(mContext, resourcesProvider);
                 break;
             case VIEW_TYPE_DIALOG_CELL:
             case VIEW_TYPE_PUBLIC_POST:
@@ -1971,6 +1971,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
             }
             case VIEW_TYPE_GRAY_SECTION: {
                 final GraySectionCell cell = (GraySectionCell) holder.itemView;
+                cell.setRightActionPill(false);
                 if (!searchResultHashtags.isEmpty()) {
                     cell.setText(LocaleController.getString(R.string.Hashtags), LocaleController.getString(R.string.ClearButton), v -> {
                         if (delegate != null) {
@@ -1995,6 +1996,7 @@ public class DialogsSearchAdapter extends RecyclerListView.SelectionAdapter {
                             cell.setText(LocaleController.getString(R.string.ChatHints));
                             return;
                         } else if (position == offset && isRecentSearchDisplayed()) {
+                            cell.setRightActionPill(app.exteraless.features.BuiltInFeatures.expressiveSettings());
                             if (!searchWas) {
                                 cell.setText(LocaleController.getString(R.string.Recent), LocaleController.getString(R.string.ClearButton), v -> {
                                     if (delegate != null) {

@@ -1314,6 +1314,15 @@ public class ViewPagerFixed extends FrameLayout {
     }
 
     public static class TabsView extends FrameLayout implements Theme.Colorable {
+        private boolean materialFolderStyle;
+        private final Paint folderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        public void setMaterialFolderStyle(boolean enabled) {
+            if (materialFolderStyle == enabled) return;
+            materialFolderStyle = enabled;
+            listView.invalidateViews();
+            invalidate();
+        }
 
         private float overrideFromX;
         private float overrideFromW;
@@ -1455,6 +1464,22 @@ public class ViewPagerFixed extends FrameLayout {
                     textPaint.setColor(Theme.getColor(key, resourcesProvider));
                 }
 
+
+                if (materialFolderStyle) {
+                    final boolean moving = animatingIndicator || manualScrollingToId != -1;
+                    final float selected = currentTab.id == id1 ? (moving ? animatingIndicatorProgress : 1f)
+                            : currentTab.id == id2 && moving ? 1f - animatingIndicatorProgress : 0f;
+                    final int surface = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
+                    final int accent = Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider) | 0xff000000;
+                    folderPaint.setColor(ColorUtils.blendARGB(surface | 0xff000000, accent, selected));
+                    final float halfHeight = Math.min(dp(18), getHeight() / 2f);
+                    final float middle = getHeight() / 2f;
+                    final float radius = Math.min(halfHeight, AndroidUtilities.lerp(dp(10), dp(18), selected));
+                    canvas.drawRoundRect(dp(1.5f), middle - halfHeight, getWidth() - dp(1.5f), middle + halfHeight,
+                            radius, radius, folderPaint);
+                    textPaint.setColor(ColorUtils.blendARGB(app.exteraless.settingslist.ExpressiveStyle.ink(surface),
+                            app.exteraless.settingslist.ExpressiveStyle.ink(accent), selected));
+                }
 
                 int counterWidth;
                 int countWidth;
@@ -2056,7 +2081,7 @@ public class ViewPagerFixed extends FrameLayout {
         @Override
         protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
             boolean result = super.drawChild(canvas, child, drawingTime);
-            if (child == listView) {
+            if (child == listView && !materialFolderStyle) {
                 final int height = getMeasuredHeight();
                 boolean invalidate = false;
                 if (isInHiddenMode && hideProgress != 1f) {
