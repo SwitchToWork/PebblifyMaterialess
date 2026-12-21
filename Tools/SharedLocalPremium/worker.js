@@ -156,6 +156,7 @@ async function prepareTelegramTransfer(env, admin, messageId, input, reply) {
     const stock = await telegram(env, "getBusinessAccountGifts", {
       business_connection_id: connection.id, offset, limit: 100,
       exclude_unlimited: true, exclude_limited_upgradable: true, exclude_limited_non_upgradable: true,
+      exclude_from_blockchain: true,
     });
     if (!stock.ok || !Array.isArray(stock.result?.gifts)) {
       return reply("Telegram не дал прочитать запас подарков. Проверь право просмотра подарков у бота.");
@@ -165,11 +166,13 @@ async function prepareTelegramTransfer(env, admin, messageId, input, reply) {
     if (!next || next === offset) break;
     offset = next;
   } while (!owned);
-  if (!owned?.owned_gift_id || !owned.can_be_transferred) {
+  if (!owned?.owned_gift_id || !owned.can_be_transferred || owned.gift.is_from_blockchain ||
+      owned.next_transfer_date > now() || !Number.isSafeInteger(owned.transfer_star_count) ||
+      owned.transfer_star_count < 0) {
     return reply("В запасе нет такого подарка, доступного для передачи.");
   }
-  const fee = owned.transfer_star_count ?? 0;
-  if (!Number.isSafeInteger(fee) || fee < 0 || (fee > 0 && !connection.rights.can_transfer_stars)) {
+  const fee = owned.transfer_star_count;
+  if (fee > 0 && !connection.rights.can_transfer_stars) {
     return reply("У бота нет разрешения оплатить комиссию за передачу этого подарка.");
   }
   const confirmation = await env.DB.prepare(

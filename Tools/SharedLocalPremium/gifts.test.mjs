@@ -239,10 +239,12 @@ test("Telegram transfers require the owner's business connection and consume con
                     rights: { can_transfer_and_upgrade_gifts: true, can_transfer_stars: true },
                 } });
             case "getBusinessAccountGifts":
+                assert.equal(body.exclude_from_blockchain, true);
                 if (!body.offset) return Response.json({ ok: true, result: { gifts: [], next_offset: "next" } });
                 return Response.json({ ok: true, result: { gifts: [
                     { type: "unique", gift: { name: "Snow-12" }, owned_gift_id: "one", can_be_transferred: true, transfer_star_count: 7 },
-                    { type: "unique", gift: { name: "Snow-15" }, owned_gift_id: "two", can_be_transferred: true },
+                    { type: "unique", gift: { name: "Snow-15" }, owned_gift_id: "two", can_be_transferred: true, transfer_star_count: 0 },
+                    { type: "unique", gift: { name: "Snow-20" }, owned_gift_id: "three", can_be_transferred: true },
                 ] } });
             case "transferGift":
                 transfers.push(body);
@@ -278,6 +280,7 @@ test("Telegram transfers require the owner's business connection and consume con
     owner = 2;
     assert.match((await send("/transfergift Snow-12 222")).text, /подключи бота/);
     owner = admin;
+    assert.match((await send("/transfergift Snow-20 222")).text, /доступного для передачи/);
     const offer = await send("/transfergift https://t.me/nft/Snow-12 222");
     assert.match(offer.text, /222[\s\S]*7 Telegram Stars/);
     const confirmation = offer.reply_markup.keyboard[0][0];
