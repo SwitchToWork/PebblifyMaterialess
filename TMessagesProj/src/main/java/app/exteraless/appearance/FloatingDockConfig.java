@@ -961,6 +961,63 @@ public final class FloatingDockConfig {
         }
     }
 
+    private static final String STUDIO_PREFIX = PREFIX + "studio:";
+
+    private static boolean isStudioState(String key) {
+        return "_dock_profiles_v1".equals(key) || "_dock_styles_v1".equals(key)
+                || "_dock_undo_v1".equals(key) || "_dock_history_v1".equals(key)
+                || "_dock_recent_colors_v1".equals(key);
+    }
+
+    static String readStudioState(String key) {
+        SharedPreferences p = prefs();
+        if (p == null || !isStudioState(key)) return null;
+        String stored = p.getString(STUDIO_PREFIX + key, null);
+        if (stored != null) return stored;
+        String migrated = switch (key) {
+            case "_dock_profiles_v1" -> studioLibrary(false);
+            case "_dock_styles_v1" -> studioLibrary(true);
+            case "_dock_recent_colors_v1" -> new JSONArray(recentColors()).toString();
+            case "_dock_history_v1" -> new JSONObject(Map.of("schema", 1, "undo", studioHistory(UNDO), "redo", studioHistory(REDO))).toString();
+            default -> "";
+        };
+        writeStudioState(key, migrated);
+        return migrated;
+    }
+
+    static void writeStudioState(String key, String value) {
+        SharedPreferences p = prefs();
+        if (p != null && isStudioState(key) && value.length() <= 1_000_000) {
+            p.edit().putString(STUDIO_PREFIX + key, value).apply();
+        }
+    }
+
+    private static String studioLibrary(boolean styles) {
+        Library library = new Library(styles);
+        JSONArray data = new JSONArray();
+        int id = 0;
+        for (String name : library.names()) {
+            data.put(new JSONObject(Map.of("id", String.format(Locale.ROOT, "%016x", ++id),
+                    "name", name, "settings", new JSONObject(library.get(name)))));
+        }
+        return data.toString();
+    }
+
+    private static JSONArray studioHistory(String key) {
+        JSONArray old = loadArray(key);
+        Map<String, Object> values = snapshot(false);
+        List<JSONObject> entries = new ArrayList<>();
+        for (int i = old.length() - 1; i >= Math.max(0, old.length() - 20); i--) {
+            JSONObject changes = old.optJSONObject(i);
+            if (changes == null) continue;
+            for (String setting : changes.keySet()) {
+                if (has(setting)) values.put(setting, changes.opt(setting));
+            }
+            entries.add(0, new JSONObject(Map.of("settings", new JSONObject(values))));
+        }
+        return new JSONArray(entries);
+    }
+
     public static void resetAll() {
         apply(DEFAULTS);
     }

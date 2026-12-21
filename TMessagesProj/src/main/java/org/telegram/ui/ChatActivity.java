@@ -13657,6 +13657,7 @@ public class ChatActivity extends BaseFragment implements
         topPanelLayout.addView(pinnedMessageView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
         if (pinnedPlateStyle()) {
             // The entire pinned pill enters from above.
+            topPanelLayout.setSelfDrawnBackground(pinnedMessageView);
             pinnedReveal = 0f;
             topPanelLayout.setClipChildren(false);
             topPanelLayout.setClipToPadding(false);

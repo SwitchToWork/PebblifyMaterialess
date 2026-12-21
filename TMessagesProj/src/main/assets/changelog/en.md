@@ -5,6 +5,13 @@
 - Edited and deleted message icons follow the active icon pack.
 - Built-in Floating Dock adds gradient contrast, floating button merge animation, and drag selection in long-press menus.
 
+**v2 changes**
+- Integrated the complete Floating Dock Studio with all settings pages, an interactive preview, styles, history, and configuration sharing.
+- Redesigned the restricted access screen and added more expressive profile icon shapes.
+- The profile menu uses the active icon pack for the saved deletions and edits entries.
+- The profile title keeps its background while scrolling media tabs. Links and first-open common group loading have been improved.
+- Pinned messages use a single background in chat previews.
+
 ## 1.8.7
 - Added materialless decorative gift collections, with unlimited free copies and support for using a public Telegram gift as artwork.
 - Gifts can be worn next to your name in your profile and chat header or given to another user by Telegram ID.

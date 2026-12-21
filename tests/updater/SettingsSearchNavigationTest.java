@@ -2,7 +2,20 @@ import java.util.*;
 import java.util.function.IntSupplier;
 
 public class SettingsSearchNavigationTest {
+    static class Context {}
+    static class LaunchActivity {
+        static BaseFragment fragment;
+        static BaseFragment getLastFragment() { return fragment; }
+    }
+    static class FloatingDockStudio {
+        static String page, key;
+        static void open(Context context, String targetPage, String targetKey, Runnable fallback) {
+            page = targetPage;
+            key = targetKey;
+        }
+    }
     static class BaseFragment {
+        Context getParentActivity() { return new Context(); }
         boolean isFinished, finishing;
         int cleared;
         void clearViews() { cleared++; }
@@ -23,8 +36,9 @@ public class SettingsSearchNavigationTest {
         final LinearLayoutManager manager=new LinearLayoutManager();
         Object getLayoutManager(){return manager;}
         void highlightRow(IntSupplier target){target.getAsInt();}
+        void highlightRowAfterLayout(IntSupplier target){target.getAsInt();}
     }
-    static class Row { int type;String title;Row(int type,String title){this.type=type;this.title=title;} }
+    static class Row { int type; String title, key; Row(int type, String title) { this.type = type; this.title = this.key = title; } }
     static class SearchScreen extends BaseFragment {
         static final int T_SWITCH=1,T_VALUE=2,T_ORDER=4;
         int page;
@@ -34,6 +48,7 @@ public class SettingsSearchNavigationTest {
         String tr(String ru,String en){return en;}
     }
     static class FloatingDockSettingsActivity extends SearchScreen {
+        static final int PAGE_SIZE=1, PAGE_SEARCH=2, PAGE_COLORS=3, PAGE_BEHAVIOR=4, PAGE_LABELS=5;
         // PRODUCTION_DOCK
     }
     static class MaterialSettingsListActivity extends SearchScreen {
@@ -53,6 +68,14 @@ public class SettingsSearchNavigationTest {
         Callback callback=screen->{if(screen.isFinished||screen.finishing)throw new AssertionError("Search presented a finished fragment");};
         ArrayList<SettingsSearchResult> dockResults=new ArrayList<>(),listResults=new ArrayList<>();
         FloatingDockSettingsActivity dock=new FloatingDockSettingsActivity();dock.addSearchResults(dockResults,callback);verify(dock,dockResults);
+        LaunchActivity.fragment = new BaseFragment();
+        dock.page = FloatingDockSettingsActivity.PAGE_SEARCH;
+        dockResults.clear();
+        dock.addSearchResults(dockResults, callback);
+        dockResults.get(1).open.run();
+        if (!"search".equals(FloatingDockStudio.page) || !"Value".equals(FloatingDockStudio.key)) {
+            throw new AssertionError("Search did not open the matching Studio page and setting");
+        }
         MaterialSettingsListActivity list=new MaterialSettingsListActivity();list.addSearchResults(listResults,callback);verify(list,listResults);
         System.out.println("Repeated settings search navigation: all checks passed");
     }

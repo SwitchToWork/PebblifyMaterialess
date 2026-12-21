@@ -199,15 +199,27 @@ public class FloatingDockSettingsActivity extends BaseFragment {
             final int position = i;
             results.add(new tw.nekomimi.nekogram.helpers.SettingsSearchResult(30000 + page * 100 + i,
                     row.title, "materialless", "Floating Dock", R.drawable.msg_home, () -> {
-                resetFragment();
-                callback.presentFragment(this);
-                AndroidUtilities.runOnUIThread(() -> {
-                    if (listView == null) return;
-                    listView.highlightRow(() -> {
-                        ((LinearLayoutManager) listView.getLayoutManager()).scrollToPositionWithOffset(position, AndroidUtilities.dp(60));
-                        return position;
+                var fragment = org.telegram.ui.LaunchActivity.getLastFragment();
+                Context activity = fragment == null ? null : fragment.getParentActivity();
+                String studioPage = switch (page) {
+                    case PAGE_SIZE -> "spacing";
+                    case PAGE_SEARCH -> "search";
+                    case PAGE_COLORS -> "finish";
+                    case PAGE_BEHAVIOR -> "motion";
+                    case PAGE_LABELS -> "details";
+                    default -> "home";
+                };
+                Runnable legacy = () -> {
+                    resetFragment();
+                    callback.presentFragment(this);
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (listView == null) return;
+                        ((LinearLayoutManager) listView.getLayoutManager()).scrollToPositionWithOffset(position, AndroidUtilities.dp(12));
+                        listView.highlightRowAfterLayout(() -> position);
                     });
-                });
+                };
+                if (activity == null) legacy.run();
+                else app.exteraless.appearance.FloatingDockStudio.open(activity, studioPage, row.key, legacy);
             }));
         }
     }

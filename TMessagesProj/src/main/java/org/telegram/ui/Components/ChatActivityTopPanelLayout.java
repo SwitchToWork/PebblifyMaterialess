@@ -47,6 +47,12 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
         invalidate();
     }
 
+    /** This panel draws its own plate, including when the preview uses shared glass. */
+    public void setSelfDrawnBackground(View panel) {
+        independentBackgrounds.put(panel, null);
+        invalidate();
+    }
+
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);

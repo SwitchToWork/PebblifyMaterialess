@@ -598,8 +598,18 @@ public final class ExpressiveSettings {
         } else if (shape == 1) {
             float r = radius * .92f;
             path.addRoundRect(cx - r, cy - r, cx + r, cy + r, .42f * r, .42f * r, Path.Direction.CW);
+        } else if (shape == 8 || shape == 9) {
+            float r = radius * .92f, wide = r * .78f, tight = r * .29f;
+            if (shape == 9) {
+                float swap = wide;
+                wide = tight;
+                tight = swap;
+            }
+            path.addRoundRect(cx - r, cy - r, cx + r, cy + r,
+                    new float[]{wide, wide, tight, tight, wide, wide, tight, tight}, Path.Direction.CW);
         } else if (shape >= 5) {
-            cookie(path, cx, cy, radius, shape == 5 ? 5 : shape == 6 ? 8 : 10, shape == 5 ? .115f : .07f);
+            int lobes = switch (shape) { case 5 -> 5; case 6 -> 8; case 10 -> 4; case 11 -> 6; default -> 10; };
+            cookie(path, cx, cy, radius, lobes, shape == 10 ? .14f : shape == 5 || shape == 11 ? .115f : .07f);
         } else {
             int sides = shape == 2 ? 4 : shape == 3 ? 6 : 5;
             double step = 2 * Math.PI / sides;

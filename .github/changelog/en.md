@@ -150,3 +150,10 @@
 - Settings links scroll to the requested row and highlight it after navigation.
 - Edited and deleted message icons follow the active icon pack.
 - Built-in Floating Dock adds gradient contrast, floating button merge animation, and drag selection in long-press menus.
+
+## 1.8.8 v2
+- Integrated the complete Floating Dock Studio with all settings pages, an interactive preview, styles, history, and configuration sharing.
+- Redesigned the restricted access screen and added more expressive profile icon shapes.
+- The profile menu uses the active icon pack for the saved deletions and edits entries.
+- The profile title keeps its background while scrolling media tabs. Links and first-open common group loading have been improved.
+- Pinned messages use a single background in chat previews.

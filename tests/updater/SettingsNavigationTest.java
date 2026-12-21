@@ -81,6 +81,12 @@ public class SettingsNavigationTest {
     static class MaterialFontsActivity extends Fragment {}
     static class MaterialAccentActivity extends Fragment {}
     static class FloatingDockSettingsActivity extends Fragment {}
+    static class FloatingDockStudio {
+        static void open(Object activity, String page, String key, Runnable fallback) {
+            if (!"home".equals(page) || key != null) throw new AssertionError("Wrong Studio route");
+            fallback.run();
+        }
+    }
     static class MaterialSettingsListActivity extends Fragment {}
     static class OpenExteraChatsActivity extends Fragment { static final int SCREEN_MENUS=1,SCREEN_MEDIA=2,SCREEN_HIDING=3;OpenExteraChatsActivity(){}OpenExteraChatsActivity(int p){page=p;} }
     static class MessageMotionSettingsActivity extends Fragment {}

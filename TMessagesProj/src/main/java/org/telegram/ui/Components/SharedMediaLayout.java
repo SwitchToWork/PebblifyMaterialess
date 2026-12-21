@@ -5047,14 +5047,6 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
     }
 
-    public void setCommonGroupsCount(int count) {
-        if (topicId == 0) {
-            hasMedia[6] = count;
-        }
-        updateTabs(true);
-        checkCurrentTabValid();
-    }
-
     public void onActionBarItemClick(View v, int id) {
         if (id == delete) {
             if (isAnyStoryPageType(getSelectedTab()) || getSelectedTab() == TAB_BOT_PREVIEWS) {
@@ -6650,10 +6642,17 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
     }
 
+    public void setCommonGroupsCount(int count) {
+        if (topicId == 0) hasMedia[TAB_COMMON_GROUPS] = count;
+        updateTabs(true);
+        checkCurrentTabValid();
+    }
+
     public void setUserInfo(TLRPC.UserFull userInfo) {
         boolean stories_pinned_available = this.userInfo != null && this.userInfo.stories_pinned_available;
         this.userInfo = userInfo;
-        updateTabs(true);
+        if (userInfo != null) setCommonGroupsCount(userInfo.common_chats_count);
+        else updateTabs(true);
         if (userInfo != null && (stories_pinned_available != userInfo.stories_pinned_available)) {
             scrollToPage(TAB_STORIES);
         }
@@ -6997,9 +6996,10 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             }
         }
         scrollSlidingTextTabStrip.finishAddingTabs();
-        int id = getSelectedTab();
-        if (id >= 0) {
+        final int id = getSelectedTab();
+        if (id >= 0 && mediaPages[0].selectedType != id) {
             mediaPages[0].selectedType = id;
+            switchToCurrentSelectedMode(false);
         }
         wasReordering = scrollSlidingTextTabStrip.isReordering();
         onSelectedTabChanged();
@@ -7398,7 +7398,11 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 }
                 if (type >= 0 && type < sharedMediaData.length && !sharedMediaData[type].loading && !sharedMediaData[type].endReached[0] && sharedMediaData[type].messages.isEmpty()) {
                     sharedMediaData[type].loading = true;
-                    documentsAdapter.notifyDataSetChanged();
+                    if (type == TAB_LINKS) {
+                        linksAdapter.notifyDataSetChanged();
+                    } else {
+                        documentsAdapter.notifyDataSetChanged();
+                    }
                     if (type == 0) {
                         if (sharedMediaData[0].filterType == FILTER_PHOTOS_ONLY) {
                             type = MediaDataController.MEDIA_PHOTOS_ONLY;
@@ -7904,6 +7908,11 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
     };
 
+    private int sharedLinksSurface() {
+        return app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                ? getThemedColor(Theme.key_windowBackgroundGray) : 0;
+    }
+
     private class SharedLinksAdapter extends RecyclerListView.SectionsAdapter {
 
         private Context mContext;
@@ -7913,8 +7922,11 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
         }
 
         @Override
-        public Object getItem(int section, int position) {
-            return null;
+        public MessageObject getItem(int section, int position) {
+            if (section < 0 || section >= sharedMediaData[3].sections.size()) return null;
+            ArrayList<MessageObject> messages = sharedMediaData[3].sectionArrays.get(sharedMediaData[3].sections.get(section));
+            int index = section == 0 ? position : position - 1;
+            return index >= 0 && index < messages.size() ? messages.get(index) : null;
         }
 
         @Override
@@ -8005,15 +8017,12 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                         break;
                     }
                     case VIEW_TYPE_LINK: {
-                        if (section != 0) {
-                            position--;
-                        }
-                        if (!(holder.itemView instanceof SharedLinkCell) || position < 0 || position >= messageObjects.size()) {
-                            return;
-                        }
-                        SharedLinkCell sharedLinkCell = (SharedLinkCell) holder.itemView;
-                        MessageObject messageObject = messageObjects.get(position);
-                        sharedLinkCell.setLink(messageObject, position != messageObjects.size() - 1 || section == sharedMediaData[3].sections.size() - 1 && sharedMediaData[3].loading);
+                        MessageObject messageObject = getItem(section, position);
+                        if (!(holder.itemView instanceof SharedLinkCell sharedLinkCell) || messageObject == null) return;
+                        int index = section == 0 ? position : position - 1;
+                        sharedLinkCell.setMaterialSurface(sharedLinksSurface());
+                        sharedLinkCell.setLink(messageObject, index != messageObjects.size() - 1
+                                || section == sharedMediaData[3].sections.size() - 1 && sharedMediaData[3].loading);
                         if (isActionModeShowed) {
                             sharedLinkCell.setChecked(selectedFiles[messageObject.getDialogId() == dialog_id ? 0 : 1].indexOfKey(messageObject.getId()) >= 0, !scrolling);
                         } else {
@@ -9483,6 +9492,7 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
                 if (!(holder.itemView instanceof SharedLinkCell)) return;
                 SharedLinkCell sharedLinkCell = (SharedLinkCell) holder.itemView;
                 MessageObject messageObject = getItem(position);
+                sharedLinkCell.setMaterialSurface(sharedLinksSurface());
                 sharedLinkCell.setLink(messageObject, position != getItemCount() - 1);
                 if (isActionModeShowed) {
                     sharedLinkCell.setChecked(selectedFiles[messageObject.getDialogId() == dialog_id ? 0 : 1].indexOfKey(messageObject.getId()) >= 0, !scrolling);

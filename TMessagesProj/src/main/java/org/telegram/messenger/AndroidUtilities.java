@@ -4378,6 +4378,9 @@ public class AndroidUtilities {
             f = FileLoader.getInstance(UserConfig.selectedAccount).getPathToMessage(message.messageOwner);
         }
         if (f != null && f.exists()) {
+            if (app.exteraless.appearance.FloatingDockStudio.openFile(activity, f, fileName)) {
+                return;
+            }
             // exteraless plugins: плагин может перехватить открытие файла по расширению.
             if (app.exteraless.plugins.files.FilesControllerJava.dispatchOpenFile(f, fileName, document.mime_type, message, activity, parentFragment, UserConfig.selectedAccount)) {
                 return;
@@ -4461,6 +4464,9 @@ public class AndroidUtilities {
 
     private static boolean openForView(File f, String fileName, String mimeType, MessageObject message, final Activity activity, Theme.ResourcesProvider resourcesProvider, boolean restrict) {
         if (f != null && f.exists()) {
+            if (app.exteraless.appearance.FloatingDockStudio.openFile(activity, f, fileName)) {
+                return true;
+            }
             // exteraless plugins: плагин может перехватить открытие файла по расширению.
             if (app.exteraless.plugins.files.FilesControllerJava.dispatchOpenFile(f, fileName, mimeType, message, activity, null, message != null ? message.currentAccount : UserConfig.selectedAccount)) {
                 return true;

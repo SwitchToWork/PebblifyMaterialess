@@ -1920,7 +1920,7 @@ public class FloatingDockView extends LinearLayout {
     }
 
     private void openEditor() {
-        FloatingDockEditor.show(getContext(), resourcesProvider);
+        FloatingDockStudio.open(getContext(), "buttons", null, () -> FloatingDockEditor.show(getContext(), resourcesProvider));
     }
 
     // ---------------------------------------------------------------- меню по долгому нажатию

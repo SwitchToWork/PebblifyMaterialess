@@ -499,6 +499,8 @@ public class SaveHeaderTest {
             end = source.index("\n    private ", start)
             method = source[start:end].replace("tw.nekomimi.nekogram.helpers.SettingsSearchResult", "SettingsSearchResult")
             method = method.replace("tw.nekomimi.nekogram.helpers.SettingsHelper.Callback", "Callback")
+            method = method.replace("org.telegram.ui.LaunchActivity", "LaunchActivity")
+            method = method.replace("app.exteraless.appearance.FloatingDockStudio", "FloatingDockStudio")
             harness = harness.replace(f"// PRODUCTION_{marker}", method)
         self.run_java("SettingsSearchNavigationTest", harness)
 
@@ -522,6 +524,7 @@ public class SaveHeaderTest {
             }
             # The real manager is outside this account-free JDK harness.
             rows = rows.replace("new app.exteraless.plugins.ui.PluginsActivity()", "new PluginManager()")
+            rows = rows.replace("app.exteraless.appearance.FloatingDockStudio", "FloatingDockStudio")
             harness = harness.replace("static class Fragment {", "static class PluginManager extends Fragment {}\n    static class Fragment {")
             harness = harness.replace("instanceof app.exteraless.plugins.ui.PluginsActivity", "instanceof PluginManager")
             rows = rows.replace("R.drawable", "org.telegram.messenger.R.drawable")

@@ -1374,11 +1374,6 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private int previousDrawerAccessibility;
     private final BadgesRepository.Listener clientAccessListener = this::updateClientAccess;
 
-    private static String clientAccessMessage() {
-        return FloatingDockConfig.tr("Доступ к materialless ограничен для этого аккаунта.",
-                "This account’s access to materialless is restricted.");
-    }
-
     private boolean showingClientAccessScreen() {
         return clientAccessScreen != null && clientAccessScreen.getVisibility() == View.VISIBLE;
     }
@@ -1407,16 +1402,43 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             clientAccessScreen.setClickable(true);
             clientAccessScreen.setFocusableInTouchMode(true);
             clientAccessScreen.setVisibility(View.GONE);
+            ExpressiveStyle colors = new ExpressiveStyle(null);
+            int accent = colors.pastel(5);
+            int badgeColor = ExpressiveStyle.mix(colors.canvas, accent, colors.dark ? .36f : .52f);
+            LinearLayout screen = new LinearLayout(this);
+            screen.setOrientation(LinearLayout.VERTICAL);
+            clientAccessScreen.addView(screen, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            ViewCompat.setOnApplyWindowInsetsListener(clientAccessScreen, (view, insets) -> {
+                var safe = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                        | androidx.core.view.WindowInsetsCompat.Type.displayCutout());
+                screen.setPadding(safe.left + dp(22), safe.top + dp(12), safe.right + dp(22), safe.bottom + dp(12));
+                return insets;
+            });
+            android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+            scroll.setFillViewport(true);
+            scroll.setVerticalScrollBarEnabled(false);
+            screen.addView(scroll, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 0, 1f));
             LinearLayout content = new LinearLayout(this);
             content.setOrientation(LinearLayout.VERTICAL);
-            content.setGravity(Gravity.CENTER_HORIZONTAL);
-            TextView title = ExpressiveStyle.label(this, clientAccessMessage(), 20,
-                    Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), true);
+            content.setGravity(Gravity.CENTER);
+            content.setPadding(dp(12), dp(24), dp(12), dp(24));
+            scroll.addView(content, new android.widget.ScrollView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+            ImageView lock = ExpressiveStyle.badge(this, R.drawable.baseline_lock_24, badgeColor, 12, 49);
+            lock.setColorFilter(colors.dark ? accent : ExpressiveStyle.ink(badgeColor));
+            content.addView(lock, LayoutHelper.createLinear(190, 190));
+            TextView title = ExpressiveStyle.label(this,
+                    FloatingDockConfig.tr("Доступ ограничен", "Access restricted"), 34, colors.text, true);
             title.setGravity(Gravity.CENTER);
-            content.addView(title);
+            title.setMaxLines(3);
+            ViewCompat.setAccessibilityHeading(title, true);
+            content.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 28, 4, 16));
+            TextView detail = ExpressiveStyle.label(this,
+                    FloatingDockConfig.tr("Для этого аккаунта materialless недоступен", "Materialless is unavailable for this account"),
+                    16, colors.secondary, false);
+            detail.setGravity(Gravity.CENTER);
+            content.addView(detail, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 0, 4, 0));
             clientAccessSwitch = ExpressiveStyle.label(this,
-                    FloatingDockConfig.tr("Переключить аккаунт", "Switch account"), 16,
-                    Theme.getColor(Theme.key_windowBackgroundWhiteBlueText), true);
+                    FloatingDockConfig.tr("Переключить аккаунт", "Switch account"), 16, accent, true);
             clientAccessSwitch.setGravity(Gravity.CENTER);
             clientAccessSwitch.setOnClickListener(v -> {
                 if (SharedConfig.isWaitingForPasscodeEnter) return;
@@ -1427,17 +1449,17 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 int next = findAllowedAccount();
                 if (next != -1) switchToAccount(next, true);
             });
-            content.addView(clientAccessSwitch, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 12, 0, 0));
-            TextView close = ExpressiveStyle.label(this, FloatingDockConfig.tr("Закрыть", "Close"), 16,
-                    Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), true);
+            screen.addView(clientAccessSwitch, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 0, 0, 8));
+            TextView close = ExpressiveStyle.label(this, FloatingDockConfig.tr("Закрыть", "Close"), 19,
+                    ExpressiveStyle.ink(accent), true);
             close.setGravity(Gravity.CENTER);
+            close.setBackground(ExpressiveStyle.button(accent, 32, ExpressiveStyle.ink(accent)));
             close.setOnClickListener(v -> finish());
-            content.addView(close, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+            screen.addView(close, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 62));
             frameLayout.addView(clientAccessScreen, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
-            clientAccessScreen.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
-                    LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 32, 0, 32, 0));
+            ViewCompat.requestApplyInsets(clientAccessScreen);
         }
-        clientAccessScreen.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        clientAccessScreen.setBackgroundColor(new ExpressiveStyle(null).canvas);
         clientAccessSwitch.setVisibility(findAllowedAccount() == -1 ? View.GONE : View.VISIBLE);
         if (!showingClientAccessScreen()) {
             previousDrawerAccessibility = drawerLayoutContainer.getImportantForAccessibility();
@@ -7573,6 +7595,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onDestroy() {
+        app.exteraless.appearance.FloatingDockStudio.close(this);
         BadgesRepository.INSTANCE.removeListener(clientAccessListener);
         pendingIconImage = null;
         app.exteraless.icons.picker.IconPickerController.onDestroy(this);

@@ -6053,7 +6053,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 protected void onDraw(Canvas canvas) {
                     if (simpleActionBar == null) return;
                     float menuWidth = simpleActionBar.createMenu().getTargetPillWidth();
-                    float inset = Math.max(dp(69), menuWidth + dp(14));
+                    float inset = Math.min(getWidth() / 3f, Math.max(dp(69), menuWidth + dp(14)));
                     if (getWidth() <= inset * 2) return;
                     float center = getHeaderBarHeight() - ActionBar.getCurrentActionBarHeight() / 2f;
                     float radius = dp(23);
@@ -8753,9 +8753,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         final float alpha = 1f - simpleActionBar.getActionModeFactor() * (1f - expansion);
         if (collapsedTitlePlate != null) {
             float collapse = 1f - Utilities.clamp01(expansion / 0.35f);
-            float titleAlpha = collapse * collapse * (3f - 2f * collapse);
+            float titleAlpha = Math.max(mediaHeaderAnimationProgress, collapse * collapse * (3f - 2f * collapse));
             titleAlpha *= (1f - simpleActionBar.getActionModeFactor()) * (1f - simpleActionBar.getSearchFactor())
-                    * (1f - mediaHeaderAnimationProgress) * dropdownControlsAlpha;
+                    * dropdownControlsAlpha;
             collapsedTitlePlate.setAlpha(isPulledDown ? 0f : titleAlpha * (1f - currentExpandAnimatorValue));
             collapsedTitlePlate.invalidate();
         }
@@ -10391,7 +10391,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                     updateListAnimated(false);
                     if (sharedMediaLayout != null) {
-                        sharedMediaLayout.setCommonGroupsCount(userInfo.common_chats_count);
                         updateSelectedMediaTabText();
                         if (sharedMediaPreloader == null || sharedMediaPreloader.isMediaWasLoaded()) {
                             resumeDelayedFragmentAnimation();
@@ -13984,11 +13983,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private void createSaveExclusionItem(long chatId) {
         if (NaConfig.INSTANCE.getEnableSaveDeletedMessages().Bool()) {
             var deletedPopupWrapper = new SaveExclusionPopupWrapper(ProfileActivity.this, otherItem.getPopupLayout().getSwipeBack(), chatId, false, getResourceProvider());
-            otherItem.addSwipeBackItem(R.drawable.msg_delete_24_solar, null, getString(R.string.SaveDeletedExclusionMenu), deletedPopupWrapper.windowLayout);
+            otherItem.addSwipeBackItem(R.drawable.msg_delete, null, getString(R.string.SaveDeletedExclusionMenu), deletedPopupWrapper.windowLayout);
         }
         if (NaConfig.INSTANCE.getEnableSaveEditsHistory().Bool()) {
             var editsPopupWrapper = new SaveExclusionPopupWrapper(ProfileActivity.this, otherItem.getPopupLayout().getSwipeBack(), chatId, true, getResourceProvider());
-            otherItem.addSwipeBackItem(R.drawable.msg_edit_24_solar, null, getString(R.string.SaveEditedExclusionMenu), editsPopupWrapper.windowLayout);
+            otherItem.addSwipeBackItem(R.drawable.msg_edit, null, getString(R.string.SaveEditedExclusionMenu), editsPopupWrapper.windowLayout);
         }
     }
 
@@ -15601,7 +15600,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                                 : position == subscribersRequestsRow ? -112 : position == channelBalanceRow ? 114
                                 : position == settingsRow ? 70 : position == addMemberRow ? -145 : 36;
                         int shape = position == channelBalanceRow ? 5 : position == administratorsRow ? 3
-                                : position == settingsRow ? 2 : position == subscribersRow ? 1 : 4;
+                                : position == settingsRow ? 10 : position == subscribersRow ? 8 : 4;
                         int icon = position == administratorsRow ? R.drawable.msg_admins
                                 : position == blockedUsersRow ? R.drawable.msg_user_remove
                                 : position == subscribersRequestsRow ? R.drawable.msg_requests

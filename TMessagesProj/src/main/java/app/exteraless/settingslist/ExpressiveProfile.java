@@ -634,14 +634,14 @@ public final class ExpressiveProfile {
             case KEY_NOTIFICATION:
                 title = tr("Звук", "Sound");
                 sub = sound ? tr("Уведомления вкл.", "Notifications on") : tr("Уведомления выкл.", "Notifications off");
-                icon = sound ? R.drawable.msg_notifications : R.drawable.msg_mute; shift = 0; outline = 1; break;
+                icon = sound ? R.drawable.msg_notifications : R.drawable.msg_mute; shift = 0; outline = 8; break;
             case KEY_STREAM: case KEY_VOICE_CHAT:
                 title = key == KEY_STREAM ? tr("Трансляция", "Live stream") : tr("Видеочат", "Voice chat");
                 sub = ongoing ? tr("Присоединиться", "Join") : tr("Начать", "Start");
                 icon = R.drawable.msg_voicechat; shift = 61; outline = 7; break;
             case KEY_STORY:
                 title = tr("Новая история", "New story"); sub = channel ? tr("В канале", "Post to channel") : tr("Опубликовать", "Post to group");
-                icon = R.drawable.outline_profile_story; shift = -47; outline = 5; break;
+                icon = R.drawable.outline_profile_story; shift = -47; outline = 11; break;
             case KEY_VIDEO:
                 title = tr("Видеозвонок", "Video call"); sub = tr("Позвонить", "Start call");
                 icon = R.drawable.msg_video; shift = 66; outline = 3; break;
@@ -650,18 +650,18 @@ public final class ExpressiveProfile {
                 icon = R.drawable.msg_gift_premium; shift = -48; outline = 5; break;
             case KEY_SHARE:
                 title = tr("Поделиться", "Share"); sub = tr("Ссылка на профиль", "Profile link");
-                icon = R.drawable.msg_share; shift = 178; outline = 4; break;
+                icon = R.drawable.msg_share; shift = 178; outline = 9; break;
             case KEY_REPORT:
                 title = tr("Пожаловаться", "Report"); sub = tr("Выбрать причину", "Choose a reason");
                 icon = R.drawable.msg_report; shift = -25; outline = 6; break;
             case KEY_LOCAL_NAME:
                 title = tr("Локальное имя", "Local name"); sub = tr("Изменить имя", "Edit name");
-                icon = R.drawable.msg_edit; shift = 58; outline = 2; break;
+                icon = R.drawable.msg_edit; shift = 58; outline = 10; break;
             case KEY_EDIT_INFO:
                 title = tr("Изменить", "Edit");
                 sub = has(KEY_STOP) ? tr("Настройки бота", "Bot settings")
                         : group || channel ? tr("Название и настройки", "Name and settings") : tr("Локальное имя", "Local name");
-                icon = R.drawable.msg_edit; shift = 58; outline = 2; break;
+                icon = R.drawable.msg_edit; shift = 58; outline = 10; break;
             case KEY_LEAVE:
                 title = tr("Покинуть", "Leave"); sub = channel ? tr("Отписаться", "Leave channel") : tr("Выйти из группы", "Leave group");
                 icon = R.drawable.msg_leave; shift = -25; outline = 6; break;
@@ -716,7 +716,7 @@ public final class ExpressiveProfile {
         final String tag = "materialless.profile.detail";
         View previous = cell.findViewWithTag(tag);
         if (previous != null) cell.removeView(previous);
-        ImageView badge = detailBadge(cell.getContext(), icon, colors.pastel(hue), hue == 184 ? 0 : hue == -45 ? 1 : hue == 65 ? 3 : 4);
+        ImageView badge = detailBadge(cell.getContext(), icon, colors.pastel(hue), hue == 184 ? 0 : hue == -45 ? 9 : hue == 65 ? 3 : 4);
         badge.setTag(tag);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.START | Gravity.CENTER_VERTICAL);
         p.setMarginStart(dp(16));
