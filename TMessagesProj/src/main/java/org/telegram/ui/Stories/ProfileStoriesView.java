@@ -54,7 +54,7 @@ import org.telegram.ui.ProfileActivity;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.List;
+import java.util.TreeMap;
 
 import xyz.nextalone.nagram.NaConfig;
 
@@ -87,7 +87,6 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
 
     private int unreadCount;
     private int count;
-    private StoryCircle mainCircle;
     private final ArrayList<StoryCircle> circles = new ArrayList<>();
 
     private boolean attached;
@@ -217,120 +216,42 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
         }
         final boolean me = dialogId == UserConfig.getInstance(currentAccount).getClientUserId();
         final int now = ConnectionsManager.getInstance(currentAccount).getCurrentTime();
-        TL_stories.PeerStories userFullStories = MessagesController.getInstance(currentAccount).getStoriesController().getStoriesFromFullPeer(dialogId);
-        TL_stories.PeerStories stateStories = MessagesController.getInstance(currentAccount).getStoriesController().getStories(dialogId);
-        final TL_stories.PeerStories userStories;
-        if (dialogId == 0) {
-            userStories = null;
-        } else {
-            userStories = userFullStories;
+        final TL_stories.PeerStories fullStories = storiesController.getStoriesFromFullPeer(dialogId);
+        final TL_stories.PeerStories stateStories = storiesController.getStories(dialogId);
+        final TreeMap<Integer, TL_stories.StoryItem> merged = new TreeMap<>();
+        int readId = storiesController.getMaxStoriesReadId(dialogId);
+        if (dialogId != 0) {
+            for (TL_stories.PeerStories source : new TL_stories.PeerStories[]{fullStories, peerStories, stateStories}) {
+                if (source == null) continue;
+                readId = Math.max(readId, source.max_read_id);
+                if (source.stories == null) continue;
+                for (TL_stories.StoryItem story : source.stories) {
+                    if (story instanceof TL_stories.TL_storyItemSkipped) {
+                        merged.putIfAbsent(story.id, story);
+                    } else {
+                        merged.put(story.id, story);
+                    }
+                }
+            }
         }
-        int max_read_id = 0;
-        if (userFullStories != null) {
-            max_read_id = Math.max(max_read_id, userFullStories.max_read_id);
-        }
-        if (stateStories != null) {
-            max_read_id = Math.max(max_read_id, stateStories.max_read_id);
-        }
-        List<TL_stories.StoryItem> stories = userStories == null || userStories.stories == null ? new ArrayList() : userStories.stories;
-        ArrayList<TL_stories.StoryItem> storiesToShow = new ArrayList<>();
-        int count = 0;
         final int lastUnreadCount = unreadCount;
         unreadCount = 0;
-        if (stories != null) {
-            for (int i = 0; i < stories.size(); ++i) {
-                TL_stories.StoryItem storyItem = stories.get(i);
-                if (storyItem instanceof TL_stories.TL_storyItemDeleted) {
-                    continue;
-                }
-                if (storyItem.id > max_read_id) {
-                    unreadCount++;
-                }
-                count++;
-            }
-            for (int i = 0; i < stories.size(); ++i) {
-                TL_stories.StoryItem storyItem = stories.get(i);
-                if (storyItem instanceof TL_stories.TL_storyItemDeleted) {
-                    continue;
-                }
-                if (storyItem instanceof TL_stories.TL_storyItemSkipped) {
-                    int id = storyItem.id;
-                    if (stateStories != null) {
-                        for (int j = 0; j < stateStories.stories.size(); ++j) {
-                            if (stateStories.stories.get(j).id == id) {
-                                storyItem = stateStories.stories.get(j);
-                                break;
-                            }
-                        }
-                    }
-                    if (storyItem instanceof TL_stories.TL_storyItemSkipped) {
-                        if (userFullStories != null) {
-                            for (int j = 0; j < userFullStories.stories.size(); ++j) {
-                                if (userFullStories.stories.get(j).id == id) {
-                                    storyItem = userFullStories.stories.get(j);
-                                    break;
-                                }
-                            }
-                        }
-                        continue;
-                    }
-                    if (storyItem instanceof TL_stories.TL_storyItemSkipped) {
-                        continue;
-                    }
-                }
-                if (storyItem.expire_date != 0 && now > storyItem.expire_date) {
-                    continue;
-                }
-                if (me || storyItem.id > max_read_id) {
-                    storiesToShow.add(storyItem);
-                    if (storiesToShow.size() >= CIRCLES_MAX) {
-                        break;
-                    }
-                }
+        int count = 0;
+        ArrayList<TL_stories.StoryItem> storiesToShow = new ArrayList<>();
+        ArrayList<TL_stories.StoryItem> readStories = new ArrayList<>();
+        for (TL_stories.StoryItem story : merged.values()) {
+            if (story instanceof TL_stories.TL_storyItemDeleted || story.expire_date != 0 && now > story.expire_date) continue;
+            count++;
+            boolean unread = story.id > readId;
+            if (unread) unreadCount++;
+            if (story instanceof TL_stories.TL_storyItemSkipped) continue;
+            if (me || unread) {
+                if (storiesToShow.size() < CIRCLES_MAX) storiesToShow.add(story);
+            } else if (readStories.size() < CIRCLES_MAX) {
+                readStories.add(story);
             }
         }
-        if (storiesToShow.size() < CIRCLES_MAX) {
-            for (int i = 0; i < stories.size(); ++i) {
-                TL_stories.StoryItem storyItem = stories.get(i);
-                if (storyItem instanceof TL_stories.TL_storyItemSkipped) {
-                    int id = storyItem.id;
-                    if (stateStories != null) {
-                        for (int j = 0; j < stateStories.stories.size(); ++j) {
-                            if (stateStories.stories.get(j).id == id) {
-                                storyItem = stateStories.stories.get(j);
-                                break;
-                            }
-                        }
-                    }
-                    if (storyItem instanceof TL_stories.TL_storyItemSkipped) {
-                        if (userFullStories != null) {
-                            for (int j = 0; j < userFullStories.stories.size(); ++j) {
-                                if (userFullStories.stories.get(j).id == id) {
-                                    storyItem = userFullStories.stories.get(j);
-                                    break;
-                                }
-                            }
-                        }
-                        continue;
-                    }
-                    if (storyItem instanceof TL_stories.TL_storyItemSkipped) {
-                        continue;
-                    }
-                }
-                if (storyItem instanceof TL_stories.TL_storyItemDeleted) {
-                    continue;
-                }
-                if (storyItem.expire_date != 0 && now > storyItem.expire_date) {
-                    continue;
-                }
-                if (!storiesToShow.contains(storyItem)) {
-                    storiesToShow.add(storyItem);
-                    if (storiesToShow.size() >= CIRCLES_MAX) {
-                        break;
-                    }
-                }
-            }
-        }
+        storiesToShow.addAll(readStories.subList(0, Math.min(readStories.size(), CIRCLES_MAX - storiesToShow.size())));
 
         // update all existing circles (update and remove)
         for (int i = 0; i < circles.size(); ++i) {
@@ -352,7 +273,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
                 circle.scale = 0f;
             } else {
                 circle.index = index;
-                circle.read = me || userStories != null && storyItem != null && storyItem.id <= storiesController.getMaxStoriesReadId(dialogId);
+                circle.read = me || storyItem.id <= readId;
             }
             if (!animated) {
                 circle.apply();
@@ -378,7 +299,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
                 circle.index = i;
                 circle.scale = 1f;
                 circle.scaleAnimated.set(0f, true);
-                circle.read = me || userStories != null && storyItem.id <= userStories.max_read_id;
+                circle.read = me || storyItem.id <= readId;
                 if (!animated) {
                     circle.apply();
                 }
@@ -386,14 +307,6 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
             }
         }
 
-        mainCircle = null;
-        for (int i = 0; i < circles.size(); ++i) {
-            StoryCircle circle = circles.get(i);
-            if (circle.scale > 0) {
-                mainCircle = circle;
-                break;
-            }
-        }
         ArrayList<StoriesController.UploadingStory> uploadingStories = storiesController.getUploadingStories(dialogId);
         uploadingStoriesCount = uploadingStories == null ? 0 : uploadingStories.size();
 
@@ -405,6 +318,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
             animateNewStory();
         }
         this.count = newCount;
+        avatarImage.setHasStories(count > 0);
         titleDrawable.setText(this.count > 0 ? LocaleController.formatPluralString("Stories", this.count) : "", animated && !LocaleController.isRTL);
 
         if (dialogId >= 0) {
@@ -625,7 +539,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
                 } else {
                     canvas.drawCircle(rect2.centerX(), rect2.centerY(), rect2.width() / 2f, paint);
                 }
-            } else if ((mainCircle != null || uploadingStoriesCount > 0) && segmentsAlpha > 0) {
+            } else if (count > 0 && segmentsAlpha > 0) {
                 rect2.set(rect1);
                 rect2.inset(-dpf2(2.66f + 2.23f / 2), -dpf2(2.66f + 2.23f / 2));
                 rect3.set(rect1);
@@ -1172,7 +1086,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
     };
 
     public boolean isEmpty() {
-        return circles.isEmpty();
+        return count == 0;
     }
 
     protected void onTap(StoryViewer.PlaceProvider provider) {
@@ -1209,7 +1123,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
             return true;
         } else if (event.getAction() == MotionEvent.ACTION_UP) {
             AndroidUtilities.cancelRunOnUIThread(onLongPressRunnable);
-            if (hit && System.currentTimeMillis() - tapTime <= ViewConfiguration.getTapTimeout() && MathUtils.distance(tapX, tapY, event.getX(), event.getY()) <= AndroidUtilities.dp(12) && (storiesController.hasUploadingStories(dialogId) || storiesController.hasStories(dialogId) || !circles.isEmpty())) {
+            if (hit && System.currentTimeMillis() - tapTime <= ViewConfiguration.getTapTimeout() && MathUtils.distance(tapX, tapY, event.getX(), event.getY()) <= AndroidUtilities.dp(12) && (storiesController.hasUploadingStories(dialogId) || storiesController.hasStories(dialogId) || !isEmpty())) {
                 onTap(provider);
                 return true;
             }

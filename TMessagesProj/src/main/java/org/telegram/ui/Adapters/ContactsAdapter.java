@@ -53,8 +53,6 @@ import app.exteraless.settingslist.ContactsOverview;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -97,28 +95,6 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
 
     public boolean hasOverview() {
         return overviewFactory != null && !isEmpty;
-    }
-
-    public int getPositionForOverviewLetter(String letter) {
-        if (!hasOverview() || sortType != SORT_TYPE_BY_NAME || disableSections) return RecyclerView.NO_POSITION;
-        int section = ContactsController.getInstance(currentAccount).sortedUsersSectionsArray.indexOf(letter) + 1;
-        if (section == 0 || getCountForSection(section) == 0) return RecyclerView.NO_POSITION;
-        int position = 0;
-        for (int i = 0; i < section; i++) {
-            position += getCountForSection(i);
-        }
-        return position;
-    }
-
-    private Map<String, Integer> overviewSections() {
-        if (sortType != SORT_TYPE_BY_NAME || disableSections) return Collections.emptyMap();
-        ContactsController contacts = ContactsController.getInstance(currentAccount);
-        Map<String, Integer> sections = new LinkedHashMap<>();
-        for (String letter : contacts.sortedUsersSectionsArray) {
-            ArrayList<TLRPC.TL_contact> entries = contacts.usersSectionsDict.get(letter);
-            if (entries != null && !entries.isEmpty()) sections.put(letter, entries.size());
-        }
-        return sections;
     }
 
     private float sectionLettersProgress = 1f;
@@ -592,7 +568,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
         }
         switch (holder.getItemViewType()) {
             case OVERVIEW_CELL:
-                ((ContactsOverview) holder.itemView).bind(sortType == SORT_TYPE_BY_NAME, overviewSections());
+                ((ContactsOverview) holder.itemView).bind();
                 break;
             case EMPTY_CELL:
                 holder.itemView.setPadding(0, dp(!hasPhonebook ? 96 : 25), 0, dp(18));

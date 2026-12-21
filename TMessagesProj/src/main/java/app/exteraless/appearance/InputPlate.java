@@ -979,6 +979,14 @@ public final class InputPlate {
         return y;
     }
 
+    private static void alignComposerText(ViewGroup view, EditText edit, View sticker) {
+        if (edit.getHeight() == 0 || sticker.getHeight() == 0) return;
+        float bottom = nativeCenterY(view, edit) + edit.getScrollY() + edit.getHeight() / 2f;
+        float textCenter = bottom - edit.getCompoundPaddingBottom() - edit.getLineHeight() / 2f;
+        float stickerCenter = nativeCenterY(view, sticker) + sticker.getTranslationY();
+        edit.setTranslationY(stickerCenter - textCenter);
+    }
+
     /** Подложка с изменяемым верхним отступом: смена отступа не вызывает перерасчёт раскладки. */
     private static final class PlateDrawable extends Drawable {
         final GradientDrawable base;
@@ -1299,7 +1307,7 @@ public final class InputPlate {
 
         if (edit != null) {
             edit.setTranslationX((367f + shift) * s - edit.getLeft());
-            edit.setTranslationY(editAttachment ? emo.getTranslationY() - 4f * s : att.getTranslationY() - 2.5f * s);
+            alignComposerText(view, edit, emo);
             try {
                 fitEdit(st, edit, s, rightEdge, 367f + shift);
             } catch (Throwable e) {
@@ -1628,7 +1636,7 @@ public final class InputPlate {
         // текст внутри «таблетки», без эмодзи слева
         if (edit != null && edit.getWidth() > 0) {
             edit.setTranslationX(262f * s - edit.getLeft());
-            edit.setTranslationY(emo.getTranslationY() - 4f * s);
+            alignComposerText(view, edit, emo);
             try {
                 fitEdit(st, edit, s, rightX(view.getWidth(), s, 848f) / s, 262f);
             } catch (Throwable e) {

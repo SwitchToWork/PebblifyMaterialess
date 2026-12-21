@@ -13,8 +13,11 @@ import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.os.SystemClock;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 
@@ -53,9 +56,17 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private float rowBottom;
     private int headerBottom;
     private boolean photo;
+    private boolean orbitEnabled;
+    private long orbitFrame;
+    private float orbitTime;
+    private boolean dragging;
+    private int orbitPointer = -1;
+    private float touchX, touchY, giftOffsetX, giftOffsetY;
+    private VelocityTracker orbitVelocity;
 
-    public void setMaterialProfile(app.exteraless.settingslist.ExpressiveProfile profile) {
+    public void setMaterialProfile(app.exteraless.settingslist.ExpressiveProfile profile, boolean centeredAvatar) {
         material = profile;
+        orbitEnabled = centeredAvatar;
         invalidate();
     }
 
@@ -68,6 +79,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     }
     public void setActive(boolean f) {
         this.active = f;
+        if (!f && orbitEnabled) finishOrbitTouch(false, false);
+        invalidate();
     }
 
     public ProfileGiftsView(Context context, int currentAccount, long dialogId, @NonNull View avatarContainer, ProfileActivity.AvatarImageView avatarImage, Theme.ResourcesProvider resourcesProvider) {
@@ -161,6 +174,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
+        finishOrbitTouch(false, false);
+        orbitFrame = 0;
 
         NotificationCenter.getInstance(currentAccount).removeObserver(this, NotificationCenter.starUserGiftsLoaded);
 
@@ -188,6 +203,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         private StarsReactionsSheet.Particles particles;
 
         public int position = -1;
+        private ProfileGiftOrbit.Body orbit = new ProfileGiftOrbit.Body();
 
         public Gift(TL_stars.TL_starGiftUnique gift) {
             id = gift.id;
@@ -225,7 +241,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         public AnimatedFloat animatedFloat;
 
         public final RectF bounds = new RectF();
-        public final ButtonBounce bounce = new ButtonBounce(ProfileGiftsView.this);
+        public ButtonBounce bounce = new ButtonBounce(ProfileGiftsView.this);
 
         public void copy(Gift b) {
             gradient = b.gradient;
@@ -234,6 +250,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             animatedFloat = b.animatedFloat;
             particles = b.particles;
             position = b.position;
+            orbit = b.orbit;
+            bounce = b.bounce;
         }
 
         public void draw(
@@ -332,6 +350,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
             if (oldGift != null) {
                 g.copy(oldGift);
+                if (pressedGift == oldGift) pressedGift = g;
             } else {
                 g.gradient = new RadialGradient(0, 0, dp(22.5f), new int[]{g.color, Theme.multAlpha(g.color, 0.0f)}, new float[]{0, 1}, Shader.TileMode.CLAMP);
                 g.gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -364,6 +383,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 }
             }
             if (newGift == null) {
+                if (orbitEnabled && pressedGift == g) finishOrbitTouch(false, false);
                 g.emojiDrawable.removeView(this);
                 g.emojiDrawable = null;
                 g.gradient = null;
@@ -421,11 +441,69 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final TimeInterpolator giftCollapseXInterpolator = new DecelerateInterpolator();
     private final TimeInterpolator giftCollapseYInterpolator = new LinearInterpolator();
 
+    private void drawMaterialOrbit(Canvas canvas) {
+        if (!active || !rowVisible() || avatarContainer.getWidth() == 0) {
+            orbitFrame = 0;
+            return;
+        }
+        long now = SystemClock.uptimeMillis();
+        float elapsed = orbitFrame == 0 ? 0f : Math.min(.032f, (now - orbitFrame) / 1000f);
+        orbitFrame = now;
+        boolean motion = app.exteraless.appearance.MaterialMotion.enabled();
+        if (motion) orbitTime += elapsed;
+        float size = avatarContainer.getWidth() * avatarContainer.getScaleX();
+        float cx = avatarContainer.getX() + size / 2f;
+        float cy = avatarContainer.getY() + size / 2f;
+        float rx = Math.min(size * 1.15f, getWidth() * .42f);
+        float ry = size * .62f;
+        float top = headerBottom + dp(3);
+        float bottom = Math.min(getHeight(), rowBottom + dp(70));
+        ProfileGiftOrbit.Body held = pressedGift == null ? null : pressedGift.orbit;
+        int count = gifts.size();
+        for (int i = 0; i < count; i++) {
+            ProfileGiftOrbit.Body body = gifts.get(i).orbit;
+            body.radius = dp(18 + i % 3 * 2);
+            if (body != held) {
+                double phase = orbitTime * .68 + (i + .5) * 2 * Math.PI / count;
+                body.advance(cx + rx * (float) Math.cos(phase), cy + ry * (float) Math.sin(phase), elapsed);
+            }
+        }
+        for (int i = 0; i < count; i++) {
+            ProfileGiftOrbit.Body first = gifts.get(i).orbit;
+            for (int j = i + 1; j < count; j++) {
+                ProfileGiftOrbit.collide(first, gifts.get(j).orbit, held);
+            }
+        }
+        final float alpha = collapseProgress * (1f - expandProgress) * (1f - actionBarProgress);
+        canvas.save();
+        canvas.clipRect(0, top, getWidth(), bottom);
+        boolean moving = motion || dragging;
+        for (Gift gift : gifts) {
+            gift.orbit.contain(getWidth(), top, bottom);
+            moving |= Math.abs(gift.orbit.vx) + Math.abs(gift.orbit.vy) > dp(2);
+            if (gift != pressedGift) drawOrbitGift(canvas, gift, alpha, motion);
+        }
+        if (pressedGift != null) drawOrbitGift(canvas, pressedGift, alpha, motion);
+        canvas.restore();
+        if (moving) postInvalidateOnAnimation();
+    }
+
+    private void drawOrbitGift(Canvas canvas, Gift gift, float alpha, boolean animate) {
+        ProfileGiftOrbit.Body body = gift.orbit;
+        float visibility = alpha * gift.animatedFloat.set(1f, !animate);
+        float colorMix = gift == pressedGift && dragging ? .72f : .52f;
+        int surface = app.exteraless.settingslist.ExpressiveStyle.mix(material.colors.hero, gift.color, colorMix);
+        shelfPaint.setColor(Theme.multAlpha(surface, .94f * visibility));
+        canvas.drawCircle(body.x, body.y, body.radius, shelfPaint);
+        gift.draw(canvas, body.x, body.y, body.radius / dpf2(18), 0, visibility, .35f);
+    }
+
     @Override
     protected void dispatchDraw(@NonNull Canvas canvas) {
         if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) return;
         if (material != null) {
-            drawMaterialRow(canvas);
+            if (orbitEnabled) drawMaterialOrbit(canvas);
+            else drawMaterialRow(canvas);
             return;
         }
 
@@ -534,6 +612,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        if (orbitEnabled) return onOrbitTouch(event);
         if (!active) return false;
         final Gift hit = getGiftUnder(event.getX(), event.getY());
         if (event.getAction() == MotionEvent.ACTION_DOWN) {
@@ -559,6 +638,82 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
         }
         return pressedGift != null;
+    }
+
+    private boolean onOrbitTouch(MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (!active || !rowVisible() || orbitFrame == 0 || getAlpha() <= .5f) return false;
+            touchX = event.getX();
+            touchY = event.getY();
+            for (int i = gifts.size() - 1; i >= 0; i--) {
+                Gift gift = gifts.get(i);
+                ProfileGiftOrbit.Body body = gift.orbit;
+                float dx = touchX - body.x, dy = touchY - body.y;
+                if (body.placed && dx * dx + dy * dy <= body.radius * body.radius) {
+                    pressedGift = gift;
+                    gift.bounce.setPressed(true);
+                    orbitPointer = event.getPointerId(0);
+                    giftOffsetX = body.x - touchX;
+                    giftOffsetY = body.y - touchY;
+                    body.vx = body.vy = 0;
+                    orbitVelocity = VelocityTracker.obtain();
+                    orbitVelocity.addMovement(event);
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    invalidate();
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (pressedGift == null || orbitPointer < 0) return false;
+        if (action == MotionEvent.ACTION_CANCEL) {
+            finishOrbitTouch(false, false);
+            return true;
+        }
+        orbitVelocity.addMovement(event);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_POINTER_UP
+                && event.getPointerId(event.getActionIndex()) == orbitPointer) {
+            finishOrbitTouch(true, true);
+        } else if (action == MotionEvent.ACTION_MOVE) {
+            int pointer = event.findPointerIndex(orbitPointer);
+            if (pointer < 0) return true;
+            float x = event.getX(pointer), y = event.getY(pointer);
+            float slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+            dragging |= Math.abs(x - touchX) > slop || Math.abs(y - touchY) > slop;
+            if (dragging) {
+                orbitVelocity.computeCurrentVelocity(1000, dp(1150));
+                ProfileGiftOrbit.Body body = pressedGift.orbit;
+                body.x = x + giftOffsetX;
+                body.y = y + giftOffsetY;
+                body.vx = orbitVelocity.getXVelocity(orbitPointer);
+                body.vy = orbitVelocity.getYVelocity(orbitPointer);
+                invalidate();
+            }
+        }
+        return true;
+    }
+
+    private void finishOrbitTouch(boolean release, boolean click) {
+        if (orbitVelocity != null) {
+            if (release && dragging && pressedGift != null) {
+                orbitVelocity.computeCurrentVelocity(1000, dp(1150));
+                pressedGift.orbit.vx = orbitVelocity.getXVelocity(orbitPointer);
+                pressedGift.orbit.vy = orbitVelocity.getYVelocity(orbitPointer);
+            }
+            orbitVelocity.recycle();
+            orbitVelocity = null;
+        }
+        if (pressedGift != null) {
+            Gift gift = pressedGift;
+            pressedGift = null;
+            gift.bounce.setPressed(false);
+            if (click && !dragging) onGiftClick(gift);
+        }
+        if (orbitPointer >= 0 && getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+        orbitPointer = -1;
+        dragging = false;
+        invalidate();
     }
 
     public void onGiftClick(Gift gift) {

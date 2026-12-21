@@ -409,14 +409,15 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 return result;
             }
         };
-        if (needPhonebook && !onlyUsers && inviteViaLink == 0 && !destroyAfterSelect && !returnAsResult
-                && !createSecretChat && RecyclerListView.materialSettingsEnabled()) {
+        final boolean useContactsOverview = needPhonebook && !onlyUsers && inviteViaLink == 0 && !destroyAfterSelect && !returnAsResult
+                && !createSecretChat && RecyclerListView.materialSettingsEnabled();
+        if (useContactsOverview) {
             listViewAdapter.setOverviewFactory(() -> new ContactsOverview(context, resourceProvider,
-                    this::openNewContact, this::openInviteFriends, this::openRecentCalls, this::scrollToContactLetter));
+                    this::openNewContact, this::openInviteFriends, this::openRecentCalls));
         }
         listViewAdapter.setSortType(sortInLeadingButton || sortItem != null ? (sortByName ? 1 : 2) : 0, false);
         listViewAdapter.setSectionLetterTextSize(17);
-        listViewAdapter.setDisableSections(disableSections);
+        listViewAdapter.setDisableSections(disableSections || useContactsOverview);
         listViewAdapter.includeSearch = false;
 
         fragmentView = contentView = new SizeNotifierFrameLayout(context) {
@@ -836,15 +837,6 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
     private void openRecentCalls() {
         presentFragment(new CallLogActivity());
     }
-
-    private void scrollToContactLetter(String letter) {
-        if (listView.getAdapter() != listViewAdapter) return;
-        int position = listViewAdapter.getPositionForOverviewLetter(letter);
-        if (position != RecyclerView.NO_POSITION) {
-            layoutManager.scrollToPositionWithOffset(position, 0);
-        }
-    }
-
 
     public boolean addOrRemoveSelectedContact(UserCell cell) {
         long dialogId = cell.getDialogId();
@@ -1351,10 +1343,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
     @Override
     public boolean canParentTabsSlide(MotionEvent ev, boolean forward) {
-        if (listView == null || ev == null) return true;
-        if (listView.getFastScroll() != null && listView.getFastScroll().isPressed()) return false;
-        RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(0);
-        return holder == null || !(holder.itemView instanceof ContactsOverview overview) || !overview.isOverScrollableIndex(ev);
+        return listView == null || listView.getFastScroll() == null || !listView.getFastScroll().isPressed();
     }
 
 

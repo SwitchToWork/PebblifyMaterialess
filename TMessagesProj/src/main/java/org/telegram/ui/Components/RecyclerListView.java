@@ -4060,22 +4060,32 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         if (child == null || drawSectionBackground == null) return;
         if (!setSegmentedSectionRect(child, AndroidUtilities.rectTmp)) return;
         app.exteraless.appearance.ScrollMotion.Frame frame = scrollAppearance(child);
+        int materialColor = materialSettings ? getSettingsRowSurface(child, settingsPalette().surface) : 0;
         if (frame == null) {
-            drawSectionBackgroundRect(canvas, AndroidUtilities.rectTmp,
+            drawSegmentedRowSurface(canvas, AndroidUtilities.rectTmp,
                     getSegmentedSectionTopRadius(child, AndroidUtilities.rectTmp),
-                    getSegmentedSectionBottomRadius(child, AndroidUtilities.rectTmp), child.getAlpha());
+                    getSegmentedSectionBottomRadius(child, AndroidUtilities.rectTmp), child.getAlpha(), materialColor);
             return;
         }
         if (frame.alpha <= 0f) return;
         int saved = canvas.save();
         try {
             transformScrollAppearance(canvas, child, frame);
-            drawSectionBackgroundRect(canvas, AndroidUtilities.rectTmp,
+            drawSegmentedRowSurface(canvas, AndroidUtilities.rectTmp,
                     getSegmentedSectionTopRadius(child, AndroidUtilities.rectTmp),
-                    getSegmentedSectionBottomRadius(child, AndroidUtilities.rectTmp), child.getAlpha() * frame.alpha);
+                    getSegmentedSectionBottomRadius(child, AndroidUtilities.rectTmp), child.getAlpha() * frame.alpha, materialColor);
         } finally {
             canvas.restoreToCount(saved);
         }
+    }
+
+    protected int getSettingsRowSurface(View child, int surface) {
+        return surface;
+    }
+
+    private void drawSegmentedRowSurface(Canvas canvas, RectF bounds, float top, float bottom, float alpha, int materialColor) {
+        if (materialSettings) drawSectionFill(canvas, bounds, top, bottom, alpha, materialColor);
+        else drawSectionBackgroundRect(canvas, bounds, top, bottom, alpha);
     }
 
     private void drawSegmentedSectionsBackgrounds(Canvas canvas) {

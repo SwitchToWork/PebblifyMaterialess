@@ -60,6 +60,36 @@ public class CenteredProfileGeometryTest {
 }
 """.replace("// GEOMETRY", geometry))
 
+    def test_profile_gift_orbit_drag_transfers_impulse_and_stays_in_bounds(self):
+        orbit = (JAVA / "org/telegram/ui/Stars/ProfileGiftOrbit.java").read_text(encoding="utf-8")
+        self.run_java("ProfileGiftOrbitTest", orbit.replace("package org.telegram.ui.Stars;", "") + """
+public class ProfileGiftOrbitTest {
+    public static void main(String[] args) {
+        ProfileGiftOrbit.Body held = new ProfileGiftOrbit.Body();
+        ProfileGiftOrbit.Body free = new ProfileGiftOrbit.Body();
+        held.radius = free.radius = 20;
+        held.advance(30, 50, 0);
+        free.advance(65, 50, 0);
+        held.vx = 400;
+        ProfileGiftOrbit.collide(held, free, held);
+        if (held.x != 30 || held.vx != 400 || free.x != 70 || free.vx <= 0) {
+            throw new AssertionError("Dragging did not push the free gift");
+        }
+        free.x = 195;
+        free.y = 2;
+        free.vy = -60;
+        free.contain(200, 15, 150);
+        if (free.x != 180 || free.y != 35 || free.vx >= 0 || free.vy <= 0) {
+            throw new AssertionError("Gift did not bounce off the edge");
+        }
+        for (int i = 0; i < 300; i++) free.advance(100, 75, .016f);
+        if (Math.abs(free.x - 100) > 2 || Math.abs(free.y - 75) > 2) {
+            throw new AssertionError("Released gift did not return to its orbit");
+        }
+    }
+}
+""")
+
     def test_release_notes_format_multiple_links(self):
         source = (JAVA / "app/exteraless/updater/UpdateSheet.java").read_text(encoding="utf-8")
         start = source.index("    public static CharSequence format(String text)")

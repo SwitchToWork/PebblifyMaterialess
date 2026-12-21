@@ -4,6 +4,13 @@
 - The Badges screen follows the active theme and displays its title in the top pill.
 - Contacts gained quick-action tiles and an alphabetical index showing how many contacts each letter contains.
 
+**Changes in v2**
+- Pinned gifts orbit the centered profile avatar. Drag or throw them to push other gifts around.
+- Aligned the level badge with the avatar edge. The Message and Call buttons have rounded outer corners and tighter inner corners.
+- Profiles show available stories from current data and keep cached posts visible during refresh.
+- Removed the extra alphabet strip from Contacts. Settings cards use a wider range of theme colors.
+- The composer hint and typed text align with the center of the sticker button.
+
 ## 1.8.5
 **Search and folders**
 - The chat list and search screen use the same search field height. Spacing between the header, search field and folders is consistent.

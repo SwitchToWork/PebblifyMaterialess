@@ -10696,7 +10696,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
             if (storiesList == null) {
                 return 0;
             }
-            return uploadingStories.size() + (storiesList.isOnlyCache() && hasInternet() ? 0 : storiesList.getCount());
+            boolean hideCache = storiesList.type != StoriesController.StoriesList.TYPE_PINNED
+                    && storiesList.isOnlyCache() && hasInternet();
+            return uploadingStories.size() + (hideCache ? 0 : storiesList.getCount());
         }
 
         @Override

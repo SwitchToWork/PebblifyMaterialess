@@ -380,8 +380,9 @@ public final class ExpressiveSettings {
         final Tile[] all = {tileMl, tilePlugins};
         for (int i = 0; i < all.length; i++) {
             final int badgeColor = blend(surface, bases[i], dark ? 0.50f : 0.28f);
-            GradientDrawable shape = stacked ? ExpressiveStyle.shape(surface, i == 0 ? 28 : 8, i == 0 ? 8 : 28)
-                    : i == 0 ? round(surface, 28, 28, 10, 10) : round(surface, 10, 10, 28, 28);
+            final int tileSurface = ExpressiveStyle.actionSurface(surface, bases[i], text);
+            GradientDrawable shape = stacked ? ExpressiveStyle.shape(tileSurface, i == 0 ? 28 : 8, i == 0 ? 8 : 28)
+                    : i == 0 ? round(tileSurface, 28, 28, 10, 10) : round(tileSurface, 10, 10, 28, 28);
             all[i].view.setBackground(ExpressiveStyle.ripple(shape, text));
             all[i].badge.setColors(badgeColor, on(badgeColor));
             all[i].title.setTextColor(text);
@@ -390,7 +391,7 @@ public final class ExpressiveSettings {
 
         // «О приложении»
         final int aboutBadgeColor = blend(surface, primary, dark ? 0.35f : 0.20f);
-        aboutSurface.setBackground(ExpressiveStyle.button(surface, 28, 0));
+        aboutSurface.setBackground(ExpressiveStyle.button(blend(surface, rotate(primary, -55), dark ? .15f : .19f), 28, 0));
         aboutBadge.setColors(aboutBadgeColor, on(aboutBadgeColor));
         aboutTitle.setTextColor(text);
         aboutSub.setTextColor(textVar);
@@ -418,7 +419,7 @@ public final class ExpressiveSettings {
             bannerBadge.setColors(badgeColor, on(badgeColor));
         } else {
             final int badgeColor = blend(surface, primary, dark ? 0.35f : 0.20f);
-            bannerSurface.setBackground(ExpressiveStyle.button(surface, 28, 0));
+            bannerSurface.setBackground(ExpressiveStyle.button(blend(surface, tertiary, dark ? .16f : .20f), 28, 0));
             bannerTitle.setTextColor(text);
             bannerSub.setTextColor(textVar);
             bannerAction.setTextColor(dark ? blend(primary, 0xFFFFFFFF, 0.45f) : primary);

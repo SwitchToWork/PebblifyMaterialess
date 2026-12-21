@@ -403,7 +403,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         };
         search.loadFaqWebPage();
 
-        listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick);
+        listView = new UniversalRecyclerView(this, this::fillItems, this::onClick, this::onLongClick) {
+            @Override
+            protected int getSettingsRowSurface(View child, int surface) {
+                return child instanceof SettingCell cell ? cell.tintSurface(surface) : surface;
+            }
+        };
         listView.setCaptureSectionsDecoratorAllowed(true);
         listView.adapter.setApplyBackground(false);
         listView.setSettingsSections();
@@ -1835,6 +1840,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         private boolean large;
         /** Карточка в стиле Material 3 Expressive: большая «печенька», жирный заголовок, подпись до 2 строк. */
         private boolean expressiveMode;
+        private int surfaceAccent;
+
+        private int tintSurface(int surface) {
+            if (!expressiveOn() || !expressiveMode || surfaceAccent == 0) return surface;
+            boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
+            return app.exteraless.settingslist.ExpressiveStyle.mix(surface, surfaceAccent, dark ? .19f : .26f);
+        }
         private static final int[] COOKIE_LOBES = {12, 8, 10, 6};
 
         private static boolean expressiveOn() {
@@ -1867,6 +1879,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         ) {
             expressiveMode = !mini && tonalItems();
             hasBackground = iconColorTop != 0 || iconColorBottom != 0;
+            surfaceAccent = hasBackground ? app.exteraless.appearance.M3ListItems.tonalBackground(iconColorTop, iconColorBottom) : 0;
             iconLayout.setVisibility(icon != 0 ? View.VISIBLE : View.GONE);
             titleView.setTranslationX(icon == 0 ? dp(2) : 0);
             subtitleView.setTranslationX(icon == 0 ? dp(2) : 0);

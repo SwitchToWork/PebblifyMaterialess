@@ -148,11 +148,11 @@ public final class ExpressiveProfile {
 
     /** The badge overlaps the portrait, while its 44 dp touch target stays clear of the text and actions. */
     public static float levelX(float avatarLeft, float size) {
-        return avatarLeft + (LocaleController.isRTL ? -dp(15) : size - dp(29));
+        return avatarLeft + size * (LocaleController.isRTL ? .16f : .84f) - dp(22);
     }
 
     public static float levelY(float avatarTop, float size) {
-        return avatarTop + size - dp(30);
+        return avatarTop + size * .84f - dp(22);
     }
 
     public static int photoDuration(float remaining, boolean opening) {
@@ -462,6 +462,7 @@ public final class ExpressiveProfile {
         int shortcut = main == KEY_EDIT_INFO ? KEY_SET_PHOTO : group || channel
                 ? (has(KEY_VOICE_CHAT) ? KEY_VOICE_CHAT : KEY_STREAM) : KEY_CALL;
         boolean split = main >= 0 && has(shortcut) && shortcut != main;
+        boolean joinedCall = split && main == KEY_MESSAGE && shortcut == KEY_CALL;
         if (main >= 0) {
             int icon;
             String text;
@@ -478,7 +479,7 @@ public final class ExpressiveProfile {
                 default: icon = R.drawable.filled_profile_message_24;
                     text = topic ? tr("Открыть тему", "Open topic") : group ? tr("Чат", "Chat") : tr("Написать", "Message");
             }
-            LinearLayout button = pill(main, icon, text, false);
+            LinearLayout button = pill(main, icon, text, false, joinedCall);
             primary.addView(button, row(0, MATCH_PARENT, 1, 0));
         }
         if (split) {
@@ -487,9 +488,9 @@ public final class ExpressiveProfile {
                     ? tr("Видеочат", "Voice chat") : tr("Позвонить", "Call");
             int icon = shortcut == KEY_SET_PHOTO ? R.drawable.filled_premium_camera
                     : shortcut == KEY_CALL ? R.drawable.filled_profile_call_24 : R.drawable.msg_voicechat;
-            LinearLayout button = pill(shortcut, icon, text, true);
+            LinearLayout button = pill(shortcut, icon, text, true, joinedCall);
             LinearLayout.LayoutParams lp = row(dp(52), MATCH_PARENT, 0, 0);
-            lp.setMarginStart(dp(8));
+            lp.setMarginStart(dp(joinedCall ? 3 : 8));
             primary.addView(button, lp);
         }
         for (int key : new int[]{KEY_NOTIFICATION, KEY_VIDEO, KEY_CALL, KEY_DISCUSS, KEY_VOICE_CHAT, KEY_STREAM,
@@ -503,13 +504,18 @@ public final class ExpressiveProfile {
         return true;
     }
 
-    private LinearLayout pill(int key, int icon, String title, boolean iconOnly) {
+    private LinearLayout pill(int key, int icon, String title, boolean iconOnly, boolean joinedCall) {
         Context c = primary.getContext();
         LinearLayout button = new LinearLayout(c);
         button.setGravity(Gravity.CENTER);
         int bg = iconOnly ? colors.surface : colors.primary;
         int ink = iconOnly ? colors.text : ExpressiveStyle.ink(bg);
         GradientDrawable shape = ExpressiveStyle.shape(bg, 26, 26);
+        if (joinedCall) {
+            boolean roundLeft = iconOnly == LocaleController.isRTL;
+            float left = dp(roundLeft ? 26 : 6), right = dp(roundLeft ? 6 : 26);
+            shape.setCornerRadii(new float[]{left, left, right, right, right, right, left, left});
+        }
         button.setBackground(ExpressiveStyle.ripple(shape, ink));
         ImageView picture = new ImageView(c);
         picture.setImageResource(icon);

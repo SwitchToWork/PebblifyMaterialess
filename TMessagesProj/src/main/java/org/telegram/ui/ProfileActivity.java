@@ -6060,7 +6060,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 } else if (chatInfo != null && chatInfo.stories != null && !chatInfo.stories.stories.isEmpty()) {
                     getOrCreateStoryViewer().open(context, chatInfo.stories, provider);
                 } else {
-                    expandAvatar();
+                    TL_stories.PeerStories cached = storiesController.getStoriesFromFullPeer(did);
+                    if (cached != null && !cached.stories.isEmpty()) {
+                        getOrCreateStoryViewer().open(context, cached, provider);
+                    } else {
+                        expandAvatar();
+                    }
                 }
             }
 
@@ -6081,8 +6086,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         avatarContainer2.addView(storyView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         giftsView = new ProfileGiftsView(context, currentAccount, getDialogId(), avatarContainer, avatarImage, resourcesProvider);
-        if (expressiveProfile != null) giftsView.setMaterialProfile(expressiveProfile);
-        avatarContainer2.addView(giftsView, 0, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        if (expressiveProfile != null) giftsView.setMaterialProfile(expressiveProfile, centeredMaterialProfile);
+        avatarContainer2.addView(giftsView, centeredMaterialProfile ? avatarContainer2.getChildCount() : 0,
+                LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
         updateProfileData(true);
 
         writeButton = new RLottieImageView(context);
@@ -11617,7 +11623,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private boolean needInsetForStories() {
-        return getMessagesController().getStoriesController().hasStories(getDialogId()) && !isTopic;
+        return !isTopic && !NaConfig.INSTANCE.getDisableStories().Bool()
+                && (storyView != null && !storyView.isEmpty() || getMessagesController().getStoriesController().hasStories(getDialogId()));
     }
 
     public void setUserInfo(
