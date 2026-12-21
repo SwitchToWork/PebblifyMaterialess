@@ -5,6 +5,7 @@ import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.os.SystemClock;
 import android.util.LruCache;
 
@@ -23,8 +24,8 @@ import app.exteraless.premium.SharedLocalPremium;
 public final class MateriallessGifts {
     private static final long CACHE_MS = 60_000;
     private static final LruCache<Long, Entry> profiles = new LruCache<>(128);
-    private static final LruCache<String, TLRPC.Document> models = new LruCache<>(32);
-    private static final HashMap<String, ArrayList<Consumer<TLRPC.Document>>> pending = new HashMap<>();
+    private static final LruCache<String, TL_stars.TL_starGiftUnique> originals = new LruCache<>(32);
+    private static final HashMap<String, ArrayList<Consumer<TL_stars.TL_starGiftUnique>>> pending = new HashMap<>();
 
     private MateriallessGifts() {}
 
@@ -65,34 +66,52 @@ public final class MateriallessGifts {
     }
 
     public static TLRPC.Document cachedModel(String slug) {
-        return slug.isEmpty() ? null : models.get(slug);
+        TL_stars.TL_starGiftUnique gift = originals.get(slug);
+        return gift == null ? null : gift.getDocument();
     }
 
     public static void loadModel(int account, String slug, Consumer<TLRPC.Document> callback) {
+        loadOriginal(account, slug, gift -> callback.accept(gift == null ? null : gift.getDocument()));
+    }
+
+    static String parseSource(String source) {
+        String text = source.trim();
+        if (text.matches("[A-Za-z0-9-]{2,96}")) return text;
+        Uri uri = Uri.parse(text.contains("://") ? text : "https://" + text);
+        if (!"https".equalsIgnoreCase(uri.getScheme()) || !("t.me".equalsIgnoreCase(uri.getHost()) ||
+                "telegram.me".equalsIgnoreCase(uri.getHost()))) return "";
+        var path = uri.getPathSegments();
+        return path.size() == 2 && "nft".equals(path.get(0)) && path.get(1).matches("[A-Za-z0-9-]{2,96}")
+                ? path.get(1) : "";
+    }
+
+    // The cached object is used only for its public appearance; ownership and actions use live Telegram data.
+    static void loadOriginal(int account, String slug, Consumer<TL_stars.TL_starGiftUnique> callback) {
         if (!slug.matches("[A-Za-z0-9-]{2,96}")) {
             callback.accept(null);
             return;
         }
-        TLRPC.Document cached = cachedModel(slug);
+        TL_stars.TL_starGiftUnique cached = originals.get(slug);
         if (cached != null) {
             callback.accept(cached);
             return;
         }
-        ArrayList<Consumer<TLRPC.Document>> waiting = pending.get(slug);
+        String requestKey = account + ":" + slug;
+        ArrayList<Consumer<TL_stars.TL_starGiftUnique>> waiting = pending.get(requestKey);
         if (waiting != null) {
             waiting.add(callback);
             return;
         }
         waiting = new ArrayList<>();
         waiting.add(callback);
-        pending.put(slug, waiting);
+        pending.put(requestKey, waiting);
         TL_stars.getUniqueStarGift request = new TL_stars.getUniqueStarGift();
         request.slug = slug;
         ConnectionsManager.getInstance(account).sendRequest(request, (result, error) -> AndroidUtilities.runOnUIThread(() -> {
-            TLRPC.Document document = result instanceof TL_stars.TL_payments_uniqueStarGift gift && gift.gift != null
-                    ? gift.gift.getDocument() : null;
-            if (document != null) models.put(slug, document);
-            for (Consumer<TLRPC.Document> listener : pending.remove(slug)) listener.accept(document);
+            TL_stars.TL_starGiftUnique original = result instanceof TL_stars.TL_payments_uniqueStarGift response &&
+                    response.gift instanceof TL_stars.TL_starGiftUnique gift && gift.getDocument() != null ? gift : null;
+            if (original != null) originals.put(slug, original);
+            for (Consumer<TL_stars.TL_starGiftUnique> listener : pending.remove(requestKey)) listener.accept(original);
         }));
     }
 

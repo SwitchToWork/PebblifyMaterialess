@@ -129,3 +129,9 @@
 - Added materialless decorative gift collections, with unlimited free copies and support for using a public Telegram gift as artwork.
 - Gifts can be worn next to your name in your profile and chat header or given to another user by Telegram ID.
 - The shop has points and numbered limited editions.
+
+## 1.8.7 v2
+
+- The Gifts section brings together Telegram collectibles, materialless decorations, and the points shop. Purchases, transfers, and collectible statuses use Telegram's built-in screens.
+- materialless decorations show the original gift's model, backdrop, and pattern. New points-shop editions use links to public Telegram collectibles.
+- The client owner can credit points and issue limited decorations from the bot. With Telegram Business connected, the owner can also transfer original gifts from their inventory after approving the fee.
