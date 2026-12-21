@@ -76,6 +76,8 @@ public class PagerSlidingTabStrip extends HorizontalScrollView implements Theme.
 
     private int indicatorColor = 0xff666666;
     private int underlineColor = 0x1a000000;
+    private boolean solidSegments;
+    private int segmentTextColor, selectedSegmentTextColor;
 
     private boolean shouldExpand = false;
 
@@ -363,6 +365,18 @@ public class PagerSlidingTabStrip extends HorizontalScrollView implements Theme.
                 (int) (255 * alpha));
     }
 
+    public void setSegmentTextColors(int normal, int selected) {
+        solidSegments = true;
+        segmentTextColor = normal;
+        selectedSegmentTextColor = selected;
+        updateColors();
+    }
+
+    private int segmentTextColor(float progress) {
+        return solidSegments ? ColorUtils.blendARGB(segmentTextColor, selectedSegmentTextColor, progress)
+                : getGlassIconColor(AndroidUtilities.lerp(0.6f, 0.8f, progress));
+    }
+
     public void onSizeChanged(int paramInt1, int paramInt2, int paramInt3, int paramInt4) {
         if (!shouldExpand) {
             post(PagerSlidingTabStrip.this::notifyDataSetChanged);
@@ -477,11 +491,11 @@ public class PagerSlidingTabStrip extends HorizontalScrollView implements Theme.
                 Theme.setSelectorDrawableColor(background, getGlassIconColor(selected ? 0.1f : 0.05f), true);
             }
 
-            setTextColor(getGlassIconColor(selected ? 0.8f : 0.6f));
+            setTextColor(segmentTextColor(selected ? 1f : 0f));
         }
 
         public void setSelectedProgress(float progress) {
-            setTextColor(getGlassIconColor(AndroidUtilities.lerp(0.6f, 0.8f, progress)));
+            setTextColor(segmentTextColor(progress));
         }
     }
 }

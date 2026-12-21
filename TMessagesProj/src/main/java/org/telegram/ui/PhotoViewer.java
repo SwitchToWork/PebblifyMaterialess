@@ -2622,7 +2622,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
 
             if (withProgressAnimation) {
                 if (animatedProgressValue != 1 || currentProgress != 1) {
-                    boolean rotate = app.exteraless.appearance.M3CircularProgress.animateTransfer();
+                    boolean rotate = M3CircularProgress.rotateTransfer();
                     if (rotate) radOffset += 360 * dt / 3000.0f;
                     float progressDiff = currentProgress - animationProgressStart;
                     if (Math.abs(progressDiff) > 0) {
@@ -2815,7 +2815,7 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             }
 
             if (backgroundState == PROGRESS_EMPTY || backgroundState == PROGRESS_CANCEL || previousBackgroundState == PROGRESS_EMPTY || previousBackgroundState == PROGRESS_CANCEL) {
-                int diff = dp(4);
+                float diff = M3CircularProgress.transferInset(progressPaint, 4);
                 if (previousBackgroundState != -2) {
                     progressPaint.setAlpha((int) (255 * animatedAlphaValue * alpha));
                 } else {

@@ -27,6 +27,7 @@ import android.content.ContextWrapper;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -40,6 +41,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.RippleDrawable;
 import android.media.MediaMetadataRetriever;
 import android.os.Build;
 import android.os.Bundle;
@@ -1104,6 +1106,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
     private AnimatorSet actionBarAnimation;
     private AnimatorSet menuAnimator;
     protected ActionBarMenuItem selectedMenuItem;
+    private Drawable galleryMenuFill;
     private MotionPhotoDrawable motionIcon;
     protected ActionBarMenuItem motionItem;
     private HintView2 motionHint;
@@ -2227,6 +2230,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
                 float oldAlpha = getAlpha();
                 super.setAlpha(alpha);
                 if (oldAlpha != alpha) {
+                    if (galleryMenuFill != null) galleryMenuFill.setAlpha(alpha >= 1f ? 255 : 0);
                     if (selectedTextView != null) {
                         selectedTextView.setAlpha(1f - alpha);
                         selectedTextView.setVisibility(1f - alpha > 0 ? View.VISIBLE : View.GONE);
@@ -3634,7 +3638,8 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         writeButtonContainer.setAlpha(0.0f);
         writeButtonContainer.setClipChildren(false);
         writeButtonContainer.setClipToPadding(false);
-        containerView.addView(writeButtonContainer, LayoutHelper.createFrame(110, 50, Gravity.RIGHT | Gravity.BOTTOM));
+        containerView.addView(writeButtonContainer, LayoutHelper.createFrame(110,
+                app.exteraless.features.BuiltInFeatures.expressiveSettings() ? 58 : 50, Gravity.RIGHT | Gravity.BOTTOM));
 
         writeButton = new ChatActivityEnterView.SendButton(context, R.drawable.send_plane_24, resourcesProvider) {
             @Override
@@ -4351,7 +4356,10 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         alpha *= alpha * alpha * alpha;
 
         writeButton.setAlpha(alpha);
-        writeButtonContainer.setTranslationY(lerp(bottomPannelTranslation, (topCommentContainer.getTop() + topCommentContainer.getTranslationY()) - writeButtonContainer.getTop() + dp(8), CubicBezierInterpolator.EASE_BOTH.getInterpolation(topCommentFactor)));
+        int captionOffset = app.exteraless.features.BuiltInFeatures.expressiveSettings() ? 0 : dp(8);
+        writeButtonContainer.setTranslationY(lerp(bottomPannelTranslation,
+                topCommentContainer.getTop() + topCommentContainer.getTranslationY() - writeButtonContainer.getTop() + captionOffset,
+                CubicBezierInterpolator.EASE_BOTH.getInterpolation(topCommentFactor)));
     }
 
     private void checkUi_bottomFadeEnabled(AttachAlertLayout layout) {
@@ -5774,8 +5782,11 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
     private void styleGalleryMenu() {
         int fill = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
         int ink = app.exteraless.appearance.ChatHeaderUiHelper.getButtonIconColor(resourcesProvider);
-        selectedMenuItem.setBackground(Theme.createSimpleSelectorCircleDrawable(dp(46), fill,
-                ColorUtils.blendARGB(fill, ink, .14f)));
+        galleryMenuFill = Theme.createCircleDrawable(dp(46), fill);
+        galleryMenuFill.setAlpha(actionBar.getAlpha() >= 1f ? 255 : 0);
+        selectedMenuItem.setBackground(new RippleDrawable(
+                ColorStateList.valueOf(ColorUtils.setAlphaComponent(ink, 36)),
+                galleryMenuFill, Theme.createCircleDrawable(dp(46), Color.WHITE)));
         selectedMenuItem.setIconColor(ink);
         selectedMenuItem.setTranslationX(0);
     }
@@ -5803,6 +5814,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
             styleGalleryMenu();
         } else {
+            galleryMenuFill = null;
             Theme.setDrawableColor(selectedMenuItem.getBackground(), forceDarkTheme ? getThemedColor(Theme.key_voipgroup_actionBarItemsSelector) : getThemedColor(Theme.key_dialogButtonSelector));
         }
         selectedMenuItem.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem), false);

@@ -163,3 +163,8 @@
 - materialless settings cards use tinted surfaces and the shaped icon backgrounds from profiles.
 - Profile actions and grouped rows use a flat background, with more Material 3 Expressive icon shapes.
 - Removed About from the Accounts menu.
+
+## 1.8.8 v4
+- Premium emoji packs appear in the reaction picker tabs again. Restyled the emoji, GIF, stickers, and settings bar.
+- The gallery send button stays within its bounds. The overflow button gains a background when the gallery is fully expanded.
+- Main tabs and screens open with a slight spring. Media transfer progress follows the button edge.

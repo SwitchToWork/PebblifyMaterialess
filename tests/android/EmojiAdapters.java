@@ -38,7 +38,7 @@ class MediaDataController {
 }
 class SelectAnimatedEmojiDialog {
     static int TYPE_AVATAR_CONSTRUCTOR=1,TYPE_TOPIC_ICON=2,TYPE_CHAT_REACTIONS=3,TYPE_FOLDER_ICON=4,
-            TYPE_SET_REPLY_ICON=5,TYPE_SET_REPLY_ICON_BOTTOM=6;
+            TYPE_SET_REPLY_ICON=5,TYPE_SET_REPLY_ICON_BOTTOM=6,TYPE_REACTIONS=7;
 }
 class LocaleController {static boolean isRTL; static String getString(int key){return "Title";}}
 class MessageObject {

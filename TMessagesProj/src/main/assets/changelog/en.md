@@ -18,6 +18,11 @@
 - Profile actions and grouped rows use a flat background, with more Material 3 Expressive icon shapes.
 - Removed About from the Accounts menu.
 
+**v4 changes**
+- Premium emoji packs appear in the reaction picker tabs again. Restyled the emoji, GIF, stickers, and settings bar.
+- The gallery send button stays within its bounds. The overflow button gains a background when the gallery is fully expanded.
+- Main tabs and screens open with a slight spring. Media transfer progress follows the button edge.
+
 ## 1.8.7
 - Added materialless decorative gift collections, with unlimited free copies and support for using a public Telegram gift as artwork.
 - Gifts can be worn next to your name in your profile and chat header or given to another user by Telegram ID.

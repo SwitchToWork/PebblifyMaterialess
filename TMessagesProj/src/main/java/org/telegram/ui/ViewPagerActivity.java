@@ -544,6 +544,14 @@ public abstract class ViewPagerActivity extends BaseFragment {
         }
 
         @Override
+        protected android.view.animation.Interpolator getManualScrollInterpolator() {
+            if (ViewPagerActivity.this instanceof MainTabsActivity && app.exteraless.appearance.MaterialMotion.enabled()) {
+                return app.exteraless.appearance.MaterialMotion.SECTION_OPEN;
+            }
+            return super.getManualScrollInterpolator();
+        }
+
+        @Override
         public void setLayoutParams(ViewGroup.LayoutParams params) {
             super.setLayoutParams(params);
         }

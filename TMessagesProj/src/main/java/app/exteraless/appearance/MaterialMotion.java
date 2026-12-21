@@ -3,6 +3,8 @@ package app.exteraless.appearance;
 import android.animation.ValueAnimator;
 import android.os.Build;
 import android.view.View;
+import android.view.animation.Interpolator;
+import android.view.animation.OvershootInterpolator;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LiteMode;
@@ -14,6 +16,7 @@ import app.exteraless.features.BuiltInFeatures;
 /** Timings shared by Material controls. Decorative motion follows the system and Telegram. */
 public final class MaterialMotion {
     public static final int PRESS = 120, EXIT = 160, ENTER = 240, EMPHASIS = 320;
+    public static final Interpolator SECTION_OPEN = new OvershootInterpolator(.75f);
 
     private MaterialMotion() {}
 

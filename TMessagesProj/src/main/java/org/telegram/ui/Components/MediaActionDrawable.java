@@ -558,7 +558,7 @@ public class MediaActionDrawable extends Drawable {
             }
             if ((currentIcon == ICON_CANCEL || currentIcon == ICON_CANCEL_FILL || currentIcon == ICON_NONE && (nextIcon == ICON_CANCEL_FILL || nextIcon == ICON_CANCEL)) && alpha != 0) {
                 float rad = Math.max(4, 360 * animatedDownloadProgress);
-                int diff = AndroidUtilities.dp(isMini ? 2 : 4);
+                float diff = M3CircularProgress.transferInset(paint, isMini ? 2 : 4);
                 rect.set(bounds.left + diff, bounds.top + diff, bounds.right - diff, bounds.bottom - diff);
 
                 if (currentIcon == ICON_CANCEL_FILL || currentIcon == ICON_NONE && nextIcon == ICON_CANCEL_FILL) {
@@ -585,7 +585,7 @@ public class MediaActionDrawable extends Drawable {
                 applyShaderMatrix(false);
                 paint.setAlpha((int) (alpha * overrideAlpha));
                 float rad = Math.max(4, 360 * animatedDownloadProgress);
-                int diff = AndroidUtilities.dp(isMini ? 2 : 4);
+                float diff = M3CircularProgress.transferInset(paint, isMini ? 2 : 4);
                 rect.set(bounds.left + diff, bounds.top + diff, bounds.right - diff, bounds.bottom - diff);
                 M3CircularProgress.drawTransfer(canvas, rect, downloadRadOffset, rad, paint);
             }
@@ -861,7 +861,7 @@ public class MediaActionDrawable extends Drawable {
         lastAnimationTime = newTime;
 
         if (currentIcon == ICON_CANCEL || currentIcon == ICON_CANCEL_FILL || currentIcon == ICON_NONE && nextIcon == ICON_CANCEL_FILL || currentIcon == ICON_EMPTY || currentIcon == ICON_CANCEL_PERCENT) {
-            boolean rotate = M3CircularProgress.animateTransfer();
+            boolean rotate = M3CircularProgress.rotateTransfer();
             if (rotate) {
                 downloadRadOffset = getCircleValue(downloadRadOffset + 360 * dt / 2500.0f);
             }

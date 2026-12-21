@@ -366,6 +366,9 @@ public class MaterialTest extends Instrumentation {
         NekoConfig.hide=true;
         strip.updateEmojiPacks(new ArrayList<>(List.of(pack)));
         check(strip.contentView.getChildCount()==0,"hidden recommendations remained");
+        EmojiTabsStrip reactions=new EmojiTabsStrip(c,null,false,false,false,true,SelectAnimatedEmojiDialog.TYPE_REACTIONS,null);
+        reactions.updateEmojiPacks(new ArrayList<>(List.of(pack)));
+        check(reactions.contentView.getChildCount()==1,"premium pack missing from reaction picker");
         NekoConfig.hide=false;
         EmojiTabsStrip gifts=new EmojiTabsStrip(c,null,true,true,false,true,0,null);
         gifts.showGifts(false);
@@ -390,6 +393,7 @@ public class MaterialTest extends Instrumentation {
     void transfers()throws Exception{
         AppearanceConfig.wave=true;MaterialMotion.motion=true;
         Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(dp(2));
+        check(M3CircularProgress.transferInset(paint,4)==dp(2)/2f,"transfer stroke is inset from the edge");
         for(int rotation:new int[]{-90,0,90,180,270}) {
             Bitmap quarter=Bitmap.createBitmap(dp(60),dp(60),Bitmap.Config.ARGB_8888);
             M3CircularProgress.drawTransfer(new Canvas(quarter),new RectF(dp(6),dp(6),dp(54),dp(54)),rotation,90,paint);
@@ -413,7 +417,7 @@ public class MaterialTest extends Instrumentation {
                 Bitmap same=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888); d.draw(new Canvas(same));check(same.sameAs(b),"motion disabled "+icon+" size="+size+" progress="+p);
                 grid.drawBitmap(b,dp(30+60*col++)-size/2f,dp(34+66*row)-size/2f,null);
                 AppearanceConfig.wave=false;Bitmap classic=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);d.draw(new Canvas(classic));
-                if(p>0) check(!b.sameAs(classic),"wave identical to regular arc");
+                if(p>0) check(!b.sameAs(classic),"edge arc identical to inset arc");
                 d.setIcon(MediaActionDrawable.ICON_NONE,false);Bitmap empty=Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888);d.draw(new Canvas(empty));
                 check(empty.sameAs(Bitmap.createBitmap(size,size,Bitmap.Config.ARGB_8888)),"cancelled transfer still drawn");
             }

@@ -3665,6 +3665,9 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
             MessagesController.getInstance(currentAccount).getAvailableEffects();
         } else if (type == TYPE_REACTIONS || type == TYPE_TAGS || type == TYPE_SET_DEFAULT_REACTION || type == TYPE_CHAT_REACTIONS || type == TYPE_STICKER_SET_EMOJI) {
             MediaDataController.getInstance(account).checkReactions();
+            if (type != TYPE_STICKER_SET_EMOJI) {
+                MediaDataController.getInstance(account).checkFeaturedEmoji();
+            }
         } else if (type == TYPE_EMOJI_STATUS_CHANNEL || type == TYPE_EMOJI_STATUS_CHANNEL_TOP) {
             if (MessagesController.getInstance(account).getMainSettings().getBoolean("resetemojipacks", true)) {
                 MediaDataController.getInstance(account).loadStickers(MediaDataController.TYPE_EMOJIPACKS, false, false);
@@ -4122,7 +4125,7 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
 
                 TLRPC.InputStickerSet needLoadSet = null;
                 ArrayList<TLRPC.Document> documents = null;
-                if (set1 instanceof TLRPC.TL_stickerSetNoCovered) {
+                if (!(set1 instanceof TLRPC.TL_stickerSetFullCovered)) {
                     TLRPC.TL_messages_stickerSet fullSet = mediaDataController.getStickerSet(MediaDataController.getInputStickerSet(set1.set), set1.set.hash, true);
                     if (fullSet != null) {
                         documents = fullSet.documents;
@@ -4155,6 +4158,11 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
 
                 EmojiView.EmojiPack pack = new EmojiView.EmojiPack();
                 pack.needLoadSet = needLoadSet;
+                if (needLoadSet != null) {
+                    TLRPC.Document cover = set1.cover;
+                    if (cover == null && !set1.covers.isEmpty()) cover = set1.covers.get(0);
+                    if (cover != null) pack.thumbDocumentId = cover.id;
+                }
                 pack.installed = installedEmojiSets.contains(set.id);
                 pack.featured = true;
                 if (type == TYPE_AVATAR_CONSTRUCTOR) {
@@ -5005,6 +5013,10 @@ public class SelectAnimatedEmojiDialog extends FrameLayout implements Notificati
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.stickersDidLoad);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.recentEmojiStatusesUpdate);
         NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.groupStickersDidLoad);
+        if (type == TYPE_REACTIONS) {
+            MediaDataController.getInstance(currentAccount).checkFeaturedEmoji();
+            updateRowsDelayed();
+        }
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.emojiLoaded);
         if (type == TYPE_EMOJI_STATUS || type == TYPE_EMOJI_STATUS_TOP) {
             NotificationCenter.getInstance(currentAccount).addWeakObserver(this, NotificationCenter.starUserGiftsLoaded);

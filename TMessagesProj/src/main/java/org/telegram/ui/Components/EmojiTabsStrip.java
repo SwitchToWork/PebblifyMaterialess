@@ -526,7 +526,8 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
         if (!includeAnimated) {
             return;
         }
-        if (first && !MediaDataController.getInstance(UserConfig.selectedAccount).areStickersLoaded(MediaDataController.TYPE_EMOJIPACKS)) {
+        if (first && (emojiPacks == null || emojiPacks.isEmpty())
+                && !MediaDataController.getInstance(UserConfig.selectedAccount).areStickersLoaded(MediaDataController.TYPE_EMOJIPACKS)) {
             return;
         }
         first = false;
@@ -542,7 +543,8 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
                 break;
             }
         }
-        final boolean hidePacks = NekoConfig.disableTrending.Bool() && !isPremium && !hasInstalledUnlockedPacks;
+        final boolean hidePacks = currentType != SelectAnimatedEmojiDialog.TYPE_REACTIONS
+                && NekoConfig.disableTrending.Bool() && !isPremium && !hasInstalledUnlockedPacks;
         final int childCount = contentView.getChildCount() - packsIndexStart - (settingsTab != null ? 1 : 0);
         final int previous = selected - packsIndexStart;
         final Long selectedId = previous >= 0 && previous < childCount ? ((EmojiTabButton) contentView.getChildAt(selected)).id() : null;

@@ -289,7 +289,7 @@ public class ViewPagerFixed extends FrameLayout {
                 setTranslationX(viewPages[1], -viewPages[0].getMeasuredWidth() * (1f - progress));
                 setTranslationX(viewPages[0], viewPages[0].getMeasuredWidth() * progress);
             }
-            currentProgress = progress;
+            currentProgress = Math.max(0f, Math.min(1f, progress));
             onTabAnimationUpdateInternal(true);
             if (tabsView != null) {
                 tabsView.listView.invalidate();
@@ -319,13 +319,17 @@ public class ViewPagerFixed extends FrameLayout {
             }
         });
         manualScrolling.setDuration(getManualScrollDuration());
-        manualScrolling.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+        manualScrolling.setInterpolator(getManualScrollInterpolator());
         manualScrolling.start();
         return true;
     }
 
     protected long getManualScrollDuration() {
         return 540;
+    }
+
+    protected Interpolator getManualScrollInterpolator() {
+        return CubicBezierInterpolator.EASE_OUT_QUINT;
     }
 
     public static final int SELECTOR_TYPE_BUBBLE_STYLE = -2;

@@ -59,11 +59,16 @@ public class M3CircularProgress {
         return style == STYLE_CIRCULAR || style == STYLE_WAVY;
     }
 
-    // One reusable path per drawing thread, shared by the full-size and mini transfer icons.
-    private static final ThreadLocal<M3CircularProgress> transfer = new ThreadLocal<>();
-
     public static boolean animateTransfer() {
         return !AppearanceConfig.newLoadingStyle() || MaterialMotion.enabled();
+    }
+
+    public static boolean rotateTransfer() {
+        return !AppearanceConfig.newLoadingStyle();
+    }
+
+    public static float transferInset(Paint paint, int legacyDp) {
+        return AppearanceConfig.newLoadingStyle() ? paint.getStrokeWidth() / 2f : AndroidUtilities.dp(legacyDp);
     }
 
     public static void drawTransfer(Canvas canvas, RectF oval, float start, float sweep, Paint paint) {
@@ -71,19 +76,8 @@ public class M3CircularProgress {
             canvas.drawArc(oval, start, sweep, false, paint);
             return;
         }
-        if (sweep == 0 || !Float.isFinite(sweep)) return;
-        M3CircularProgress wave = transfer.get();
-        if (wave == null) {
-            wave = new M3CircularProgress();
-            transfer.set(wave);
-        }
-        final float density = AndroidUtilities.density;
-        final float diameter = Math.min(oval.width(), oval.height());
-        final float wavelength = Math.min(15 * density, diameter * .5f);
-        final float amplitude = Math.min(1.55f * density, diameter * .041f);
-        wave.setWavyValues(wavelength, amplitude, 5 * density);
-        // Only the wave phase moves. The filled arc always starts at twelve o'clock.
-        wave.draw(canvas, oval, -90f, sweep, paint);
+        if (oval.isEmpty() || sweep == 0 || !Float.isFinite(sweep)) return;
+        canvas.drawArc(oval, -90f, Math.min(360f, sweep), false, paint);
     }
 
     private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

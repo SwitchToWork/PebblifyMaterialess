@@ -38,6 +38,7 @@ import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.InsetDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.ShapeDrawable;
@@ -2763,7 +2764,9 @@ public class EmojiView extends FrameLayout implements
             typeTabs.setUnderlineHeight(0);
             typeTabs.setTabPaddingLeftRight(AndroidUtilities.dp(11));
             typeTabs.setPadding(dp(4), dp(11), dp(4), dp(11));
-            bottomTabContainer.addView(typeTabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48, Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM));
+            int tabSideInset = app.exteraless.features.BuiltInFeatures.expressiveSettings() ? 50 : 0;
+            bottomTabContainer.addView(typeTabs, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48,
+                    Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM, tabSideInset, 0, tabSideInset, 0));
             typeTabs.setOnPageChangeListener(new ViewPager.OnPageChangeListener() {
                 @Override
                 public void onPageScrolled(int position, float positionOffset, int positionOffsetPixels) {
@@ -2988,6 +2991,26 @@ public class EmojiView extends FrameLayout implements
                 .setRadius(dp(18))
                 .setPadding(dp(6)));
         }
+        applyMaterialBottomBar();
+    }
+
+    private boolean applyMaterialBottomBar() {
+        if (typeTabs == null || !app.exteraless.features.BuiltInFeatures.expressiveSettings()) return false;
+        app.exteraless.settingslist.ExpressiveStyle colors = new app.exteraless.settingslist.ExpressiveStyle(resourcesProvider);
+        int rail = app.exteraless.settingslist.ExpressiveStyle.mix(colors.surface, colors.primary, colors.dark ? .14f : .10f);
+        int selected = colors.pastel(0);
+        typeTabs.setBackground(new InsetDrawable(app.exteraless.settingslist.ExpressiveStyle.shape(rail, 22, 22), 0, dp(3), 0, dp(3)));
+        typeTabs.setPadding(dp(6), dp(8), dp(6), dp(8));
+        typeTabs.setIndicatorColor(selected);
+        typeTabs.setSegmentTextColors(colors.text, app.exteraless.settingslist.ExpressiveStyle.ink(selected));
+        for (ImageView button : new ImageView[]{backspaceButton, searchButton, stickerSettingsButton}) {
+            if (button == null) continue;
+            button.setBackground(new InsetDrawable(
+                    app.exteraless.settingslist.ExpressiveStyle.ripple(
+                            app.exteraless.settingslist.ExpressiveStyle.shape(rail, 17, 17), colors.text), dp(4)));
+            button.setColorFilter(colors.text, PorterDuff.Mode.SRC_IN);
+        }
+        return true;
     }
 
 
@@ -6002,7 +6025,7 @@ public class EmojiView extends FrameLayout implements
         if (blurredBackgroundSourceColor != null) {
             blurredBackgroundSourceColor.setColor(getThemedColor(Theme.key_windowBackgroundWhite));
         }
-        if (typeTabs != null) {
+        if (typeTabs != null && !applyMaterialBottomBar()) {
             typeTabs.setIndicatorColor(ColorUtils.setAlphaComponent(getThemedColor(Theme.key_chat_emojiPanelIconSelected), 20));
         }
     }

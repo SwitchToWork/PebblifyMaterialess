@@ -362,7 +362,7 @@ public class RadialProgressView extends View implements Drawable.Callback, Theme
             return;
         }
         int desired = AppearanceConfig.newLoadingStyle()
-                ? (noProgress ? M3CircularProgress.STYLE_LOADING_INDICATOR : M3CircularProgress.STYLE_WAVY)
+                ? (noProgress ? M3CircularProgress.STYLE_LOADING_INDICATOR : M3CircularProgress.STYLE_CIRCULAR)
                 : M3CircularProgress.STYLE_LEGACY;
         if (desired == configuredStyle) {
             return;

@@ -2429,9 +2429,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
             currentSpringAnimation = new SpringAnimation(valueHolder)
                     .setSpring(new SpringForce(SPRING_MULTIPLIER)
                             .setStiffness(preview ? open ? SPRING_STIFFNESS_PREVIEW : SPRING_STIFFNESS_PREVIEW_OUT : materialRoute ? 1050f : SPRING_STIFFNESS)
-                            .setDampingRatio(preview ? 0.6f : 1f));
+                            .setDampingRatio(preview ? 0.6f : materialRoute && open ? .78f : 1f));
             currentSpringAnimation.addUpdateListener((animation, value, velocity) -> {
-                animationProgress = value / SPRING_MULTIPLIER;
+                final float springProgress = value / SPRING_MULTIPLIER;
+                animationProgress = materialRoute && open ? MathUtils.clamp(springProgress, 0f, 1f) : springProgress;
                 if (useActionBarCrossfade) {
                     swipeProgress = MathUtils.clamp(open ? (1f - animationProgress) : animationProgress, 0f, 1f);
                 }
@@ -2449,7 +2450,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         newFragment.setNavigationBarColor(ColorUtils.blendARGB(oldNavigationBarColor, newNavigationBarColor, ratio));
                     }
                 }
-                float interpolated = animationProgress;
+                float interpolated = springProgress;
                 float widthNoPaddings = getWidth() - getPaddingLeft() - getPaddingRight();
                 if (open) {
                     float clampedInterpolated = MathUtils.clamp(interpolated, 0, 1);
@@ -2475,7 +2476,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                     } else {
                         containerView.setTranslationX((1.0f - interpolated) * widthNoPaddings);
                         containerViewBack.setTranslationX(-interpolated * (materialRoute ? .20f : .35f) * widthNoPaddings);
-                        setInnerTranslationX((1.0f - interpolated) * widthNoPaddings);
+                        setInnerTranslationX((1.0f - clampedInterpolated) * widthNoPaddings);
                         // openExtera: открывающийся экран разжимается карточкой (exteraGram)
                         final float m3s = AndroidUtilities.lerp(materialRoute ? .96f : .85f, 1f, interpolated);
                         containerView.setScaleX(m3s);
@@ -2541,7 +2542,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                     dt = 18;
                 }
                 lastFrameTime = newTime;
-                float duration = materialRoute ? (open ? 240f : 185f) : preview && open ? 190f : 150f;
+                float duration = materialRoute ? (open ? 320f : 185f) : preview && open ? 190f : 150f;
                 animationProgress += dt / duration;
                 if (animationProgress > 1.0f) {
                     animationProgress = 1.0f;
@@ -2584,7 +2585,8 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         interpolated = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(animationProgress);
                     }
                 } else {
-                    interpolated = materialRoute ? CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(animationProgress)
+                    interpolated = materialRoute ? (open ? app.exteraless.appearance.MaterialMotion.SECTION_OPEN
+                            : CubicBezierInterpolator.EASE_OUT_QUINT).getInterpolation(animationProgress)
                             : decelerateInterpolator.getInterpolation(animationProgress);
                 }
                 if (open) {
