@@ -22445,6 +22445,8 @@ public class ChatActivity extends BaseFragment implements
                 TLObject target = getMessagesController().getUserOrChat(peer);
                 owner = target == null ? currentChat : target;
             }
+            avatarContainer.setMateriallessGift(chatMode == MODE_DEFAULT && owner instanceof TLRPC.User user
+                    ? app.exteraless.gifts.MateriallessGifts.badge(user.id) : null);
             final List<com.exteragram.messenger.api.dto.BadgeDTO> titleBadges = com.exteragram.messenger.badges.BadgesController.INSTANCE.getBadges(owner);
             final long[] titleBadgeIds = new long[titleBadges.size()];
             for (int i = 0; i < titleBadgeIds.length; i++) {
@@ -33652,6 +33654,20 @@ public class ChatActivity extends BaseFragment implements
         }
         checkBotCommands();
         updateTitle(false);
+        if (chatMode == MODE_DEFAULT && currentUser != null && !currentUser.bot) {
+            long giftOwner = currentUser.id;
+            app.exteraless.gifts.MateriallessGifts.loadBadge(currentAccount, giftOwner, () -> {
+                if (isFinished || avatarContainer == null) return;
+                updateTitle(false);
+                var gift = app.exteraless.gifts.MateriallessGifts.badge(giftOwner);
+                String source = app.exteraless.gifts.MateriallessGifts.sourceSlug(gift);
+                if (!source.isEmpty()) {
+                    app.exteraless.gifts.MateriallessGifts.loadModel(currentAccount, source, model -> {
+                        if (model != null && !isFinished && avatarContainer != null) updateTitle(false);
+                    });
+                }
+            });
+        }
         showGigagroupConvertAlert();
 
         openingNextChat = false;

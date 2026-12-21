@@ -143,6 +143,14 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     public boolean premiumIconHiddable = false;
 
     private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable emojiStatusDrawable;
+    private org.json.JSONObject materiallessGift;
+    private String materiallessGiftIcon;
+    private Drawable materiallessGiftFallback;
+
+    public void setMateriallessGift(org.json.JSONObject gift) {
+        materiallessGift = gift;
+    }
+
     private final app.exteraless.badges.MultiBadgeDrawable badgeEmojiDrawable;
     private long badgeDocumentId;
     private long[] badgeDocumentIds = new long[0];
@@ -1269,7 +1277,24 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         Drawable primaryDrawable;
         Drawable secondaryDrawable = null;
         long emojiStatusId = DialogObject.getEmojiStatusDocumentId(emojiStatus);
-        if (emojiStatusId != 0) {
+        if (materiallessGift != null) {
+            String slug = app.exteraless.gifts.MateriallessGifts.sourceSlug(materiallessGift);
+            TLRPC.Document model = app.exteraless.gifts.MateriallessGifts.cachedModel(slug);
+            if (model != null) {
+                emojiStatusDrawable.set(AnimatedEmojiDrawable.make(currentAccount, AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD, model), animated);
+            } else {
+                String icon = materiallessGift.optString("icon", "🎁");
+                if (!icon.equals(materiallessGiftIcon)) {
+                    materiallessGiftIcon = icon;
+                    materiallessGiftFallback = app.exteraless.gifts.MateriallessGifts.icon(icon, dp(22));
+                }
+                emojiStatusDrawable.set(materiallessGiftFallback, false);
+            }
+            emojiStatusDrawable.setColor(null);
+            primaryDrawable = emojiStatusDrawable;
+            rightDrawableContentDescription = app.exteraless.gifts.GiftCollectionActivity.title() + " · " + materiallessGift.optString("title");
+            if (!badges.isEmpty()) secondaryDrawable = badges.get(0);
+        } else if (emojiStatusId != 0) {
             emojiStatusDrawable.set(emojiStatusId, animated);
             emojiStatusDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
             primaryDrawable = emojiStatusDrawable;
@@ -2047,7 +2072,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             botVerificationDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
         }
         if (emojiStatusDrawable != null) {
-            emojiStatusDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));
+            emojiStatusDrawable.setColor(materiallessGift == null ? getThemedColor(Theme.key_profile_verifiedBackground) : null);
         }
         if (badgeEmojiDrawable != null) {
             badgeEmojiDrawable.setColor(getThemedColor(Theme.key_profile_verifiedBackground));

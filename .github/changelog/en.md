@@ -123,3 +123,9 @@
 - Chats scroll under the header in the group and channel picker. Grouped action buttons have tighter spacing and line up with the edge.
 - Deleted messages use the materialless header. The reply hint for channel messages fits in its pill.
 - Updated the Premium hint background, dismiss icons, contact action spacing, and translation label alignment.
+
+## 1.8.7 v1
+
+- Added materialless decorative gift collections, with unlimited free copies and support for using a public Telegram gift as artwork.
+- Gifts can be worn next to your name in your profile and chat header or given to another user by Telegram ID.
+- The shop has points and numbered limited editions.

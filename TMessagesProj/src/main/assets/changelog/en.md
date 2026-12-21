@@ -1,3 +1,8 @@
+## 1.8.7
+- Added materialless decorative gift collections, with unlimited free copies and support for using a public Telegram gift as artwork.
+- Gifts can be worn next to your name in your profile and chat header or given to another user by Telegram ID.
+- The shop has points and numbered limited editions.
+
 ## 1.8.6
 - Add Contact, Block, and Close share a pill in the chat and its preview. The business bot controls also share a single background.
 - Centered the country, registration, and common groups details. The auto-delete timer is aligned with the avatar.

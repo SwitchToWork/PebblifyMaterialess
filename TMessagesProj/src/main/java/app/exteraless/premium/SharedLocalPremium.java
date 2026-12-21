@@ -147,12 +147,7 @@ public final class SharedLocalPremium {
             try {
                 String token = prefs().getString("token_" + userId, "");
                 if (enable && token.isEmpty()) {
-                    JSONObject body = new JSONObject().put("telegram_user_id", userId);
-                    JSONObject link = request("POST", "/v1/link/start", null, body, 0);
-                    String code = link.getString("code");
-                    String secret = link.getString("secret");
-                    if (!code.matches("[A-Za-z0-9_-]{1,64}") || secret.isEmpty()) throw new IOException();
-                    AndroidUtilities.runOnUIThread(() -> sendLinkCommand(account, userId, code, secret, result));
+                    createLink(account, userId, true, result);
                 } else {
                     publish(account, userId, enable, token, data, result);
                 }
@@ -219,7 +214,84 @@ public final class SharedLocalPremium {
         return data;
     }
 
-    private static void sendLinkCommand(int account, long userId, String code, String secret, Result result) {
+    public static boolean hasGiftSession(int account) {
+        long userId = UserConfig.getInstance(account).getClientUserId();
+        return userId > 0 && !prefs().getString("token_" + userId, "").isEmpty();
+    }
+
+    public static void linkForGifts(int account, Result result) {
+        long userId = UserConfig.getInstance(account).getClientUserId();
+        if (hasGiftSession(account)) {
+            result.done(true);
+            return;
+        }
+        if (userId <= 0 || busy(userId)) {
+            result.done(false);
+            return;
+        }
+        changing.put(userId, true);
+        writes.execute(() -> {
+            try {
+                createLink(account, userId, false, result);
+            } catch (Exception e) {
+                complete(userId, false, result);
+            }
+        });
+    }
+
+    private static void createLink(int account, long userId, boolean publishAppearance, Result result) throws Exception {
+        JSONObject body = new JSONObject().put("telegram_user_id", userId);
+        JSONObject link = request("POST", "/v1/link/start", null, body, 0);
+        String code = link.getString("code");
+        String secret = link.getString("secret");
+        if (!code.matches("[A-Za-z0-9_-]{1,64}") || secret.isEmpty()) throw new IOException();
+        AndroidUtilities.runOnUIThread(() -> sendLinkCommand(account, userId, code, secret, publishAppearance, result));
+    }
+
+    public interface GiftResult {
+        void done(JSONObject data, String error);
+    }
+
+    public static void requestGifts(int account, String path, JSONObject body, boolean authenticated, GiftResult result) {
+        if (!path.startsWith("/v1/gifts/")) throw new IllegalArgumentException("Invalid gift path");
+        long userId = UserConfig.getInstance(account).getClientUserId();
+        String token = authenticated ? prefs().getString("token_" + userId, "") : null;
+        if (authenticated && (userId <= 0 || token.isEmpty())) {
+            result.done(null, "unauthorized");
+            return;
+        }
+        (body == null ? reads : writes).execute(() -> {
+            JSONObject data = null;
+            String error = null;
+            try {
+                if (authenticated && UserConfig.getInstance(account).getClientUserId() != userId) {
+                    throw new HttpError(401, "unauthorized");
+                }
+                try {
+                    data = request(body == null ? "GET" : "POST", path, token, body, 0);
+                } catch (IOException firstFailure) {
+                    // Operation IDs let a retry recover an acknowledged write whose response was lost.
+                    if (body == null || firstFailure instanceof HttpError) throw firstFailure;
+                    data = request("POST", path, token, body, 0);
+                }
+            } catch (HttpError failure) {
+                error = failure.getMessage();
+                if (authenticated && failure.status == 401) {
+                    SharedPreferences preferences = prefs();
+                    if (token.equals(preferences.getString("token_" + userId, ""))) {
+                        preferences.edit().remove("token_" + userId).apply();
+                    }
+                }
+            } catch (Exception ignored) {
+                error = "network";
+            }
+            JSONObject response = data;
+            String failure = error;
+            AndroidUtilities.runOnUIThread(() -> result.done(response, failure));
+        });
+    }
+
+    private static void sendLinkCommand(int account, long userId, String code, String secret, boolean publishAppearance, Result result) {
         if (UserConfig.getInstance(account).getClientUserId() != userId) {
             complete(userId, false, result);
             return;
@@ -229,7 +301,8 @@ public final class SharedLocalPremium {
         ConnectionsManager connection = ConnectionsManager.getInstance(account);
         connection.sendRequest(resolve, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
             if (!(response instanceof TLRPC.TL_contacts_resolvedPeer resolved)
-                    || UserConfig.getInstance(account).getClientUserId() != userId || !NekoConfig.localPremium.Bool()) {
+                    || UserConfig.getInstance(account).getClientUserId() != userId
+                    || publishAppearance && !NekoConfig.localPremium.Bool()) {
                 complete(userId, false, result);
                 return;
             }
@@ -246,7 +319,7 @@ public final class SharedLocalPremium {
                 connection.sendRequest(start, (updates, startError) -> {
                     if (updates instanceof TLRPC.Updates accepted && startError == null) {
                         processLinkCommandUpdate(controller, bot.id, start.message, accepted);
-                        AndroidUtilities.runOnUIThread(() -> finishLink(account, userId, secret, 0, result));
+                        AndroidUtilities.runOnUIThread(() -> finishLink(account, userId, secret, 0, publishAppearance, result));
                     } else {
                         complete(userId, false, result);
                     }
@@ -277,25 +350,26 @@ public final class SharedLocalPremium {
         }
     }
 
-    private static void finishLink(int account, long userId, String secret, int attempt, Result result) {
+    private static void finishLink(int account, long userId, String secret, int attempt, boolean publishAppearance, Result result) {
         TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
-        if (user == null || user.id != userId || !NekoConfig.localPremium.Bool()) {
+        if (user == null || user.id != userId || publishAppearance && !NekoConfig.localPremium.Bool()) {
             complete(userId, false, result);
             return;
         }
-        JSONObject data = appearanceFor(user);
+        JSONObject data = publishAppearance ? appearanceFor(user) : null;
         writes.execute(() -> {
             try {
                 JSONObject body = new JSONObject().put("secret", secret);
                 JSONObject response = request("POST", "/v1/link/finish", null, body, 409);
                 if (response == null && attempt < 14) {
-                    AndroidUtilities.runOnUIThread(() -> finishLink(account, userId, secret, attempt + 1, result), 1800);
+                    AndroidUtilities.runOnUIThread(() -> finishLink(account, userId, secret, attempt + 1, publishAppearance, result), 1800);
                     return;
                 }
                 if (response == null) throw new IOException();
                 String token = response.getString("token");
                 prefs().edit().putString("token_" + userId, token).apply();
-                publish(account, userId, true, token, data, result);
+                if (publishAppearance) publish(account, userId, true, token, data, result);
+                else complete(userId, true, result);
             } catch (Exception e) {
                 complete(userId, false, result);
             }
@@ -335,6 +409,15 @@ public final class SharedLocalPremium {
         });
     }
 
+    private static final class HttpError extends IOException {
+        final int status;
+
+        HttpError(int status, String error) {
+            super(error);
+            this.status = status;
+        }
+    }
+
     private static JSONObject request(String method, String path, String token, JSONObject body, int ignoredCode) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) new URL(BASE + path).openConnection();
         try {
@@ -354,15 +437,23 @@ public final class SharedLocalPremium {
             }
             int status = connection.getResponseCode();
             if (status == ignoredCode) return null;
-            if (status < 200 || status >= 300) throw new IOException("HTTP " + status);
-            try (InputStream input = connection.getInputStream(); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+            boolean success = status >= 200 && status < 300;
+            try (InputStream input = success ? connection.getInputStream() : connection.getErrorStream();
+                 ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                if (input == null) throw new HttpError(status, "http_" + status);
                 byte[] buffer = new byte[1024];
                 int count;
                 while ((count = input.read(buffer)) != -1) {
-                    if (bytes.size() + count > 8192) throw new IOException("Response too long");
+                    if (bytes.size() + count > 65536) throw new IOException("Response too long");
                     bytes.write(buffer, 0, count);
                 }
-                return new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
+                String payload = new String(bytes.toByteArray(), StandardCharsets.UTF_8);
+                if (!success) {
+                    String error = "http_" + status;
+                    try { error = new JSONObject(payload).optString("error", error); } catch (Exception ignored) {}
+                    throw new HttpError(status, error);
+                }
+                return new JSONObject(payload);
             }
         } finally {
             connection.disconnect();

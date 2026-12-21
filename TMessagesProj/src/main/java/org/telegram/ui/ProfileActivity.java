@@ -8,6 +8,9 @@
 
 package org.telegram.ui;
 
+import app.exteraless.gifts.GiftCollectionActivity;
+import app.exteraless.gifts.MateriallessGifts;
+
 import app.exteraless.premium.SharedLocalPremium;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
@@ -796,6 +799,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     private final static int enable_no_forwards = 46;
     private final static int disable_no_forwards = 47;
     private final static int send_money = 48;
+    private final static int materialless_gifts = 9502;
     private final static int give_badge = 9501; // materialless: выдать бейдж (только владелец)
 
     private final static int event_log = 102;
@@ -3135,6 +3139,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 //                        return;
 //                    }
                     presentFragment(new PeerColorActivity(0).startOnProfile().setOnApplied(ProfileActivity.this));
+                } else if (id == materialless_gifts) {
+                    presentFragment(new GiftCollectionActivity(userId));
                 } else if (id == give_badge) {
                     app.exteraless.badges.BadgeGrant.show(ProfileActivity.this, userId != 0 ? userId : -chatId);
                 } else if (id == copy_link_profile) {
@@ -10678,6 +10684,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (!isFinished && fragmentView != null) updateProfileData(false);
             });
         }
+        if (userId > 0) {
+            MateriallessGifts.loadBadge(currentAccount, userId, () -> {
+                if (!isFinished && fragmentView != null) updateProfileData(false);
+            });
+        }
         updateCoverMotion();
         if (miniPlayer != null) {
             miniPlayer.update(true);
@@ -12616,13 +12627,48 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return botVerificationDrawable;
     }
 
-    private Drawable getEmojiStatusDrawable(TLRPC.EmojiStatus emojiStatus, boolean switchable, boolean animated) {
+    private boolean wearingMateriallessGift;
+    private String materiallessGiftIcon;
+    private String pendingGiftModel;
+    private Drawable materiallessGiftFallback;
+
+    private void ensureEmojiStatusDrawable() {
         if (emojiStatusDrawable == null) {
             emojiStatusDrawable = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameTextView, AndroidUtilities.dp(24), AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD);
             if (fragmentViewAttached) {
                 emojiStatusDrawable.attach();
             }
         }
+    }
+
+    private Drawable getMateriallessGiftDrawable(org.json.JSONObject gift) {
+        ensureEmojiStatusDrawable();
+        emojiStatusGiftId = null;
+        emojiStatusDrawable.setParticles(false, false);
+        String slug = MateriallessGifts.sourceSlug(gift);
+        TLRPC.Document document = MateriallessGifts.cachedModel(slug);
+        if (document != null) {
+            emojiStatusDrawable.set(AnimatedEmojiDrawable.make(currentAccount, AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD, document), true);
+        } else {
+            String icon = gift.optString("icon", "🎁");
+            if (!icon.equals(materiallessGiftIcon)) {
+                materiallessGiftIcon = icon;
+                materiallessGiftFallback = MateriallessGifts.icon(icon, dp(24));
+            }
+            emojiStatusDrawable.set(materiallessGiftFallback, false);
+            if (!slug.isEmpty() && !slug.equals(pendingGiftModel)) {
+                pendingGiftModel = slug;
+                MateriallessGifts.loadModel(currentAccount, slug, ready -> {
+                    if (ready != null && !isFinished && fragmentView != null) updateProfileData(false);
+                });
+            }
+        }
+        emojiStatusDrawable.setColor(null);
+        return emojiStatusDrawable;
+    }
+
+    private Drawable getEmojiStatusDrawable(TLRPC.EmojiStatus emojiStatus, boolean switchable, boolean animated) {
+        ensureEmojiStatusDrawable();
         // the first status is not a change: popping it in from zero blinks over the chat title at the start of the open transition
         if (emojiStatusDrawable.isEmpty()) {
             animated = false;
@@ -12708,7 +12754,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         final int color = ColorUtils.blendARGB(ColorUtils.blendARGB(fromColor, 0xffffffff, progress), getThemedColor(Theme.key_player_actionBarTitle), Math.max(mediaHeaderAnimationProgress, headerBlurFactor));
         if (emojiStatusDrawable != null) {
-            emojiStatusDrawable.setColor(color);
+            emojiStatusDrawable.setColor(wearingMateriallessGift ? null : color);
         }
         if (botVerificationDrawable != null) {
             botVerificationDrawable.setColor(ColorUtils.blendARGB(ColorUtils.blendARGB(fromColor, 0x99ffffff, progress), getThemedColor(Theme.key_player_actionBarTitle), mediaHeaderAnimationProgress));
@@ -12993,7 +13039,15 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         displayStatus = status;
                     }
                 }
-                if (!MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(displayStatus) != 0) {
+                org.json.JSONObject giftBadge = MateriallessGifts.badge(userId);
+                wearingMateriallessGift = giftBadge != null;
+                nameTextView.setRightDrawableOnClick(null);
+                if (wearingMateriallessGift) {
+                    rightIconIsStatus = true;
+                    nameTextView.setRightDrawable(getMateriallessGiftDrawable(giftBadge));
+                    nameTextViewRightDrawableContentDescription = GiftCollectionActivity.title() + " · " + giftBadge.optString("title");
+                    nameTextView.setRightDrawableOnClick(v -> presentFragment(new GiftCollectionActivity(userId)));
+                } else if (!MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(displayStatus) != 0) {
                     rightIconIsStatus = true;
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(displayStatus, true, true));
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
@@ -13015,12 +13069,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (rightIconIsStatus || rightIconIsPremium) {
                     nameTextView.setRightDrawableOutside(true);
                 }
-                if (user.self && getMessagesController().isPremiumUser(user)) {
+                if (!wearingMateriallessGift && user.self && getMessagesController().isPremiumUser(user)) {
                     nameTextView.setRightDrawableOnClick(v -> {
                         showStatusSelect();
                     });
                 }
-                if (!user.self && getMessagesController().isPremiumUser(user)) {
+                if (!wearingMateriallessGift && !user.self && getMessagesController().isPremiumUser(user)) {
                     final SimpleTextView textView = nameTextView;
                     nameTextView.setRightDrawableOnClick(v -> {
                         if (user.emoji_status instanceof TLRPC.TL_emojiStatusCollectible) {
@@ -13863,6 +13917,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             otherItem.addSubItem(give_badge, R.drawable.msg_gift_premium, app.exteraless.appearance.FloatingDockConfig.tr("Выдать бейдж", "Give a badge"));
         }
 
+        final TLRPC.User giftProfileUser = userId > 0 ? getMessagesController().getUser(userId) : null;
+        if (otherItem != null && giftProfileUser != null && !giftProfileUser.bot && !giftProfileUser.deleted) {
+            otherItem.addSubItem(materialless_gifts, R.drawable.msg_gift_premium, GiftCollectionActivity.title());
+        }
         bindProfileShortcutMenu();
 
         // exteraless plugins: подменю PROFILE_ACTION_MENU в конце меню «⋮».
