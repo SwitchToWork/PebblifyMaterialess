@@ -157,3 +157,4 @@
 - The profile menu uses the active icon pack for the saved deletions and edits entries.
 - The profile title keeps its background while scrolling media tabs. Links and first-open common group loading have been improved.
 - Pinned messages use a single background in chat previews.
+- The gift recipient picker now has backgrounds behind its title and header buttons.

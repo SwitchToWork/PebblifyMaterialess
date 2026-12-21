@@ -1374,6 +1374,11 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     private int previousDrawerAccessibility;
     private final BadgesRepository.Listener clientAccessListener = this::updateClientAccess;
 
+    private static String clientAccessMessage() {
+        return FloatingDockConfig.tr("Для этого аккаунта materialless недоступен",
+                "Materialless is unavailable for this account");
+    }
+
     private boolean showingClientAccessScreen() {
         return clientAccessScreen != null && clientAccessScreen.getVisibility() == View.VISIBLE;
     }
@@ -1432,9 +1437,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             title.setMaxLines(3);
             ViewCompat.setAccessibilityHeading(title, true);
             content.addView(title, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 28, 4, 16));
-            TextView detail = ExpressiveStyle.label(this,
-                    FloatingDockConfig.tr("Для этого аккаунта materialless недоступен", "Materialless is unavailable for this account"),
-                    16, colors.secondary, false);
+            TextView detail = ExpressiveStyle.label(this, clientAccessMessage(), 16, colors.secondary, false);
             detail.setGravity(Gravity.CENTER);
             content.addView(detail, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 4, 0, 4, 0));
             clientAccessSwitch = ExpressiveStyle.label(this,

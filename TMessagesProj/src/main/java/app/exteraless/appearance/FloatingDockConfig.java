@@ -1010,7 +1010,9 @@ public final class FloatingDockConfig {
         for (int i = old.length() - 1; i >= Math.max(0, old.length() - 20); i--) {
             JSONObject changes = old.optJSONObject(i);
             if (changes == null) continue;
-            for (String setting : changes.keySet()) {
+            var settings = changes.keys();
+            while (settings.hasNext()) {
+                String setting = settings.next();
                 if (has(setting)) values.put(setting, changes.opt(setting));
             }
             entries.add(0, new JSONObject(Map.of("settings", new JSONObject(values))));

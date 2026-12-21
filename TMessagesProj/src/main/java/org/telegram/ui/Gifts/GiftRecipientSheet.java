@@ -352,7 +352,7 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
         glass.setViews((FrameLayout) containerView, recyclerListView, simpleActionBar, resourcesProvider);
         // the sheet is wider than the screen by its shadow
         AndroidUtilities.setViewLayoutMargins(simpleActionBar, backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);
-        if (multiSelect != null && app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
             glass.applyMaterialHeader(simpleActionBar, resourcesProvider);
             simpleActionBar.setFitTitlePlateToButtons(true);
             headerFade = null;
