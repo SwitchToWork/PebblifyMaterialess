@@ -11,6 +11,7 @@ import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
 
 import java.io.ByteArrayOutputStream;
@@ -132,7 +133,7 @@ public final class SharedLocalPremium {
                     String code = link.getString("code");
                     String secret = link.getString("secret");
                     if (!code.matches("[A-Za-z0-9_-]{1,64}") || secret.isEmpty()) throw new IOException();
-                    AndroidUtilities.runOnUIThread(() -> startBot(account, userId, code, secret, result));
+                    AndroidUtilities.runOnUIThread(() -> sendLinkCommand(account, userId, code, secret, result));
                 } else {
                     publish(account, userId, enable, token, data, result);
                 }
@@ -192,7 +193,7 @@ public final class SharedLocalPremium {
         return data;
     }
 
-    private static void startBot(int account, long userId, String code, String secret, Result result) {
+    private static void sendLinkCommand(int account, long userId, String code, String secret, Result result) {
         if (UserConfig.getInstance(account).getClientUserId() != userId) {
             complete(userId, false, result);
             return;
@@ -210,14 +211,15 @@ public final class SharedLocalPremium {
             for (TLRPC.User bot : resolved.users) {
                 if (!bot.bot || bot.id != BOT_ID) continue;
                 controller.putUser(bot, false);
-                TLRPC.TL_messages_startBot start = new TLRPC.TL_messages_startBot();
-                start.bot = controller.getInputUser(bot);
+                // The webhook expects the code in message.text.
+                TLRPC.TL_messages_sendMessage start = new TLRPC.TL_messages_sendMessage();
                 start.peer = controller.getInputPeer(bot.id);
-                start.start_param = code;
+                start.message = "/start " + code;
+                start.no_webpage = true;
                 start.random_id = Utilities.random.nextLong();
                 connection.sendRequest(start, (updates, startError) -> {
                     if (updates instanceof TLRPC.Updates accepted && startError == null) {
-                        controller.processUpdates(accepted, false);
+                        processLinkCommandUpdate(controller, bot.id, start.message, accepted);
                         AndroidUtilities.runOnUIThread(() -> finishLink(account, userId, secret, 0, result));
                     } else {
                         complete(userId, false, result);
@@ -227,6 +229,26 @@ public final class SharedLocalPremium {
             }
             complete(userId, false, result);
         }));
+    }
+
+    private static void processLinkCommandUpdate(MessagesController controller, long botId, String command, TLRPC.Updates updates) {
+        if (updates instanceof TLRPC.TL_updateShortSentMessage sent) {
+            // A direct send can return only the assigned message ID and PTS.
+            TLRPC.TL_updateShortMessage message = new TLRPC.TL_updateShortMessage();
+            message.flags = sent.flags & (TLObject.FLAG_1 | TLObject.FLAG_7 | TLObject.FLAG_25);
+            message.id = sent.id;
+            message.user_id = botId;
+            message.out = sent.out;
+            message.message = command;
+            message.date = sent.date;
+            message.pts = sent.pts;
+            message.pts_count = sent.pts_count;
+            message.entities = sent.entities;
+            message.ttl_period = sent.ttl_period;
+            controller.processUpdates(message, false);
+        } else {
+            controller.processUpdates(updates, false);
+        }
     }
 
     private static void finishLink(int account, long userId, String secret, int attempt, Result result) {
