@@ -9,6 +9,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.ui.Components.ProfileActionsView.*;
 
 import android.content.Context;
+import android.content.res.ColorStateList;
 
 import app.exteraless.features.BuiltInFeatures;
 import android.graphics.Canvas;
@@ -18,6 +19,7 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -634,20 +636,20 @@ public final class ExpressiveProfile {
             case KEY_NOTIFICATION:
                 title = tr("Звук", "Sound");
                 sub = sound ? tr("Уведомления вкл.", "Notifications on") : tr("Уведомления выкл.", "Notifications off");
-                icon = sound ? R.drawable.msg_notifications : R.drawable.msg_mute; shift = 0; outline = 8; break;
+                icon = sound ? R.drawable.msg_notifications : R.drawable.msg_mute; shift = 0; outline = 1; break;
             case KEY_STREAM: case KEY_VOICE_CHAT:
                 title = key == KEY_STREAM ? tr("Трансляция", "Live stream") : tr("Видеочат", "Voice chat");
                 sub = ongoing ? tr("Присоединиться", "Join") : tr("Начать", "Start");
                 icon = R.drawable.msg_voicechat; shift = 61; outline = 7; break;
             case KEY_STORY:
                 title = tr("Новая история", "New story"); sub = channel ? tr("В канале", "Post to channel") : tr("Опубликовать", "Post to group");
-                icon = R.drawable.outline_profile_story; shift = -47; outline = 11; break;
+                icon = R.drawable.outline_profile_story; shift = -47; outline = 15; break;
             case KEY_VIDEO:
                 title = tr("Видеозвонок", "Video call"); sub = tr("Позвонить", "Start call");
                 icon = R.drawable.msg_video; shift = 66; outline = 3; break;
             case KEY_GIFT:
                 title = tr("Подарок", "Gift"); sub = tr("Выбрать подарок", "Choose a gift");
-                icon = R.drawable.msg_gift_premium; shift = -48; outline = 5; break;
+                icon = R.drawable.msg_gift_premium; shift = -48; outline = 13; break;
             case KEY_SHARE:
                 title = tr("Поделиться", "Share"); sub = tr("Ссылка на профиль", "Profile link");
                 icon = R.drawable.msg_share; shift = 178; outline = 9; break;
@@ -669,7 +671,8 @@ public final class ExpressiveProfile {
         }
         LinearLayout tile = new LinearLayout(c);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setBackground(ExpressiveStyle.button(ExpressiveStyle.mix(colors.surface, colors.pastel(shift), colors.dark ? .052f : .13f), 24, 0));
+        tile.setBackground(new RippleDrawable(ColorStateList.valueOf((colors.text & 0x00ffffff) | 0x22000000),
+                null, ExpressiveStyle.shape(0xffffffff, 24, 24)));
         tile.setPadding(dp(15), dp(14), dp(12), dp(15));
         tile.addView(profileBadge(c, icon, colors.pastel(shift), outline, 11), row(dp(46), dp(46), 0, 0));
         tile.addView(label(c, title, 16, colors.text, true), row(MATCH_PARENT, WRAP_CONTENT, 0, 11));
@@ -716,7 +719,13 @@ public final class ExpressiveProfile {
         final String tag = "materialless.profile.detail";
         View previous = cell.findViewWithTag(tag);
         if (previous != null) cell.removeView(previous);
-        ImageView badge = detailBadge(cell.getContext(), icon, colors.pastel(hue), hue == 184 ? 0 : hue == -45 ? 9 : hue == 65 ? 3 : 4);
+        int outline = 4;
+        if (icon == R.drawable.msg_info) outline = 12;
+        else if (icon == R.drawable.msg_link) outline = 9;
+        else if (icon == R.drawable.msg_calendar) outline = 10;
+        else if (icon == R.drawable.msg_calls) outline = 3;
+        else if (icon == R.drawable.msg_location) outline = 14;
+        ImageView badge = detailBadge(cell.getContext(), icon, colors.pastel(hue), outline);
         badge.setTag(tag);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.START | Gravity.CENTER_VERTICAL);
         p.setMarginStart(dp(16));

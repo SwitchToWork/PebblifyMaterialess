@@ -522,7 +522,8 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
             boolean divider = position + 1 < rows.size() && rows.get(position + 1).key != null;
             if (holder.itemView instanceof ExpressivePreference cell) {
                 boolean first = position == 0 || rows.get(position - 1).key == null;
-                cell.bind(row.icon, row.title, row.subtitle, first, !divider, row.checked != null && row.checked.getAsBoolean());
+                cell.bind(row.icon, row.title, row.subtitle, first, !divider,
+                        row.checked != null && row.checked.getAsBoolean(), row.key == null ? row.icon : row.key.hashCode());
             } else if (material && holder.itemView instanceof TextView label) {
                 label.setText(row.title);
                 label.setTextColor(new ExpressiveStyle(getResourceProvider()).primary);

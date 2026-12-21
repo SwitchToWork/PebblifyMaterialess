@@ -3583,6 +3583,13 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     /** The redesigned simple screens are the only ones without it, see {@link #setCaptureSectionsDecoratorAllowed}, {@link #setSectionsDrawBackground}. */
     private boolean legacySections = true;
     private boolean bitmapSectionsDrawBackground;
+    private boolean sectionFillVisible = true;
+
+    public void setSectionFillVisible(boolean visible) {
+        if (sectionFillVisible == visible) return;
+        sectionFillVisible = visible;
+        invalidate();
+    }
     private SectionsDrawingMode bitmapSectionsDrawingMode = SectionsDrawingMode.OPTIMIZED_BACKGROUND;
     private int bitmapSectionsBackgroundColorKey = Theme.key_windowBackgroundGray;
 
@@ -3882,6 +3889,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     int getSectionColorForDecoration() {
+        if (!sectionFillVisible) return Color.TRANSPARENT;
         return materialSettings ? settingsPalette().surface : Theme.getColor(Theme.key_windowBackgroundWhite, resourcesProvider);
     }
 
@@ -4026,6 +4034,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     private void drawSectionBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
+        if (!sectionFillVisible) return;
         if (materialSettings) {
             drawSectionFill(canvas, rect, topRadius, bottomRadius, alpha, settingsPalette().surface);
         } else {
@@ -4312,7 +4321,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
     }
     public void drawBackgroundRect(Canvas canvas, RectF rect, float topRadius, float bottomRadius, float alpha) {
-        drawBackgroundRect(canvas, rect, topRadius, bottomRadius, alpha, resourcesProvider);
+        if (sectionFillVisible) drawBackgroundRect(canvas, rect, topRadius, bottomRadius, alpha, resourcesProvider);
     }
 
     private final Path clipPath = new Path();

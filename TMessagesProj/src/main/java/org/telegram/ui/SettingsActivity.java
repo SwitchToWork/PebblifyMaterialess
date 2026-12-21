@@ -1436,12 +1436,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }, 0);
     }
 
-    /** Действия с аккаунтами и информация о приложении. */
     private void showAccountsMenu(View anchor) {
         final ItemOptions options = ItemOptions.makeOptions(this, anchor);
-        int count = 0;
         for (int i = 0; i < accountNumbers.size(); i++) {
-            if (count == 2) addAccountsAboutItem(options);
             final int account = accountNumbers.get(i);
             final TLRPC.User accountUser = UserConfig.getInstance(account).getCurrentUser();
             final String name = accountUser != null ? UserObject.getUserName(accountUser) : String.valueOf(account + 1);
@@ -1450,9 +1447,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     LaunchActivity.instance.switchToAccount(account, true);
                 }
             });
-            count++;
         }
-        if (count == 2) addAccountsAboutItem(options);
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
             if (!UserConfig.getInstance(account).isClientActivated()) {
                 final int free = account;
@@ -1460,14 +1455,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 break;
             }
         }
-        if (count < 2) addAccountsAboutItem(options);
         options.add(R.drawable.msg_leave, getString(R.string.LogOut), () -> presentSettingFragment(new LogoutActivity()));
         options.show();
-    }
-
-    private void addAccountsAboutItem(ItemOptions options) {
-        options.add(R.drawable.msg_info, app.exteraless.appearance.FloatingDockConfig.tr("О приложении", "About"),
-                () -> presentFragment(new MateriallessAboutActivity()));
     }
 
     private void showClearSearchHistoryDialog() {

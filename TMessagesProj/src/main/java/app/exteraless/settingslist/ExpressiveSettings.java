@@ -589,7 +589,7 @@ public final class ExpressiveSettings {
         path.close();
     }
 
-    public static final int SECTION_ICON_SHAPE_COUNT = 8;
+    public static final int SECTION_ICON_SHAPE_COUNT = 16;
 
     public static void sectionIconShape(Path path, float cx, float cy, float radius, int shape) {
         path.rewind();
@@ -607,12 +607,19 @@ public final class ExpressiveSettings {
             }
             path.addRoundRect(cx - r, cy - r, cx + r, cy + r,
                     new float[]{wide, wide, tight, tight, wide, wide, tight, tight}, Path.Direction.CW);
-        } else if (shape >= 5) {
-            int lobes = switch (shape) { case 5 -> 5; case 6 -> 8; case 10 -> 4; case 11 -> 6; default -> 10; };
+        } else if (shape == 12) {
+            path.addOval(cx - radius, cy - radius * .76f, cx + radius, cy + radius * .76f, Path.Direction.CW);
+        } else if (shape == 14) {
+            float r = radius * .92f, wide = r * .98f, tight = r * .22f;
+            path.addRoundRect(cx - r, cy - r, cx + r, cy + r,
+                    new float[]{wide, wide, tight, tight, tight, tight, wide, wide}, Path.Direction.CW);
+        } else if (shape >= 5 && shape != 13) {
+            int lobes = switch (shape) { case 5 -> 5; case 6 -> 8; case 10 -> 4; case 11 -> 6; case 15 -> 12; default -> 10; };
             cookie(path, cx, cy, radius, lobes, shape == 10 ? .14f : shape == 5 || shape == 11 ? .115f : .07f);
         } else {
-            int sides = shape == 2 ? 4 : shape == 3 ? 6 : 5;
+            int sides = switch (shape) { case 2 -> 4; case 3 -> 6; case 13 -> 3; default -> 5; };
             double step = 2 * Math.PI / sides;
+            float corner = shape == 13 ? .30f : .22f;
             for (int i = 0; i < sides; i++) {
                 double angle = -Math.PI / 2 + step * i;
                 float x = cx + radius * (float) Math.cos(angle);
@@ -621,9 +628,9 @@ public final class ExpressiveSettings {
                 float inY = cy + radius * (float) Math.sin(angle - step);
                 float outX = cx + radius * (float) Math.cos(angle + step);
                 float outY = cy + radius * (float) Math.sin(angle + step);
-                if (i == 0) path.moveTo(x + (inX - x) * .22f, y + (inY - y) * .22f);
-                else path.lineTo(x + (inX - x) * .22f, y + (inY - y) * .22f);
-                path.quadTo(x, y, x + (outX - x) * .22f, y + (outY - y) * .22f);
+                if (i == 0) path.moveTo(x + (inX - x) * corner, y + (inY - y) * corner);
+                else path.lineTo(x + (inX - x) * corner, y + (inY - y) * corner);
+                path.quadTo(x, y, x + (outX - x) * corner, y + (outY - y) * corner);
             }
             path.close();
         }

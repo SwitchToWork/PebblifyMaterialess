@@ -13,6 +13,11 @@
 - Pinned messages use a single background in chat previews.
 - The gift recipient picker now has backgrounds behind its title and header buttons.
 
+**v3 changes**
+- materialless settings cards use tinted surfaces and the shaped icon backgrounds from profiles.
+- Profile actions and grouped rows use a flat background, with more Material 3 Expressive icon shapes.
+- Removed About from the Accounts menu.
+
 ## 1.8.7
 - Added materialless decorative gift collections, with unlimited free copies and support for using a public Telegram gift as artwork.
 - Gifts can be worn next to your name in your profile and chat header or given to another user by Telegram ID.

@@ -4421,8 +4421,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
         };
         listView.setLegacySections(false);
-        if (expressiveProfile != null) listView.setSections(dp(14), dp(24), false);
-        else listView.setSections();
+        if (expressiveProfile != null) {
+            listView.setSections(dp(14), dp(24), false);
+            listView.setSectionFillVisible(false);
+        } else {
+            listView.setSections();
+        }
         listView.applyPaddingToSections = false;
         listView.setSectionsOverscanTop(getHeaderBarHeight());
         ThemeBind.backgroundColor(listView, Theme.key_windowBackgroundGray, resourcesProvider);
@@ -14910,7 +14914,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     } else {
                         view = location;
                     }
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                    if (expressiveProfile == null) ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
                     break;
                 case VIEW_TYPE_HOURS:
                     view = new ProfileHoursCell(mContext, resourcesProvider) {
@@ -14919,7 +14923,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             return dontApplyPeerColor(color, false);
                         }
                     };
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                    if (expressiveProfile == null) ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
                     break;
                 case VIEW_TYPE_VERSION:
                 default: {
@@ -14963,7 +14967,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 case VIEW_TYPE_PREMIUM_TEXT_CELL:
                 case VIEW_TYPE_STARS_TEXT_CELL:
                     view = new ProfilePremiumCell(mContext, viewType == VIEW_TYPE_PREMIUM_TEXT_CELL ? 0 : 1, resourcesProvider);
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                    if (expressiveProfile == null) ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
                     break;
                 case VIEW_TYPE_CHANNEL:
                     view = new ProfileChannelCell(ProfileActivity.this) {
@@ -14984,7 +14988,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     });
                     frameLayout.addView(button, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 48, Gravity.FILL, 18, 14, 18, 14));
                     view = frameLayout;
-                    ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
+                    if (expressiveProfile == null) ThemeBind.backgroundColor(view, Theme.key_windowBackgroundWhite, ProfileActivity.this.resourcesProvider);
                     break;
             }
             if (viewType != VIEW_TYPE_SHARED_MEDIA) {
@@ -15377,13 +15381,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     boolean channelAction = expressiveProfile != null && ChatObject.isChannel(currentChat)
                             && (position == subscribersRow || position == administratorsRow || position == subscribersRequestsRow
                             || position == blockedUsersRow || position == addMemberRow || position == channelBalanceRow || position == settingsRow);
-                    if (channelAction) {
-                        textCell.setBackground(Theme.createInsetRoundRectDrawable(
-                                app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider),
-                                dp(16), 0, dp(2), 0, dp(2)));
-                    } else {
-                        textCell.setBackground(null);
-                    }
+                    textCell.setBackground(null);
                     if (position == settingsTimerRow) {
                         TLRPC.EncryptedChat encryptedChat = getMessagesController().getEncryptedChat(DialogObject.getEncryptedChatId(dialogId));
                         String value;
@@ -15586,13 +15584,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     ThemeBind.textColor(textCell.valueTextView, Theme.key_windowBackgroundWhiteValueText, resourcesProvider);
                     if (expressiveProfile != null && (position == inviteToBotRow || position == addToGroupButtonRow)) {
                         boolean invite = position == inviteToBotRow;
-                        boolean grouped = inviteToBotRow >= 0 && addToGroupButtonRow >= 0;
                         textCell.styleProfileManagementIcon(expressiveProfile.colors,
                                 invite ? R.drawable.msg_contact_add : R.drawable.msg_groups,
-                                invite ? -45 : 184, invite ? 2 : 0);
-                        textCell.setBackground(app.exteraless.settingslist.ExpressiveStyle.shape(
-                                expressiveProfile.colors.surface,
-                                grouped && !invite ? 4 : 22, grouped && invite ? 4 : 22));
+                                invite ? -45 : 184, invite ? 10 : 14);
                         textCell.setNeedDivider(false);
                     }
                     if (channelAction) {
@@ -15600,7 +15594,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                                 : position == subscribersRequestsRow ? -112 : position == channelBalanceRow ? 114
                                 : position == settingsRow ? 70 : position == addMemberRow ? -145 : 36;
                         int shape = position == channelBalanceRow ? 5 : position == administratorsRow ? 3
-                                : position == settingsRow ? 10 : position == subscribersRow ? 8 : 4;
+                                : position == settingsRow ? 10 : position == subscribersRow ? 14
+                                : position == subscribersRequestsRow ? 13 : position == blockedUsersRow ? 12 : 4;
                         int icon = position == administratorsRow ? R.drawable.msg_admins
                                 : position == blockedUsersRow ? R.drawable.msg_user_remove
                                 : position == subscribersRequestsRow ? R.drawable.msg_requests

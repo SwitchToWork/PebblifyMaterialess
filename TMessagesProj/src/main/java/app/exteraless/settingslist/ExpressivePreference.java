@@ -20,12 +20,14 @@ import app.exteraless.appearance.MaterialMotion;
 
 /** One accessible row. The list owns clicks, highlighting and the long-press link menu. */
 public final class ExpressivePreference extends FrameLayout implements Theme.Colorable {
+    private static final int[] HUES = {0, 27, -34, 57, 91, 126, 158, 187, 217, 240, 273, 310};
     private final Theme.ResourcesProvider provider;
     private final LinearLayout body;
     private final ImageView badge, arrow;
     private final TextView title, detail;
     private final Switch toggle;
     private int top, bottom;
+    private int hue, outline;
 
     public ExpressivePreference(Context context, Theme.ResourcesProvider provider, boolean check, boolean large) {
         super(context);
@@ -75,12 +77,18 @@ public final class ExpressivePreference extends FrameLayout implements Theme.Col
     }
 
     public void bind(int icon, String label, String description, boolean first, boolean last, boolean checked) {
+        bind(icon, label, description, first, last, checked, icon);
+    }
+
+    public void bind(int icon, String label, String description, boolean first, boolean last, boolean checked, int style) {
         title.setText(label);
         detail.setText(description);
         detail.setVisibility(TextUtils.isEmpty(description) ? GONE : VISIBLE);
         badge.setImageResource(icon);
         top = first ? 26 : 6;
         bottom = last ? 26 : 6;
+        hue = HUES[Math.floorMod(style ^ (style >>> 11), HUES.length)];
+        outline = Math.floorMod(style ^ (style >>> 17), ExpressiveSettings.SECTION_ICON_SHAPE_COUNT);
         setContentDescription(TextUtils.isEmpty(description) ? label : label + ", " + description);
         if (toggle != null) toggle.setChecked(checked, false);
         updateColors();
@@ -92,11 +100,14 @@ public final class ExpressivePreference extends FrameLayout implements Theme.Col
 
     @Override public void updateColors() {
         ExpressiveStyle colors = new ExpressiveStyle(provider);
-        body.setBackground(ExpressiveStyle.shape(colors.surface, top, bottom));
+        int accent = colors.pastel(hue);
+        body.setBackground(ExpressiveStyle.shape(ExpressiveStyle.mix(colors.surface, accent, colors.dark ? .21f : .34f), top, bottom));
         title.setTextColor(colors.text);
         detail.setTextColor(colors.secondary);
-        badge.setBackground(ExpressiveStyle.shape(colors.hero, 24, 24));
-        badge.setColorFilter(colors.accent(0));
+        ExpressiveSettings.SectionShapeDrawable shape = new ExpressiveSettings.SectionShapeDrawable(outline);
+        shape.setColor(accent);
+        badge.setBackground(shape);
+        badge.setColorFilter(ExpressiveStyle.ink(accent));
         if (arrow != null) arrow.setColorFilter(colors.secondary);
     }
 

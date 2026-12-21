@@ -158,3 +158,8 @@
 - The profile title keeps its background while scrolling media tabs. Links and first-open common group loading have been improved.
 - Pinned messages use a single background in chat previews.
 - The gift recipient picker now has backgrounds behind its title and header buttons.
+
+## 1.8.8 v3
+- materialless settings cards use tinted surfaces and the shaped icon backgrounds from profiles.
+- Profile actions and grouped rows use a flat background, with more Material 3 Expressive icon shapes.
+- Removed About from the Accounts menu.
