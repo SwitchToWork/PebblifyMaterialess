@@ -10,6 +10,7 @@ import android.graphics.drawable.Drawable;
 import android.text.Layout;
 import android.text.StaticLayout;
 import android.text.TextPaint;
+import android.text.TextUtils;
 import android.view.View;
 
 import androidx.core.graphics.ColorUtils;
@@ -30,6 +31,7 @@ public class UnreadCounterTextView extends View {
 
     private Drawable icon;
     private StaticLayout textLayout;
+    private boolean fitInfoLabel;
     private Drawable iconOut;
     private StaticLayout textLayoutOut;
     private int layoutTextWidth;
@@ -61,7 +63,7 @@ public class UnreadCounterTextView extends View {
         if (layoutPaint.getTextSize() == size) return;
         layoutPaint.setTextSize(size);
         if (textLayout != null) {
-            textLayout = resizeLayout(textLayout);
+            textLayout = fitInfoLabel ? createInfoLayout(textLayout.getText()) : resizeLayout(textLayout);
             layoutTextWidth = textLayout.getWidth();
         }
         if (textLayoutOut != null) textLayoutOut = resizeLayout(textLayoutOut);
@@ -79,6 +81,7 @@ public class UnreadCounterTextView extends View {
             return;
         }
         lastText = text;
+        fitInfoLabel = false;
         this.animatedFromBottom = animatedFromBottom;
         textLayoutOut = textLayout;
         iconOut = icon;
@@ -105,6 +108,7 @@ public class UnreadCounterTextView extends View {
     }
 
     public void setText(CharSequence text) {
+        fitInfoLabel = false;
         layoutPaint.setTypeface(AndroidUtilities.bold());
         layoutTextWidth = (int) Math.ceil(Layout.getDesiredWidth(text, layoutPaint));
         icon = null;
@@ -114,15 +118,37 @@ public class UnreadCounterTextView extends View {
     }
 
     public void setTextInfo(CharSequence text) {
+        lastText = null;
+        fitInfoLabel = true;
         layoutPaint.setTypeface(null);
-        layoutTextWidth = (int) Math.ceil(Layout.getDesiredWidth(text, layoutPaint));
         icon = null;
-        textLayout = new StaticLayout(text, layoutPaint, layoutTextWidth + 1, Layout.Alignment.ALIGN_NORMAL, 1.0f, 0.0f, true);
+        textLayout = createInfoLayout(text);
+        layoutTextWidth = textLayout.getWidth();
         setContentDescription(text);
         invalidate();
     }
 
+    private StaticLayout createInfoLayout(CharSequence text) {
+        int naturalWidth = Math.max(1, (int) Math.ceil(Layout.getDesiredWidth(text, layoutPaint)));
+        int availableWidth = getWidth() > 0 ? Math.max(1, getWidth() - AndroidUtilities.dp(24)) : naturalWidth;
+        return StaticLayout.Builder.obtain(text, 0, text.length(), layoutPaint, Math.min(naturalWidth, availableWidth))
+                .setAlignment(Layout.Alignment.ALIGN_CENTER)
+                .setMaxLines(2)
+                .setEllipsize(TextUtils.TruncateAt.END)
+                .build();
+    }
+
+    @Override
+    protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+        super.onSizeChanged(width, height, oldWidth, oldHeight);
+        if (fitInfoLabel && textLayout != null && width != oldWidth) {
+            textLayout = createInfoLayout(textLayout.getText());
+            layoutTextWidth = textLayout.getWidth();
+        }
+    }
+
     public void setTextInfo(Drawable icon, CharSequence text) {
+        fitInfoLabel = false;
         layoutPaint.setTypeface(null);
         layoutTextWidth = (int) Math.ceil(Layout.getDesiredWidth(text, layoutPaint));
         this.icon = icon;

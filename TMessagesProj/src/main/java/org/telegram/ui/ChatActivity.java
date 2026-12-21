@@ -739,6 +739,7 @@ public class ChatActivity extends BaseFragment implements
     private LinkSpanDrawable.LinksTextView emojiStatusSpamHint;
     @Nullable
     private ImageView closeReportSpam;
+    private View contactActionsDivider;
     private BotAdView botAdView;
     private TextView chatWithAdminTextView;
     private FragmentContextView fragmentContextView;
@@ -7901,6 +7902,7 @@ public class ChatActivity extends BaseFragment implements
         addToContactsButton = null;
         restartTopicButton = null;
         closeReportSpam = null;
+        contactActionsDivider = null;
         translateButton = null;
         addProfilePictureButton = null;
         topicsTabs = null;
@@ -10691,13 +10693,17 @@ public class ChatActivity extends BaseFragment implements
 
         topChatPanelView = new LinearLayout(getContext());
         topChatPanelView.setGravity(Gravity.CENTER_VERTICAL);
+        final boolean solidPanels = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+        if (solidPanels) topChatPanelView.setPadding(dp(6), dp(6), dp(6), dp(6));
         topChatPanelView.setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
         invalidateChatListViewTopPadding();
         topChatPanelView.setClickable(true);
         topPanelLayout.addView(topChatPanelView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 44));
         topPanelLayout.setPriority(topChatPanelView, 2);
         topPanelLayout.setDebugName(topChatPanelView, "top chat panel view");
-        topPanelLayout.setIndependentBackground(topChatPanelView, () -> getThemedColor(Theme.key_chat_messagePanelBackground));
+        topPanelLayout.setIndependentBackground(topChatPanelView, () -> solidPanels
+                ? app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(getResourceProvider())
+                : getThemedColor(Theme.key_chat_messagePanelBackground));
 
         reportSpamButton = new TextView(getContext());
         ThemeBind.textColor(reportSpamButton, Theme.key_text_RedBold, getResourceProvider());
@@ -10729,6 +10735,11 @@ public class ChatActivity extends BaseFragment implements
         topPanelLayout.addView(emojiStatusSpamHint, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 25, 0, 25, 0));
         topPanelLayout.setPriority(emojiStatusSpamHint, 8);
         topPanelLayout.setDebugName(emojiStatusSpamHint, "emoji status spam hint");
+        if (solidPanels) {
+            topPanelLayout.setIndependentBackground(emojiStatusSpamHint,
+                    () -> app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(getResourceProvider()));
+            emojiStatusSpamHint.setPadding(dp(12), dp(9), dp(12), dp(9));
+        }
 
         addToContactsButton = new TextView(getContext());
         ThemeBind.textColor(addToContactsButton, Theme.key_chat_addContact, getResourceProvider());
@@ -10742,6 +10753,14 @@ public class ChatActivity extends BaseFragment implements
         addToContactsButton.setGravity(Gravity.CENTER);
         ThemeBind.selectorBackground(addToContactsButton, Theme.createInsetRoundRectDrawable(getThemedColor(Theme.key_chat_addContact) & 0x19ffffff, dp(18), dp(4)), null, ThemeBind.alpha(Theme.key_chat_addContact, 0x19), getResourceProvider());
         topChatPanelView.addView(addToContactsButton, 0, new LinearLayout.LayoutParams(0, LayoutHelper.MATCH_PARENT, 1));
+        if (solidPanels) {
+            contactActionsDivider = new View(getContext());
+            contactActionsDivider.setBackgroundColor(Theme.multAlpha(getThemedColor(Theme.key_chat_topPanelMessage), .24f));
+            contactActionsDivider.setVisibility(View.GONE);
+            LinearLayout.LayoutParams divider = new LinearLayout.LayoutParams(Math.max(1, dp(.75f)), dp(20));
+            divider.gravity = Gravity.CENTER_VERTICAL;
+            topChatPanelView.addView(contactActionsDivider, 1, divider);
+        }
         addToContactsButton.setOnClickListener(v -> {
             if (addToContactsButtonArchive) {
                 getMessagesController().addDialogToFolder(dialog_id, 0, 0, 0);
@@ -10813,12 +10832,13 @@ public class ChatActivity extends BaseFragment implements
         });
 
         closeReportSpam = new ImageView(getContext());
-        closeReportSpam.setImageResource(R.drawable.miniplayer_close);
+        closeReportSpam.setImageResource(solidPanels ? R.drawable.msg_close : R.drawable.miniplayer_close);
         closeReportSpam.setContentDescription(LocaleController.getString(R.string.Close));
         ThemeBind.selectorBackground(closeReportSpam, Theme.createCircleSelectorDrawable(getThemedColor(Theme.key_listSelector), 0, 0), null, ThemeBind.of(Theme.key_listSelector), getResourceProvider());
         ThemeBind.colorFilter(closeReportSpam, Theme.key_chat_topPanelClose, getResourceProvider(), PorterDuff.Mode.MULTIPLY);
-        closeReportSpam.setScaleType(ImageView.ScaleType.CENTER);
-        topChatPanelView.addView(closeReportSpam, LayoutHelper.createLinear(40, LayoutHelper.MATCH_PARENT));
+        closeReportSpam.setScaleType(solidPanels ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER);
+        if (solidPanels) closeReportSpam.setPadding(dp(8), dp(6), dp(8), dp(6));
+        topChatPanelView.addView(closeReportSpam, LayoutHelper.createLinear(solidPanels ? 36 : 40, LayoutHelper.MATCH_PARENT));
         closeReportSpam.setOnClickListener(v -> {
             long did = dialog_id;
             if (currentEncryptedChat != null) {
@@ -13769,9 +13789,11 @@ public class ChatActivity extends BaseFragment implements
         pinnedListButton.setOnClickListener(v -> openPinnedMessagesList(false));
 
         closePinned = new ImageView(getContext());
-        closePinned.setImageResource(R.drawable.miniplayer_close);
+        final boolean solidPinnedPanel = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+        closePinned.setImageResource(solidPinnedPanel ? R.drawable.msg_close : R.drawable.miniplayer_close);
         ThemeBind.colorFilter(closePinned, (app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle() ? Theme.key_chat_messagePanelIcons : Theme.key_chat_topPanelClose), getResourceProvider(), PorterDuff.Mode.MULTIPLY);
-        closePinned.setScaleType(ImageView.ScaleType.CENTER);
+        closePinned.setScaleType(solidPinnedPanel ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER);
+        if (solidPinnedPanel) closePinned.setPadding(dp(13), dp(13), dp(13), dp(13));
         closePinned.setVisibility(View.GONE);
         closePinned.setContentDescription(LocaleController.getString(R.string.Close));
 
@@ -31725,7 +31747,7 @@ public class ChatActivity extends BaseFragment implements
                 && !bottomChannelButtonsLayout.isButtonVisible(ChatActivityChannelButtonsLayout.BUTTON_DIRECT)
                 && !bottomChannelButtonsLayout.isButtonVisible(ChatActivityChannelButtonsLayout.BUTTON_GIFT)
                 && !bottomChannelButtonsLayout.isButtonVisible(ChatActivityChannelButtonsLayout.BUTTON_GIGA_GROUP_INFO);
-        bottomOverlayChatText.setLabelTextSize(singlePlate ? 21 : 15);
+        bottomOverlayChatText.setLabelTextSize(bottomOverlayChatWaitsReply ? 14 : singlePlate ? 21 : 15);
 
         checkRaiseSensors();
     }
@@ -33170,6 +33192,10 @@ public class ChatActivity extends BaseFragment implements
             topPanelLayout.setViewVisible(chatWithAdminTextView, isChatWithAdmin, animated);
         }
 
+        if (contactActionsDivider != null) {
+            contactActionsDivider.setVisibility(addToContactsButton.getVisibility() == View.VISIBLE
+                    && reportSpamButton.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
+        }
         if (userBlocked || ((addToContactsButton == null || addToContactsButton.getVisibility() == View.GONE) && (reportSpamButton == null || reportSpamButton.getVisibility() == View.GONE))) {
             show = false;
         }

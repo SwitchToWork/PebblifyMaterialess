@@ -26,6 +26,11 @@
 - Both password actions stay visible in the bottom corners as the keyboard opens. App icon swipes transition more smoothly.
 - Increased the label size for single actions at the bottom of chats.
 
+**Changes in v6**
+- Chats scroll under the header in the group and channel picker. Grouped action buttons have tighter spacing and line up with the edge.
+- Deleted messages use the materialless header. The reply hint for channel messages fits in its pill.
+- Updated the Premium hint background, dismiss icons, contact action spacing, and translation label alignment.
+
 ## 1.8.5
 **Search and folders**
 - The chat list and search screen use the same search field height. Spacing between the header, search field and folders is consistent.

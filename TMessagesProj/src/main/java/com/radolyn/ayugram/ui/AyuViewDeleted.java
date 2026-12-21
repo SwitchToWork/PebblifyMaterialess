@@ -548,6 +548,16 @@ public class AyuViewDeleted extends NekoDelegateFragment {
         });
 
         setupGlassActionBar(frameLayout, listView);
+        if (app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()) {
+            actionBar.setSeparateGlassButtons(true);
+            actionBar.setCenterTitleAndGlass(true);
+            actionBar.setDrawGlassMiddlePill(true);
+            actionBar.setTransparentHeaderSurface(true);
+            actionBar.setItemsColor(app.exteraless.appearance.ChatHeaderUiHelper.getButtonIconColor(getResourceProvider()), false);
+            actionBar.setTitleColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, getResourceProvider()));
+            actionBar.setSubtitleColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2, getResourceProvider()));
+        }
+
         return fragmentView;
     }
 

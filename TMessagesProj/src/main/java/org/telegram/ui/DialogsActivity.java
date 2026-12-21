@@ -995,7 +995,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             if (child == viewPages[0] || (viewPages.length > 1 && child == viewPages[1]) || child == topPanelLayout || child == filterTabsView) {
                 canvas.save();
 
-                final boolean doNotClip = child == topPanelLayout || child == filterTabsView;
+                final boolean allowPickerUnderlap = onlySelect && initialDialogsType == DIALOGS_TYPE_ADD_USERS_TO
+                        && app.exteraless.features.BuiltInFeatures.expressiveSettings();
+                final boolean doNotClip = child == topPanelLayout || child == filterTabsView || allowPickerUnderlap;
                 if (!doNotClip) {
                     canvas.clipRect(0, -getY() + getActionBarTop() + getActionBarFullHeight(), getMeasuredWidth(), getMeasuredHeight());
                 }

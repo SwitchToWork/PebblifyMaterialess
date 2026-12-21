@@ -1273,7 +1273,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                         View child = getChildAt(i);
                         if (!(child instanceof ActionBarMenuItem item) || item.getIconView() == null
                                 || child.getVisibility() != VISIBLE || child.getAlpha() <= 0) continue;
-                        int radius = Math.min(size, child.getWidth() - dp(4)) / 2;
+                        int radius = Math.min(size, child.getWidth() - (group ? 0 : dp(4))) / 2;
                         if (radius <= 0) continue;
                         int cx = Math.round(child.getX() + child.getWidth() / 2f);
                         if (group) headerButtonPills.add(cx, radius, child.getAlpha());

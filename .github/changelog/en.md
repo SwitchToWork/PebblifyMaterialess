@@ -117,3 +117,9 @@
 - Added the Local Premium sharing switch to Additional settings.
 - Both password actions stay visible in the bottom corners as the keyboard opens. App icon swipes transition more smoothly.
 - Increased the label size for single actions at the bottom of chats.
+
+## 1.8.6 v6
+
+- Chats scroll under the header in the group and channel picker. Grouped action buttons have tighter spacing and line up with the edge.
+- Deleted messages use the materialless header. The reply hint for channel messages fits in its pill.
+- Updated the Premium hint background, dismiss icons, contact action spacing, and translation label alignment.

@@ -703,10 +703,12 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         });
 
         closeButton = new ImageView(context);
-        closeButton.setImageResource(R.drawable.miniplayer_close);
+        final boolean solidClose = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle();
+        closeButton.setImageResource(solidClose ? R.drawable.msg_close : R.drawable.miniplayer_close);
         ThemeBind.colorFilter(closeButton, Theme.key_inappPlayerClose, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         closeButton.setBackground(Theme.createSelectorDrawable(getThemedColor(Theme.key_inappPlayerClose) & 0x19ffffff, 1, dp(14)));
-        closeButton.setScaleType(ImageView.ScaleType.CENTER);
+        closeButton.setScaleType(solidClose ? ImageView.ScaleType.FIT_CENTER : ImageView.ScaleType.CENTER);
+        if (solidClose) closeButton.setPadding(dp(8), dp(8), dp(8), dp(8));
         addView(closeButton, LayoutHelper.createFrame(36, 36, Gravity.RIGHT | Gravity.TOP, 0, 0, 4, 0));
         closeButton.setOnClickListener(v -> {
             if (currentStyle == STYLE_LIVE_LOCATION) {

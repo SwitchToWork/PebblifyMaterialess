@@ -103,10 +103,12 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
         if (on) {
             int inset = Math.max(0, app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() - dp(7));
             setPadding(inset, getPaddingTop(), inset, 0);
-            textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 46, Gravity.LEFT | Gravity.BOTTOM, 0, 0, 46, 0));
+            textView.setPadding(dp(46), 0, dp(46), 0);
+            textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 46, Gravity.LEFT | Gravity.BOTTOM));
             menuView.setLayoutParams(LayoutHelper.createFrame(46, 46, Gravity.RIGHT | Gravity.BOTTOM));
         } else {
             setPadding(0, 0, 0, 0);
+            textView.setPadding(dp(4), 0, dp(4), 0);
             textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.LEFT, 0, 0, 34, 0));
             menuView.setLayoutParams(LayoutHelper.createFrame(30, 30, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 0, 0, 7, 0));
         }
@@ -205,7 +207,7 @@ public class TranslateButton extends FrameLayout implements Theme.Colorable {
         menuView.setBackground(Theme.createCircleSelectorDrawable(selector, 0, 0));
         setWillNotDraw(!glassMenu);
         invalidate();
-        menuView.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_chat_topPanelClose, resourcesProvider), PorterDuff.Mode.MULTIPLY));
+        menuView.setColorFilter(new PorterDuffColorFilter(close, glassMenu ? PorterDuff.Mode.SRC_IN : PorterDuff.Mode.MULTIPLY));
         translateDrawable.setColorFilter(new PorterDuffColorFilter(Theme.getColor(Theme.key_chat_addContact, resourcesProvider), PorterDuff.Mode.MULTIPLY));
     }
     private final Paint pillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
