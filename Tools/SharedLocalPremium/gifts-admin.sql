@@ -53,21 +53,3 @@ BEGIN
     INSERT INTO ml_gift_models (id, title, icon, price, edition_size)
         VALUES (NEW.model_id, NEW.title, NEW.icon, NEW.price, NEW.edition_size);
 END;
-
-CREATE TABLE IF NOT EXISTS ml_gift_telegram_transfers (
-    admin_id INTEGER NOT NULL,
-    connection_id TEXT NOT NULL,
-    owned_gift_id TEXT NOT NULL,
-    message_id INTEGER NOT NULL,
-    code TEXT UNIQUE NOT NULL,
-    target INTEGER NOT NULL,
-    fee INTEGER NOT NULL,
-    expires_at INTEGER NOT NULL,
-    state TEXT NOT NULL CHECK (state IN ('confirm', 'sending', 'done', 'failed', 'unknown', 'cancelled')),
-    PRIMARY KEY (admin_id, connection_id, owned_gift_id)
-);
-
-CREATE TABLE IF NOT EXISTS ml_gift_telegram_connections (
-    admin_id INTEGER PRIMARY KEY,
-    connection_id TEXT NOT NULL
-);

@@ -159,6 +159,18 @@ test("private bot admin authorizes each operation and shares balances and editio
     env.GIFT_ADMIN_TELEGRAM_ID = String(admin);
     await send("/admin");
     assert.match(replies.at(-1).text, /Управление подарками/);
+    assert.deepEqual(replies.at(-1).reply_markup.keyboard, [["Начислить баллы", "Выдать лимитку"], ["Создать серию"]]);
+    const menuReplies = replies.length;
+    await send("/transfergift https://t.me/nft/Snow-12 222");
+    await send("Передать Telegram " + freshId());
+    assert.equal(replies.length, menuReplies);
+    const businessUpdate = await worker.fetch(new Request("https://worker.test/telegram/webhook", {
+        method: "POST",
+        headers: { "X-Telegram-Bot-Api-Secret-Token": env.TELEGRAM_WEBHOOK_SECRET },
+        body: JSON.stringify({ business_connection: { id: "stock", is_enabled: true, user: { id: admin } } }),
+    }), env);
+    assert.equal(businessUpdate.status, 200);
+    assert.equal(replies.length, menuReplies);
     await send("Начислить баллы", { user: 2 });
     assert.equal(sqlite.prepare("SELECT count(*) AS total FROM ml_gift_admin_drafts").get().total, 0);
     sqlite.exec("CREATE TABLE link_requests (code TEXT, telegram_user_id INTEGER, expires_at INTEGER, confirmed INTEGER)");
@@ -214,88 +226,4 @@ test("private bot admin authorizes each operation and shares balances and editio
     assert.equal((await operate(2, "wear", { gift: received[0].id })).ok, true);
     assert.equal((await operate(2, "send", { gift: received[0].id, target: 1 })).ok, true);
     assert.equal((await call("users/1")).gifts.length, 2);
-});
-
-test("Telegram transfers require the owner's business connection and consume confirmations once", async t => {
-    const { sqlite, DB } = await setup();
-    sqlite.exec(adminSchema);
-    const admin = 109;
-    const env = { DB, TELEGRAM_WEBHOOK_SECRET: "test-secret", GIFT_ADMIN_TELEGRAM_ID: String(admin) };
-    const replies = [];
-    const transfers = [];
-    let owner = admin;
-    let failTransfer = false;
-    t.mock.method(globalThis, "fetch", async (url, options) => {
-        const method = url.split("/").at(-1);
-        const body = JSON.parse(options.body);
-        switch (method) {
-            case "sendMessage":
-                replies.push(body);
-                return Response.json({ ok: true });
-            case "getBusinessConnection":
-                assert.equal(body.business_connection_id, "stock");
-                return Response.json({ ok: true, result: {
-                    id: "stock", is_enabled: true, user: { id: owner },
-                    rights: { can_transfer_and_upgrade_gifts: true, can_transfer_stars: true },
-                } });
-            case "getBusinessAccountGifts":
-                assert.equal(body.exclude_from_blockchain, true);
-                if (!body.offset) return Response.json({ ok: true, result: { gifts: [], next_offset: "next" } });
-                return Response.json({ ok: true, result: { gifts: [
-                    { type: "unique", gift: { name: "Snow-12" }, owned_gift_id: "one", can_be_transferred: true, transfer_star_count: 7 },
-                    { type: "unique", gift: { name: "Snow-15" }, owned_gift_id: "two", can_be_transferred: true, transfer_star_count: 0 },
-                    { type: "unique", gift: { name: "Snow-20" }, owned_gift_id: "three", can_be_transferred: true },
-                ] } });
-            case "transferGift":
-                transfers.push(body);
-                if (failTransfer) throw new Error("ambiguous response");
-                return Response.json({ ok: true, result: true });
-            default:
-                assert.fail(method);
-        }
-    });
-
-    async function update(body, secret = env.TELEGRAM_WEBHOOK_SECRET) {
-        return worker.fetch(new Request("https://worker.test/telegram/webhook", {
-            method: "POST",
-            headers: { "X-Telegram-Bot-Api-Secret-Token": secret },
-            body: JSON.stringify(body),
-        }), env);
-    }
-
-    let messageId = 0;
-    async function send(text, user = admin) {
-        const result = await update({ message: {
-            text, message_id: ++messageId, from: { id: user }, chat: { id: user, type: "private" },
-        } });
-        assert.equal(result.status, 200);
-        return replies.at(-1);
-    }
-
-    const connection = { id: "stock", is_enabled: true, user: { id: admin } };
-    assert.equal((await update({ business_connection: connection }, "wrong")).status, 403);
-    await update({ business_connection: { ...connection, user: { id: 2 } } });
-    assert.equal(sqlite.prepare("SELECT count(*) AS total FROM ml_gift_telegram_connections").get().total, 0);
-    await update({ business_connection: connection });
-    owner = 2;
-    assert.match((await send("/transfergift Snow-12 222")).text, /подключи бота/);
-    owner = admin;
-    assert.match((await send("/transfergift Snow-20 222")).text, /доступного для передачи/);
-    const offer = await send("/transfergift https://t.me/nft/Snow-12 222");
-    assert.match(offer.text, /222[\s\S]*7 Telegram Stars/);
-    const confirmation = offer.reply_markup.keyboard[0][0];
-    await send(confirmation, 2);
-    owner = 2;
-    await send(confirmation);
-    assert.equal(transfers.length, 0);
-    owner = admin;
-    await Promise.all([send(confirmation), send(confirmation)]);
-    assert.deepEqual(transfers, [{ business_connection_id: "stock", owned_gift_id: "one", new_owner_chat_id: 222, star_count: 7 }]);
-
-    const second = await send("/transfergift Snow-15 333");
-    failTransfer = true;
-    assert.match((await send(second.reply_markup.keyboard[0][0])).text, /не подтвердил результат/);
-    await send(second.reply_markup.keyboard[0][0]);
-    assert.match((await send("/transfergift Snow-15 333")).text, /уже есть отправка/);
-    assert.deepEqual(transfers.slice(1), [{ business_connection_id: "stock", owned_gift_id: "two", new_owner_chat_id: 333 }]);
 });

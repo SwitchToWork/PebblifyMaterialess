@@ -33,17 +33,7 @@ async function webhook(request, env) {
       request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TELEGRAM_WEBHOOK_SECRET) {
     return json({ error: "forbidden" }, 403);
   }
-  const update = await request.json();
-  const connection = update.business_connection;
-  if (connection?.is_enabled && isGiftAdmin(env, connection.user?.id) &&
-      typeof connection.id === "string" && connection.id) {
-    await env.DB.prepare(
-      "INSERT INTO ml_gift_telegram_connections (admin_id, connection_id) VALUES (?, ?) " +
-      "ON CONFLICT(admin_id) DO UPDATE SET connection_id = excluded.connection_id"
-    ).bind(connection.user.id, connection.id).run();
-    return json({ ok: true });
-  }
-  const msg = update.message;
+  const msg = (await request.json()).message;
   if (!msg?.text || msg.chat?.type !== "private") return json({ ok: true });
   if (!msg.text.startsWith("/start ")) {
     if (isGiftAdmin(env, msg.from?.id) && !msg.from.is_bot && msg.chat.id === msg.from.id &&
@@ -88,8 +78,7 @@ const giftAdminActions = {
   "Выдать лимитку": { kind: "issue", prompt: "Введи код серии и Telegram ID через пробел. Пример: aurora 123456789" },
   "Создать серию": { kind: "series", prompt: "Введи код, название, ссылку на подарок Telegram, цену и тираж. Формат: код | название | https://t.me/nft/Название-123 | 120 | 30" },
 };
-const telegramTransferCommand = "/transfergift";
-const giftAdminMenu = [["Начислить баллы", "Выдать лимитку"], ["Создать серию", telegramTransferCommand]];
+const giftAdminMenu = [["Начислить баллы", "Выдать лимитку"], ["Создать серию"]];
 const giftAdminErrors = {
   balance_limit: "Начисление превысит лимит баланса.",
   bad_model: "Лимитированная серия с таким кодом не найдена.",
@@ -129,93 +118,6 @@ function telegramGiftSlug(link) {
   return link?.match(/^(?:(?:https:\/\/)?(?:t\.me|telegram\.me)\/nft\/)?([A-Za-z0-9-]{2,96})$/i)?.[1];
 }
 
-async function telegramGiftConnection(env, admin) {
-  const id = env.GIFT_TELEGRAM_BUSINESS_CONNECTION_ID || (await env.DB.prepare(
-    "SELECT connection_id FROM ml_gift_telegram_connections WHERE admin_id = ?"
-  ).bind(admin).first())?.connection_id;
-  if (!id) return null;
-  const response = await telegram(env, "getBusinessConnection", { business_connection_id: id });
-  const connection = response.ok ? response.result : null;
-  return connection?.id === id && connection.is_enabled && connection.user?.id === admin &&
-    connection.rights?.can_transfer_and_upgrade_gifts ? connection : null;
-}
-
-async function prepareTelegramTransfer(env, admin, messageId, input, reply) {
-  const [, link, recipient, ...extra] = input.split(/\s+/);
-  const slug = telegramGiftSlug(link);
-  const target = /^[1-9]\d*$/.test(recipient) ? Number(recipient) : NaN;
-  if (!slug || !validUserId(target) || target === admin || extra.length) {
-    return reply("Формат: /transfergift https://t.me/nft/Название-123 Telegram_ID");
-  }
-  const connection = await telegramGiftConnection(env, admin);
-  if (!connection) return reply("Для выдачи подарков Telegram подключи бота к своему бизнес-аккаунту и разреши передачу подарков.");
-
-  let owned;
-  let offset = "";
-  do {
-    const stock = await telegram(env, "getBusinessAccountGifts", {
-      business_connection_id: connection.id, offset, limit: 100,
-      exclude_unlimited: true, exclude_limited_upgradable: true, exclude_limited_non_upgradable: true,
-      exclude_from_blockchain: true,
-    });
-    if (!stock.ok || !Array.isArray(stock.result?.gifts)) {
-      return reply("Telegram не дал прочитать запас подарков. Проверь право просмотра подарков у бота.");
-    }
-    owned = stock.result.gifts.find(gift => gift.type === "unique" && gift.gift?.name?.toLowerCase() === slug.toLowerCase());
-    const next = stock.result.next_offset;
-    if (!next || next === offset) break;
-    offset = next;
-  } while (!owned);
-  if (!owned?.owned_gift_id || !owned.can_be_transferred || owned.gift.is_from_blockchain ||
-      owned.next_transfer_date > now() || !Number.isSafeInteger(owned.transfer_star_count) ||
-      owned.transfer_star_count < 0) {
-    return reply("В запасе нет такого подарка, доступного для передачи.");
-  }
-  const fee = owned.transfer_star_count;
-  if (fee > 0 && !connection.rights.can_transfer_stars) {
-    return reply("У бота нет разрешения оплатить комиссию за передачу этого подарка.");
-  }
-  const confirmation = await env.DB.prepare(
-    "INSERT INTO ml_gift_telegram_transfers " +
-    "(admin_id, connection_id, owned_gift_id, message_id, code, target, fee, expires_at, state) " +
-    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'confirm') ON CONFLICT(admin_id, connection_id, owned_gift_id) DO UPDATE SET " +
-    "message_id = excluded.message_id, code = excluded.code, target = excluded.target, fee = excluded.fee, " +
-    "expires_at = excluded.expires_at, state = 'confirm' WHERE excluded.message_id > ml_gift_telegram_transfers.message_id " +
-    "AND ml_gift_telegram_transfers.state IN ('confirm', 'cancelled', 'failed') RETURNING code"
-  ).bind(admin, connection.id, owned.owned_gift_id, messageId, crypto.randomUUID(), target, fee, now() + 300).first();
-  if (!confirmation) return reply("Для этого экземпляра уже есть отправка. Проверь её итог в Telegram.");
-  return reply(`Передать подарок Telegram https://t.me/nft/${owned.gift.name} аккаунту ${target}?\nКомиссия: ${fee} Telegram Stars.`,
-    [[`Передать Telegram ${confirmation.code}`], ["Отмена"]]);
-}
-
-async function confirmTelegramTransfer(env, admin, messageId, code, reply) {
-  const connection = await telegramGiftConnection(env, admin);
-  if (!connection) return reply("Подключение для передачи подарков Telegram недоступно.");
-  const draft = await env.DB.prepare(
-    "UPDATE ml_gift_telegram_transfers SET state = 'sending' WHERE admin_id = ? AND connection_id = ? AND code = ? " +
-    "AND state = 'confirm' AND expires_at > ? AND message_id < ? RETURNING owned_gift_id, target, fee"
-  ).bind(admin, connection.id, code, now(), messageId).first();
-  if (!draft) return reply("Подтверждение уже обработано, отменено или истекло.");
-  let state = "unknown";
-  try {
-    const result = await telegram(env, "transferGift", {
-      business_connection_id: connection.id, owned_gift_id: draft.owned_gift_id, new_owner_chat_id: draft.target,
-      ...(draft.fee > 0 ? { star_count: draft.fee } : {}),
-    });
-    if (result.ok === true && result.result === true) state = "done";
-    if (result.ok === false && result.error_code >= 400 && result.error_code < 500) state = "failed";
-  } catch {
-    // Never re-send a transfer after an ambiguous response from Telegram.
-  }
-  await env.DB.prepare("UPDATE ml_gift_telegram_transfers SET state = ? WHERE code = ? AND state = 'sending'")
-    .bind(state, code).run();
-  return reply({
-    done: "Подарок передан через Telegram.",
-    failed: "Telegram отклонил передачу. Проверь доступность подарка, комиссию и получателя.",
-    unknown: "Telegram не подтвердил результат. Проверь, у кого сейчас подарок. Повторная отправка этого экземпляра закрыта.",
-  }[state]);
-}
-
 async function giftAdmin(env, msg) {
   const db = env.DB;
   const admin = msg.from.id;
@@ -231,23 +133,8 @@ async function giftAdmin(env, msg) {
     await reply("Управление подарками materialless. Выбери действие.");
     return;
   }
-  if (input === telegramTransferCommand || input.startsWith(telegramTransferCommand + " ")) {
-    await prepareTelegramTransfer(env, admin, messageId, input, reply);
-    return;
-  }
-  const telegramConfirmation = input.match(/^Передать Telegram ([a-f0-9-]{36})$/);
-  if (telegramConfirmation) {
-    await confirmTelegramTransfer(env, admin, messageId, telegramConfirmation[1], reply);
-    return;
-  }
   if (input === "Отмена" || input === "/cancel" || Object.hasOwn(giftAdminActions, input)) {
     const action = giftAdminActions[input];
-    if (!action) {
-      await db.prepare(
-        "UPDATE ml_gift_telegram_transfers SET state = 'cancelled', message_id = ? " +
-        "WHERE admin_id = ? AND state = 'confirm' AND message_id < ?"
-      ).bind(messageId, admin, messageId).run();
-    }
     const changed = await db.prepare(
       "INSERT INTO ml_gift_admin_drafts (admin_id, message_id, code, kind, state, expires_at) VALUES (?, ?, ?, ?, ?, ?) " +
       "ON CONFLICT(admin_id) DO UPDATE SET message_id = excluded.message_id, code = excluded.code, " +
@@ -405,7 +292,7 @@ export default {
         return json(await telegram(env, "setWebhook", {
           url: `${url.origin}/telegram/webhook`,
           secret_token: env.TELEGRAM_WEBHOOK_SECRET,
-          allowed_updates: ["message", "business_connection"],
+          allowed_updates: ["message"],
         }));
       }
 

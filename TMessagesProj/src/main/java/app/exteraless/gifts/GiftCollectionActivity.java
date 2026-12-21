@@ -15,20 +15,16 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.telegram.messenger.ImageLocation;
-import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.UserObject;
-import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.tl.TL_stars;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.LayoutHelper;
-import org.telegram.ui.Gifts.GiftRecipientSheet;
 import org.telegram.ui.Gifts.GiftSheet;
 import org.telegram.ui.Stars.StarGiftSheet;
-import org.telegram.ui.Stars.StarsController;
 
 import java.util.HashSet;
 import java.util.UUID;
@@ -40,15 +36,14 @@ import app.exteraless.settingslist.ExpressiveStyle;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.ui.Stars.StarsController.findAttribute;
 
-public final class GiftCollectionActivity extends BaseFragment implements NotificationCenter.NotificationCenterDelegate {
-    private enum Tab { TELEGRAM, COLLECTION, SHOP }
+public final class GiftCollectionActivity extends BaseFragment {
+    private enum Tab { COLLECTION, SHOP }
 
     private final long owner;
     private final HashSet<String> seen = new HashSet<>();
     private LinearLayout content;
     private ExpressiveStyle colors;
-    private Tab tab = Tab.TELEGRAM;
-    private StarsController.GiftsList telegramGifts;
+    private Tab tab = Tab.COLLECTION;
     private boolean busy;
     private boolean viewingOwn;
     private int generation;
@@ -59,26 +54,7 @@ public final class GiftCollectionActivity extends BaseFragment implements Notifi
     }
 
     public static String title() {
-        return tr("Подарки", "Gifts");
-    }
-
-    @Override public boolean onFragmentCreate() {
-        if (!super.onFragmentCreate()) return false;
-        getNotificationCenter().addObserver(this, NotificationCenter.starUserGiftsLoaded);
-        return true;
-    }
-
-    @Override public void onFragmentDestroy() {
-        getNotificationCenter().removeObserver(this, NotificationCenter.starUserGiftsLoaded);
-        if (telegramGifts != null) telegramGifts.cancel();
-        super.onFragmentDestroy();
-    }
-
-    @Override public void didReceivedNotification(int id, int account, Object... args) {
-        if (id == NotificationCenter.starUserGiftsLoaded && account == currentAccount && args[1] == telegramGifts &&
-                tab == Tab.TELEGRAM && !isFinished && fragmentView != null) {
-            refresh();
-        }
+        return tr("Подарки materialless", "materialless Gifts");
     }
 
     @Override public View createView(Context context) {
@@ -109,13 +85,13 @@ public final class GiftCollectionActivity extends BaseFragment implements Notifi
         int request = ++generation;
         content.removeAllViews();
         seen.clear();
-        LinearLayout options = new LinearLayout(getContext());
-        addTab(options, Tab.TELEGRAM, "Telegram", 0);
-        addTab(options, Tab.COLLECTION, "materialless", 6);
-        if (viewingOwn) addTab(options, Tab.SHOP, tr("Баллы", "Points"), 6);
-        content.addView(options, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 8));
+        if (viewingOwn) {
+            LinearLayout options = new LinearLayout(getContext());
+            addTab(options, Tab.COLLECTION, tr("Коллекция", "Collection"), 0);
+            addTab(options, Tab.SHOP, tr("Магазин", "Shop"), 6);
+            content.addView(options, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 8));
+        }
         switch (tab) {
-            case TELEGRAM -> showTelegramGifts();
             case COLLECTION -> {
                 if (viewingOwn) {
                     row(content, tr("Добавить оформление по ссылке Telegram", "Add artwork from a Telegram link"), true,
@@ -136,76 +112,6 @@ public final class GiftCollectionActivity extends BaseFragment implements Notifi
         view.setPadding(dp(4), dp(6), dp(4), dp(6));
         view.setGravity(Gravity.CENTER);
         options.addView(view, LayoutHelper.createLinear(0, 48, 1f, margin, 0, 0, 0));
-    }
-
-    private void showTelegramGifts() {
-        if (telegramGifts == null) {
-            telegramGifts = new StarsController.GiftsList(currentAccount, owner, false);
-            int visibility = StarsController.GiftsList.INCLUDE_VISIBILITY_DISPLAYED_FLAG;
-            if (viewingOwn) visibility |= StarsController.GiftsList.INCLUDE_VISIBILITY_HIDDEN_FLAG;
-            telegramGifts.setFilters(StarsController.GiftsList.INCLUDE_TYPE_UNIQUE_FLAG | visibility);
-        }
-        row(content, tr("Магазин подарков Telegram", "Telegram gift shop"), true, () -> {
-            GiftSheet store = new GiftSheet(getContext(), currentAccount, owner, null);
-            store.setBrowseCollectibles();
-            showDialog(store, dialog -> reloadTelegramGifts());
-        });
-        if (viewingOwn) {
-            row(content, tr("Выбрать получателя подарка Telegram", "Choose a Telegram gift recipient"), false, () ->
-                    showDialog(new GiftRecipientSheet(getContext(), currentAccount, false, null, getResourceProvider())));
-            row(content, tr("Создать оформление по ссылке", "Create a decoration from a link"), false,
-                    () -> withSession(this::createGift));
-        }
-        for (TL_stars.SavedStarGift saved : telegramGifts.gifts) {
-            if (!(saved.gift instanceof TL_stars.TL_starGiftUnique gift) || saved.refunded ||
-                    (!viewingOwn && saved.unsaved)) continue;
-            row(content, StarGiftSheet.getGiftName(gift), false, () -> showTelegramGift(saved, gift));
-        }
-        if (telegramGifts.loading) {
-            row(content, tr("Загрузка…", "Loading…"), false, null);
-        } else if (telegramGifts.endReached) {
-            if (telegramGifts.gifts.isEmpty()) {
-                row(content, tr("Обновить коллекцию Telegram", "Refresh Telegram collection"), false, () -> {
-                    telegramGifts.invalidate(true);
-                    refresh();
-                });
-            }
-        } else {
-            row(content, tr("Показать ещё", "Show more"), false, () -> {
-                telegramGifts.load();
-                refresh();
-            });
-        }
-    }
-
-    private void showTelegramGift(TL_stars.SavedStarGift saved, TL_stars.TL_starGiftUnique gift) {
-        if (getParentActivity() == null) return;
-        if (!viewingOwn || gift.slug == null || gift.slug.isEmpty()) {
-            openTelegramGift(saved);
-            return;
-        }
-        showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
-                .setTitle(StarGiftSheet.getGiftName(gift))
-                .setItems(new CharSequence[]{
-                        tr("Открыть подарок Telegram", "Open Telegram gift"),
-                        tr("Использовать оформление в materialless", "Use artwork in materialless")
-                }, (dialog, which) -> {
-                    if (which == 0) openTelegramGift(saved);
-                    else withSession(() -> mintFromOriginal(gift.slug));
-                }).create());
-    }
-
-    private void openTelegramGift(TL_stars.SavedStarGift saved) {
-        StarGiftSheet sheet = new StarGiftSheet(getContext(), currentAccount, owner, getResourceProvider())
-                .set(saved, telegramGifts);
-        showDialog(sheet, dialog -> reloadTelegramGifts());
-    }
-
-    private void reloadTelegramGifts() {
-        if (tab == Tab.TELEGRAM && !isFinished) {
-            telegramGifts.invalidate(true);
-            refresh();
-        }
     }
 
     private void showCollection(int request, long before) {
@@ -304,8 +210,19 @@ public final class GiftCollectionActivity extends BaseFragment implements Notifi
         showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
                 .setTitle(model.optString("title")).setView(form)
                 .setNegativeButton(tr("Отмена", "Cancel"), null)
-                .setPositiveButton(tr("Купить оформление", "Buy decoration"),
-                        (dialog, which) -> operate("buy", "model", model.optString("id"))).create());
+                .setPositiveButton(tr("Купить оформление", "Buy decoration"), (dialog, which) -> {
+                    if (busy) return;
+                    busy = true;
+                    MateriallessGifts.loadOriginal(currentAccount, slug, original -> {
+                        busy = false;
+                        if (isFinished || getParentActivity() == null) return;
+                        if (original == null) {
+                            alert(tr("Оформление пока недоступно.", "The artwork is currently unavailable."));
+                        } else {
+                            operate("buy", "model", model.optString("id"));
+                        }
+                    });
+                }).create());
     }
 
     private void showBalance() {
@@ -389,10 +306,6 @@ public final class GiftCollectionActivity extends BaseFragment implements Notifi
         row(form, tr("Владелец в materialless", "Owner in materialless") + "  " + name + edition(gift), false, null);
         final AlertDialog dialog = new AlertDialog.Builder(getParentActivity(), getResourceProvider())
                 .setTitle(gift.optString("title")).setView(form).setNegativeButton(tr("Закрыть", "Close"), null).create();
-        if (!slug.isEmpty()) {
-            row(form, tr("Открыть оригинал в Telegram", "Open original in Telegram"), false,
-                    () -> Browser.openUrl(getContext(), "https://t.me/nft/" + slug));
-        }
         if (viewingOwn && giftOwner == owner) {
             row(form, id.equals(selectedGift) ? tr("Убрать значок", "Remove badge") : tr("Поставить рядом с ником", "Wear by name"),
                     false, () -> {
