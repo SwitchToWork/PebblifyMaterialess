@@ -84,6 +84,7 @@ public final class BuiltInFeatures {
     public static final String EXPRESSIVE_SETTINGS = "expressive_settings";
     public static final String NEXT_CHAT_PREVIEW = "next_chat_preview";
     public static final String MATERIAL_MOTION = "material_motion";
+    public static final String SPRING_NAVIGATION = "spring_navigation";
     public static final String PROFILE_DROPDOWN_MOTION = "profile_dropdown_motion";
     public static final String CENTERED_PROFILE = "centered_profile";
     public static final String SCROLL_APPEAR = "scroll_appear";
@@ -115,6 +116,7 @@ public final class BuiltInFeatures {
     public static boolean ghostButton() { return redesignsEnabled() && bool(GHOST_BUTTON, false); }
 
     public static boolean materialMotion() { return redesignsEnabled() && bool(MATERIAL_MOTION, true); }
+    public static boolean springNavigation() { return bool(SPRING_NAVIGATION, true); }
     public static boolean profileDropdownMotion() { return redesignsEnabled() && bool(PROFILE_DROPDOWN_MOTION, true); }
     public static boolean centeredProfile() { return expressiveSettings() && bool(CENTERED_PROFILE, true); }
     public static boolean scrollAppear() { return redesignsEnabled() && bool(SCROLL_APPEAR, true); }

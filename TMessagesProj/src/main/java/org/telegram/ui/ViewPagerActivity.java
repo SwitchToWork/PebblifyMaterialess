@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import org.telegram.messenger.FileLog;
 import java.util.HashSet;
 
+import app.exteraless.appearance.MaterialMotion;
 import xyz.nextalone.nagram.NaConfig;
 
 public abstract class ViewPagerActivity extends BaseFragment {
@@ -540,15 +541,19 @@ public abstract class ViewPagerActivity extends BaseFragment {
 
         @Override
         protected long getManualScrollDuration() {
-            return 320L;
+            return springNavigation() ? MaterialMotion.NAVIGATION_SPRING_DURATION : 320L;
         }
 
         @Override
         protected android.view.animation.Interpolator getManualScrollInterpolator() {
-            if (ViewPagerActivity.this instanceof MainTabsActivity && app.exteraless.appearance.MaterialMotion.enabled()) {
-                return app.exteraless.appearance.MaterialMotion.SECTION_OPEN;
+            if (springNavigation()) {
+                return MaterialMotion.SECTION_OPEN;
             }
             return super.getManualScrollInterpolator();
+        }
+
+        private boolean springNavigation() {
+            return ViewPagerActivity.this instanceof MainTabsActivity && MaterialMotion.springNavigation();
         }
 
         @Override

@@ -141,6 +141,8 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     cardNames()[BuiltInFeatures.largeCards() ? 1 : 0], R.drawable.msg_list, this::chooseCardSize);
             toggle("materialMotion", tr("Анимации Material", "Material animations"), R.drawable.msg_autodelete,
                     BuiltInFeatures::materialMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, !BuiltInFeatures.materialMotion()));
+            toggle("springNavigation", tr("Пружина при навигации", "Navigation spring"), R.drawable.msg_speed,
+                    BuiltInFeatures::springNavigation, () -> BuiltInFeatures.setBool(BuiltInFeatures.SPRING_NAVIGATION, !BuiltInFeatures.springNavigation()));
             toggle("profileDropdownMotion", tr("Анимация открытия профилей", "Profile opening animation"), R.drawable.msg_openprofile,
                     BuiltInFeatures::profileDropdownMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.PROFILE_DROPDOWN_MOTION, !BuiltInFeatures.profileDropdownMotion()));
             if (BuiltInFeatures.expressiveSettings()) {

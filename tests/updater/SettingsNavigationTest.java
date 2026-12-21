@@ -53,6 +53,8 @@ public class SettingsNavigationTest {
         static boolean largeCards(){return large;} static boolean large;
         static int plateStyle(){return style;} static int style;
         static boolean garland(){return bool(GARLAND);} static boolean materialMotion(){return bool(MATERIAL_MOTION);}
+        static final String SPRING_NAVIGATION="spring_navigation";
+        static boolean springNavigation(){return values.getOrDefault(SPRING_NAVIGATION,true);}
         static boolean profileDropdownMotion(){return values.getOrDefault(PROFILE_DROPDOWN_MOTION,true);}
         static final String CENTERED_PROFILE="centered_profile";
         static boolean centeredProfile(){return expressiveSettings() && values.getOrDefault(CENTERED_PROFILE,true);}
@@ -137,6 +139,14 @@ public class SettingsNavigationTest {
             appearance.open(key); expect(!appearance.find(key).checked.getAsBoolean(),key+" disabled");
         }
         expect(appearance.open("scrollAnimationEditor") instanceof ScrollAnimationSettingsActivity, "animation editor route");
+        expect(appearance.find("springNavigation").checked.getAsBoolean(), "navigation spring is enabled by default");
+        BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, true);
+        appearance.open("springNavigation");
+        appearance.updateRows();
+        expect(!appearance.find("springNavigation").checked.getAsBoolean() && BuiltInFeatures.materialMotion(),
+                "navigation spring can be disabled independently of Material animations");
+        appearance.open("springNavigation");
+        expect(BuiltInFeatures.springNavigation(), "navigation spring can be restored");
         expect(appearance.find("profileDropdownMotion").checked.getAsBoolean(), "profile opening animation is enabled by default");
         appearance.open("profileDropdownMotion");
         expect(!BuiltInFeatures.profileDropdownMotion() && BuiltInFeatures.scrollAppear(), "profile animation has its own preference");

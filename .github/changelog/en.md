@@ -168,3 +168,7 @@
 - Premium emoji packs appear in the reaction picker tabs again. Restyled the emoji, GIF, stickers, and settings bar.
 - The gallery send button stays within its bounds. The overflow button gains a background when the gallery is fully expanded.
 - Main tabs and screens open with a slight spring. Media transfer progress follows the button edge.
+
+## 1.8.8 v5
+- Screen and main tab transitions slow down more smoothly and settle with a subtle spring.
+- Added a Navigation spring switch under Appearance and navigation.

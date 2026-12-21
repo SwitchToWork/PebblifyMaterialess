@@ -23,6 +23,10 @@
 - The gallery send button stays within its bounds. The overflow button gains a background when the gallery is fully expanded.
 - Main tabs and screens open with a slight spring. Media transfer progress follows the button edge.
 
+**v5 changes**
+- Screen and main tab transitions slow down more smoothly and settle with a subtle spring.
+- Added a Navigation spring switch under Appearance and navigation.
+
 ## 1.8.7
 - Added materialless decorative gift collections, with unlimited free copies and support for using a public Telegram gift as artwork.
 - Gifts can be worn next to your name in your profile and chat header or given to another user by Telegram ID.
