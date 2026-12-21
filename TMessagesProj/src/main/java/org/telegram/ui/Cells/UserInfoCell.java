@@ -293,7 +293,7 @@ public class UserInfoCell extends View implements NotificationCenter.Notificatio
 
         float Y = 0;
         final float cx = getWidth() / 2.0f;
-        final float l = cx - width / 2.0f;
+        final float width = Math.min(this.width, getWidth());
         fullBounds.set((getWidth() - width) / 2.0f, (getHeight() - height) / 2.0f, (getWidth() + width) / 2.0f, (getHeight() + height) / 2.0f);
 
         final float s2 = fullBounce.getScale(0.025f);
@@ -320,6 +320,12 @@ public class UserInfoCell extends View implements NotificationCenter.Notificatio
         canvas.translate(0, subtitle.getHeight() + dp(11));
         Y += subtitle.getHeight() + dp(11);
 
+        final float columnGap = dp(7.66f);
+        final float available = Math.max(0, width - dp(32) - columnGap);
+        final float keysWidth = Math.min(rowsKeysWidth, Math.max(available / 2f, available - rowsValuesWidth));
+        final float valuesWidth = Math.min(rowsValuesWidth, available - keysWidth);
+        final float columnLeft = cx - (keysWidth + columnGap + valuesWidth) / 2f;
+        final float valueX = columnLeft + keysWidth + columnGap;
         for (int i = 0; i < rows.size(); ++i) {
             if (i > 0) {
                 canvas.translate(0, dp(7));
@@ -327,17 +333,15 @@ public class UserInfoCell extends View implements NotificationCenter.Notificatio
             }
             canvas.save();
             final Row row = rows.get(i);
-            final float keyX = cx - width / 2.0f + dp(16) + rowsKeysWidth - row.key.getCurrentWidth();
-            final float valueX = cx - width / 2.0f + dp(16) + rowsKeysWidth + dp(7.66f);
+            final float keyWidth = Math.min(keysWidth, row.key.getCurrentWidth());
+            final float keyX = columnLeft + keysWidth - keyWidth;
+            final float arrowWidth = groupsArrow.getIntrinsicWidth() * .8f;
+            final float avatarSpace = row.avatars ? dp(5) + arrowWidth + groupsAvatars.getMaxX() : 0;
+            final float valueWidth = Math.min(row.value.getCurrentWidth(), Math.max(0, valuesWidth - (row.avatars ? dp(38) : 0)));
             row.key
-                .ellipsize(valueX - keyX - dp(7.66f))
+                .ellipsize(keyWidth)
                 .draw(canvas, keyX, row.key.getHeight() / 2.0f, textColor, 0.7f);
-            row.bounds.set(
-                cx - width / 2.0f + dp(16) + rowsKeysWidth + dp(7.66f),
-                Y,
-                cx - width / 2.0f + dp(16) + rowsKeysWidth + dp(7.66f) + row.value.getCurrentWidth() + (row.avatars ? dp(5) + groupsArrow.getIntrinsicWidth() * 0.8f + groupsAvatars.getMaxX() : 0),
-                Y + row.value.getHeight()
-            );
+            row.bounds.set(valueX, Y, valueX + valueWidth + avatarSpace, Y + row.value.getHeight());
             if (groupsRow == row) {
                 groupsBounds.set(row.bounds);
                 groupsBounds.inset(-dp(4), -dp(2));
@@ -349,11 +353,11 @@ public class UserInfoCell extends View implements NotificationCenter.Notificatio
                 }
             }
             row.value
-                .ellipsize(cx + width / 2.0f - dp(8) - valueX)
+                .ellipsize(valueWidth)
                 .draw(canvas, valueX, row.value.getHeight() / 2.0f, textColor, 1.0f);
             if (row.avatars) {
                 canvas.save();
-                canvas.translate(cx - width / 2.0f + dp(16) + rowsKeysWidth + dp(7.66f) + row.value.getCurrentWidth() + dp(4), dp(1));
+                canvas.translate(valueX + valueWidth + dp(4), dp(1));
                 groupsAvatars.onDraw(canvas);
                 canvas.translate(groupsAvatars.getMaxX() + dp(1), dp(13) / 2.0f);
                 final float s = 0.8f;

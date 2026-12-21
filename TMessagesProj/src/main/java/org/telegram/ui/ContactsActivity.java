@@ -50,6 +50,8 @@ import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
+import app.exteraless.settingslist.ContactsOverview;
+
 import tw.nekomimi.nekogram.helpers.MainTabsHelper;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -407,6 +409,11 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 return result;
             }
         };
+        if (needPhonebook && !onlyUsers && inviteViaLink == 0 && !destroyAfterSelect && !returnAsResult
+                && !createSecretChat && RecyclerListView.materialSettingsEnabled()) {
+            listViewAdapter.setOverviewFactory(() -> new ContactsOverview(context, resourceProvider,
+                    this::openNewContact, this::openInviteFriends, this::openRecentCalls, this::scrollToContactLetter));
+        }
         listViewAdapter.setSortType(sortInLeadingButton || sortItem != null ? (sortByName ? 1 : 2) : 0, false);
         listViewAdapter.setSectionLetterTextSize(17);
         listViewAdapter.setDisableSections(disableSections);
@@ -566,13 +573,9 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
                 if ((!onlyUsers || inviteViaLink != 0) && section == 0) {
                     if (needPhonebook) {
                         if (row == 0) {
-                            if (MessagesController.getInstance(currentAccount).isFrozen()) {
-                                AccountFrozenAlert.show(currentAccount);
-                                return;
-                            }
-                            presentFragment(new InviteContactsActivity());
+                            openInviteFriends();
                         } else if (row == 1) {
-                            presentFragment(new CallLogActivity());
+                            openRecentCalls();
                         }
                     } else if (inviteViaLink != 0) {
                         if (row == 0) {
@@ -781,13 +784,7 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         if (!createSecretChat && !returnAsResult) {
             floatingButton = new FragmentFloatingButton(context, resourceProvider);
             contentView.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParams());
-            floatingButton.setOnClickListener(v -> {
-                if (MessagesController.getInstance(currentAccount).isFrozen()) {
-                    AccountFrozenAlert.show(currentAccount);
-                    return;
-                }
-                new NewContactBottomSheet(ContactsActivity.this, getContext()).show();
-            });
+            floatingButton.setOnClickListener(v -> openNewContact());
 
             floatingButton.setAnimation(R.raw.write_contacts_fab_icon, 44);
             floatingButton.imageView.getAnimatedDrawable().setCurrentFrame(floatingButton.imageView.getAnimatedDrawable().getFramesCount() - 1);
@@ -818,6 +815,34 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         }
         ViewCompat.setOnApplyWindowInsetsListener(fragmentView, this::onApplyWindowInsets);
         return fragmentView;
+    }
+
+    private void openNewContact() {
+        if (getMessagesController().isFrozen()) {
+            AccountFrozenAlert.show(currentAccount);
+            return;
+        }
+        new NewContactBottomSheet(this, getContext()).show();
+    }
+
+    private void openInviteFriends() {
+        if (getMessagesController().isFrozen()) {
+            AccountFrozenAlert.show(currentAccount);
+            return;
+        }
+        presentFragment(new InviteContactsActivity());
+    }
+
+    private void openRecentCalls() {
+        presentFragment(new CallLogActivity());
+    }
+
+    private void scrollToContactLetter(String letter) {
+        if (listView.getAdapter() != listViewAdapter) return;
+        int position = listViewAdapter.getPositionForOverviewLetter(letter);
+        if (position != RecyclerView.NO_POSITION) {
+            layoutManager.scrollToPositionWithOffset(position, 0);
+        }
     }
 
 
@@ -1326,10 +1351,10 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
     @Override
     public boolean canParentTabsSlide(MotionEvent ev, boolean forward) {
-        if (listView != null && listView.getFastScroll() != null && listView.getFastScroll().isPressed()) {
-            return false;
-        }
-        return true;
+        if (listView == null || ev == null) return true;
+        if (listView.getFastScroll() != null && listView.getFastScroll().isPressed()) return false;
+        RecyclerView.ViewHolder holder = listView.findViewHolderForAdapterPosition(0);
+        return holder == null || !(holder.itemView instanceof ContactsOverview overview) || !overview.isOverScrollableIndex(ev);
     }
 
 
@@ -1448,7 +1473,9 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
 
     private void checkUi_floatingButtonVisible() {
         if (floatingButton != null && listViewAdapter != null) {
-            floatingButton.setButtonVisible(floatingButtonVisibleByScroll && !searching && !listViewAdapter.isEmpty(), true);
+            boolean showOverviewAction = listViewAdapter.hasOverview()
+                    && layoutManager != null && layoutManager.findFirstVisibleItemPosition() <= 0;
+            floatingButton.setButtonVisible(floatingButtonVisibleByScroll && !searching && !listViewAdapter.isEmpty() && !showOverviewAction, true);
         }
     }
 
@@ -1503,6 +1530,9 @@ public class ContactsActivity extends BaseFragment implements FactorAnimator.Tar
         try {
             if (listView != null) {
                 listView.updateFastScrollColors();
+                if (listViewAdapter != null && listViewAdapter.hasOverview()) {
+                    listViewAdapter.notifyItemChanged(0);
+                }
             }
         } catch (Exception e) {
             FileLog.e(e);

@@ -76,15 +76,10 @@ public class BadgesAdminActivity extends BaseFragment {
     @Override
     public View createView(Context context) {
         materialDashboard = BuiltInFeatures.expressiveSettings();
-        final boolean dark = getResourceProvider() != null ? getResourceProvider().isDark() : Theme.isCurrentThemeDark();
-        dashboardCanvas = dark ? 0xff1d1413 : 0xfffff5f2;
-        dashboardSurface = dark ? 0xff2b201e : 0xfff6e5e0;
-        dashboardAccent = dark ? 0xffffb5a7 : 0xff933f32;
-        dashboardText = ExpressiveStyle.ink(dashboardCanvas);
-        dashboardSecondary = ExpressiveStyle.mix(dashboardText, dashboardCanvas, .30f);
+        updateDashboardColors();
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
-        actionBar.setTitle(materialDashboard ? null : tr("Бейджи", "Badges"));
+        actionBar.setTitle(tr("Бейджи", "Badges"));
         if (materialDashboard) {
             actionBar.createMenu().addItem(ID_REFRESH, R.drawable.msg_retry)
                     .setContentDescription(tr("Обновить список", "Refresh list"));
@@ -116,6 +111,28 @@ public class BadgesAdminActivity extends BaseFragment {
         BadgesRepository.INSTANCE.ensureStarted();
         BadgesRepository.INSTANCE.refresh((ok, message) -> update());
         return fragmentView;
+    }
+
+    private boolean updateDashboardColors() {
+        ExpressiveStyle colors = new ExpressiveStyle(getResourceProvider());
+        int canvas = getThemedColor(Theme.key_windowBackgroundGray);
+        boolean changed = dashboardCanvas != canvas || dashboardSurface != colors.surface || dashboardAccent != colors.primary
+                || dashboardText != colors.text || dashboardSecondary != colors.secondary;
+        dashboardCanvas = canvas;
+        dashboardSurface = colors.surface;
+        dashboardAccent = colors.primary;
+        dashboardText = colors.text;
+        dashboardSecondary = colors.secondary;
+        return changed;
+    }
+
+    @Override
+    public void onThemeColorsChanged() {
+        super.onThemeColorsChanged();
+        if (materialDashboard && updateDashboardColors() && fragmentView != null && listView != null) {
+            fragmentView.setBackgroundColor(dashboardCanvas);
+            listView.adapter.update(false);
+        }
     }
 
     private void update() {
@@ -188,9 +205,6 @@ public class BadgesAdminActivity extends BaseFragment {
 
     private void fillDashboard(ArrayList<UItem> items) {
         Context context = actionBar.getContext();
-        TextView heading = ExpressiveStyle.label(context, tr("Бейджи", "Badges"), 32, dashboardText, true);
-        addDashboardRow(items, -420, heading, 12, 14);
-
         final boolean owner = BadgesConfig.isOwner();
         LinearLayout keyCard = dashboardColumn(context);
         final int keySurface = ExpressiveStyle.mix(dashboardSurface, dashboardAccent, .21f);
@@ -204,7 +218,7 @@ public class BadgesAdminActivity extends BaseFragment {
         keyControl(controls, R.drawable.msg_copy, tr("Копировать", "Copy"), ID_COPY_PUBLIC, false, owner);
         keyControl(controls, R.drawable.msg_download, tr("Импорт", "Import"), ID_IMPORT, false, true);
         keyCard.addView(controls, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 0));
-        addDashboardRow(items, ID_GENERATE, keyCard, 0, 14);
+        addDashboardRow(items, ID_GENERATE, keyCard, 10, 14);
 
         addDashboardSection(items, context, -421, "GitHub", null);
         addDashboardRow(items, ID_REPO, dashboardTile(context, R.drawable.github_logo_white, BadgesConfig.repo().isEmpty()

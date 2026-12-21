@@ -84,3 +84,10 @@
 ## 1.8.5 v6
 
 - The centered profile has a larger avatar with more space above it. The name and status sit lower, and the action buttons are closer to the status.
+
+## 1.8.6 v1
+
+- Add Contact, Block, and Close share a pill in the chat and its preview. The business bot controls also share a single background.
+- Centered the country, registration, and common groups details. The auto-delete timer is aligned with the avatar.
+- The Badges screen follows the active theme and displays its title in the top pill.
+- Contacts gained quick-action tiles and an alphabetical index showing how many contacts each letter contains.

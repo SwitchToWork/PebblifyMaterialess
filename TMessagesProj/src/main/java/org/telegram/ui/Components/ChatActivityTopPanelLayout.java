@@ -5,8 +5,10 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
+import android.graphics.Region;
 import android.graphics.drawable.Drawable;
 import android.view.MotionEvent;
 import android.view.View;
@@ -16,6 +18,9 @@ import androidx.annotation.NonNull;
 
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
+
+import java.util.HashMap;
+import java.util.function.IntSupplier;
 
 import me.vkryl.android.animator.ListAnimator;
 
@@ -28,11 +33,18 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
     }
 
     BlurredBackgroundDrawable backgroundDrawable;
+    private final HashMap<View, IntSupplier> independentBackgrounds = new HashMap<>();
+    private final Paint panelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     /** Общая подложка шапки включена: своя «таблетка» панели не рисуется. */
     public boolean hideBackground;
 
     public void setBlurredBackground(BlurredBackgroundDrawable background) {
         backgroundDrawable = background;
+    }
+
+    public void setIndependentBackground(View panel, IntSupplier color) {
+        independentBackgrounds.put(panel, color);
+        invalidate();
     }
 
     @Override
@@ -111,7 +123,7 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
         if (getMetadata().getTotalVisibility() == 0) return;
 
         if (backgroundDrawable != null && !hideBackground) {
-            backgroundDrawable.draw(canvas);
+            drawSharedBackground(canvas);
         }
 
         boolean callDrawn = false;
@@ -152,6 +164,15 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
             final float top = getPaddingTop() + entry.getRectF().top;
             final View view = entry.item.view;
 
+            IntSupplier panelColor = independentBackgrounds.get(view);
+            if (panelColor != null && entry.getVisibility() > 0) {
+                panelPaint.setColor(panelColor.getAsInt());
+                panelPaint.setAlpha(Math.round(255 * entry.getVisibility()));
+                canvas.drawRoundRect(getPaddingLeft(), top + dp(1), getWidth() - getPaddingRight(),
+                        top + view.getMeasuredHeight() - dp(1), dp(24), dp(24), panelPaint);
+                continue;
+            }
+
             final float position = entry.getPosition();
             final float alpha = entry.getVisibility() * Math.min(1, position);
 
@@ -173,6 +194,26 @@ public class ChatActivityTopPanelLayout extends AnimatedLinearLayout {
         }
 
         super.dispatchDraw(canvas);
+        canvas.restore();
+    }
+
+    private void drawSharedBackground(Canvas canvas) {
+        canvas.save();
+        boolean hasSharedPanel = false;
+        float totalHeight = getMetadata().getTotalHeight();
+        for (int i = 0, count = getEntriesCount(); i < count; i++) {
+            ListAnimator.Entry<AnimatedLinearLayout.Holder> entry = getEntry(i);
+            if (entry.getVisibility() <= 0) continue;
+            if (!independentBackgrounds.containsKey(entry.item.view)) {
+                hasSharedPanel = true;
+                continue;
+            }
+            RectF row = entry.getRectF();
+            float top = row.top <= 0 ? 0 : getPaddingTop() + row.top;
+            float bottom = getPaddingTop() + row.bottom + (row.bottom >= totalHeight - .5f ? getPaddingBottom() : 0);
+            canvas.clipRect(0, top, getWidth(), bottom, Region.Op.DIFFERENCE);
+        }
+        if (hasSharedPanel) backgroundDrawable.draw(canvas);
         canvas.restore();
     }
 }

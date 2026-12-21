@@ -3,13 +3,13 @@ package org.telegram.ui.Business;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.PorterDuff;
-import android.graphics.PorterDuffColorFilter;
+import android.text.TextUtils;
 import android.view.Gravity;
-import android.widget.FrameLayout;
+import android.view.View;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -27,12 +27,10 @@ import org.telegram.ui.ChatActivity;
 import org.telegram.ui.Components.AnimatedTextView;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
-import org.telegram.ui.Components.ClickableAnimatedTextView;
-import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
 
-public class BusinessBotButton extends FrameLayout {
+public class BusinessBotButton extends LinearLayout {
 
     private final int currentAccount;
 
@@ -41,7 +39,7 @@ public class BusinessBotButton extends FrameLayout {
     private final LinearLayout textLayout;
     private final AnimatedTextView titleView;
     private final AnimatedTextView subtitleView;
-    private final ClickableAnimatedTextView pauseButton;
+    private final TextView pauseButton;
     private final ImageView menuView;
     private boolean paused;
 
@@ -55,6 +53,9 @@ public class BusinessBotButton extends FrameLayout {
 
         this.currentAccount = chatActivity.getCurrentAccount();
         paused = false;
+        setGravity(Gravity.CENTER_VERTICAL);
+        setPaddingRelative(dp(10), 0, dp(4), 0);
+        setLayoutDirection(LocaleController.isRTL ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
 
         avatarView = new BackupImageView(context);
         TLRPC.User user = chatActivity.getMessagesController().getUser(botId);
@@ -62,7 +63,7 @@ public class BusinessBotButton extends FrameLayout {
         avatarDrawable.setInfo(user);
         avatarView.setRoundRadius(dp(16));
         avatarView.setForUserOrChat(user, avatarDrawable);
-        addView(avatarView, LayoutHelper.createFrame(32, 32, Gravity.CENTER_VERTICAL | Gravity.LEFT, 10, 0, 10, 0));
+        addView(avatarView, LayoutHelper.createLinear(32, 32));
 
         textLayout = new LinearLayout(context);
         textLayout.setOrientation(LinearLayout.VERTICAL);
@@ -74,6 +75,7 @@ public class BusinessBotButton extends FrameLayout {
         titleView.setTextSize(dp(14));
         titleView.setText(UserObject.getUserName(user));
         ThemeBind.textColor(titleView, Theme.key_windowBackgroundWhiteBlackText, resourcesProvider);
+        titleView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         titleView.setEllipsizeByGradient(true);
         textLayout.addView(titleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 17, 0, 0, 0, 1));
 
@@ -83,24 +85,27 @@ public class BusinessBotButton extends FrameLayout {
         subtitleView.setTextSize(dp(13));
         subtitleView.setText(LocaleController.getString(R.string.BizBotStatusManages));
         ThemeBind.textColor(subtitleView, Theme.key_chat_topPanelMessage, resourcesProvider);
+        subtitleView.setGravity(LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT);
         subtitleView.setEllipsizeByGradient(true);
         textLayout.addView(subtitleView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 17));
 
-        addView(textLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 52, 0, 49, 0));
+        LinearLayout.LayoutParams textParams = new LinearLayout.LayoutParams(0, LayoutHelper.WRAP_CONTENT, 1);
+        textParams.setMarginStart(dp(8));
+        addView(textLayout, textParams);
 
-        pauseButton = new ClickableAnimatedTextView(context);
-        pauseButton.getDrawable().setHacks(true, true, true);
-        pauseButton.setAnimationProperties(.75f, 0, 350, CubicBezierInterpolator.EASE_OUT_QUINT);
-        pauseButton.setScaleProperty(.6f);
+        pauseButton = new TextView(context);
         pauseButton.setTypeface(AndroidUtilities.bold());
-        ThemeBind.selectorBackground(pauseButton, Theme.createSimpleSelectorRoundRectDrawable(dp(14), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider), Theme.blendOver(Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider), Theme.multAlpha(Color.WHITE, .12f))), ThemeBind.of(Theme.key_featuredStickers_addButton), null, resourcesProvider);
-        pauseButton.setTextSize(dp(14));
-        pauseButton.setGravity(Gravity.RIGHT);
-        ThemeBind.textColor(pauseButton, Theme.key_featuredStickers_buttonText, resourcesProvider);
-        pauseButton.setPadding(dp(13), 0, dp(13), 0);
+        pauseButton.setTextSize(14);
+        pauseButton.setGravity(Gravity.CENTER);
+        pauseButton.setSingleLine(true);
+        pauseButton.setEllipsize(TextUtils.TruncateAt.END);
+        pauseButton.setMaxWidth(dp(108));
+        ThemeBind.textColor(pauseButton, Theme.key_chat_addContact, resourcesProvider);
+        ThemeBind.selectorBackground(pauseButton, Theme.createCircleSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), 0, 0), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
+        pauseButton.setPadding(dp(9), 0, dp(9), 0);
         pauseButton.setOnClickListener(v -> {
             paused = !paused;
-            pauseButton.setText(LocaleController.getString(paused ? R.string.BizBotStart : R.string.BizBotStop), true);
+            pauseButton.setText(LocaleController.getString(paused ? R.string.BizBotStart : R.string.BizBotStop));
             subtitleView.cancelAnimation();
             subtitleView.setText(LocaleController.getString(paused ? R.string.BizBotStatusStopped : R.string.BizBotStatusManages), true);
 
@@ -118,13 +123,13 @@ public class BusinessBotButton extends FrameLayout {
             req.paused = paused;
             ConnectionsManager.getInstance(currentAccount).sendRequest(req, null);
         });
-        pauseButton.setOnWidthUpdatedListener(this::updateTextRightPadding);
         pauseButton.setText(LocaleController.getString(paused ? R.string.BizBotStart : R.string.BizBotStop));
-        addView(pauseButton, LayoutHelper.createFrame(64, 28, Gravity.CENTER_VERTICAL | Gravity.RIGHT, 0, 0, 46, 0));
+        addView(pauseButton, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, 40));
 
         menuView = new ImageView(context);
         menuView.setScaleType(ImageView.ScaleType.CENTER);
         menuView.setImageResource(R.drawable.msg_mini_customize);
+        menuView.setContentDescription(LocaleController.getString(R.string.AccDescrMoreOptions));
         ThemeBind.selectorBackground(menuView, Theme.createCircleSelectorDrawable(Theme.getColor(Theme.key_listSelector, resourcesProvider), 0, 0), null, ThemeBind.of(Theme.key_listSelector), resourcesProvider);
         ThemeBind.colorFilter(menuView, Theme.key_chat_topPanelClose, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         menuView.setOnClickListener(e -> {
@@ -151,21 +156,7 @@ public class BusinessBotButton extends FrameLayout {
             itemOptions.setDimAlpha(0);
             itemOptions.show();
         });
-        addView(menuView, LayoutHelper.createFrame(32, 32, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 8, 0, 6, 0));
-    }
-
-    private float leftMargin;
-    public void setLeftMargin(float leftMargin) {
-        this.leftMargin = leftMargin;
-        avatarView.setTranslationX(leftMargin);
-        textLayout.setTranslationX(leftMargin);
-        updateTextRightPadding();
-    }
-
-    private void updateTextRightPadding() {
-        final float padding = this.leftMargin + pauseButton.getPaddingLeft() + pauseButton.getDrawable().getCurrentWidth() + pauseButton.getPaddingRight() + dp(12);
-        titleView.setRightPadding(padding);
-        subtitleView.setRightPadding(padding);
+        addView(menuView, LayoutHelper.createLinear(36, 40));
     }
 
     public void set(

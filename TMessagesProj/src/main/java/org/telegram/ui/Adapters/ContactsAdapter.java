@@ -48,15 +48,20 @@ import org.telegram.ui.Components.ContactsEmptyView;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Components.RecyclerListView;
 
+import app.exteraless.settingslist.ContactsOverview;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
 
     public boolean includeSearch;
-    private final int currentAccount = UserConfig.selectedAccount;
+    private final int currentAccount;
     private final Context mContext;
     private final int onlyUsers;
     private final boolean needPhonebook;
@@ -70,6 +75,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
     private boolean isEmpty;
     private boolean hasPhonebook;
     public boolean isEmptyWithMainTabs;
+    private Supplier<ContactsOverview> overviewFactory;
 
     BaseFragment fragment;
 
@@ -82,6 +88,37 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
         isAdmin = flags != 0;
         isChannel = flags == 2;
         this.fragment = fragment;
+        currentAccount = fragment.getCurrentAccount();
+    }
+
+    public void setOverviewFactory(Supplier<ContactsOverview> factory) {
+        overviewFactory = factory;
+    }
+
+    public boolean hasOverview() {
+        return overviewFactory != null && !isEmpty;
+    }
+
+    public int getPositionForOverviewLetter(String letter) {
+        if (!hasOverview() || sortType != SORT_TYPE_BY_NAME || disableSections) return RecyclerView.NO_POSITION;
+        int section = ContactsController.getInstance(currentAccount).sortedUsersSectionsArray.indexOf(letter) + 1;
+        if (section == 0 || getCountForSection(section) == 0) return RecyclerView.NO_POSITION;
+        int position = 0;
+        for (int i = 0; i < section; i++) {
+            position += getCountForSection(i);
+        }
+        return position;
+    }
+
+    private Map<String, Integer> overviewSections() {
+        if (sortType != SORT_TYPE_BY_NAME || disableSections) return Collections.emptyMap();
+        ContactsController contacts = ContactsController.getInstance(currentAccount);
+        Map<String, Integer> sections = new LinkedHashMap<>();
+        for (String letter : contacts.sortedUsersSectionsArray) {
+            ArrayList<TLRPC.TL_contact> entries = contacts.usersSectionsDict.get(letter);
+            if (entries != null && !entries.isEmpty()) sections.put(letter, entries.size());
+        }
+        return sections;
     }
 
     private float sectionLettersProgress = 1f;
@@ -251,6 +288,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
 
     @Override
     public boolean isEnabled(RecyclerView.ViewHolder holder, int section, int row) {
+        if (holder.getItemViewType() == OVERVIEW_CELL) return false;
         if (isEmptyWithMainTabs) {
             return section == 1 && row > 1;
         }
@@ -336,6 +374,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
     }
 
     private int getCountForSectionInternal(int section) {
+        if (section == 0 && hasOverview()) return includeSearch ? 2 : 1;
         if (isEmptyWithMainTabs) {
             if (section == 0) { // empty
                 return (includeSearch ? 1 : 0) + 1;
@@ -446,12 +485,18 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
     private static final int HEADER_CELL = 7;
     private static final int INVITE_CELL = 8;
     private static final int SEARCH_CELL = 9;
+    private static final int OVERVIEW_CELL = 10;
 
     @NonNull
     @Override
     public RecyclerView.ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         View view;
         switch (viewType) {
+            case OVERVIEW_CELL:
+                view = overviewFactory.get();
+                view.setTag(RecyclerListView.TAG_NOT_SECTION);
+                view.setLayoutParams(new RecyclerView.LayoutParams(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
+                break;
             case INVITE_CELL: {
                 view = new InviteUserCell(mContext, false);
                 break;
@@ -546,6 +591,9 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
             position--;
         }
         switch (holder.getItemViewType()) {
+            case OVERVIEW_CELL:
+                ((ContactsOverview) holder.itemView).bind(sortType == SORT_TYPE_BY_NAME, overviewSections());
+                break;
             case EMPTY_CELL:
                 holder.itemView.setPadding(0, dp(!hasPhonebook ? 96 : 25), 0, dp(18));
                 break;
@@ -647,6 +695,7 @@ public class ContactsAdapter extends RecyclerListView.SectionsAdapter {
             if (position == 0) return SEARCH_CELL;
             position--;
         }
+        if (section == 0 && hasOverview()) return OVERVIEW_CELL;
         if (isEmptyWithMainTabs) {
             if (section == 0) {
                 return EMPTY_CELL;

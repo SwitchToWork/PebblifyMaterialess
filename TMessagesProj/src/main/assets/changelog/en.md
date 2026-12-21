@@ -1,3 +1,9 @@
+## 1.8.6
+- Add Contact, Block, and Close share a pill in the chat and its preview. The business bot controls also share a single background.
+- Centered the country, registration, and common groups details. The auto-delete timer is aligned with the avatar.
+- The Badges screen follows the active theme and displays its title in the top pill.
+- Contacts gained quick-action tiles and an alphabetical index showing how many contacts each letter contains.
+
 ## 1.8.5
 **Search and folders**
 - The chat list and search screen use the same search field height. Spacing between the header, search field and folders is consistent.

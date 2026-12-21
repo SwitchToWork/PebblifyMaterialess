@@ -148,9 +148,6 @@ public class TimerDrawable extends Drawable {
     }
     @Override
     public void draw(@NonNull Canvas canvas) {
-        int width = getIntrinsicWidth();
-        int height = getIntrinsicHeight();
-
         if (isDialog) {
             timePaint.setColor(Color.WHITE);
         } else if (!isStaticIcon) {
@@ -164,7 +161,7 @@ public class TimerDrawable extends Drawable {
 
         if (currentTtlIcon != null) {
             if (!isStaticIcon && !isDialog) {
-                canvas.drawCircle(getBounds().centerX(), getBounds().centerY(), getBounds().width() / 2f, paint);
+                canvas.drawCircle(getBounds().exactCenterX(), getBounds().exactCenterY(), getBounds().width() / 2f, paint);
                 int iconColor = Theme.getColor(Theme.key_actionBarDefaultTitle, resourcesProvider);
                 if (this.iconColor != iconColor) {
                     this.iconColor = iconColor;
@@ -175,10 +172,11 @@ public class TimerDrawable extends Drawable {
                 currentTtlIcon.setBounds(getBounds().left, getBounds().top, getBounds().left + currentTtlIcon.getIntrinsicWidth(),  getBounds().top + currentTtlIcon.getIntrinsicHeight());
                 currentTtlIcon.draw(canvas);
             } else {
-                AndroidUtilities.rectTmp2.set((int) (getBounds().centerX() - AndroidUtilities.dp(10.5f)), (int) (getBounds().centerY() - AndroidUtilities.dp(10.5f)),
-                        (int) (getBounds().centerX() - AndroidUtilities.dp(10.5f)) + currentTtlIcon.getIntrinsicWidth(),
-                        (int) (getBounds().centerY() - AndroidUtilities.dp(10.5f)) + currentTtlIcon.getIntrinsicHeight());
-                currentTtlIcon.setBounds(AndroidUtilities.rectTmp2);
+                int iconWidth = currentTtlIcon.getIntrinsicWidth();
+                int iconHeight = currentTtlIcon.getIntrinsicHeight();
+                int x = Math.round(getBounds().exactCenterX() - iconWidth / 2f);
+                int y = Math.round(getBounds().exactCenterY() - iconHeight / 2f);
+                currentTtlIcon.setBounds(x, y, x + iconWidth, y + iconHeight);
                 currentTtlIcon.draw(canvas);
             }
         }
@@ -193,7 +191,7 @@ public class TimerDrawable extends Drawable {
                     canvas.translate((float) ((getBounds().width() / 2 - Math.ceil(timeWidth / 2)) + xOffxet), (getBounds().height() - timeHeight) / 2f);
                     timeLayout.draw(canvas);
                 } else {
-                    canvas.translate((int) (width / 2 - Math.ceil(timeWidth / 2)) + xOffxet, (height - timeHeight) / 2f);
+                    canvas.translate(getBounds().exactCenterX() - timeWidth / 2f, getBounds().exactCenterY() - timeHeight / 2f);
                     timeLayout.draw(canvas);
                 }
                 canvas.restore();
@@ -232,7 +230,11 @@ public class TimerDrawable extends Drawable {
     }
 
     public void setBackgroundColor(int currentActionBarColor) {
-        overrideColor = true;
+        if (!overrideColor || paint.getColor() != currentActionBarColor) {
+            overrideColor = true;
+            paint.setColor(currentActionBarColor);
+            invalidateSelf();
+        }
         paint.setColor(currentActionBarColor);
     }
 

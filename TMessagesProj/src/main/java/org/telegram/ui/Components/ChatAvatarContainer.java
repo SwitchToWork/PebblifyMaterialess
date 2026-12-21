@@ -450,7 +450,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             timeItem.setScaleType(ImageView.ScaleType.CENTER);
             timeItem.setVisibility(GONE);
             timeItem.setImageDrawable(timerDrawable = new TimerDrawable(context, resourcesProvider));
-            timerDrawable.setBackgroundColor(0);
+            updateTimerBackground();
             addView(timeItem);
             secretChatTimer = needTime;
 
@@ -583,8 +583,8 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 if (hasTimer) {
                     final float cx = timeItem.getX() + timeItem.getWidth() / 2f;
                     final float cy = timeItem.getY() + timeItem.getHeight() / 2f;
-                    final float r = dpf2(12f) * timeItem.getScaleX();
-                    canvas.drawCircle(cx, cy - dpf2(0.33f), r, Theme.PAINT_CLEAR);
+                    final float r = timerDrawable.getIntrinsicWidth() / 2f * timeItem.getScaleX();
+                    canvas.drawCircle(cx, cy, r, Theme.PAINT_CLEAR);
                 }
                 if (hasCommunity) {
                     final float cx = communityItem.getX() + communityItem.getWidth() / 2f;
@@ -1062,12 +1062,13 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
                 communityItemTop + communityItem.getMeasuredHeight());
         }
         if (timeItem != null) {
-            final int timeItemLeft = isCentered() ? avatarLeft + dp(18.333f + avatarSizeDiff) : leftPadding + dp(19.333f + avatarSizeDiff);
+            final int timeItemLeft = avatarImageView.getRight() - dp(9) - timeItem.getMeasuredWidth() / 2;
+            final int timeItemTop = avatarImageView.getTop() + dp(9) - timeItem.getMeasuredHeight() / 2;
             timeItem.layout(
                 timeItemLeft,
-                viewTop - dp(8),
+                timeItemTop,
                 timeItemLeft + timeItem.getMeasuredWidth(),
-                viewTop - dp(8) + timeItem.getMeasuredHeight()
+                timeItemTop + timeItem.getMeasuredHeight()
             );
         }
         // Значки привязаны к размеру аватарки
@@ -2035,6 +2036,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
     /** also called on every theme update (Theme.Colorable) */
     @Override
     public void updateColors() {
+        updateTimerBackground();
         if (currentTypingDrawable != null) {
             currentTypingDrawable.setColor(getThemedColor(Theme.key_chat_status));
         }
@@ -2068,6 +2070,13 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
             FileLog.e(e);
         }
         invalidate();
+    }
+
+    private void updateTimerBackground() {
+        if (timerDrawable != null) {
+            timerDrawable.setBackgroundColor(ChatHeaderUiHelper.isSeparateButtonsStyle()
+                    ? ChatHeaderUiHelper.getButtonFillColor(resourcesProvider) : getThemedColor(Theme.key_actionBarDefault));
+        }
     }
 
     private ActionBar actionBar;
