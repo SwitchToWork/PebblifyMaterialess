@@ -1278,8 +1278,7 @@ public class ChatAvatarContainer extends FrameLayout implements FactorAnimator.T
         Drawable secondaryDrawable = null;
         long emojiStatusId = DialogObject.getEmojiStatusDocumentId(emojiStatus);
         if (materiallessGift != null) {
-            String slug = app.exteraless.gifts.MateriallessGifts.sourceSlug(materiallessGift);
-            TLRPC.Document model = app.exteraless.gifts.MateriallessGifts.cachedModel(slug);
+            TLRPC.Document model = app.exteraless.gifts.MateriallessGifts.cachedArtwork(currentAccount, materiallessGift);
             if (model != null) {
                 emojiStatusDrawable.set(AnimatedEmojiDrawable.make(currentAccount, AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD, model), animated);
             } else {

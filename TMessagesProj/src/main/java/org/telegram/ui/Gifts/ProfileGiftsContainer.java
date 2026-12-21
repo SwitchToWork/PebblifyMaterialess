@@ -121,6 +121,10 @@ import me.vkryl.android.animator.BoolAnimator;
 import tw.nekomimi.nekogram.NekoConfig;
 
 public class ProfileGiftsContainer extends FrameLayout implements NotificationCenter.NotificationCenterDelegate {
+    private org.json.JSONArray materiallessDecorations;
+    private boolean materiallessDecorationsLoading;
+    private static final int OPEN_MATERIALLESS_COLLECTION = -7634;
+
 
     private final BaseFragment fragment;
     private final int currentAccount;
@@ -661,9 +665,18 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         public void fillItems(ArrayList<UItem> items, UniversalAdapter adapter) {
             if (list == null)
                 return;
-            if (list.hasFilters() && list.gifts.size() <= 0 && list.endReached && !list.loading)
+            boolean showDecorations = parent.list == list && !list.hasFilters() && !reordering && parent.hasMateriallessDecorations();
+            if (list.hasFilters() && list.gifts.isEmpty() && list.endReached && !list.loading)
                 return;
-            final int spanCount = Math.max(1, list == null || list.totalCount == 0 ? 3 : Math.min(3, list.totalCount));
+            if (showDecorations) {
+                items.add(UItem.asButton(OPEN_MATERIALLESS_COLLECTION, R.drawable.msg_gift_premium,
+                        app.exteraless.gifts.GiftCollectionActivity.title()));
+                for (int i = 0; i < Math.min(6, parent.materiallessDecorations.length()); i++) {
+                    org.json.JSONObject gift = parent.materiallessDecorations.optJSONObject(i);
+                    if (gift != null) items.add(app.exteraless.gifts.VisualGiftProfileCard.Factory.item(gift));
+                }
+            }
+            final int spanCount = showDecorations ? 3 : Math.max(1, list.totalCount == 0 ? 3 : Math.min(3, list.totalCount));
             if (list != null) {
                 int spanCountLeft = 3;
                 for (TL_stars.SavedStarGift userGift : list.gifts) {
@@ -715,6 +728,10 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
 
         public void onItemClick(UItem item, View view, int position, float x, float y) {
             if (list == null) return;
+            if (item.id == OPEN_MATERIALLESS_COLLECTION || item.object instanceof org.json.JSONObject) {
+                parent.fragment.presentFragment(new app.exteraless.gifts.GiftCollectionActivity(parent.dialogId));
+                return;
+            }
             if (item.object instanceof TL_stars.SavedStarGift) {
                 final TL_stars.SavedStarGift userGift = (TL_stars.SavedStarGift) item.object;
                 if (reordering) {
@@ -1449,6 +1466,27 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
 
         updateColors();
         updateTabsShown(false);
+        loadMateriallessDecorations();
+    }
+
+    public boolean hasMateriallessDecorations() {
+        return materiallessDecorations != null && materiallessDecorations.length() > 0;
+    }
+
+    protected void onMateriallessDecorationsLoaded() {}
+
+    public void loadMateriallessDecorations() {
+        if (dialogId <= 0 || materiallessDecorationsLoading) return;
+        materiallessDecorationsLoading = true;
+        app.exteraless.premium.SharedLocalPremium.requestGifts(currentAccount, "/v1/gifts/users/" + dialogId,
+                null, false, (result, error) -> {
+                    materiallessDecorationsLoading = false;
+                    if (result == null || fragment.isFinished) return;
+                    materiallessDecorations = result.optJSONArray("gifts");
+                    Page page = getCurrentPage();
+                    if (page != null) page.update(false);
+                    onMateriallessDecorationsLoaded();
+                });
     }
 
     public void updateTabsShown(boolean animated) {

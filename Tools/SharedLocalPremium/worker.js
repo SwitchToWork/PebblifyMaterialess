@@ -61,7 +61,8 @@ async function webhook(request, env) {
 const modelIcon = "CASE WHEN m.icon LIKE 'tg:%' THEN '🎁' ELSE m.icon END";
 const modelSource = "CASE WHEN m.icon LIKE 'tg:%' THEN substr(m.icon, 4) END";
 const giftFields = "g.id, g.serial, COALESCE(g.title, m.title) AS title, " + modelIcon + " AS icon, " +
-  "g.owner_id, g.maker_id, COALESCE(g.source_slug, " + modelSource + ") AS source_slug, " +
+  "g.owner_id, g.maker_id, CASE WHEN g.source_slug LIKE 'base:%' THEN substr(g.source_slug, 6) END AS telegram_gift_id, " +
+  "CASE WHEN g.source_slug LIKE 'base:%' THEN NULL ELSE COALESCE(g.source_slug, " + modelSource + ") END AS source_slug, " +
   "g.edition_number, m.edition_size, g.created_at";
 const giftJoin = " FROM ml_gifts g JOIN ml_gift_models m ON m.id = g.model_id ";
 
@@ -221,9 +222,54 @@ async function gifts(request, env, url) {
     return json({ gifts: results, badge: badge.results[0] ?? null, before: page.results.length > 30 ? results[29].serial : null });
   }
 
-  if (path !== "/v1/gifts/me" && path !== "/v1/gifts/operate") return json({ error: "not_found" }, 404);
+  const chat = path.match(/^\/v1\/gifts\/chat\/(\d+)$/);
+  if (!chat && path !== "/v1/gifts/me" && path !== "/v1/gifts/operate" && path !== "/v1/gifts/give") {
+    return json({ error: "not_found" }, 404);
+  }
   const actor = Number(await userFromToken(request, env));
   if (!validUserId(actor)) return json({ error: "unauthorized" }, 401);
+
+  if (chat && method === "GET") {
+    const peer = Number(chat[1]);
+    if (!validUserId(peer) || peer === actor) return json({ error: "bad_recipient" }, 400);
+    const { results } = await db.prepare(
+      "SELECT d.serial AS delivery_id, d.actor AS sender_id, d.created_at AS sent_at, " +
+      giftFields + " FROM ml_gift_deliveries d JOIN ml_gifts g ON d.gift_id = g.id " +
+      "JOIN ml_gift_models m ON g.model_id = m.id WHERE (d.actor = ? AND d.target = ?) " +
+      "OR (d.actor = ? AND d.target = ?) ORDER BY d.serial DESC LIMIT 20"
+    ).bind(actor, peer, peer, actor).all();
+    return json({ gifts: results });
+  }
+
+  if (path === "/v1/gifts/give" && method === "POST") {
+    const { operation_id: operation, target, model, telegram_gift_id: base, title } = await request.json();
+    if (typeof operation !== "string" || !/^[a-f0-9-]{36}$/.test(operation)) return json({ error: "bad_operation" }, 400);
+    if (!validUserId(target) || target === actor) return json({ error: "bad_recipient" }, 400);
+    if (base != null) {
+      if (model != null || typeof base !== "string" || !/^-?[1-9]\d{0,18}$/.test(base) ||
+          BigInt(base) < -(1n << 63n) || BigInt(base) >= (1n << 63n) ||
+          (title != null && (typeof title !== "string" || title.length > 48 || /[\p{Cc}\p{Cf}]/u.test(title)))) {
+        return json({ error: "bad_decoration" }, 400);
+      }
+    } else if (typeof model !== "string" || !/^[a-z0-9_-]{1,32}$/.test(model)) {
+      return json({ error: "bad_model" }, 400);
+    }
+
+    try {
+      await db.prepare(
+        "INSERT INTO ml_gift_deliveries(actor, target, operation_id, gift_id, model_id, title, source_slug, created_at) " +
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(actor, operation_id) DO NOTHING"
+      ).bind(actor, target, operation, `g${actor}-${operation}`, base == null ? model : "comet",
+        base == null ? null : title?.trim() || null, base == null ? null : `base:${base}`, now()).run();
+    } catch (error) {
+      const name = ["bad_model", "sold_out"].find(code => String(error).includes(code));
+      if (name) return json({ error: name }, 409);
+      throw error;
+    }
+    return json({ ok: true });
+  }
+
+  if (path !== "/v1/gifts/me" && path !== "/v1/gifts/operate") return json({ error: "not_found" }, 404);
 
   // The first verified visit grants points once, even if requests arrive in parallel.
   await db.prepare(

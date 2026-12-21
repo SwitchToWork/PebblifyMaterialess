@@ -2059,6 +2059,31 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
             return 0;
         }
 
+        public void setDecorationArtwork(TL_stars.StarGift artwork, Drawable placeholder, CharSequence label) {
+            if (artwork != null) {
+                setSticker(artwork.getDocument(), artwork);
+                cardBackground.setBackdrop(findAttribute(artwork.attributes, TL_stars.starGiftAttributeBackdrop.class));
+                cardBackground.setPattern(findAttribute(artwork.attributes, TL_stars.starGiftAttributePattern.class));
+            } else {
+                setSticker(null, null);
+                imageView.setImageDrawable(placeholder);
+                cardBackground.setBackdrop(null);
+                cardBackground.setPattern(null);
+            }
+            ribbon.setVisibility(GONE);
+            tonOnlySaleView.setVisibility(GONE);
+            imageView.setTranslationY(-dp(10));
+            priceView.setText(label);
+            priceView.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText, resourcesProvider));
+            priceView.setVisibility(VISIBLE);
+            priceBackground.setBackground(Theme.createRoundRectDrawable(dp(12), Theme.getColor(Theme.key_windowBackgroundGray, resourcesProvider)));
+            FrameLayout.LayoutParams priceParams = (FrameLayout.LayoutParams) priceLayout.getLayoutParams();
+            priceParams.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
+            priceParams.topMargin = 0;
+            priceParams.bottomMargin = dp(7);
+            priceLayout.setLayoutParams(priceParams);
+        }
+
         private TL_stars.SavedStarGift lastUserGift;
 
         public boolean setStarsGift(TL_stars.SavedStarGift userGift, boolean noprice, boolean inCollection) {

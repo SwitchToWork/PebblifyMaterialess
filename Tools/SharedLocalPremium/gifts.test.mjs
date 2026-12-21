@@ -7,6 +7,7 @@ const source = readFileSync(new URL("./worker.js", import.meta.url), "utf8");
 const { default: worker } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
 const schema = readFileSync(new URL("./gifts.sql", import.meta.url), "utf8");
 const adminSchema = readFileSync(new URL("./gifts-admin.sql", import.meta.url), "utf8");
+const chatSchema = readFileSync(new URL("./gifts-chat.sql", import.meta.url), "utf8");
 const freshId = () => crypto.randomUUID();
 
 function database() {
@@ -14,6 +15,8 @@ function database() {
     sqlite.exec("CREATE TABLE sessions (token_hash TEXT, telegram_user_id INTEGER)");
     sqlite.exec(schema);
     sqlite.exec(schema);
+    sqlite.exec(chatSchema);
+    sqlite.exec(chatSchema);
     function statement(query, args) {
         return {
             async run() { return { meta: sqlite.prepare(query).run(...args) }; },
@@ -41,7 +44,7 @@ function database() {
 
 async function setup() {
     const { sqlite, DB } = database();
-    const tokens = [null, "one", "two"];
+    const tokens = [null, "one", "two", "three"];
     for (let id = 1; id < tokens.length; id++) {
         const hash = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(tokens[id]))).toString("hex");
         sqlite.prepare("INSERT INTO sessions VALUES (?, ?)").run(hash, id);
@@ -112,6 +115,41 @@ test("public collections can be paged without repeating gifts", async () => {
     assert.equal(rest.gifts.length, 3);
     assert.equal(new Set([...first.gifts, ...rest.gifts].map(g => g.id)).size, 33);
     assert.equal(rest.before, null);
+});
+
+test("decorations are delivered free, atomically, and appear in both private chat histories", async () => {
+    const { sqlite, call, operate } = await setup();
+    sqlite.prepare("UPDATE ml_gift_models SET edition_size = 1 WHERE id = 'aurora'").run();
+    await call("me", 1);
+    const request = { operation_id: freshId(), target: 2, model: "aurora" };
+    assert.equal((await call("give", 0, request)).status, 401);
+    assert.equal((await call("give", 1, { ...request, target: 1 })).error, "bad_recipient");
+    for (let attempt = 0; attempt < 2; attempt++) {
+        assert.equal((await call("give", 1, request)).ok, true);
+    }
+    assert.equal((await call("give", 1, { ...request, operation_id: freshId() })).error, "sold_out");
+    assert.equal((await call("me", 1)).balance, 100);
+    assert.equal((await call("users/1")).gifts.length, 0);
+    const collection = (await call("users/2")).gifts;
+    assert.equal(collection.length, 1);
+    assert.equal(collection[0].owner_id, 2);
+    assert.equal(collection[0].edition_number, 1);
+    assert.equal((await call("chat/2", 0)).status, 401);
+    assert.deepEqual((await call("chat/2", 3)).gifts, []);
+    assert.deepEqual((await call("chat/2", 1)).gifts, (await call("chat/1", 2)).gifts);
+    assert.equal((await call("chat/1", 2)).gifts[0].sender_id, 1);
+    assert.equal((await call("chat/1", 2)).gifts.length, 1);
+
+    const base = { operation_id: freshId(), target: 2, telegram_gift_id: "9223372036854775807", title: "Gift" };
+    assert.equal((await call("give", 1, { ...base, telegram_gift_id: "9223372036854775808" })).error, "bad_decoration");
+    assert.equal((await call("give", 1, base)).ok, true);
+    const gift = (await call("chat/1", 2)).gifts[0];
+    assert.equal(gift.telegram_gift_id, base.telegram_gift_id);
+    assert.equal(gift.source_slug, null);
+    assert.equal((await operate(2, "send", { gift: gift.id, target: 3 })).ok, true);
+    assert.equal((await call("chat/2", 3)).gifts[0].id, gift.id);
+    assert.equal((await call("chat/1", 2)).gifts[0].sender_id, 1);
+    assert.equal((await call("users/3")).gifts[0].owner_id, 3);
 });
 
 test("private bot admin authorizes each operation and shares balances and editions with the store", async t => {

@@ -24,6 +24,7 @@ import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.LayoutHelper;
 import org.telegram.ui.Gifts.GiftSheet;
+import org.telegram.ui.Gifts.GiftRecipientSheet;
 import org.telegram.ui.Stars.StarGiftSheet;
 
 import java.util.HashSet;
@@ -37,13 +38,10 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.ui.Stars.StarsController.findAttribute;
 
 public final class GiftCollectionActivity extends BaseFragment {
-    private enum Tab { COLLECTION, SHOP }
-
     private final long owner;
     private final HashSet<String> seen = new HashSet<>();
     private LinearLayout content;
     private ExpressiveStyle colors;
-    private Tab tab = Tab.COLLECTION;
     private boolean busy;
     private boolean viewingOwn;
     private int generation;
@@ -86,32 +84,14 @@ public final class GiftCollectionActivity extends BaseFragment {
         content.removeAllViews();
         seen.clear();
         if (viewingOwn) {
-            LinearLayout options = new LinearLayout(getContext());
-            addTab(options, Tab.COLLECTION, tr("Коллекция", "Collection"), 0);
-            addTab(options, Tab.SHOP, tr("Магазин", "Shop"), 6);
-            content.addView(options, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 4, 0, 8));
-        }
-        switch (tab) {
-            case COLLECTION -> {
-                if (viewingOwn) {
-                    row(content, tr("Добавить оформление по ссылке Telegram", "Add artwork from a Telegram link"), true,
-                            () -> withSession(this::createGift));
-                }
-                showCollection(request, 0);
+            row(content, tr("Подарить", "Send a gift"), true, GiftRecipientSheet::open);
+            row(content, tr("Добавить оформление по ссылке Telegram", "Add artwork from a Telegram link"), false,
+                    () -> withSession(this::createGift));
+            if (!SharedLocalPremium.hasGiftSession(currentAccount)) {
+                row(content, tr("Подключить подарки в чатах", "Connect gifts in chats"), false, () -> withSession(this::refresh));
             }
-            case SHOP -> showShop(request);
         }
-    }
-
-    private void addTab(LinearLayout options, Tab next, String title, int margin) {
-        TextView view = button(title, tab == next, () -> {
-            if (busy || tab == next) return;
-            tab = next;
-            refresh();
-        });
-        view.setPadding(dp(4), dp(6), dp(4), dp(6));
-        view.setGravity(Gravity.CENTER);
-        options.addView(view, LayoutHelper.createLinear(0, 48, 1f, margin, 0, 0, 0));
+        showCollection(request, 0);
     }
 
     private void showCollection(int request, long before) {
@@ -152,96 +132,6 @@ public final class GiftCollectionActivity extends BaseFragment {
                     showCollection(request, cursor);
                 });
             }
-        });
-    }
-
-    private void showShop(int request) {
-        if (SharedLocalPremium.hasGiftSession(currentAccount)) {
-            row(content, tr("История баллов", "Points history"), false, this::showBalance);
-            SharedLocalPremium.requestGifts(currentAccount, "/v1/gifts/me", null, true, (result, error) -> {
-                if (!current(request)) return;
-                if (result != null) {
-                    TextView balance = label(tr("Баланс", "Balance") + "  " + result.optLong("balance"), 21, true);
-                    content.addView(balance, 1, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
-                }
-            });
-        } else {
-            row(content, tr("Подключить коллекцию через бота", "Connect collection through the bot"), true,
-                    () -> withSession(this::refresh));
-        }
-        TextView loading = row(content, tr("Загрузка…", "Loading…"), false, null);
-        SharedLocalPremium.requestGifts(currentAccount, "/v1/gifts/catalog", null, false, (result, error) -> {
-            if (!current(request)) return;
-            content.removeView(loading);
-            if (result == null) {
-                row(content, message(error), false, this::refresh);
-                return;
-            }
-            JSONArray models = result.optJSONArray("models");
-            if (models == null) return;
-            boolean available = false;
-            for (int i = 0; i < models.length(); i++) {
-                JSONObject model = models.optJSONObject(i);
-                String slug = MateriallessGifts.sourceSlug(model);
-                if (slug.isEmpty()) continue;
-                available = true;
-                long price = model.optLong("price");
-                long limit = model.optLong("edition_size");
-                long remaining = Math.max(0, limit - model.optLong("issued"));
-                String info = price > 0 ? price + " " + tr("баллов", "points") : tr("Бесплатно", "Free");
-                if (limit > 0) info += " · " + remaining + "/" + limit;
-                row(content, model.optString("icon") + "  " + model.optString("title") + "\n" + info,
-                        false, () -> withSession(() -> {
-                            if (limit > 0 && remaining == 0) {
-                                alert(message("sold_out"));
-                            } else {
-                                showEdition(model, slug, price);
-                            }
-                        }));
-            }
-            if (!available) row(content, tr("Коллекционные серии ещё не добавлены", "No collectible editions yet"), false, null);
-        });
-    }
-
-    private void showEdition(JSONObject model, String slug, long price) {
-        LinearLayout form = form();
-        addArtwork(form, model.optString("icon"), slug);
-        row(form, tr("Цена в баллах materialless", "Price in materialless points") + "  " + price, false, null);
-        showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
-                .setTitle(model.optString("title")).setView(form)
-                .setNegativeButton(tr("Отмена", "Cancel"), null)
-                .setPositiveButton(tr("Купить оформление", "Buy decoration"), (dialog, which) -> {
-                    if (busy) return;
-                    busy = true;
-                    MateriallessGifts.loadOriginal(currentAccount, slug, original -> {
-                        busy = false;
-                        if (isFinished || getParentActivity() == null) return;
-                        if (original == null) {
-                            alert(tr("Оформление пока недоступно.", "The artwork is currently unavailable."));
-                        } else {
-                            operate("buy", "model", model.optString("id"));
-                        }
-                    });
-                }).create());
-    }
-
-    private void showBalance() {
-        SharedLocalPremium.requestGifts(currentAccount, "/v1/gifts/me", null, true, (result, error) -> {
-            if (isFinished || getParentActivity() == null) return;
-            if (result == null) {
-                alert(message(error));
-                return;
-            }
-            StringBuilder history = new StringBuilder(tr("Баланс", "Balance") + "  " + result.optLong("balance"));
-            JSONArray operations = result.optJSONArray("history");
-            for (int i = 0; operations != null && i < operations.length(); i++) {
-                JSONObject op = operations.optJSONObject(i);
-                if (op == null) continue;
-                long delta = op.optLong("delta");
-                history.append("\n").append(delta > 0 ? "+" : "").append(delta).append("  ")
-                        .append("purchase".equals(op.optString("reason")) ? tr("Покупка", "Purchase") : tr("Начисление", "Credit"));
-            }
-            alert(history.toString());
         });
     }
 
@@ -298,9 +188,8 @@ public final class GiftCollectionActivity extends BaseFragment {
         if (busy || getParentActivity() == null) return;
         LinearLayout form = form();
         String id = gift.optString("id");
-        String slug = MateriallessGifts.sourceSlug(gift);
         long giftOwner = gift.optLong("owner_id");
-        addArtwork(form, gift.optString("icon"), slug);
+        addArtwork(form, gift);
         var user = getMessagesController().getUser(giftOwner);
         String name = user == null ? Long.toString(giftOwner) : UserObject.getUserName(user);
         row(form, tr("Владелец в materialless", "Owner in materialless") + "  " + name + edition(gift), false, null);
@@ -320,15 +209,15 @@ public final class GiftCollectionActivity extends BaseFragment {
         showDialog(dialog);
     }
 
-    private void addArtwork(LinearLayout form, String icon, String slug) {
-        TextView fallback = label(icon, 52, false);
+    private void addArtwork(LinearLayout form, JSONObject gift) {
+        TextView fallback = label(gift.optString("icon", "🎁"), 52, false);
         fallback.setGravity(Gravity.CENTER);
         form.addView(fallback, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 94));
-        if (!slug.isEmpty()) {
+        if (MateriallessGifts.hasArtwork(gift)) {
             FrameLayout preview = new FrameLayout(getContext());
             preview.setVisibility(View.GONE);
             form.addView(preview, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 128));
-            MateriallessGifts.loadOriginal(currentAccount, slug, original -> {
+            MateriallessGifts.loadArtwork(currentAccount, gift, original -> {
                 if (original == null) return;
                 BackupImageView art = new BackupImageView(preview.getContext());
                 art.getImageReceiver().setCurrentAccount(currentAccount);
@@ -391,7 +280,6 @@ public final class GiftCollectionActivity extends BaseFragment {
                     alert(message(error));
                 }
             } else {
-                if ("mint".equals(body.optString("kind")) || "buy".equals(body.optString("kind"))) tab = Tab.COLLECTION;
                 refresh();
             }
         });
@@ -466,7 +354,7 @@ public final class GiftCollectionActivity extends BaseFragment {
         return body;
     }
 
-    private static void put(JSONObject json, String key, Object value) {
+    static void put(JSONObject json, String key, Object value) {
         try {
             json.put(key, value);
         } catch (JSONException e) {
@@ -474,7 +362,7 @@ public final class GiftCollectionActivity extends BaseFragment {
         }
     }
 
-    private static String message(String error) {
+    static String message(String error) {
         return switch (error == null ? "" : error) {
             case "sold_out" -> tr("Серия распродана", "Sold out");
             case "insufficient_points" -> tr("Не хватает баллов", "Not enough points");

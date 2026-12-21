@@ -132,10 +132,14 @@
 
 ## 1.8.7 v2
 
-- The Gifts section brings together Telegram collectibles, materialless decorations, and the points shop. Purchases, transfers, and collectible statuses use Telegram's built-in screens.
-- materialless decorations show the original gift's model, backdrop, and pattern. New points-shop editions use links to public Telegram collectibles.
-- The client owner can credit points and issue limited decorations from the bot. With Telegram Business connected, the owner can also transfer original gifts from their inventory after approving the fee.
+- materialless decorations and new editions use the model, backdrop, and pattern of a public Telegram gift.
+- The client owner can grant points and issue limited decorations through the bot.
 
 ## 1.8.7 v3
 
 - Gift decorations with original artwork are visible in materialless. Limited editions use client points and the bot issues materialless decorations.
+
+## 1.8.7 v4
+
+- After choosing a recipient in the normal gift menu, you can open the free materialless catalog using Telegram's gift cards.
+- Visual gifts appear in materialless profile collections and private chats, with animated artwork and confetti.

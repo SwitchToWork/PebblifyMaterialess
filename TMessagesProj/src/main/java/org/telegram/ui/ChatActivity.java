@@ -1344,6 +1344,7 @@ public class ChatActivity extends BaseFragment implements
 
     private ChatMessageCell dummyMessageCell;
     protected FireworksOverlay fireworksOverlay;
+    private app.exteraless.gifts.VisualGiftHistory materiallessGiftHistory;
 
     private boolean swipeBackEnabled = true;
 
@@ -3798,6 +3799,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        if (materiallessGiftHistory != null) materiallessGiftHistory.stop();
         app.exteraless.badges.BadgesRepository.INSTANCE.removeListener(badgesListener);
         app.exteraless.features.MessageMotion.closed(this); // materialless
         app.exteraless.features.QuickStickers.close(); // materialless
@@ -33501,6 +33503,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        refreshMateriallessGiftHistory();
         app.exteraless.features.QuickStickers.attach(this); // materialless: веер стикеров по долгому нажатию
         cachedIsGestureNavigation = AndroidUtil.isGestureNavigation(getContext());
         checkShowBlur(false);
@@ -33660,9 +33663,8 @@ public class ChatActivity extends BaseFragment implements
                 if (isFinished || avatarContainer == null) return;
                 updateTitle(false);
                 var gift = app.exteraless.gifts.MateriallessGifts.badge(giftOwner);
-                String source = app.exteraless.gifts.MateriallessGifts.sourceSlug(gift);
-                if (!source.isEmpty()) {
-                    app.exteraless.gifts.MateriallessGifts.loadModel(currentAccount, source, model -> {
+                if (app.exteraless.gifts.MateriallessGifts.hasArtwork(gift)) {
+                    app.exteraless.gifts.MateriallessGifts.loadArtworkDocument(currentAccount, gift, model -> {
                         if (model != null && !isFinished && avatarContainer != null) updateTitle(false);
                     });
                 }
@@ -33744,6 +33746,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onPause() {
         super.onPause();
+        if (materiallessGiftHistory != null) materiallessGiftHistory.stop();
         app.exteraless.features.QuickStickers.close(); // materialless: веер не висит после ухода из чата
         if (!openingNextChat && pullingDownOffset > 0) retractNextChatPreview();
         scrolling = false;
@@ -38098,7 +38101,13 @@ public class ChatActivity extends BaseFragment implements
                 break;
             }
             case OPTION_GIFT: {
-                showDialog(new GiftSheet(getContext(), currentAccount, getDialogId(), null, null));
+                Runnable telegramGifts = () -> showDialog(new GiftSheet(getContext(), currentAccount, getDialogId(), null, null));
+                if (currentUser != null && !currentUser.bot && currentUser.id == getDialogId()
+                        && currentUser.id != getUserConfig().getClientUserId()) {
+                    app.exteraless.gifts.VisualGiftSheet.choose(getContext(), currentAccount, currentUser, themeDelegate, telegramGifts, null);
+                } else {
+                    telegramGifts.run();
+                }
                 break;
             }
             case OPTION_SEND_MONEY: {
@@ -41954,6 +41963,8 @@ public class ChatActivity extends BaseFragment implements
         private int loadingDownRow = -5;
         private int userPhotoTimeRow = -5;
         private int userNameTimeRow = -5;
+        private int materiallessGiftsRow = -5;
+        private static final int TYPE_MATERIALLESS_GIFTS = 1001;
 
         private int botForumStartThreadRow = -5;
 
@@ -42015,6 +42026,7 @@ public class ChatActivity extends BaseFragment implements
             int prevMessagesEndRow = messagesEndRow;
             int prevUserPhotoTimeRow = userPhotoTimeRow;
             int prevUserNameTimeRow = userNameTimeRow;
+            int prevMateriallessGiftsRow = materiallessGiftsRow;
             int prevBotForumStartThreadRow = botForumStartThreadRow;
             updateRowsInternal();
             if (prevRowCount != rowCount || prevBotInfoRow != botInfoRow ||
@@ -42023,6 +42035,7 @@ public class ChatActivity extends BaseFragment implements
                 prevHintRow != hintRow || prevHintRow2 != hintRow2 || prevUserInfoRow != userInfoRow ||
                 prevUserPhotoTimeRow != userPhotoTimeRow ||
                 prevUserNameTimeRow != userNameTimeRow ||
+                prevMateriallessGiftsRow != materiallessGiftsRow ||
                 prevBotForumStartThreadRow != botForumStartThreadRow
             ) {
                 notifyDataSetChanged(false);
@@ -42035,6 +42048,8 @@ public class ChatActivity extends BaseFragment implements
 
         private void updateRowsInternal() {
             rowCount = 0;
+            materiallessGiftsRow = materiallessGiftHistory != null && materiallessGiftHistory.hasEvents() &&
+                    !searching && !isFiltered && !isFrozen ? rowCount++ : -5;
             final ArrayList<MessageObject> messages;
             if (isFrozen) {
                 messages = frozenMessages;
@@ -42166,6 +42181,8 @@ public class ChatActivity extends BaseFragment implements
                 return 8;
             } else if (position == botForumStartThreadRow) {
                 return 9;
+            } else if (position == materiallessGiftsRow) {
+                return Long.MIN_VALUE + 1;
             } else if (position == hintRow2) {
                 return 10;
             }
@@ -42566,6 +42583,8 @@ public class ChatActivity extends BaseFragment implements
                 ChatMessageUnsupportedCell cell = new ChatMessageUnsupportedCell(mContext, themeDelegate);
                 cell.setDelegate(getChatMessageCellDelegate());
                 view = cell;
+            } else if (viewType == TYPE_MATERIALLESS_GIFTS) {
+                view = materiallessGiftHistory.newRow(mContext, themeDelegate);
             } else if (viewType == -1000) { // hide message
                 view = new DummyView(mContext);
             } else {
@@ -42577,7 +42596,9 @@ public class ChatActivity extends BaseFragment implements
 
         @Override
         public void onBindViewHolder(RecyclerView.ViewHolder holder, int position) {
-            if (position == botInfoRow || position == botInfoEmptyRow) {
+            if (position == materiallessGiftsRow) {
+                ((app.exteraless.gifts.VisualGiftHistory.Row) holder.itemView).bind();
+            } else if (position == botInfoRow || position == botInfoEmptyRow) {
                 BotHelpCell helpView = (BotHelpCell) holder.itemView;
                 if (UserObject.isReplyUser(currentUser)) {
                     helpView.setText(false, LocaleController.getString(R.string.RepliesChatInfo));
@@ -43200,6 +43221,7 @@ public class ChatActivity extends BaseFragment implements
                     return 3;
                 }
             }
+            if (position == materiallessGiftsRow) return TYPE_MATERIALLESS_GIFTS;
             if (position == hintRow || position == hintRow2) {
                 return 1;
             }
@@ -53675,6 +53697,18 @@ public class ChatActivity extends BaseFragment implements
         return animatorPollAddAnswerVisibility.getValue();
     }
 
+
+    public void refreshMateriallessGiftHistory() {
+        long self = getUserConfig().getClientUserId();
+        if (chatMode != MODE_DEFAULT || currentUser == null || currentUser.bot || currentEncryptedChat != null ||
+                getDialogId() != currentUser.id || currentUser.id == self) return;
+        if (materiallessGiftHistory == null) {
+            materiallessGiftHistory = new app.exteraless.gifts.VisualGiftHistory(this, self, currentUser.id, () -> {
+                if (chatAdapter != null && chatListView != null) chatAdapter.notifyDataSetChanged(false);
+            });
+        }
+        materiallessGiftHistory.start();
+    }
 
     public void startFireworks() {
         if (fireworksOverlay == null || fireworksOverlay.isStarted()) {

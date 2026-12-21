@@ -6850,6 +6850,16 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void onGiftPermiumClicked() {
+        TLRPC.User recipient = userId > 0 ? getMessagesController().getUser(userId) : null;
+        if (recipient != null && !recipient.bot && recipient.id != getUserConfig().getClientUserId()) {
+            app.exteraless.gifts.VisualGiftSheet.choose(getContext(), currentAccount, recipient, getResourceProvider(),
+                    this::openTelegramGiftSheet, null);
+        } else {
+            openTelegramGiftSheet();
+        }
+    }
+
+    private void openTelegramGiftSheet() {
         if (userInfo != null && UserObject.areGiftsDisabled(userInfo)) {
             BaseFragment lastFragment = LaunchActivity.getSafeLastFragment();
             if (lastFragment != null) {
@@ -10706,6 +10716,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         if (sharedMediaLayout != null) {
             sharedMediaLayout.onResume();
+            if (sharedMediaLayout.giftsContainer != null) sharedMediaLayout.giftsContainer.loadMateriallessDecorations();
         }
         invalidateIsInLandscapeMode();
         if (listAdapter != null) {
@@ -12645,8 +12656,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         ensureEmojiStatusDrawable();
         emojiStatusGiftId = null;
         emojiStatusDrawable.setParticles(false, false);
-        String slug = MateriallessGifts.sourceSlug(gift);
-        TLRPC.Document document = MateriallessGifts.cachedModel(slug);
+        String slug = MateriallessGifts.artworkKey(gift);
+        TLRPC.Document document = MateriallessGifts.cachedArtwork(currentAccount, gift);
         if (document != null) {
             emojiStatusDrawable.set(AnimatedEmojiDrawable.make(currentAccount, AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD, document), true);
         } else {
@@ -12658,7 +12669,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             emojiStatusDrawable.set(materiallessGiftFallback, false);
             if (!slug.isEmpty() && !slug.equals(pendingGiftModel)) {
                 pendingGiftModel = slug;
-                MateriallessGifts.loadModel(currentAccount, slug, ready -> {
+                MateriallessGifts.loadArtworkDocument(currentAccount, gift, ready -> {
                     if (ready != null && !isFinished && fragmentView != null) updateProfileData(false);
                 });
             }
@@ -17288,11 +17299,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 presentFragment(new PremiumPreviewFragment("my_profile_gift"));
                 return;
             }
-            if (UserObject.areGiftsDisabled(userInfo)) {
-                BulletinFactory.of(this).createSimpleBulletin(R.raw.error, AndroidUtilities.replaceTags(LocaleController.formatString(R.string.UserDisallowedGifts, DialogObject.getShortName(userId)))).show();
-                return;
-            }
-            showDialog(new GiftSheet(getContext(), currentAccount, userId, null, null));
+            onGiftPermiumClicked();
         } else if (parent.getTag() != null && ((int) parent.getTag()) == idDcRow) {
             showIdDateHint(view);
         }

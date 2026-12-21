@@ -14,6 +14,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
+import org.telegram.ui.Stars.StarsController;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -65,13 +66,52 @@ public final class MateriallessGifts {
         return gift == null || gift.isNull("source_slug") ? "" : gift.optString("source_slug");
     }
 
-    public static TLRPC.Document cachedModel(String slug) {
+    private static TLRPC.Document cachedModel(String slug) {
         TL_stars.TL_starGiftUnique gift = originals.get(slug);
         return gift == null ? null : gift.getDocument();
     }
 
-    public static void loadModel(int account, String slug, Consumer<TLRPC.Document> callback) {
-        loadOriginal(account, slug, gift -> callback.accept(gift == null ? null : gift.getDocument()));
+    public static boolean hasArtwork(JSONObject gift) {
+        return !sourceSlug(gift).isEmpty() || baseArtworkId(gift) != 0;
+    }
+
+    public static String artworkKey(JSONObject gift) {
+        long base = baseArtworkId(gift);
+        return base == 0 ? sourceSlug(gift) : "base:" + base;
+    }
+
+    private static long baseArtworkId(JSONObject gift) {
+        if (gift == null || gift.isNull("telegram_gift_id")) return 0;
+        try {
+            return Long.parseLong(gift.optString("telegram_gift_id"));
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
+    }
+
+    public static TLRPC.Document cachedArtwork(int account, JSONObject gift) {
+        long base = baseArtworkId(gift);
+        if (base == 0) return cachedModel(sourceSlug(gift));
+        TL_stars.StarGift artwork = StarsController.getInstance(account).getStarGift(base);
+        return artwork == null ? null : artwork.getDocument();
+    }
+
+    static Runnable loadArtwork(int account, JSONObject decoration, Consumer<TL_stars.StarGift> callback) {
+        long base = baseArtworkId(decoration);
+        if (base != 0) {
+            Runnable cancel = StarsController.getInstance(account).getStarGift(base, callback::accept);
+            AndroidUtilities.runOnUIThread(cancel, 15_000);
+            return () -> {
+                AndroidUtilities.cancelRunOnUIThread(cancel);
+                cancel.run();
+            };
+        }
+        loadOriginal(account, sourceSlug(decoration), callback::accept);
+        return () -> {};
+    }
+
+    public static Runnable loadArtworkDocument(int account, JSONObject decoration, Consumer<TLRPC.Document> callback) {
+        return loadArtwork(account, decoration, gift -> callback.accept(gift == null ? null : gift.getDocument()));
     }
 
     static String parseSource(String source) {

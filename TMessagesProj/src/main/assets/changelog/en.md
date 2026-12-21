@@ -7,6 +7,10 @@
 - Decorations use the original gift's model, backdrop, and pattern. Collections, badges, and transfers are visible in materialless.
 - Limited decorations cost materialless points. The client owner can grant points and issue limited decorations through the bot.
 
+**v4 improvements**
+- After choosing a recipient in the normal gift menu, you can open the free materialless gift catalog.
+- Visual gifts appear in profile collections and private chats in materialless. Gift cards play animated artwork and an on-screen confetti effect.
+
 ## 1.8.6
 - Add Contact, Block, and Close share a pill in the chat and its preview. The business bot controls also share a single background.
 - Centered the country, registration, and common groups details. The auto-delete timer is aligned with the avatar.
