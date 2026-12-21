@@ -23,7 +23,7 @@ public final class FloatingDockStyle {
     }
 
     public static final class Colors {
-        public int bar, indicator, sel, unsel, border, badge, badgeText;
+        public int bar, barEnd, indicator, sel, unsel, border, badge, badgeText;
 
         @Override
         public boolean equals(Object o) {
@@ -31,13 +31,13 @@ public final class FloatingDockStyle {
                 return false;
             }
             Colors c = (Colors) o;
-            return bar == c.bar && indicator == c.indicator && sel == c.sel && unsel == c.unsel
+            return bar == c.bar && barEnd == c.barEnd && indicator == c.indicator && sel == c.sel && unsel == c.unsel
                     && border == c.border && badge == c.badge && badgeText == c.badgeText;
         }
 
         @Override
         public int hashCode() {
-            return ((((bar * 31 + indicator) * 31 + sel) * 31 + unsel) * 31 + border) * 31 + badge;
+            return java.util.Objects.hash(bar, barEnd, indicator, sel, unsel, border, badge, badgeText);
         }
     }
 
@@ -72,11 +72,12 @@ public final class FloatingDockStyle {
     }
 
     private static double luminance(int c) {
-        double[] ch = {r(c) / 255.0, g(c) / 255.0, b(c) / 255.0};
-        for (int i = 0; i < 3; i++) {
-            ch[i] = ch[i] <= 0.04045 ? ch[i] / 12.92 : Math.pow((ch[i] + 0.055) / 1.055, 2.4);
-        }
-        return ch[0] * 0.2126 + ch[1] * 0.7152 + ch[2] * 0.0722;
+        return linear(r(c)) * .2126 + linear(g(c)) * .7152 + linear(b(c)) * .0722;
+    }
+
+    private static double linear(int value) {
+        double channel = value / 255.0;
+        return channel <= .04045 ? channel / 12.92 : Math.pow((channel + .055) / 1.055, 2.4);
     }
 
     public static double contrast(int a, int b) {
@@ -86,18 +87,31 @@ public final class FloatingDockStyle {
     }
 
     public static int readable(int fg, int bg) {
-        if (contrast(fg, bg) >= 4.5) {
-            return fg;
-        }
+        return readable(fg, bg, bg);
+    }
+
+    static int readable(int fg, int start, int end) {
+        if (minimumContrast(fg, start, end) >= 4.5) return fg;
         int black = rgb(0, 0, 0), white = rgb(255, 255, 255);
-        int target = contrast(black, bg) >= contrast(white, bg) ? black : white;
+        int target = minimumContrast(black, start, end) >= minimumContrast(white, start, end) ? black : white;
         for (int step = 1; step <= 20; step++) {
             int color = mix(fg, target, step / 20f);
-            if (contrast(color, bg) >= 4.5) {
-                return color;
-            }
+            if (minimumContrast(color, start, end) >= 4.5) return color;
         }
         return target;
+    }
+
+    private static double minimumContrast(int fg, int start, int end) {
+        if (start == end) return contrast(fg, start);
+        double result = Double.POSITIVE_INFINITY;
+        for (int step = 0; step <= 16; step++) {
+            result = Math.min(result, contrast(fg, mix(start, end, step / 16f)));
+        }
+        return result;
+    }
+
+    private static boolean supportsReadableText(int start, int end) {
+        return Math.max(minimumContrast(rgb(0, 0, 0), start, end), minimumContrast(rgb(255, 255, 255), start, end)) >= 4.5;
     }
 
     // ---------------------------------------------------------------- палитра
@@ -148,9 +162,22 @@ public final class FloatingDockStyle {
         if (inactiveOv != null) {
             unsel = inactiveOv;
         }
+        boolean gradient = FloatingDockConfig.num("bar_gradient") != 0;
+        Integer endOverride = FloatingDockConfig.parseHex(FloatingDockConfig.str("bar_color_end"));
+        int end = gradient ? endOverride != null ? endOverride : mix(container, sel, .18f) : container;
         if (FloatingDockConfig.bool("auto_contrast")) {
-            sel = readable(sel, indicator);
-            unsel = readable(unsel, container);
+            float fill = FloatingDockConfig.num("indicator_style") == 0
+                    ? FloatingDockConfig.num("indicator_opacity") / 100f : 0f;
+            int selectedStart = mix(container, indicator, fill);
+            int selectedEnd = mix(end, indicator, fill);
+            int originalEnd = end;
+            for (int step = 1; step <= 20 && (!supportsReadableText(container, end)
+                    || !supportsReadableText(selectedStart, selectedEnd)); step++) {
+                end = mix(originalEnd, container, step / 20f);
+                selectedEnd = mix(end, indicator, fill);
+            }
+            sel = readable(sel, selectedStart, selectedEnd);
+            unsel = readable(unsel, container, end);
         }
         Integer borderOv = FloatingDockConfig.parseHex(FloatingDockConfig.str("border_color"));
         int border = borderOv != null ? borderOv : mix(container, unsel, 0.35f);
@@ -163,6 +190,7 @@ public final class FloatingDockStyle {
 
         Colors c = new Colors();
         c.bar = container;
+        c.barEnd = end;
         c.indicator = indicator;
         c.sel = sel;
         c.unsel = unsel;
@@ -183,12 +211,11 @@ public final class FloatingDockStyle {
 
     public static GradientDrawable barBackground(Colors colors) {
         GradientDrawable bg = pill(colors.bar, dp(FloatingDockConfig.num("bar_radius")));
-        Integer end = FloatingDockConfig.parseHex(FloatingDockConfig.str("bar_color_end"));
         int gradient = FloatingDockConfig.num("bar_gradient");
-        if (gradient != 0 && end != null) {
+        if (gradient != 0) {
             bg.setOrientation(gradient == 1 ? GradientDrawable.Orientation.LEFT_RIGHT
                     : gradient == 2 ? GradientDrawable.Orientation.TL_BR : GradientDrawable.Orientation.TOP_BOTTOM);
-            bg.setColors(new int[]{opaque(colors.bar), opaque(end)});
+            bg.setColors(new int[]{opaque(colors.bar), opaque(colors.barEnd)});
         }
         bg.setAlpha(Math.round(255 * FloatingDockConfig.num("bar_opacity") / 100f));
         bg.setStroke(dp(FloatingDockConfig.num("border_width")), opaque(colors.border));
@@ -300,7 +327,7 @@ public final class FloatingDockStyle {
         final int foreground = searchPalette(colors)[1];
         final int s = shape;
         touchFeedback(view, foreground, searchCornerRadius(size, shape),
-                () -> searchShapeDrawable(foreground, size, s, 0, foreground), true);
+                () -> searchShapeDrawable(foreground, size, s, 0, foreground), !MaterialMotion.enabled());
     }
 
     public interface DrawableFactory {

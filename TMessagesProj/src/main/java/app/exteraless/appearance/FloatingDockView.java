@@ -2,6 +2,8 @@ package app.exteraless.appearance;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Rect;
@@ -16,6 +18,8 @@ import android.util.Log;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.ViewParent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
@@ -60,7 +64,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Плавающая док-панель-капсула (порт плагина floating_dock 3.2.1).
+ * Нативная панель Floating Dock.
  *
  * <p>Это самостоятельный View: он сидит в обёртке нижней панели {@code MainTabsActivity}, а штатный
  * {@code MainTabsLayout} остаётся источником состояния (какая вкладка выбрана, счётчики, клики).
@@ -130,6 +134,10 @@ public class FloatingDockView extends LinearLayout {
         boolean enabled;
         boolean clickable;
         int accessibility;
+        int visibility;
+        boolean visibilityOverridden;
+        boolean mergePending = true;
+        ValueAnimator merge;
     }
 
     private static final class Entry {
@@ -196,6 +204,7 @@ public class FloatingDockView extends LinearLayout {
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
         if (thumbnail != null) syncIndicator();
+        if (attached && !fabState.isEmpty()) syncFabs();
     }
 
     public void togglePreviewSearch() {
@@ -460,8 +469,12 @@ public class FloatingDockView extends LinearLayout {
     }
 
     private void restoreFab(FabState s) {
+        if (s.merge != null) s.merge.cancel();
         View v = s.view;
         try {
+            if (s.visibilityOverridden && v.getVisibility() == INVISIBLE) {
+                v.setVisibility(s.visibility);
+            }
             if (Math.abs(v.getAlpha() - STOCK_HIDDEN_ALPHA) <= STOCK_ALPHA_EPS) {
                 v.setAlpha(s.alpha);
             }
@@ -507,6 +520,7 @@ public class FloatingDockView extends LinearLayout {
                     s = new FabState();
                     s.view = view;
                     s.alpha = view.getAlpha();
+                    s.visibility = view.getVisibility();
                     s.enabled = view.isEnabled();
                     s.clickable = view.isClickable();
                     s.accessibility = view.getImportantForAccessibility();
@@ -517,6 +531,12 @@ public class FloatingDockView extends LinearLayout {
                     s.alpha = alpha;
                     view.setAlpha(STOCK_HIDDEN_ALPHA);
                 }
+                if (view.getVisibility() != INVISIBLE || !s.visibilityOverridden) {
+                    s.visibility = view.getVisibility();
+                }
+                if (s.mergePending) startFabMerge(e.getKey(), s);
+                s.visibilityOverridden = s.visibility == VISIBLE;
+                if (s.visibilityOverridden) view.setVisibility(INVISIBLE);
                 view.setEnabled(false);
                 view.setClickable(false);
                 view.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -527,6 +547,59 @@ public class FloatingDockView extends LinearLayout {
                 }
             }
         }
+    }
+
+    private void startFabMerge(String key, FabState state) {
+        if (durationFor("merge") == 0) {
+            state.mergePending = false;
+            return;
+        }
+        int index = keys.indexOf(key);
+        if (index < 0 || index >= slots.size()) return;
+        View target = slots.get(index).slot;
+        View source = state.view;
+        View root = target.getRootView();
+        int size = Math.min(source.getWidth(), source.getHeight());
+        if (size <= 0 || target.getWidth() == 0 || state.alpha <= .01f || state.visibility != VISIBLE
+                || !(source.getParent() instanceof View parent) || !parent.isShown() || !target.isShown()
+                || !source.isAttachedToWindow() || source.getRootView() != root || colors == null) return;
+        state.mergePending = false;
+        int[] origin = new int[2], rootPosition = new int[2], destination = new int[2];
+        source.getLocationOnScreen(origin);
+        root.getLocationOnScreen(rootPosition);
+        float startX = origin[0] - rootPosition[0] + source.getWidth() / 2f;
+        float startY = origin[1] - rootPosition[1] + source.getHeight() / 2f;
+        Drawable icon = FloatingDockIcons.icon(getContext(), key, colors.sel, false, dp(24));
+        LayerDrawable ghost = new LayerDrawable(new Drawable[]{FloatingDockStyle.pill(colors.indicator, 0), icon});
+        root.getOverlay().add(ghost);
+        ValueAnimator animation = ValueAnimator.ofFloat(0f, 1f);
+        state.merge = animation;
+        configureAnimation(animation, "merge");
+        animation.addUpdateListener(value -> {
+            if (state.visibility != VISIBLE || !source.isAttachedToWindow() || !parent.isShown()
+                    || !target.isShown() || !target.isAttachedToWindow()) {
+                value.cancel();
+                return;
+            }
+            float progress = (float) value.getAnimatedValue();
+            target.getLocationOnScreen(destination);
+            float endX = destination[0] - rootPosition[0] + target.getWidth() / 2f;
+            float endY = destination[1] - rootPosition[1] + target.getHeight() / 2f;
+            int side = Math.max(2, Math.round(size * (1f - .65f * progress)));
+            int left = Math.round(startX + (endX - startX) * progress - side / 2f);
+            int top = Math.round(startY + (endY - startY) * progress - side / 2f);
+            int inset = Math.round(side * .27f);
+            ghost.setLayerInset(1, inset, inset, inset, inset);
+            ghost.setBounds(left, top, left + side, top + side);
+            ghost.setAlpha(Math.round(255f * state.alpha * (1f - progress)));
+        });
+        animation.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animator) {
+                root.getOverlay().remove(ghost);
+                state.merge = null;
+            }
+        });
+        animation.start();
     }
 
     // ---------------------------------------------------------------- состав кнопок
@@ -691,6 +764,7 @@ public class FloatingDockView extends LinearLayout {
             newSearchImage.setImageDrawable(FloatingDockIcons.icon(ctx, "search", foreground, false, sis));
             newSearch.addView(newSearchImage, new FrameLayout.LayoutParams(sis, sis, Gravity.CENTER));
             if (thumbnail == null) {
+                newSearch.setOnTouchListener(this::onDockTouch);
                 newSearch.setOnClickListener(v -> onSearchClick());
                 newSearch.setOnLongClickListener(v -> onSearchLongClick());
             }
@@ -712,7 +786,8 @@ public class FloatingDockView extends LinearLayout {
             s.slot.setFocusable(true);
             // у разделов общий движущийся фон заменяет подсветку нажатия
             int ir = dp(FloatingDockConfig.num("indicator_radius"));
-            FloatingDockStyle.touchFeedback(s.slot, newColors.unsel, ir > 0 ? ir : 5000f, noLabel(key));
+            FloatingDockStyle.touchFeedback(s.slot, newColors.unsel, ir > 0 ? ir : 5000f, noLabel(key) && !MaterialMotion.enabled());
+            if (thumbnail == null) s.slot.setOnTouchListener(this::onDockTouch);
 
             s.col = new LinearLayout(ctx);
             s.col.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
@@ -1287,7 +1362,7 @@ public class FloatingDockView extends LinearLayout {
             int rgb = selected ? colors.sel : colors.unsel;
             Integer customColor = FloatingDockConfig.parseHex(FloatingDockConfig.str("button_color_" + keys.get(i)));
             if (!selected && customColor != null) rgb = FloatingDockConfig.bool("auto_contrast")
-                    ? FloatingDockStyle.readable(customColor, colors.bar) : customColor;
+                    ? FloatingDockStyle.readable(customColor, colors.bar, colors.barEnd) : customColor;
             s.img.setImageDrawable(FloatingDockIcons.icon(getContext(), keys.get(i), rgb, selected, iconPx));
             s.tv.setTextColor(FloatingDockStyle.opaque(rgb));
         }
@@ -1850,6 +1925,10 @@ public class FloatingDockView extends LinearLayout {
 
     // ---------------------------------------------------------------- меню по долгому нажатию
     private void dismissPopup() {
+        if (menuGesture != null) {
+            menuGesture.finish();
+            menuGesture = null;
+        }
         PopupWindow p = popup;
         popup = null;
         if (p != null) {
@@ -2000,6 +2079,104 @@ public class FloatingDockView extends LinearLayout {
         return entries;
     }
 
+    private View pressedDockButton;
+    private DockMenuGesture menuGesture;
+
+    private boolean onDockTouch(View view, MotionEvent event) {
+        int action = event.getActionMasked();
+        if (MaterialMotion.enabled()) {
+            if (action == MotionEvent.ACTION_DOWN) {
+                view.animate().scaleX(.96f).scaleY(.96f).setDuration(90).start();
+            } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+                    || action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP) {
+                view.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+            }
+        }
+        if (action == MotionEvent.ACTION_DOWN) pressedDockButton = view;
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL
+                || action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_POINTER_UP) pressedDockButton = null;
+        return menuGesture != null && menuGesture.anchor == view && menuGesture.handle(event);
+    }
+
+    private final class DockMenuGesture {
+        final PopupWindow window;
+        final View anchor;
+        final ScrollView scroll;
+        final LinearLayout rows;
+        final Rect bounds = new Rect();
+        final int[] location = new int[2];
+        View hovered;
+        boolean leftAnchor;
+        boolean finished;
+
+        DockMenuGesture(PopupWindow window, View anchor, ScrollView scroll, LinearLayout rows) {
+            this.window = window;
+            this.anchor = anchor;
+            this.scroll = scroll;
+            this.rows = rows;
+        }
+
+        boolean contains(View view, float x, float y) {
+            view.getLocationOnScreen(location);
+            bounds.set(location[0], location[1], location[0] + view.getWidth(), location[1] + view.getHeight());
+            return bounds.contains((int) x, (int) y);
+        }
+
+        boolean handle(MotionEvent event) {
+            if (finished) return false;
+            int action = event.getActionMasked();
+            if (action == MotionEvent.ACTION_CANCEL || event.getPointerCount() != 1) {
+                dismissPopup();
+                return true;
+            }
+            float x = event.getRawX(), y = event.getRawY();
+            leftAnchor |= !contains(anchor, x, y);
+            View row = null;
+            if (leftAnchor) {
+                scroll.animate().cancel();
+                scroll.setAlpha(1f);
+                scroll.setScaleY(1f);
+                scroll.setTranslationY(0f);
+                if (contains(scroll, x, y)) {
+                    for (int i = 1; i < rows.getChildCount(); i++) {
+                        View candidate = rows.getChildAt(i);
+                        if (contains(candidate, x, y)) {
+                            row = candidate;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (hovered != row) {
+                if (hovered != null) hovered.setPressed(false);
+                hovered = row;
+                if (row != null) {
+                    row.setPressed(true);
+                    haptic(row);
+                }
+            }
+            if (action == MotionEvent.ACTION_UP) {
+                finish();
+                if (row != null) row.performClick();
+                else if (leftAnchor) dismissPopup();
+                else {
+                    window.setFocusable(true);
+                    window.update();
+                }
+            }
+            return true;
+        }
+
+        void finish() {
+            finished = true;
+            if (hovered != null) hovered.setPressed(false);
+            anchor.setPressed(false);
+            anchor.cancelLongPress();
+            ViewParent parent = anchor.getParent();
+            if (parent != null) parent.requestDisallowInterceptTouchEvent(false);
+        }
+    }
+
     private boolean showTabMenu(String key, View anchor) {
         if (!attached || anchor == null || !anchor.isAttachedToWindow()) {
             return false;
@@ -2097,12 +2274,17 @@ public class FloatingDockView extends LinearLayout {
         window.setContentView(scroll);
         window.setWidth(width);
         window.setHeight(height);
-        window.setFocusable(true);
+        DockMenuGesture gesture = pressedDockButton == anchor ? new DockMenuGesture(window, anchor, scroll, card) : null;
+        window.setFocusable(gesture == null);
         window.setOutsideTouchable(true);
         window.setBackgroundDrawable(new ColorDrawable(0));
         window.setElevation(dp(FloatingDockConfig.num("elevation")));
         window.setInputMethodMode(PopupWindow.INPUT_METHOD_NOT_NEEDED);
         window.setOnDismissListener(() -> {
+            if (menuGesture == gesture && gesture != null) {
+                gesture.finish();
+                menuGesture = null;
+            }
             if (popup == window) {
                 popup = null;
             }
@@ -2112,6 +2294,11 @@ public class FloatingDockView extends LinearLayout {
         popup = window;
         try {
             window.showAtLocation(anchor, Gravity.TOP | Gravity.LEFT, x, y);
+            if (gesture != null) {
+                menuGesture = gesture;
+                ViewParent parent = anchor.getParent();
+                if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
+            }
             View root = scroll.getRootView();
             if (root.getLayoutParams() instanceof WindowManager.LayoutParams params) {
                 params.dimAmount = FloatingDockConfig.num("menu_dim") / 100f;
@@ -2129,9 +2316,9 @@ public class FloatingDockView extends LinearLayout {
                 scroll.setPivotX(position[0] + anchor.getWidth() / 2f - x);
                 scroll.setPivotY(down ? 0 : height);
                 scroll.setAlpha(0f);
-                if (reveal == 0) { scroll.setScaleX(.9f); scroll.setScaleY(.9f); }
-                if (reveal == 1) scroll.setTranslationY(dp(16));
-                scroll.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0).setDuration(duration).start();
+                if (reveal == 0) scroll.setScaleY(.74f);
+                if (reveal != 2) scroll.setTranslationY(dp(down ? -12 : 12));
+                scroll.animate().alpha(1f).scaleY(1f).translationY(0).setDuration(duration).start();
             }
             return true;
         } catch (Throwable e) {

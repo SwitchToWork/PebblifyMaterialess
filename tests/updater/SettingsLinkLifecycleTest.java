@@ -10,20 +10,22 @@ public class SettingsLinkLifecycleTest {
     static class RecyclerView { static final int NO_POSITION = -1; }
     static class ListView extends View {
         IntSupplier pending;
-        void highlightRow(IntSupplier callback) { pending = callback; callback.getAsInt(); }
+        void highlightRowAfterLayout(IntSupplier callback) { pending = callback; callback.getAsInt(); }
     }
     static class Manager {
         int last = -1;
         void scrollToPositionWithOffset(int pos, int offset) { last = pos; }
     }
     static class Fragment {
-        boolean isFinished;
+        boolean isFinished, inTransitionAnimation;
         boolean isFinishing() { return false; }
         void onViewCreated(View v) {}
+        void onTransitionAnimationEnd(boolean open, boolean backward) { inTransitionAnimation = false; }
         void onFragmentDestroy() { isFinished = true; }
     }
     static class BaseNekoSettingsActivity extends Fragment {
         View fragmentView;
+        boolean materialHeader;
         ListView listView;
         Manager layoutManager;
         BaseNekoSettingsActivity listAdapter;
@@ -106,6 +108,12 @@ public class SettingsLinkLifecycleTest {
             case "group":
                 screen.scrollToRow("hidden",failure); screen.listView.layout();
                 expect(screen.layoutManager.last==6 && screen.refreshed==1); break;
+            case "transition":
+                screen.inTransitionAnimation = true;
+                screen.scrollToRow("inputPlate",failure); screen.listView.layout();
+                expect(screen.layoutManager.last==-1);
+                screen.onTransitionAnimationEnd(true,false); screen.listView.layout();
+                expect(screen.layoutManager.last==2 && screen.listView.pending.getAsInt()==2 && unknown[0]==0); break;
             case "latest":
                 screen.scrollToRow("gone",failure); screen.scrollToRow("inputPlate",failure); screen.listView.layout();
                 expect(unknown[0]==0 && screen.layoutManager.last==2); break;

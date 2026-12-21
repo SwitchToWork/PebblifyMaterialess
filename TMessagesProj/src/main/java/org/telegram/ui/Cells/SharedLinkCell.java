@@ -25,6 +25,8 @@ import android.text.SpannableStringBuilder;
 import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
+import android.text.style.URLSpan;
+import android.text.util.Linkify;
 import android.util.SparseArray;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -245,9 +247,9 @@ public class SharedLinkCell extends FrameLayout implements Theme.Colorable {
     }
 
     private void gatherLink(String link) {
-        if (link == null || link.isEmpty()) return;
+        if (link == null) return;
         link = link.trim();
-        if (link.startsWith("#")) return;
+        if (link.isEmpty() || link.startsWith("#")) return;
         CharSequence lobj;
         if (!AndroidUtilities.charSequenceContains(link, "://") && link.toString().toLowerCase().indexOf("http") != 0 && link.toString().toLowerCase().indexOf("mailto") != 0) {
             lobj = "http://" + link;
@@ -321,8 +323,10 @@ public class SharedLinkCell extends FrameLayout implements Theme.Colorable {
         captionLayout = null;
         linkLayout.clear();
         links.clear();
+        descriptionY = dp(30);
+        linkY = descriptionY;
 
-        int maxWidth = MeasureSpec.getSize(widthMeasureSpec) - dp(AndroidUtilities.leftBaseline) - dp(8);
+        int maxWidth = Math.max(1, MeasureSpec.getSize(widthMeasureSpec) - dp(AndroidUtilities.leftBaseline) - dp(8));
 
         String title = null;
         CharSequence description = null;
@@ -330,132 +334,85 @@ public class SharedLinkCell extends FrameLayout implements Theme.Colorable {
         String webPageLink = null;
         boolean hasPhoto = false;
 
-        if (message.messageOwner.media instanceof TLRPC.TL_messageMediaWebPage && message.messageOwner.media.webpage instanceof TLRPC.TL_webPage) {
-            TLRPC.WebPage webPage = message.messageOwner.media.webpage;
+        TLRPC.MessageMedia media = MessageObject.getMedia(message.messageOwner);
+        if (media instanceof TLRPC.TL_messageMediaWebPage && media.webpage instanceof TLRPC.TL_webPage) {
+            TLRPC.WebPage webPage = media.webpage;
             if (message.photoThumbs == null && webPage.photo != null) {
                 message.generateThumbs(true);
             }
             hasPhoto = webPage.photo != null && message.photoThumbs != null;
-            title = webPage.title;
-            if (title == null) {
-                title = webPage.site_name;
-            }
+            title = TextUtils.isEmpty(webPage.title) ? webPage.site_name : webPage.title;
             description = webPage.description;
             webPageLink = webPage.url;
         }
-        if (message != null && !message.messageOwner.entities.isEmpty()) {
-            for (int a = 0; a < message.messageOwner.entities.size(); a++) {
-                TLRPC.MessageEntity entity = message.messageOwner.entities.get(a);
-                if (entity.length <= 0 || entity.offset < 0 || entity.offset >= message.messageOwner.message.length()) {
-                    continue;
-                } else if (entity.offset + entity.length > message.messageOwner.message.length()) {
-                    entity.length = message.messageOwner.message.length() - entity.offset;
-                }
-                if (a == 0 && webPageLink != null && !(entity.offset == 0 && entity.length == message.messageOwner.message.length())) {
-                    if (message.messageOwner.entities.size() == 1) {
-                        if (description == null) {
-                            SpannableStringBuilder st = SpannableStringBuilder.valueOf(message.messageOwner.message);
-                            MediaDataController.addTextStyleRuns(message, st);
-                            description2 = st;
-                        }
-                    } else {
-                        SpannableStringBuilder st = SpannableStringBuilder.valueOf(message.messageOwner.message);
-                        MediaDataController.addTextStyleRuns(message, st);
-                        description2 = st;
-                    }
-                }
-                try {
-                    CharSequence link = null;
-                    if (entity instanceof TLRPC.TL_messageEntityTextUrl || entity instanceof TLRPC.TL_messageEntityUrl) {
-                        if (entity instanceof TLRPC.TL_messageEntityUrl) {
-                            link = message.messageOwner.message.substring(entity.offset, entity.offset + entity.length);
-                        } else {
-                            link = entity.url;
-                        }
-                        if (title == null || title.length() == 0) {
-                            title = link.toString();
-                            Uri uri = Uri.parse(title);
-                            title = uri.getHost();
-                            if (title == null) {
-                                title = link.toString();
-                            }
-                            int index;
-                            if (title != null && (index = title.lastIndexOf('.')) >= 0) {
-                                title = title.substring(0, index);
-                                if ((index = title.lastIndexOf('.')) >= 0) {
-                                    title = title.substring(index + 1);
-                                }
-                                title = title.substring(0, 1).toUpperCase() + title.substring(1);
-                            }
-                            if (entity.offset != 0 || entity.length != message.messageOwner.message.length()) {
-                                SpannableStringBuilder st = SpannableStringBuilder.valueOf(message.messageOwner.message);
-                                MediaDataController.addTextStyleRuns(message, st);
-                                description = st;
-                            }
-                        }
-                    } else if (entity instanceof TLRPC.TL_messageEntityEmail) {
-                        if (title == null || title.length() == 0) {
-                            link = "mailto:" + message.messageOwner.message.substring(entity.offset, entity.offset + entity.length);
-                            title = message.messageOwner.message.substring(entity.offset, entity.offset + entity.length);
-                            if (entity.offset != 0 || entity.length != message.messageOwner.message.length()) {
-                                SpannableStringBuilder st = SpannableStringBuilder.valueOf(message.messageOwner.message);
-                                MediaDataController.addTextStyleRuns(message, st);
-                                description = st;
-                            }
-                        }
-                    }
-                    if (link != null) {
-                        CharSequence lobj;
-                        int offset = 0;
-                        if (!AndroidUtilities.charSequenceContains(link, "://") && link.toString().toLowerCase().indexOf("http") != 0 && link.toString().toLowerCase().indexOf("mailto") != 0) {
-                            String prefix = "http://";
-                            lobj = prefix + link;
-                            offset += prefix.length();
-                        } else {
-                            lobj = link;
-                        }
-                        SpannableString sb = SpannableString.valueOf(lobj);
-                        int start = entity.offset, end = entity.offset + entity.length;
-                        for (TLRPC.MessageEntity e : message.messageOwner.entities) {
-                            int ss = e.offset, se = e.offset + e.length;
-                            if (NekoConfig.showSpoilersDirectly.Bool() && e instanceof TLRPC.TL_messageEntitySpoiler && start <= se && end >= ss) {
-                                TextStyleSpan.TextStyleRun run = new TextStyleSpan.TextStyleRun();
-                                run.flags |= TextStyleSpan.FLAG_STYLE_SPOILER;
-                                sb.setSpan(new TextStyleSpan(run), Math.max(start, ss), Math.min(end, se) + offset, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                            }
-                        }
-                        links.add(sb);
-                    }
-                } catch (Exception e) {
-                    FileLog.e(e);
-                }
+        String messageText = message.messageOwner.message;
+        int textLength = messageText == null ? 0 : messageText.length();
+        for (TLRPC.MessageEntity entity : message.messageOwner.entities) {
+            if (entity.length <= 0 || entity.offset < 0 || entity.offset >= textLength) continue;
+            int start = entity.offset;
+            int end = start + Math.min(entity.length, textLength - start);
+            String link;
+            String prefix = "";
+            if (entity instanceof TLRPC.TL_messageEntityTextUrl) {
+                link = entity.url;
+            } else if (entity instanceof TLRPC.TL_messageEntityUrl) {
+                link = messageText.substring(start, end);
+            } else if (entity instanceof TLRPC.TL_messageEntityEmail) {
+                link = messageText.substring(start, end);
+                prefix = "mailto:";
+            } else {
+                continue;
+            }
+            if (TextUtils.isEmpty(link)) continue;
+            if (prefix.isEmpty() && !link.contains("://") && !link.regionMatches(true, 0, "mailto:", 0, 7)) {
+                prefix = "http://";
+            }
+            SpannableString display = SpannableString.valueOf(prefix + link);
+            for (TLRPC.MessageEntity spoiler : message.messageOwner.entities) {
+                if (NekoConfig.showSpoilersDirectly.Bool() || !(spoiler instanceof TLRPC.TL_messageEntitySpoiler)
+                        || spoiler.offset < 0 || spoiler.offset >= textLength || spoiler.length <= 0) continue;
+                int overlapStart = Math.max(start, spoiler.offset);
+                int overlapEnd = Math.min(end, spoiler.offset + Math.min(spoiler.length, textLength - spoiler.offset));
+                if (overlapStart >= overlapEnd) continue;
+                TextStyleSpan.TextStyleRun run = new TextStyleSpan.TextStyleRun();
+                run.flags |= TextStyleSpan.FLAG_STYLE_SPOILER;
+                boolean hiddenUrl = entity instanceof TLRPC.TL_messageEntityTextUrl;
+                display.setSpan(new TextStyleSpan(run), hiddenUrl ? 0 : prefix.length() + overlapStart - start,
+                        hiddenUrl ? display.length() : prefix.length() + overlapEnd - start, Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            links.add(display);
+            if (TextUtils.isEmpty(description) && description2 == null && (start != 0 || end != textLength)) {
+                SpannableStringBuilder text = SpannableStringBuilder.valueOf(messageText);
+                MediaDataController.addTextStyleRuns(message, text);
+                if (TextUtils.isEmpty(title)) description = text;
+                else description2 = text;
             }
         }
-        if (webPageLink != null && links.isEmpty()) {
-            links.add(webPageLink);
-        }
-        if (message != null && message.messageOwner != null && message.messageOwner.rich_message != null) {
+        if (links.isEmpty()) gatherLink(webPageLink);
+        if (message.messageOwner.rich_message != null) {
             gatherRichMessageLinks(message.messageOwner.rich_message.blocks);
-            if (!links.isEmpty()) {
-                final String link = links.get(0).toString();
-                if (title == null || title.length() == 0) {
-                    title = link.toString();
-                    Uri uri = Uri.parse(title);
-                    title = uri.getHost();
-                    if (title == null) {
-                        title = link.toString();
-                    }
-                    int index;
-                    if (title != null && (index = title.lastIndexOf('.')) >= 0) {
-                        title = title.substring(0, index);
-                        if ((index = title.lastIndexOf('.')) >= 0) {
-                            title = title.substring(index + 1);
-                        }
-                        title = title.substring(0, 1).toUpperCase() + title.substring(1);
-                    }
-                }
+        }
+        if (links.isEmpty() && textLength > 0 && message.messageOwner.entities.stream().noneMatch(
+                entity -> entity instanceof TLRPC.TL_messageEntitySpoiler)) {
+            SpannableString text = SpannableString.valueOf(messageText);
+            AndroidUtilities.addLinksSafe(text, Linkify.WEB_URLS | Linkify.EMAIL_ADDRESSES, false, false);
+            for (URLSpan span : text.getSpans(0, text.length(), URLSpan.class)) {
+                gatherLink(span.getURL());
             }
         }
+        if (TextUtils.isEmpty(title) && !links.isEmpty()) {
+            String link = links.get(0).toString();
+            String host = Uri.parse(link).getHost();
+            if (TextUtils.isEmpty(host)) {
+                title = link;
+            } else {
+                int suffix = host.lastIndexOf('.');
+                String domain = suffix > 0 ? host.substring(0, suffix) : host;
+                domain = domain.substring(domain.lastIndexOf('.') + 1);
+                title = domain.isEmpty() ? host : domain.substring(0, 1).toUpperCase(Locale.ROOT) + domain.substring(1);
+            }
+        }
+        letterDrawable.setTitle(title);
 
         int dateWidth = 0;
         if (viewType == VIEW_TYPE_GLOBAL_SEARCH) {
@@ -481,7 +438,6 @@ public class SharedLinkCell extends FrameLayout implements Theme.Colorable {
             } catch (Exception e) {
                 FileLog.e(e);
             }
-            letterDrawable.setTitle(title);
         }
         description2Y = descriptionY;
         int desctiptionLines = Math.max(1, 4 - (titleLayout != null ? titleLayout.getLineCount() : 0));
@@ -532,8 +488,9 @@ public class SharedLinkCell extends FrameLayout implements Theme.Colorable {
 
         if (captionLayout != null) {
             captionY = descriptionY;
-            descriptionY += captionLayout.getLineBottom(captionLayout.getLineCount() - 1) + dp(5);
-            description2Y = descriptionY;
+            int captionHeight = captionLayout.getLineBottom(captionLayout.getLineCount() - 1) + dp(5);
+            descriptionY += captionHeight;
+            description2Y += captionHeight;
         }
 
         if (!links.isEmpty()) {
@@ -892,6 +849,7 @@ public class SharedLinkCell extends FrameLayout implements Theme.Colorable {
             canvas.restore();
         }
         if (titleLayout != null) {
+            titleTextPaint.setColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider));
             canvas.save();
             float x = dp(LocaleController.isRTL ? 8 : AndroidUtilities.leftBaseline);
             if (LocaleController.isRTL) {
@@ -934,6 +892,12 @@ public class SharedLinkCell extends FrameLayout implements Theme.Colorable {
                 if (layout.getLineCount() > 0) {
                     canvas.save();
                     canvas.translate(dp(LocaleController.isRTL ? 8 : AndroidUtilities.leftBaseline), linkY + offset);
+                    if (spoilers == null || spoilers.isEmpty()) {
+                        layout.draw(canvas);
+                        canvas.restore();
+                        offset += layout.getLineBottom(layout.getLineCount() - 1);
+                        continue;
+                    }
 
                     path.rewind();
                     if (spoilers != null) {

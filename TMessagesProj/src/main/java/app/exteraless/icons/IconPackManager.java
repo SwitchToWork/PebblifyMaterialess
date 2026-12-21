@@ -4,6 +4,7 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
@@ -67,7 +68,7 @@ public class IconPackManager {
     // Loading metadata and decoding bitmaps can both finish after a newer selection.
     // These counters and the cache writes are guarded by the same monitor.
     private long reloadRequest;
-    private long cacheGeneration;
+    private volatile long cacheGeneration;
 
     private IconPackManager() {
         int maxMemory = (int) (Runtime.getRuntime().maxMemory() / 1024);
@@ -168,6 +169,10 @@ public class IconPackManager {
 
     public boolean hasReplacements() {
         return hasReplacements;
+    }
+
+    public long getCacheGeneration() {
+        return cacheGeneration;
     }
 
     // ---- Подмена ----
@@ -372,10 +377,13 @@ public class IconPackManager {
                 decoded.setDensity(density);
                 return decoded;
             }
-            Bitmap scaled = Bitmap.createScaledBitmap(decoded, width, height, true);
-            if (scaled != decoded) {
-                decoded.recycle();
-            }
+            float scale = Math.min((float) width / decoded.getWidth(), (float) height / decoded.getHeight());
+            float insetX = (width - scale * decoded.getWidth()) / 2f;
+            float insetY = (height - scale * decoded.getHeight()) / 2f;
+            Bitmap scaled = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            new Canvas(scaled).drawBitmap(decoded, null, new RectF(insetX, insetY, width - insetX, height - insetY),
+                    new Paint(Paint.FILTER_BITMAP_FLAG));
+            decoded.recycle();
             scaled.setDensity(density);
             return scaled;
         } catch (OutOfMemoryError e) {

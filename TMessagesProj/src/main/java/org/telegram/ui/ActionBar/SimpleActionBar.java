@@ -456,17 +456,17 @@ public class SimpleActionBar extends FrameLayout implements FactorAnimator.Targe
             drawSolidCircle(canvas, left + width / 2f, getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f,
                     width / 2f, dp(23), actionModeTitle.getAlpha());
         }
-        if (settingsTitlePlate && getSearchFactor() < 1f && getActionModeFactor() == 0f) {
-            SimpleTextView title = titleLayout.titleViews[0];
+        final float titlePlateAlpha = (1f - getSearchFactor()) * (1f - getActionModeFactor());
+        if (settingsTitlePlate && titlePlateAlpha > 0f) {
             float left = settingsTitleInset;
             float right = getWidth() - settingsTitleRightInset;
             if (mergeTitleAndSearch && menu != null && searchItem != null && searchItem.getWidth() > 0) {
                 right = menu.getX() + searchItem.getX() + searchItem.getWidth() / 2f + dp(23);
             }
-            float halfWidth = title == null ? 0 : Math.max(0, (right - left) / 2f);
+            float halfWidth = Math.max(0, (right - left) / 2f);
             drawSolidCircle(canvas, (left + right) / 2f,
                     getRowTop() + ActionBar.getCurrentActionBarHeight() / 2f,
-                    halfWidth, dp(23), 1f - getSearchFactor());
+                    halfWidth, dp(23), titlePlateAlpha);
         }
 
         if (!solidButtons && glassBack != null && backButton.getVisibility() == VISIBLE && backButton.getAlpha() > 0) {

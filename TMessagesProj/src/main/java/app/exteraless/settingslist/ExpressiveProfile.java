@@ -611,67 +611,67 @@ public final class ExpressiveProfile {
 
     private View tile(Context c, int key) {
         String title, sub;
-        int icon, shift, lobes;
+        int icon, shift, outline;
         switch (key) {
             case KEY_CALL:
                 title = tr("Звонок", "Call"); sub = tr("Позвонить", "Start call");
-                icon = R.drawable.filled_profile_call_24; shift = 68; lobes = 8; break;
+                icon = R.drawable.filled_profile_call_24; shift = 68; outline = 6; break;
             case KEY_DISCUSS:
                 title = tr("Обсуждение", "Discussion"); sub = tr("Открыть чат", "Open chat");
-                icon = R.drawable.msg_discussion; shift = 48; lobes = 10; break;
+                icon = R.drawable.msg_discussion; shift = 48; outline = 3; break;
             case KEY_SET_PHOTO:
                 title = tr("Фото", "Photo"); sub = tr("Сменить фото", "Change photo");
-                icon = R.drawable.filled_premium_camera; shift = 102; lobes = 8; break;
+                icon = R.drawable.filled_premium_camera; shift = 102; outline = 6; break;
             case KEY_EDIT_USERNAME:
                 title = tr("Имя пользователя", "Username"); sub = tr("Изменить или скопировать", "Edit or copy");
-                icon = R.drawable.msg_edit; shift = -44; lobes = 10; break;
+                icon = R.drawable.msg_edit; shift = -44; outline = 3; break;
             case KEY_SETTINGS:
                 title = tr("Настройки", "Settings"); sub = tr("Открыть настройки", "Open settings");
-                icon = R.drawable.msg_settings; shift = 55; lobes = 9; break;
+                icon = R.drawable.msg_settings; shift = 55; outline = 1; break;
             case KEY_STOP:
                 title = tr("Остановить", "Stop"); sub = tr("Остановить бота", "Stop bot");
-                icon = R.drawable.msg_block; shift = -32; lobes = 8; break;
+                icon = R.drawable.msg_block; shift = -32; outline = 6; break;
             case KEY_NOTIFICATION:
                 title = tr("Звук", "Sound");
                 sub = sound ? tr("Уведомления вкл.", "Notifications on") : tr("Уведомления выкл.", "Notifications off");
-                icon = sound ? R.drawable.msg_notifications : R.drawable.msg_mute; shift = 0; lobes = 9; break;
+                icon = sound ? R.drawable.msg_notifications : R.drawable.msg_mute; shift = 0; outline = 1; break;
             case KEY_STREAM: case KEY_VOICE_CHAT:
                 title = key == KEY_STREAM ? tr("Трансляция", "Live stream") : tr("Видеочат", "Voice chat");
                 sub = ongoing ? tr("Присоединиться", "Join") : tr("Начать", "Start");
-                icon = R.drawable.msg_voicechat; shift = 61; lobes = 11; break;
+                icon = R.drawable.msg_voicechat; shift = 61; outline = 7; break;
             case KEY_STORY:
                 title = tr("Новая история", "New story"); sub = channel ? tr("В канале", "Post to channel") : tr("Опубликовать", "Post to group");
-                icon = R.drawable.outline_profile_story; shift = -47; lobes = 7; break;
+                icon = R.drawable.outline_profile_story; shift = -47; outline = 5; break;
             case KEY_VIDEO:
                 title = tr("Видеозвонок", "Video call"); sub = tr("Позвонить", "Start call");
-                icon = R.drawable.msg_video; shift = 66; lobes = 10; break;
+                icon = R.drawable.msg_video; shift = 66; outline = 3; break;
             case KEY_GIFT:
                 title = tr("Подарок", "Gift"); sub = tr("Выбрать подарок", "Choose a gift");
-                icon = R.drawable.msg_gift_premium; shift = -48; lobes = 7; break;
+                icon = R.drawable.msg_gift_premium; shift = -48; outline = 5; break;
             case KEY_SHARE:
                 title = tr("Поделиться", "Share"); sub = tr("Ссылка на профиль", "Profile link");
-                icon = R.drawable.msg_share; shift = 178; lobes = 8; break;
+                icon = R.drawable.msg_share; shift = 178; outline = 4; break;
             case KEY_REPORT:
                 title = tr("Пожаловаться", "Report"); sub = tr("Выбрать причину", "Choose a reason");
-                icon = R.drawable.msg_report; shift = -25; lobes = 8; break;
+                icon = R.drawable.msg_report; shift = -25; outline = 6; break;
             case KEY_LOCAL_NAME:
                 title = tr("Локальное имя", "Local name"); sub = tr("Изменить имя", "Edit name");
-                icon = R.drawable.msg_edit; shift = 58; lobes = 8; break;
+                icon = R.drawable.msg_edit; shift = 58; outline = 2; break;
             case KEY_EDIT_INFO:
                 title = tr("Изменить", "Edit");
                 sub = has(KEY_STOP) ? tr("Настройки бота", "Bot settings")
                         : group || channel ? tr("Название и настройки", "Name and settings") : tr("Локальное имя", "Local name");
-                icon = R.drawable.msg_edit; shift = 58; lobes = 8; break;
+                icon = R.drawable.msg_edit; shift = 58; outline = 2; break;
             case KEY_LEAVE:
                 title = tr("Покинуть", "Leave"); sub = channel ? tr("Отписаться", "Leave channel") : tr("Выйти из группы", "Leave group");
-                icon = R.drawable.msg_leave; shift = -25; lobes = 8; break;
+                icon = R.drawable.msg_leave; shift = -25; outline = 6; break;
             default: throw new IllegalArgumentException();
         }
         LinearLayout tile = new LinearLayout(c);
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setBackground(ExpressiveStyle.button(ExpressiveStyle.mix(colors.surface, colors.pastel(shift), colors.dark ? .052f : .13f), 24, 0));
         tile.setPadding(dp(15), dp(14), dp(12), dp(15));
-        tile.addView(ExpressiveStyle.badge(c, icon, colors.pastel(shift), lobes, 11), row(dp(46), dp(46), 0, 0));
+        tile.addView(profileBadge(c, icon, colors.pastel(shift), outline, 11), row(dp(46), dp(46), 0, 0));
         tile.addView(label(c, title, 16, colors.text, true), row(MATCH_PARENT, WRAP_CONTENT, 0, 11));
         tile.addView(label(c, sub, 13, colors.secondary, false), row(MATCH_PARENT, WRAP_CONTENT, 0, 3));
         tile.setContentDescription(title + ", " + sub);
@@ -696,13 +696,14 @@ public final class ExpressiveProfile {
         bar.setPadding(dp(14), dp(10), dp(14), dp(10));
         int bg = colors.pastel(shift), ink = ExpressiveStyle.ink(bg);
         bar.setBackground(ExpressiveStyle.shape(bg, 24, 24));
-        bar.addView(ExpressiveStyle.badge(c, R.drawable.msg_contact_add, colors.hero, 9, 10), row(dp(44), dp(44), 0, 0));
+        bar.addView(profileBadge(c, R.drawable.msg_contact_add, colors.hero, 7, 11), row(dp(44), dp(44), 0, 0));
         TextView title = label(c, text, 16, ink, true);
         title.setPaddingRelative(dp(12), 0, dp(8), 0);
         bar.addView(title, row(0, WRAP_CONTENT, 1, 0));
         ImageView arrow = new ImageView(c);
         arrow.setBackground(ExpressiveStyle.shape(ink, 20, 20));
         arrow.setImageResource(R.drawable.msg_arrowright);
+        arrow.setScaleType(ImageView.ScaleType.FIT_CENTER);
         arrow.setColorFilter(bg);
         arrow.setPadding(dp(7), dp(7), dp(7), dp(7));
         arrow.setScaleX(LocaleController.isRTL ? -1 : 1);
@@ -715,7 +716,7 @@ public final class ExpressiveProfile {
         final String tag = "materialless.profile.detail";
         View previous = cell.findViewWithTag(tag);
         if (previous != null) cell.removeView(previous);
-        ImageView badge = detailBadge(cell.getContext(), icon, colors.pastel(hue), hue == 184 ? 0 : hue == -45 ? 1 : 2);
+        ImageView badge = detailBadge(cell.getContext(), icon, colors.pastel(hue), hue == 184 ? 0 : hue == -45 ? 1 : hue == 65 ? 3 : 4);
         badge.setTag(tag);
         FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(dp(42), dp(42), Gravity.START | Gravity.CENTER_VERTICAL);
         p.setMarginStart(dp(16));
@@ -723,23 +724,19 @@ public final class ExpressiveProfile {
     }
 
     public static ImageView detailBadge(Context context, int icon, int fill, int variant) {
+        return profileBadge(context, icon, fill, variant, 10);
+    }
+
+    private static ImageView profileBadge(Context context, int icon, int fill, int outline, int inset) {
         ImageView badge = new ImageView(context);
-        badge.setBackground(detailBadgeShape(fill, variant));
+        ExpressiveSettings.SectionShapeDrawable shape = new ExpressiveSettings.SectionShapeDrawable(outline);
+        shape.setColor(fill);
+        badge.setBackground(shape);
         badge.setImageResource(icon);
         badge.setColorFilter(ExpressiveStyle.ink(fill));
-        badge.setPadding(dp(10), dp(10), dp(10), dp(10));
+        badge.setPadding(dp(inset), dp(inset), dp(inset), dp(inset));
         badge.setScaleType(ImageView.ScaleType.FIT_CENTER);
         badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         return badge;
-    }
-
-    public static GradientDrawable detailBadgeShape(int fill, int variant) {
-        int radius = variant == 0 ? 21 : 15;
-        GradientDrawable shape = ExpressiveStyle.shape(fill, radius, radius);
-        if (variant == 2) {
-            float r = dp(20), small = dp(8);
-            shape.setCornerRadii(new float[]{r,r,small,small,r,r,small,small});
-        }
-        return shape;
     }
 }

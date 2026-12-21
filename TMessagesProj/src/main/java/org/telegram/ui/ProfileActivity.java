@@ -15597,11 +15597,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         textCell.setNeedDivider(false);
                     }
                     if (channelAction) {
-                        float hue = position == administratorsRow ? -45 : position == blockedUsersRow ? 125
-                                : position == subscribersRequestsRow ? -80 : position == channelBalanceRow ? 184
-                                : position == settingsRow ? 70 : position == addMemberRow ? -120 : 36;
-                        int shape = position == channelBalanceRow ? 0
-                                : position == administratorsRow || position == settingsRow ? 2 : 1;
+                        float hue = position == administratorsRow ? -72 : position == blockedUsersRow ? 125
+                                : position == subscribersRequestsRow ? -112 : position == channelBalanceRow ? 114
+                                : position == settingsRow ? 70 : position == addMemberRow ? -145 : 36;
+                        int shape = position == channelBalanceRow ? 5 : position == administratorsRow ? 3
+                                : position == settingsRow ? 2 : position == subscribersRow ? 1 : 4;
                         int icon = position == administratorsRow ? R.drawable.msg_admins
                                 : position == blockedUsersRow ? R.drawable.msg_user_remove
                                 : position == subscribersRequestsRow ? R.drawable.msg_requests

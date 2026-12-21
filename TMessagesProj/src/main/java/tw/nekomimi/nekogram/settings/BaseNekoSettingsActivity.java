@@ -305,6 +305,12 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
     }
 
     @Override
+    public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
+        super.onTransitionAnimationEnd(isOpen, backward);
+        if (isOpen && pendingRowKey != null) scrollToRow(pendingRowKey, pendingRowUnknown);
+    }
+
+    @Override
     public void onFragmentDestroy() {
         rowRequest++;
         pendingRowKey = null;
@@ -331,19 +337,26 @@ public abstract class BaseNekoSettingsActivity extends BaseFragment {
         list.post(() -> {
             if (request != rowRequest || isFinished || isFinishing() || fragmentView == null
                     || listView != list || layoutManager != manager || listAdapter == null) return;
+            if (inTransitionAnimation) {
+                pendingRowKey = key;
+                pendingRowUnknown = unknown;
+                return;
+            }
             if (!rowMap.containsKey(key) && expandGroupFor(key)) listAdapter.notifyDataSetChanged();
-            if (!rowMap.containsKey(key)) {
+            Integer position = rowMap.get(key);
+            if (position == null || position < 0 || position >= rowCount) {
                 if (unknown != null) unknown.run();
                 return;
             }
-            list.highlightRow(() -> {
-                // RecyclerListView may call this again after layout, with a new row map.
-                Integer position = rowMap.get(key);
+            int offset = materialHeader ? dp(12) : dp(60);
+            manager.scrollToPositionWithOffset(position, offset);
+            list.highlightRowAfterLayout(() -> {
+                Integer currentPosition = rowMap.get(key);
                 if (request != rowRequest || isFinished || isFinishing() || fragmentView == null
-                        || listView != list || layoutManager != manager || position == null
-                        || position < 0 || position >= rowCount) return RecyclerView.NO_POSITION;
-                manager.scrollToPositionWithOffset(position, dp(60));
-                return position;
+                        || listView != list || layoutManager != manager || currentPosition == null
+                        || currentPosition < 0 || currentPosition >= rowCount) return RecyclerView.NO_POSITION;
+                if (!position.equals(currentPosition)) manager.scrollToPositionWithOffset(currentPosition, offset);
+                return currentPosition;
             });
         });
     }

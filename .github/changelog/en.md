@@ -143,3 +143,10 @@
 
 - After choosing a recipient in the normal gift menu, you can open the free materialless catalog using Telegram's gift cards.
 - Visual gifts appear in materialless profile collections and private chats, with animated artwork and confetti.
+
+## 1.8.8 v1
+- Profile icons use more varied shapes and colors, and the add-contact icon keeps its proportions.
+- Links render in the Links tab, and shared media sections have a title background again.
+- Settings links scroll to the requested row and highlight it after navigation.
+- Edited and deleted message icons follow the active icon pack.
+- Built-in Floating Dock adds gradient contrast, floating button merge animation, and drag selection in long-press menus.

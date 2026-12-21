@@ -207,6 +207,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     private boolean scrollEnabled = true;
 
     private IntReturnCallback pendingHighlightPosition;
+    private int pendingHighlightDuration = 700;
+    private Paint rowHighlightPaint;
     private Runnable removeHighlighSelectionRunnable;
 
     private static int[] attributes;
@@ -1646,7 +1648,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                     fastScroll.showFloatingDate();
                 }
                 if (pendingHighlightPosition != null) {
-                    highlightRowInternal(pendingHighlightPosition, 700, false);
+                    highlightRowInternal(pendingHighlightPosition, pendingHighlightDuration, false);
                 }
             }
         });
@@ -1784,7 +1786,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         }
         checkSection(false);
         if (pendingHighlightPosition != null) {
-            highlightRowInternal(pendingHighlightPosition, 700, false);
+            highlightRowInternal(pendingHighlightPosition, pendingHighlightDuration, false);
         }
     }
 
@@ -2189,7 +2191,14 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         highlightRowInternal(callback, removeAfter, true);
     }
 
-    private int highlightPosition;
+    public void highlightRowAfterLayout(IntReturnCallback callback) {
+        removeHighlightRow();
+        pendingHighlightPosition = callback;
+        pendingHighlightDuration = 1400;
+        requestLayout();
+    }
+
+    private int highlightPosition = NO_POSITION;
     public void removeHighlightRow() {
         if (removeHighlighSelectionRunnable != null) {
             AndroidUtilities.cancelRunOnUIThread(removeHighlighSelectionRunnable);
@@ -2228,8 +2237,14 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             AndroidUtilities.cancelRunOnUIThread(removeHighlighSelectionRunnable);
             removeHighlighSelectionRunnable = null;
         }
-        RecyclerView.ViewHolder holder = findViewHolderForAdapterPosition(callback.run());
-        if (holder != null) {
+        int position = callback.run();
+        if (position == NO_POSITION) {
+            pendingHighlightPosition = null;
+            return;
+        }
+        RecyclerView.ViewHolder holder = findViewHolderForAdapterPosition(position);
+        if (holder != null && holder.itemView.getBottom() > getPaddingTop()
+                && holder.itemView.getTop() < getHeight() - getPaddingBottom()) {
             positionSelector(highlightPosition = holder.getLayoutPosition(), holder.itemView, false, -1, -1, true);
             if (selectorDrawable != null) {
                 final Drawable d = selectorDrawable.getCurrent();
@@ -2252,6 +2267,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                 AndroidUtilities.runOnUIThread(removeHighlighSelectionRunnable = () -> {
                     removeHighlighSelectionRunnable = null;
                     pendingHighlightPosition = null;
+                    highlightPosition = NO_POSITION;
+                    invalidate();
                     if (selectorDrawable != null) {
                         Drawable d = selectorDrawable.getCurrent();
                         if (d instanceof TransitionDrawable) {
@@ -2265,6 +2282,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
             }
         } else if (canHighlightLater) {
             pendingHighlightPosition = callback;
+            pendingHighlightDuration = removeAfter;
         }
     }
 
@@ -2904,6 +2922,17 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
         super.dispatchDraw(canvas);
         if (drawSelection && !drawSelectorBehind) {
             drawSelectors2(canvas);
+        }
+        if (materialSettings && removeHighlighSelectionRunnable != null && selectorView != null
+                && highlightPosition != NO_POSITION && getChildAdapterPosition(selectorView) == highlightPosition) {
+            if (rowHighlightPaint == null) rowHighlightPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            rowHighlightPaint.setColor((settingsPalette().primary & 0x00ffffff) | 0x38000000);
+            int save = canvas.save();
+            canvas.clipRect(getPaddingLeft(), getPaddingTop(), getWidth() - getPaddingRight(), getHeight() - getPaddingBottom());
+            clipChild(canvas, selectorView);
+            canvas.drawRect(selectorView.getX(), selectorView.getY(), selectorView.getX() + selectorView.getWidth(),
+                    selectorView.getY() + selectorView.getHeight(), rowHighlightPaint);
+            canvas.restoreToCount(save);
         }
         if (overlayContainer != null) {
             overlayContainer.draw(canvas);

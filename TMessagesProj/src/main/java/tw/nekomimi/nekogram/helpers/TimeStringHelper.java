@@ -3,6 +3,9 @@ package tw.nekomimi.nekogram.helpers;
 import static org.telegram.messenger.LocaleController.getString;
 
 import android.graphics.drawable.Drawable;
+
+import app.exteraless.icons.BaseIconPacks;
+import app.exteraless.icons.IconPackManager;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextUtils;
@@ -40,6 +43,9 @@ public class TimeStringHelper {
     public static SpannableStringBuilder deletedSpan;
     public static Drawable deletedDrawable;
     private static ColoredImageSpan deletedImageSpan;
+    private static IconsResources iconResources;
+    private static long markPackGeneration = -1;
+    private static int markBasePack = -1;
     public static SpannableStringBuilder editedSpan;
     public static Drawable editedDrawable;
     public static SpannableStringBuilder channelLabelSpan;
@@ -207,21 +213,30 @@ public class TimeStringHelper {
         return MessagesController.getInstance(UserConfig.selectedAccount).getTranslateController().isManualTranslated(messageObject);
     }
 
-    private static void createSpan() {
-        if (editedDrawable == null) {
-            editedDrawable = Objects.requireNonNull(ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.msg_edit_solar_12)).mutate();
+    public static Drawable loadMessageMark(boolean deleted) {
+        if (iconResources == null) {
+            iconResources = new IconsResources(ApplicationLoader.applicationContext.getResources());
         }
-        if (editedSpan == null) {
-            editedSpan = new SpannableStringBuilder("\u200B");
-            editedSpan.setSpan(new ColoredImageSpan(editedDrawable, true), 0, 1, 0);
-        }
+        return iconResources.getDrawable(deleted ? R.drawable.msg_delete : R.drawable.msg_edit).mutate();
+    }
 
-        if (deletedDrawable == null) {
-            deletedDrawable = Objects.requireNonNull(ContextCompat.getDrawable(ApplicationLoader.applicationContext, R.drawable.msg_delete_solar_12)).mutate();
-        }
-        if (deletedSpan == null) {
-            deletedSpan = new SpannableStringBuilder("\u200B");
+    private static void createSpan() {
+        long generation = IconPackManager.getInstance().getCacheGeneration();
+        int basePack = BaseIconPacks.getSelected();
+        if (editedSpan == null || deletedSpan == null || generation != markPackGeneration || basePack != markBasePack) {
+            markPackGeneration = generation;
+            markBasePack = basePack;
+            int size = org.telegram.messenger.AndroidUtilities.dp(12);
+            editedDrawable = loadMessageMark(false);
+            ColoredImageSpan editedImageSpan = new ColoredImageSpan(editedDrawable, true);
+            editedImageSpan.setSize(size);
+            editedSpan = new SpannableStringBuilder("\u200B");
+            editedSpan.setSpan(editedImageSpan, 0, 1, 0);
+
+            deletedDrawable = loadMessageMark(true);
             deletedImageSpan = new ColoredImageSpan(deletedDrawable, true);
+            deletedImageSpan.setSize(size);
+            deletedSpan = new SpannableStringBuilder("\u200B");
             deletedSpan.setSpan(deletedImageSpan, 0, 1, 0);
         }
         deletedImageSpan.setOverrideColor(NaConfig.INSTANCE.getDeletedMarkColor().Int());

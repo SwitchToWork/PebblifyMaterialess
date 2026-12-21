@@ -619,7 +619,7 @@ public final class ExpressiveSettings {
         }
     }
 
-    private static final class SectionShapeDrawable extends Drawable {
+    static final class SectionShapeDrawable extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
         private final int outline;

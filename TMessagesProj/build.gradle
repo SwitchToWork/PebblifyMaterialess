@@ -25,7 +25,7 @@ idea {
 def buildTimestamp = System.getenv('BUILD_TIMESTAMP') ?: '0'
 def commitId = System.getenv('COMMIT_ID')
 def shortCommit = commitId?.take(7) ?: ''
-def appVersionName = '1.8.7'
+def appVersionName = '1.8.8'
 // Count every main-line interval in which the current base version was active.
 // Returning to a previous base version resumes its revision numbering.
 // A maintenance build can keep the previous revision with the Release-Revision: reuse trailer.
@@ -57,7 +57,7 @@ try {
     appSubVersion = Math.max(1, total)
 } catch (Exception ignored) {}
 def verName = "${appVersionName}${shortCommit ? "-${shortCommit}" : ''}"
-def verCode = 1343
+def verCode = 1344
 
 def releaseVersionLabel = "${appVersionName} v${appSubVersion}"
 tasks.register('writeReleaseMetadata') {

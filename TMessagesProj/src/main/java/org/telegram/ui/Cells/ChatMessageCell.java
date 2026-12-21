@@ -16312,10 +16312,10 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         timeTextWidth = timeWidth = (int) Math.ceil(Theme.chat_timePaint.measureText(currentTimeString, 0, currentTimeString == null ? 0 : currentTimeString.length()));
         if (timeString instanceof SpannableStringBuilder) {
             if (edited && TimeStringHelper.useEditedIcon() && TimeStringHelper.editedDrawable != null) { // openExtera: + NaConfig.UseEditedIcon
-                timeTextWidth = timeWidth += TimeStringHelper.editedDrawable.getIntrinsicWidth();
+                timeTextWidth = timeWidth += TimeStringHelper.editedDrawable.getBounds().width();
             }
             if (showAyuDeletedMark && NaConfig.INSTANCE.getUseDeletedIcon().Bool() && TimeStringHelper.deletedDrawable != null) {
-                timeTextWidth = timeWidth += TimeStringHelper.deletedDrawable.getIntrinsicWidth();
+                timeTextWidth = timeWidth += TimeStringHelper.deletedDrawable.getBounds().width();
             }
             if (translated && TimeStringHelper.translatedDrawable != null) {
                 timeTextWidth = timeWidth += TimeStringHelper.translatedDrawable.getIntrinsicWidth();
@@ -25482,17 +25482,20 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
 
     private Drawable groupItemDeletedIcon;
     private int groupItemDeletedIconColor;
+    private long groupItemDeletedIconPackGeneration = -1;
+    private int groupItemDeletedIconBasePack = -1;
 
     private void drawGroupItemDeletedBadge(Canvas canvas) {
         if (photoImage.getImageWidth() < dp(40) || photoImage.getImageHeight() < dp(40)) {
             return;
         }
-        if (groupItemDeletedIcon == null) {
-            groupItemDeletedIcon = ContextCompat.getDrawable(getContext(), R.drawable.msg_delete_solar_12);
-            if (groupItemDeletedIcon == null) {
-                return;
-            }
-            groupItemDeletedIcon = groupItemDeletedIcon.mutate();
+        long packGeneration = app.exteraless.icons.IconPackManager.getInstance().getCacheGeneration();
+        int basePack = app.exteraless.icons.BaseIconPacks.getSelected();
+        if (groupItemDeletedIcon == null || packGeneration != groupItemDeletedIconPackGeneration || basePack != groupItemDeletedIconBasePack) {
+            groupItemDeletedIcon = TimeStringHelper.loadMessageMark(true);
+            groupItemDeletedIconPackGeneration = packGeneration;
+            groupItemDeletedIconBasePack = basePack;
+            groupItemDeletedIconColor = 0;
         }
         final int color = getThemedColor(Theme.key_chat_mediaTimeText);
         if (groupItemDeletedIconColor != color) {
@@ -25504,8 +25507,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
         final float y = photoImage.getImageY() + dp(6);
         AndroidUtilities.rectTmp.set(x, y, x + size, y + size);
         canvas.drawRoundRect(AndroidUtilities.rectTmp, size / 2f, size / 2f, getThemedPaint(Theme.key_paint_chatTimeBackground));
-        final int iw = groupItemDeletedIcon.getIntrinsicWidth();
-        final int ih = groupItemDeletedIcon.getIntrinsicHeight();
+        final int iw = dp(12), ih = dp(12);
         final int cx = (int) AndroidUtilities.rectTmp.centerX();
         final int cy = (int) AndroidUtilities.rectTmp.centerY();
         groupItemDeletedIcon.setBounds(cx - iw / 2, cy - ih / 2, cx - iw / 2 + iw, cy - ih / 2 + ih);

@@ -228,8 +228,12 @@ public class MediaActivity extends BaseFragment implements SharedMediaLayout.Sha
         glass.setViews(frameLayout, simpleActionBar, getResourceProvider());
         glass.setCapture((canvas, position) -> sharedMediaLayout.capturePages(canvas, position, frameLayout));
         sharedMediaLayout.setPagesGlassEngine(glassEngine);
-        if (material) glass.applyMaterialHeader(simpleActionBar, getResourceProvider());
-        else simpleActionBar.setBackground(null);
+        if (material) {
+            glass.applyMaterialHeader(simpleActionBar, getResourceProvider());
+            simpleActionBar.setFitTitlePlateToButtons(true);
+        } else {
+            simpleActionBar.setBackground(null);
+        }
 
         updateTitle(false);
         if (type == TYPE_STORIES_SEARCH && storiesCount != -1) {

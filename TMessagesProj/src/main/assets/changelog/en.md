@@ -1,3 +1,10 @@
+## 1.8.8
+- Profile icons use more varied shapes and colors, and the add-contact icon keeps its proportions.
+- Links render in the Links tab, and shared media sections have a title background again.
+- Settings links scroll to the requested row and highlight it after navigation.
+- Edited and deleted message icons follow the active icon pack.
+- Built-in Floating Dock adds gradient contrast, floating button merge animation, and drag selection in long-press menus.
+
 ## 1.8.7
 - Added materialless decorative gift collections, with unlimited free copies and support for using a public Telegram gift as artwork.
 - Gifts can be worn next to your name in your profile and chat header or given to another user by Telegram ID.
