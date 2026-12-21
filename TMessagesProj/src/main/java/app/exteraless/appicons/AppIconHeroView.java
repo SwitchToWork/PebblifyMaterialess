@@ -31,7 +31,7 @@ public class AppIconHeroView extends LinearLayout {
     private final Theme.ResourcesProvider resourcesProvider;
     private final IconPreviewView preview;
     private final FrameLayout strip;
-    private final IconPreviewView previousPreview, nextPreview;
+    private final IconPreviewView previousPreview, nextPreview, farPreviousPreview, farNextPreview;
     private final TextView customPreview;
     private final AnimatedTextView title;
     private final AnimatedTextView subtitle;
@@ -54,7 +54,15 @@ public class AppIconHeroView extends LinearLayout {
 
         previousPreview = new IconPreviewView(context, 0, app.exteraless.features.BuiltInFeatures.redesignsEnabled());
         nextPreview = new IconPreviewView(context, 0, app.exteraless.features.BuiltInFeatures.redesignsEnabled());
+        farPreviousPreview = new IconPreviewView(context, 0, app.exteraless.features.BuiltInFeatures.redesignsEnabled());
+        farNextPreview = new IconPreviewView(context, 0, app.exteraless.features.BuiltInFeatures.redesignsEnabled());
         int side = Math.round(PREVIEW_DP * .62f);
+        strip.addView(farPreviousPreview, LayoutHelper.createFrame(side, side, Gravity.LEFT | Gravity.CENTER_VERTICAL));
+        strip.addView(farNextPreview, LayoutHelper.createFrame(side, side, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
+        farPreviousPreview.setVisibility(GONE);
+        farNextPreview.setVisibility(GONE);
+        farPreviousPreview.setAlpha(0f);
+        farNextPreview.setAlpha(0f);
         strip.addView(previousPreview, LayoutHelper.createFrame(side, side, Gravity.LEFT | Gravity.CENTER_VERTICAL));
         strip.addView(nextPreview, LayoutHelper.createFrame(side, side, Gravity.RIGHT | Gravity.CENTER_VERTICAL));
         customPreview = new TextView(context);
@@ -130,7 +138,8 @@ public class AppIconHeroView extends LinearLayout {
     }
 
     /** Adjacent choices frame the selected icon; the photo shortcut always comes first. */
-    public void setNeighbors(LauncherIcon previous, boolean customOnLeft, Bitmap customBitmap, LauncherIcon next) {
+    public void setNeighbors(LauncherIcon previous, boolean customOnLeft, Bitmap customBitmap, LauncherIcon next,
+                             LauncherIcon farPrevious, LauncherIcon farNext) {
         customPreview.setVisibility(customOnLeft && customBitmap == null ? VISIBLE : GONE);
         previousPreview.setVisibility(previous != null || customOnLeft && customBitmap != null ? VISIBLE : GONE);
         if (customOnLeft && customBitmap != null) {
@@ -140,6 +149,10 @@ public class AppIconHeroView extends LinearLayout {
         }
         nextPreview.setVisibility(next != null ? VISIBLE : GONE);
         if (next != null) nextPreview.setIcon(next, false);
+        farPreviousPreview.setVisibility(farPrevious == null ? GONE : VISIBLE);
+        farNextPreview.setVisibility(farNext == null ? GONE : VISIBLE);
+        if (farPrevious != null) farPreviousPreview.setIcon(farPrevious, false);
+        if (farNext != null) farNextPreview.setIcon(farNext, false);
     }
 
     public int neighborDirection(float x, float y) {
@@ -163,7 +176,7 @@ public class AppIconHeroView extends LinearLayout {
             preview.requestLayout();
         }
         int side = Math.round(size * .62f);
-        for (View neighbor : new View[]{previousPreview, nextPreview, customPreview}) {
+        for (View neighbor : new View[]{previousPreview, nextPreview, customPreview, farPreviousPreview, farNextPreview}) {
             FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) neighbor.getLayoutParams();
             int margin = AndroidUtilities.dp(12);
             if (params.width != side || params.leftMargin != margin || params.rightMargin != margin) {
@@ -226,7 +239,8 @@ public class AppIconHeroView extends LinearLayout {
         if (settleAnimator != null) return;
         ValueAnimator animation = ValueAnimator.ofFloat(swipePosition, -direction);
         settleAnimator = animation;
-        animation.setDuration(300);
+        float remaining = Math.min(1f, Math.abs(swipePosition + direction));
+        animation.setDuration(140 + Math.round(130 * remaining));
         animation.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
         animation.addUpdateListener(a -> updateSwipePosition((float) a.getAnimatedValue()));
         animation.addListener(new AnimatorListenerAdapter() {
@@ -246,8 +260,9 @@ public class AppIconHeroView extends LinearLayout {
 
     private float swipeDistance(int direction) {
         View side = neighbor(direction);
-        float distance = Math.abs(side.getLeft() + side.getWidth() / 2f - preview.getLeft() - preview.getWidth() / 2f);
-        return Math.max(preview.getWidth(), distance);
+        float distance = (strip.getWidth() - side.getWidth()) / 2f - AndroidUtilities.dp(12);
+        return Math.max(1f, distance > 0 && side.getWidth() > 0 ? distance
+                : (strip.getWidth() - preview.getWidth() * .62f) / 2f - AndroidUtilities.dp(12));
     }
 
     private void updateSwipePosition(float position) {
@@ -264,6 +279,10 @@ public class AppIconHeroView extends LinearLayout {
         updateNeighbor(previousPreview, incoming, progress, sideScale);
         updateNeighbor(nextPreview, incoming, progress, sideScale);
         updateNeighbor(customPreview, incoming, progress, sideScale);
+        farPreviousPreview.setTranslationX(-swipeDistance(-1));
+        farNextPreview.setTranslationX(swipeDistance(1));
+        farPreviousPreview.setAlpha(direction < 0 ? .58f * progress : 0f);
+        farNextPreview.setAlpha(direction > 0 ? .58f * progress : 0f);
     }
 
     private void updateNeighbor(View side, View incoming, float progress, float sideScale) {
@@ -277,5 +296,7 @@ public class AppIconHeroView extends LinearLayout {
         preview.invalidateShape();
         previousPreview.invalidateShape();
         nextPreview.invalidateShape();
+        farPreviousPreview.invalidateShape();
+        farNextPreview.invalidateShape();
     }
 }

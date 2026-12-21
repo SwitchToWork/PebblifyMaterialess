@@ -782,14 +782,18 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
             }
         };
         dropDownContainer.setSubMenuOpenSide(1);
-        FrameLayout.LayoutParams flp = LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 60, 0, 40, 0);
+        final boolean expressiveHeader = app.exteraless.features.BuiltInFeatures.expressiveSettings();
+        final float galleryInset = app.exteraless.appearance.ChatHeaderUiHelper.getTitleInsetWithBackButton() / AndroidUtilities.density;
+        FrameLayout.LayoutParams flp = expressiveHeader
+                ? LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP, galleryInset, 0, galleryInset, 0)
+                : LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT, 60, 0, 40, 0);
         flp.topMargin = AndroidUtilities.statusBarHeight;
         parentAlert.actionBar.addView(dropDownContainer, 0, flp);
         dropDownContainer.setOnClickListener(view -> dropDownContainer.toggleSubMenu());
 
         dropDown = new TextView(context);
         dropDown.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        dropDown.setGravity(Gravity.LEFT);
+        dropDown.setGravity(expressiveHeader ? Gravity.CENTER : Gravity.LEFT);
         dropDown.setSingleLine(true);
         dropDown.setLines(1);
         dropDown.setMaxLines(1);
@@ -800,8 +804,9 @@ public class ChatAttachAlertPhotoLayout extends ChatAttachAlert.AttachAlertLayou
         dropDownDrawable = context.getResources().getDrawable(R.drawable.ic_arrow_drop_down).mutate();
         ThemeBind.drawableColorFilter(this, dropDownDrawable, Theme.key_dialogTextBlack, resourcesProvider, PorterDuff.Mode.MULTIPLY);
         // dropDown.setCompoundDrawablePadding(dp(2));
-        dropDown.setPadding(0, 0, dp(10), 0);
-        dropDownContainer.addView(dropDown, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL, 16, 0, 0, 0));
+        dropDown.setPadding(0, 0, expressiveHeader ? 0 : dp(10), 0);
+        dropDownContainer.addView(dropDown, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT,
+                expressiveHeader ? Gravity.CENTER : Gravity.CENTER_VERTICAL, expressiveHeader ? 0 : 16, 0, 0, 0));
 
         checkCamera(false);
 

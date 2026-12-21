@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="OEGeneralTitle">General</string>
-    <string name="OEGeneralOtherTitle">Other</string>
+    <string name="OEGeneralOtherTitle">Additional settings</string>
 
     <!-- Translate Messages -->
     <string name="OEGeneralTranslateHeader">Translate Messages</string>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="OEGeneralTitle">Ogólne</string>
-    <string name="OEGeneralOtherTitle">Inne</string>
+    <string name="OEGeneralOtherTitle">Dodatkowe ustawienia</string>
     <string name="OEGeneralTranslateHeader">Tłumaczenie wiadomości</string>
     <string name="OEGeneralTranslateButton">Przycisk tłumaczenia</string>
     <string name="OEGeneralTranslateWholeChat">Tłumacz cały czat</string>

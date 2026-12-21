@@ -64,14 +64,16 @@ public final class VerticalPositionAutoAnimator {
                 ignoreNextLayout = false;
                 return;
             }
-            floatingButtonAnimator.cancel();
+            final float position = oldTop + v.getTranslationY() - top;
             if (v.getVisibility() != View.VISIBLE) {
+                floatingButtonAnimator.cancel();
                 v.setTranslationY(offsetY);
                 return;
             }
-            floatingButtonAnimator.getSpring().setFinalPosition(offsetY);
-            v.setTranslationY(oldTop - top + offsetY);
-            floatingButtonAnimator.start();
+            floatingButtonAnimator.cancel();
+            floatingButtonAnimator.setStartVelocity(0f);
+            v.setTranslationY(position);
+            floatingButtonAnimator.animateToFinalPosition(offsetY);
         }
 
         private void checkOrientation() {

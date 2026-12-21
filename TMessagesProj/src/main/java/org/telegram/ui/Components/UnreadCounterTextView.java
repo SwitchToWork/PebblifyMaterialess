@@ -56,6 +56,24 @@ public class UnreadCounterTextView extends View {
         layoutPaint.setTypeface(AndroidUtilities.bold());
     }
 
+    public void setLabelTextSize(int sizeDp) {
+        float size = AndroidUtilities.dp(sizeDp);
+        if (layoutPaint.getTextSize() == size) return;
+        layoutPaint.setTextSize(size);
+        if (textLayout != null) {
+            textLayout = resizeLayout(textLayout);
+            layoutTextWidth = textLayout.getWidth();
+        }
+        if (textLayoutOut != null) textLayoutOut = resizeLayout(textLayoutOut);
+        invalidate();
+    }
+
+    private StaticLayout resizeLayout(StaticLayout layout) {
+        CharSequence text = layout.getText();
+        int width = (int) Math.ceil(Layout.getDesiredWidth(text, layoutPaint));
+        return new StaticLayout(text, layoutPaint, width, Layout.Alignment.ALIGN_NORMAL, 1f, 0f, true);
+    }
+
     public void setText(CharSequence text, boolean animatedFromBottom) {
         if (lastText == text) {
             return;

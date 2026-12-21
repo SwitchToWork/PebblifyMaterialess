@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="OEGeneralTitle">通用</string>
-    <string name="OEGeneralOtherTitle">其他</string>
+    <string name="OEGeneralOtherTitle">附加设置</string>
     <string name="OEGeneralTranslateHeader">翻译消息</string>
     <string name="OEGeneralTranslateButton">翻译按钮</string>
     <string name="OEGeneralTranslateWholeChat">翻译整个对话</string>

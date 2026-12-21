@@ -1,5 +1,7 @@
 package org.telegram.ui.Components;
 
+import android.graphics.Paint;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.lerp;
@@ -57,6 +59,8 @@ public class CaptionPhotoViewer extends CaptionContainerView {
 
     private final RectF moveButtonBounds = new RectF();
     private Drawable moveButtonIcon;
+    private final Paint moveCaptionPlatePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private int moveCaptionPlateInk;
     private final AnimatedTextView.AnimatedTextDrawable moveButtonText = new AnimatedTextView.AnimatedTextDrawable();
     private final ButtonBounce moveButtonBounce = new ButtonBounce(this);
 
@@ -89,6 +93,8 @@ public class CaptionPhotoViewer extends CaptionContainerView {
             moveButtonText.setText(getString(R.string.MoveCaptionUp));
             moveButtonIcon = context.getResources().getDrawable(R.drawable.menu_link_above);
         }
+
+        updateMoveCaptionColors(resourcesProvider);
 
         addPhotoButton = new ImageView(context);
         addPhotoButton.setImageResource(R.drawable.filled_add_photo);
@@ -266,7 +272,9 @@ public class CaptionPhotoViewer extends CaptionContainerView {
             canvas.clipRect(moveButtonBounds);
             float r = dpf2(16f);
 
-            if (factoryForMentions != null) {
+            if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+                canvas.drawRoundRect(moveButtonBounds, r, r, moveCaptionPlatePaint);
+            } else if (factoryForMentions != null) {
                 if (backgroundForCaptionButton == null) {
                     backgroundForCaptionButton = factoryForMentions.create(this)
                         .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider))
@@ -472,9 +480,21 @@ public class CaptionPhotoViewer extends CaptionContainerView {
         return 0;
     }
 
+    private void updateMoveCaptionColors(Theme.ResourcesProvider resourcesProvider) {
+        if (!app.exteraless.features.BuiltInFeatures.expressiveSettings()) return;
+        var colors = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider);
+        moveCaptionPlatePaint.setColor(colors.surface);
+        if (moveCaptionPlateInk != colors.text) {
+            moveCaptionPlateInk = colors.text;
+            moveButtonIcon.setColorFilter(colors.text, PorterDuff.Mode.SRC_IN);
+            moveButtonText.setTextColor(colors.text);
+        }
+    }
+
     @Override
     public void updateColors(Theme.ResourcesProvider resourcesProvider) {
         super.updateColors(resourcesProvider);
+        updateMoveCaptionColors(resourcesProvider);
         timerDrawable.updateColors(0xffffffff, Theme.getColor(Theme.key_chat_editMediaButton, resourcesProvider), 0xffffffff);
     }
 

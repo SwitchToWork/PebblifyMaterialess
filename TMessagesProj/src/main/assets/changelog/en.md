@@ -20,6 +20,12 @@
 - Bot profiles group invitation actions and put the owner’s Edit tile next to Stop. The invitation and chat pickers use the materialless header.
 - Storage tabs use the chat folder style. The media picker has a back-button pill and a single background behind the caption and send controls.
 
+**Changes in v5**
+- Centered the album title and styled the gallery menu and caption composer. Restyled the move-caption button in the media preview.
+- Added the Local Premium sharing switch to Additional settings.
+- Both password actions stay visible in the bottom corners as the keyboard opens. App icon swipes transition more smoothly.
+- Increased the label size for single actions at the bottom of chats.
+
 ## 1.8.5
 **Search and folders**
 - The chat list and search screen use the same search field height. Spacing between the header, search field and folders is consistent.

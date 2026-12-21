@@ -25,11 +25,13 @@ import org.telegram.ui.LauncherIconController.LauncherIcon;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 public final class AppIcons {
 
     private static final HashMap<String, Integer> DESCRIPTIONS = new HashMap<>();
-    private static final HashMap<LauncherIcon, Integer> accents = new HashMap<>();
+    private static final ConcurrentHashMap<LauncherIcon, Integer> accents = new ConcurrentHashMap<>();
+    private static final android.util.LruCache<String, Drawable.ConstantState> previews = new android.util.LruCache<>(32);
     private static volatile Change pending;
 
     private static final class Change {
@@ -174,6 +176,18 @@ public final class AppIcons {
         }
     }
 
+    static Drawable previewDrawable(Context context, int resourceId) {
+        android.content.res.Resources resources = context.getResources();
+        String key = resourceId + ":" + resources.getConfiguration().densityDpi + ":" + resources.getConfiguration().uiMode;
+        Drawable.ConstantState state = previews.get(key);
+        if (state != null) return state.newDrawable(resources, context.getTheme()).mutate();
+        Drawable drawable = ContextCompat.getDrawable(context, resourceId);
+        if (drawable != null && drawable.getConstantState() != null) {
+            previews.put(key, drawable.getConstantState());
+        }
+        return drawable;
+    }
+
     static int accent(Context context, LauncherIcon icon) {
         Integer cached = accents.get(icon);
         if (cached != null) {
@@ -183,8 +197,8 @@ public final class AppIcons {
         try {
             int size = 24;
             Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
-            draw(new Canvas(bitmap), ContextCompat.getDrawable(context, icon.background),
-                    ContextCompat.getDrawable(context, icon.foreground), size);
+            draw(new Canvas(bitmap), previewDrawable(context, icon.background),
+                    previewDrawable(context, icon.foreground), size);
             int[] pixels = new int[size * size];
             bitmap.getPixels(pixels, 0, size, 0, 0, size, size);
             bitmap.recycle();

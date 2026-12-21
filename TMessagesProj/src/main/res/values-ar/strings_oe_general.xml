@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="OEGeneralTitle">عام</string>
-    <string name="OEGeneralOtherTitle">أخرى</string>
+    <string name="OEGeneralOtherTitle">إعدادات إضافية</string>
     <string name="OEGeneralTranslateHeader">ترجمة الرسائل</string>
     <string name="OEGeneralTranslateButton">زر الترجمة</string>
     <string name="OEGeneralTranslateWholeChat">ترجمة المحادثة بالكامل</string>

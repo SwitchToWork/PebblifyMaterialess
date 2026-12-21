@@ -31719,6 +31719,14 @@ public class ChatActivity extends BaseFragment implements
         bottomChannelButtonsLayout.showButton(ChatActivityChannelButtonsLayout.BUTTON_GIFT, !showSuggestButton && showGiftButton && !NaConfig.INSTANCE.getHideGiftButtonInChannel().Bool() && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE, animated);
         bottomChannelButtonsLayout.showButton(ChatActivityChannelButtonsLayout.BUTTON_GIGA_GROUP_INFO, showGigaGroupButton && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE, animated);
 
+        boolean singlePlate = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()
+                && bottomChannelButtonsLayout.getVisibility() == View.VISIBLE && !bottomOverlayLinks
+                && !bottomChannelButtonsLayout.isButtonVisible(ChatActivityChannelButtonsLayout.BUTTON_SEARCH)
+                && !bottomChannelButtonsLayout.isButtonVisible(ChatActivityChannelButtonsLayout.BUTTON_DIRECT)
+                && !bottomChannelButtonsLayout.isButtonVisible(ChatActivityChannelButtonsLayout.BUTTON_GIFT)
+                && !bottomChannelButtonsLayout.isButtonVisible(ChatActivityChannelButtonsLayout.BUTTON_GIGA_GROUP_INFO);
+        bottomOverlayChatText.setLabelTextSize(singlePlate ? 21 : 15);
+
         checkRaiseSensors();
     }
 

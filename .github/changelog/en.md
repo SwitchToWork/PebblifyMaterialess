@@ -110,3 +110,10 @@
 - AyuGram can share your Local Premium profile color, background emoji, and badge with other materialless users.
 - Bot profiles group invitation actions and put the owner’s Edit tile next to Stop. The invitation and chat pickers use the materialless header.
 - Storage tabs use the chat folder style. The media picker has a back-button pill and a single background behind the caption and send controls.
+
+## 1.8.6 v5
+
+- Centered the album title and styled the gallery menu and caption composer. Restyled the move-caption button in the media preview.
+- Added the Local Premium sharing switch to Additional settings.
+- Both password actions stay visible in the bottom corners as the keyboard opens. App icon swipes transition more smoothly.
+- Increased the label size for single actions at the bottom of chats.

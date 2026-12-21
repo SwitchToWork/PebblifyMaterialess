@@ -7,8 +7,6 @@ import android.graphics.Path;
 import android.graphics.drawable.Drawable;
 import android.view.View;
 
-import androidx.core.content.ContextCompat;
-
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.LauncherIconController.LauncherIcon;
@@ -61,8 +59,8 @@ public class IconPreviewView extends View {
             oldBackground = background;
             oldForeground = foreground;
         }
-        background = icon == null ? null : ContextCompat.getDrawable(getContext(), icon.background);
-        foreground = icon == null ? null : ContextCompat.getDrawable(getContext(), icon.foreground);
+        background = icon == null ? null : AppIcons.previewDrawable(getContext(), icon.background);
+        foreground = icon == null ? null : AppIcons.previewDrawable(getContext(), icon.foreground);
         if (crossfade) {
             progress = 0f;
             animator = ValueAnimator.ofFloat(0f, 1f).setDuration(260);

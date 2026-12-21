@@ -2288,6 +2288,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         selectedMenuItem.setAdditionalYOffset(dp(72));
         selectedMenuItem.setTranslationX(dp(1));
         ThemeBind.selectorBackground(selectedMenuItem, Theme.createSelectorDrawable(getThemedColor(Theme.key_dialogButtonSelector), 6), null, ThemeBind.of(Theme.key_dialogButtonSelector), resourcesProvider);
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) styleGalleryMenu();
         selectedMenuItem.setOnClickListener(v -> selectedMenuItem.toggleSubMenu());
 
         motionItem = new ActionBarMenuItem(context, null, 0, getThemedColor(Theme.key_dialogTextBlack), false, resourcesProvider);
@@ -2598,7 +2599,9 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         };
         containerView.addView(topCommentContainer, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.FILL_HORIZONTAL));
         containerView.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
-        containerView.addView(selectedMenuItem, LayoutHelper.createFrame(48, 48, Gravity.TOP | Gravity.RIGHT));
+        containerView.addView(selectedMenuItem, LayoutHelper.createFrame(48, 48, Gravity.TOP | Gravity.RIGHT,
+                0, 0, app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                        ? app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() / AndroidUtilities.density : 0, 0));
         containerView.addView(motionItem, LayoutHelper.createFrame(48, 48, Gravity.TOP | Gravity.RIGHT, 0, 0, 48, 0));
         if (searchItem != null) {
             containerView.addView(searchItem, LayoutHelper.createFrame(48, 48, Gravity.TOP | Gravity.RIGHT));
@@ -3090,10 +3093,15 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         captionContainer = new FrameLayout(context) {
             private final Path path = new Path();
             private final GradientClip clip = new GradientClip();
+            private final Paint platePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
-                if (captionContainerBg != null) {
+                if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+                    platePaint.setColor(app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider));
+                    canvas.drawRoundRect(dp(4), captionEditTextTopOffset + dp(3), getWidth() - dp(4),
+                            getHeight() - dp(3), dp(28), dp(28), platePaint);
+                } else if (captionContainerBg != null) {
                     captionContainerBg.setBounds(0, (int) captionEditTextTopOffset, getMeasuredWidth(), getMeasuredHeight());
                     captionContainerBg.draw(canvas);
                 }
@@ -3662,7 +3670,11 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         writeButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         writeButtonContainer.addView(writeButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
         writeButton.setTranslationX(backgroundPaddingLeft);
-        writeButton.setCircleSize(dp(52), dp(38));
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            writeButton.setCircleSize(dp(46));
+        } else {
+            writeButton.setCircleSize(dp(52), dp(38));
+        }
         writeButton.setCirclePadding(dp(7), dp(6));
         writeButton.newCounterPos = true;
         writeButton.setOnClickListener(v -> {
@@ -5759,6 +5771,15 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         }
     }
 
+    private void styleGalleryMenu() {
+        int fill = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider);
+        int ink = app.exteraless.appearance.ChatHeaderUiHelper.getButtonIconColor(resourcesProvider);
+        selectedMenuItem.setBackground(Theme.createSimpleSelectorCircleDrawable(dp(46), fill,
+                ColorUtils.blendARGB(fill, ink, .14f)));
+        selectedMenuItem.setIconColor(ink);
+        selectedMenuItem.setTranslationX(0);
+    }
+
     public void checkColors() {
         if (buttonsRecyclerView == null) {
             return;
@@ -5779,7 +5800,11 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         if (itemsIconColorChanged) {
             selectedMenuItem.setIconColor(itemsIconColor);
         }
-        Theme.setDrawableColor(selectedMenuItem.getBackground(), forceDarkTheme ? getThemedColor(Theme.key_voipgroup_actionBarItemsSelector) : getThemedColor(Theme.key_dialogButtonSelector));
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            styleGalleryMenu();
+        } else {
+            Theme.setDrawableColor(selectedMenuItem.getBackground(), forceDarkTheme ? getThemedColor(Theme.key_voipgroup_actionBarItemsSelector) : getThemedColor(Theme.key_dialogButtonSelector));
+        }
         selectedMenuItem.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem), false);
         selectedMenuItem.setPopupItemsColor(getThemedColor(Theme.key_actionBarDefaultSubmenuItem), true);
         selectedMenuItem.redrawPopup(getThemedColor(Theme.key_actionBarDefaultSubmenuBackground));

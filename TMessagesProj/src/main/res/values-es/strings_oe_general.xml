@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="OEGeneralTitle">General</string>
-    <string name="OEGeneralOtherTitle">Otros</string>
+    <string name="OEGeneralOtherTitle">Opciones adicionales</string>
     <string name="OEGeneralTranslateHeader">Traducir mensajes</string>
     <string name="OEGeneralTranslateButton">Botón de traducir</string>
     <string name="OEGeneralTranslateWholeChat">Traducir todo el chat</string>

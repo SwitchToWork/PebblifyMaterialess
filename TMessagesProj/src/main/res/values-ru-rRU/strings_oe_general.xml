@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="OEGeneralTitle">Основные</string>
-    <string name="OEGeneralOtherTitle">Прочее</string>
+    <string name="OEGeneralOtherTitle">Дополнительно</string>
 
     <!-- Translate Messages -->
     <string name="OEGeneralTranslateHeader">Перевод сообщений</string>

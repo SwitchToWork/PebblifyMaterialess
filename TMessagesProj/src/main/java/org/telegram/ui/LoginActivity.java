@@ -832,9 +832,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             if (keyboardHeight > AndroidUtilities.dp(20) && isCustomKeyboardVisible()) {
                 AndroidUtilities.hideKeyboard(fragmentView);
             }
-            if (LoginTheme.isActive() && views[VIEW_PASSWORD] instanceof LoginActivityPasswordView) {
-                ((LoginActivityPasswordView) views[VIEW_PASSWORD]).setFabClearance(keyboardHeight > AndroidUtilities.dp(20));
-            }
             if (keyboardHeight <= AndroidUtilities.dp(20) && keyboardHideCallback != null) {
                 keyboardHideCallback.run();
                 keyboardHideCallback = null;
@@ -847,6 +844,8 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             public boolean requestChildRectangleOnScreen(View child, Rect rectangle, boolean immediate) {
                 if (currentViewNum == VIEW_CODE_MESSAGE || currentViewNum == VIEW_CODE_SMS || currentViewNum == VIEW_CODE_CALL) {
                     rectangle.bottom += AndroidUtilities.dp(40);
+                } else if (currentViewNum == VIEW_PASSWORD && LoginTheme.isActive()) {
+                    rectangle.bottom += AndroidUtilities.dp(84);
                 }
                 return super.requestChildRectangleOnScreen(child, rectangle, immediate);
             }
@@ -967,6 +966,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             sizeNotifierFrameLayout.addView(floatingButton, LayoutHelper.createFrame(56, 56, (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT) | Gravity.BOTTOM, 18, 0, 18, 14));
         } else {
             sizeNotifierFrameLayout.addView(floatingButton, FragmentFloatingButton.createDefaultLayoutParamsBig());
+        }
+        if (LoginTheme.isActive()) {
+            LoginActivityPasswordView passwordView = (LoginActivityPasswordView) views[VIEW_PASSWORD];
+            TextView recovery = passwordView.cancelButton;
+            sizeNotifierFrameLayout.addView(recovery, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 56,
+                    (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, 18, 0, 18, 14));
+            VerticalPositionAutoAnimator.attach(recovery);
+            updatePasswordRecoveryButton(currentViewNum);
         }
         floatingButton.setOnClickListener(view -> onDoneButtonPressed());
         floatingAutoAnimator.addUpdateListener((animation, value, velocity) -> {
@@ -1770,7 +1777,14 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
         showEditDoneProgress(false, animated);
     }
 
+    private void updatePasswordRecoveryButton(int page) {
+        if (LoginTheme.isActive() && views[VIEW_PASSWORD] instanceof LoginActivityPasswordView passwordView) {
+            passwordView.cancelButton.setVisibility(page == VIEW_PASSWORD ? View.VISIBLE : View.GONE);
+        }
+    }
+
     public void setPage(@ViewNumber int page, boolean animated, Bundle params, boolean back) {
+        updatePasswordRecoveryButton(page);
         boolean needFloatingButton = page == VIEW_PHONE_INPUT || page == VIEW_REGISTER || page == VIEW_PASSWORD ||
                 page == VIEW_NEW_PASSWORD_STAGE_1 || page == VIEW_NEW_PASSWORD_STAGE_2 || page == VIEW_ADD_EMAIL || page == VIEW_CODE_PHRASE || page == VIEW_CODE_WORD;
         if (page == currentViewNum) {
@@ -6009,12 +6023,12 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                 cancelButton.setGravity(Gravity.CENTER);
                 cancelButton.setTypeface(AndroidUtilities.bold());
                 cancelButton.setPadding(AndroidUtilities.dp(22), 0, AndroidUtilities.dp(22), 0);
-                bottomContainer.addView(cancelButton, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 56, Gravity.BOTTOM | Gravity.LEFT, 0, 0, 0, 32));
+                addView(new Space(context), LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 84));
             } else {
                 bottomContainer.addView(cancelButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 56, Gravity.BOTTOM, 0, 0, 0, 32));
+                addView(bottomContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.BOTTOM));
+                VerticalPositionAutoAnimator.attach(cancelButton);
             }
-            addView(bottomContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.BOTTOM));
-            VerticalPositionAutoAnimator.attach(cancelButton);
 
             cancelButton.setOnClickListener(view -> {
                 if (radialProgressView.getTag() != null) {
@@ -6095,31 +6109,6 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
             cancelButton.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlueText4));
             applyLoginPlate(cancelButton, 28);
             outlineCodeField.updateColor();
-        }
-
-        private android.animation.ValueAnimator clearanceAnimator;
-
-        /** Пока открыта системная клавиатура, кнопка «→» стоит на уровне поля пароля: сужаем поле, чтобы кнопка не заезжала на него. */
-        void setFabClearance(boolean keyboardOpen) {
-            if (outlineCodeField == null || !(outlineCodeField.getLayoutParams() instanceof LinearLayout.LayoutParams)) {
-                return;
-            }
-            final LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) outlineCodeField.getLayoutParams();
-            final int target = AndroidUtilities.dp(keyboardOpen ? 68 : 16);
-            if (lp.rightMargin == target) {
-                return;
-            }
-            if (clearanceAnimator != null) {
-                clearanceAnimator.cancel();
-            }
-            clearanceAnimator = android.animation.ValueAnimator.ofInt(lp.rightMargin, target);
-            clearanceAnimator.setDuration(220);
-            clearanceAnimator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
-            clearanceAnimator.addUpdateListener(a -> {
-                lp.rightMargin = (int) a.getAnimatedValue();
-                outlineCodeField.setLayoutParams(lp);
-            });
-            clearanceAnimator.start();
         }
 
         @Override

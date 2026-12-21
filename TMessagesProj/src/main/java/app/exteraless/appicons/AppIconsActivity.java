@@ -357,7 +357,19 @@ public class AppIconsActivity extends BaseFragment {
         LauncherIcon next = position < icons.size() ? icons.get(position) : null;
         boolean customOnLeft = position == 1;
         Bitmap bitmap = customOnLeft ? CustomAppIcon.load(getContext()) : null;
-        heroView.setNeighbors(previous, customOnLeft, bitmap, next);
+        LauncherIcon farPrevious = position > 2 ? icons.get(position - 3) : null;
+        LauncherIcon farNext = position + 1 < icons.size() ? icons.get(position + 1) : null;
+        heroView.setNeighbors(previous, customOnLeft, bitmap, next, farPrevious, farNext);
+        // Keep the images entering on the next swipe ready without decoding during the animation.
+        Context context = getContext().getApplicationContext();
+        LauncherIcon before = position > 3 ? icons.get(position - 4) : null;
+        LauncherIcon after = position + 2 < icons.size() ? icons.get(position + 2) : null;
+        Utilities.globalQueue.postRunnable(() -> {
+            if (farPrevious != null) AppIcons.accent(context, farPrevious);
+            if (farNext != null) AppIcons.accent(context, farNext);
+            if (before != null) AppIcons.accent(context, before);
+            if (after != null) AppIcons.accent(context, after);
+        });
     }
 
     private void preview(LauncherIcon icon) {
@@ -371,7 +383,21 @@ public class AppIconsActivity extends BaseFragment {
         customSelected = false;
         previewIcon = icon;
         heroView.set(icon, fadeIcon);
-        animateTint(AppIcons.tint(AppIcons.accent(getContext(), icon)));
+        if (fadeIcon) {
+            animateTint(AppIcons.tint(AppIcons.accent(getContext(), icon)));
+        } else {
+            Context context = getContext();
+            if (context != null) {
+                Utilities.globalQueue.postRunnable(() -> {
+                    int accent = AppIcons.accent(context.getApplicationContext(), icon);
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (!isFinished && previewIcon == icon && !customSelected) {
+                            animateTint(AppIcons.tint(accent));
+                        }
+                    });
+                });
+            }
+        }
         updateButton(true);
         for (int i = 0; i < listView.getChildCount(); i++) {
             View child = listView.getChildAt(i);
