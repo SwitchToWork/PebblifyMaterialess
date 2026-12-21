@@ -87,6 +87,16 @@ public final class BadgesConfig {
         return !privateKey().isEmpty();
     }
 
+    public static boolean canPublishClientAccess() {
+        return isOwner() && OWNER_PUBLIC_KEY.equals(localPublicKey().trim()) && !token().isEmpty()
+                && isOfficialCatalog(repo(), branch(), path());
+    }
+
+    static boolean isOfficialCatalog(String repo, String branch, String path) {
+        return DATA_URL.equals("https://raw.githubusercontent.com/" + repo.toLowerCase(java.util.Locale.ROOT)
+                + "/" + branch + "/" + path);
+    }
+
     public static String repo() {
         return get(KEY_REPO, "");
     }

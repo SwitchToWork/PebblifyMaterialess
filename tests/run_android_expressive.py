@@ -307,8 +307,9 @@ class BuiltInFeatures {
     static boolean bottomSurface(){return true;}
     static boolean inputPlateBlur(){return true;}
     static int plateStyle(){return 0;}
-    static boolean large,enabled=true,animated=true,lights=true;
+    static boolean large,centered,enabled=true,animated=true,lights=true;
     static boolean largeCards(){return large;}
+    static boolean centeredProfile(){return enabled&&centered;}
     static boolean expressiveSettings(){return enabled;}
     static boolean materialMotion(){return animated;}
     static boolean scrollAppear(){return true;}

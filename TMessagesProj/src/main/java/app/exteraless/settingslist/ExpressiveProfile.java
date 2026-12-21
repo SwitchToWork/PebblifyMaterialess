@@ -19,6 +19,7 @@ import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
@@ -203,6 +204,25 @@ public final class ExpressiveProfile {
             else path.lineTo(x * (1 + dx * scale), y * (1 + dy * scale));
         }
         path.close();
+    }
+
+    private static final Paint AVATAR_OUTLINE = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    public static void drawAvatarOutline(Canvas canvas, Path mask, int width, int height, float visibility) {
+        if (visibility <= 0f || width <= 0 || height <= 0) return;
+        AVATAR_OUTLINE.setColor(0xffffffff);
+        AVATAR_OUTLINE.setAlpha(Math.round(255 * visibility));
+        AVATAR_OUTLINE.setStyle(Paint.Style.STROKE);
+        if (mask != null) {
+            // The caller clips to the avatar outline, leaving the inside half of the stroke visible.
+            AVATAR_OUTLINE.setStrokeWidth(dp(5));
+            canvas.drawPath(mask, AVATAR_OUTLINE);
+        } else {
+            // The colored story ring sits outside this inner border.
+            AVATAR_OUTLINE.setStrokeWidth(dp(2));
+            float radius = Math.max(0, Math.min(width, height) / 2f - dp(4.5f));
+            canvas.drawCircle(width / 2f, height / 2f, radius, AVATAR_OUTLINE);
+        }
     }
 
     public int headerColor() {
@@ -462,7 +482,6 @@ public final class ExpressiveProfile {
         int shortcut = main == KEY_EDIT_INFO ? KEY_SET_PHOTO : group || channel
                 ? (has(KEY_VOICE_CHAT) ? KEY_VOICE_CHAT : KEY_STREAM) : KEY_CALL;
         boolean split = main >= 0 && has(shortcut) && shortcut != main;
-        boolean joinedCall = split && main == KEY_MESSAGE && shortcut == KEY_CALL;
         if (main >= 0) {
             int icon;
             String text;
@@ -479,7 +498,8 @@ public final class ExpressiveProfile {
                 default: icon = R.drawable.filled_profile_message_24;
                     text = topic ? tr("Открыть тему", "Open topic") : group ? tr("Чат", "Chat") : tr("Написать", "Message");
             }
-            LinearLayout button = pill(main, icon, text, false, joinedCall);
+            final int key = main;
+            LinearLayout button = pill(icon, text, false, v -> action.click(key, v));
             primary.addView(button, row(0, MATCH_PARENT, 1, 0));
         }
         if (split) {
@@ -488,9 +508,9 @@ public final class ExpressiveProfile {
                     ? tr("Видеочат", "Voice chat") : tr("Позвонить", "Call");
             int icon = shortcut == KEY_SET_PHOTO ? R.drawable.filled_premium_camera
                     : shortcut == KEY_CALL ? R.drawable.filled_profile_call_24 : R.drawable.msg_voicechat;
-            LinearLayout button = pill(shortcut, icon, text, true, joinedCall);
+            LinearLayout button = pill(icon, text, true, v -> action.click(shortcut, v));
             LinearLayout.LayoutParams lp = row(dp(52), MATCH_PARENT, 0, 0);
-            lp.setMarginStart(dp(joinedCall ? 3 : 8));
+            lp.setMarginStart(dp(8));
             primary.addView(button, lp);
         }
         for (int key : new int[]{KEY_NOTIFICATION, KEY_VIDEO, KEY_CALL, KEY_DISCUSS, KEY_VOICE_CHAT, KEY_STREAM,
@@ -504,18 +524,30 @@ public final class ExpressiveProfile {
         return true;
     }
 
-    private LinearLayout pill(int key, int icon, String title, boolean iconOnly, boolean joinedCall) {
+    private View leadingShortcut;
+    private int leadingShortcutIcon;
+
+    public void setLeadingShortcut(int icon, CharSequence title, View.OnClickListener click, View.OnLongClickListener longClick) {
+        if (leadingShortcut != null && leadingShortcut.getParent() == primary) {
+            if (icon == leadingShortcutIcon && TextUtils.equals(title, leadingShortcut.getContentDescription())) return;
+            primary.removeView(leadingShortcut);
+        }
+        if (icon == 0 || primary.getChildCount() == 0) return;
+        leadingShortcutIcon = icon;
+        leadingShortcut = pill(icon, title, true, click);
+        leadingShortcut.setOnLongClickListener(longClick);
+        LinearLayout.LayoutParams params = row(dp(52), MATCH_PARENT, 0, 0);
+        params.setMarginEnd(dp(8));
+        primary.addView(leadingShortcut, 0, params);
+    }
+
+    private LinearLayout pill(int icon, CharSequence title, boolean iconOnly, View.OnClickListener click) {
         Context c = primary.getContext();
         LinearLayout button = new LinearLayout(c);
         button.setGravity(Gravity.CENTER);
         int bg = iconOnly ? colors.surface : colors.primary;
         int ink = iconOnly ? colors.text : ExpressiveStyle.ink(bg);
         GradientDrawable shape = ExpressiveStyle.shape(bg, 26, 26);
-        if (joinedCall) {
-            boolean roundLeft = iconOnly == LocaleController.isRTL;
-            float left = dp(roundLeft ? 26 : 6), right = dp(roundLeft ? 6 : 26);
-            shape.setCornerRadii(new float[]{left, left, right, right, right, right, left, left});
-        }
         button.setBackground(ExpressiveStyle.ripple(shape, ink));
         ImageView picture = new ImageView(c);
         picture.setImageResource(icon);
@@ -531,7 +563,7 @@ public final class ExpressiveProfile {
         }
         button.setContentDescription(title);
         pressFeedback(button);
-        button.setOnClickListener(v -> action.click(key, v));
+        button.setOnClickListener(click);
         return button;
     }
 

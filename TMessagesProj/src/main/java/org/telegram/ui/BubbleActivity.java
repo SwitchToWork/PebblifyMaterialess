@@ -139,6 +139,10 @@ public class BubbleActivity extends BasePermissionsActivity implements INavigati
         });
     }
 
+    private final app.exteraless.badges.BadgesRepository.Listener clientAccessListener = () -> {
+        if (app.exteraless.badges.ClientAccess.isDenied(currentAccount)) finish();
+    };
+
     private boolean handleIntent(final Intent intent, final boolean isNew, final boolean restore, final boolean fromPassword, final int intentAccount, int state) {
         if (!fromPassword && (AndroidUtilities.needShowPasscode(true) || SharedConfig.isWaitingForPasscodeEnter)) {
             showPasscodeActivity();
@@ -151,10 +155,12 @@ public class BubbleActivity extends BasePermissionsActivity implements INavigati
             return false;
         }
         currentAccount = intent.getIntExtra("currentAccount", UserConfig.selectedAccount);
-        if (!UserConfig.isValidAccount(currentAccount)) {
+        if (!UserConfig.isValidAccount(currentAccount) || app.exteraless.badges.ClientAccess.isDenied(currentAccount)) {
+            currentAccount = -1;
             finish();
             return false;
         }
+        app.exteraless.badges.BadgesRepository.INSTANCE.addListener(clientAccessListener);
         BaseFragment chatActivity = null;
         if (intent.getAction() != null && intent.getAction().startsWith("com.tmessages.openchat")) {
             long chatId = intent.getLongExtra("chatId", 0);
@@ -225,6 +231,7 @@ public class BubbleActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onDestroy() {
+        app.exteraless.badges.BadgesRepository.INSTANCE.removeListener(clientAccessListener);
         super.onDestroy();
         if (currentAccount != -1) {
             AccountInstance.getInstance(currentAccount).getNotificationsController().setOpenedInBubble(dialogId, false);

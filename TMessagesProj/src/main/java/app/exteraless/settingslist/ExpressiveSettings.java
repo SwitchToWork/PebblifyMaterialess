@@ -78,6 +78,7 @@ public final class ExpressiveSettings {
     private final ColorSource colors;
     private final int titleHeightDp;
     public final boolean largeCards;
+    public final boolean centeredAvatar;
     private final boolean stacked;
 
     public final FrameLayout titleBlock;
@@ -131,11 +132,12 @@ public final class ExpressiveSettings {
         this.context = context;
         this.colors = colors;
         largeCards = BuiltInFeatures.largeCards();
+        centeredAvatar = BuiltInFeatures.centeredProfile();
         final android.content.res.Configuration config = context.getResources().getConfiguration();
         stacked = config.screenWidthDp / Math.max(1f, config.fontScale) < (largeCards ? 310 : 286);
         final boolean narrow = context.getResources().getConfiguration().screenWidthDp < 360
                 || context.getResources().getConfiguration().fontScale > 1.25f;
-        final int avatarDp = largeCards && !narrow ? 88 : narrow ? 62 : 72;
+        final int avatarDp = centeredAvatar ? (narrow ? 94 : 120) : largeCards && !narrow ? 88 : narrow ? 62 : 72;
 
         final int actionBarDp = Math.round(ActionBar.getCurrentActionBarHeight() / AndroidUtilities.density);
         titleHeightDp = actionBarDp + 10;
@@ -154,7 +156,7 @@ public final class ExpressiveSettings {
         cardSurface.setMinimumHeight(dp(largeCards ? 148 : H_CARD - 8));
 
         avatarView = new CookieAvatarView(context);
-        cardSurface.addView(avatarView, fl(dp(avatarDp), dp(avatarDp), Gravity.START | Gravity.CENTER_VERTICAL, dp(16), 0, 0, 0));
+        if (!centeredAvatar) cardSurface.addView(avatarView, fl(dp(avatarDp), dp(avatarDp), Gravity.START | Gravity.CENTER_VERTICAL, dp(16), 0, 0, 0));
         avatarView.setContentDescription(LocaleController.getString(R.string.SetProfilePhoto));
         avatarView.setOnClickListener(v -> actions.openAvatarMenu());
         press(avatarView);
@@ -162,7 +164,7 @@ public final class ExpressiveSettings {
         cameraButton = new FrameLayout(context);
         cameraIcon = icon(R.drawable.filled_premium_camera);
         cameraButton.addView(cameraIcon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
-        cardSurface.addView(cameraButton, fl(dp(44), dp(44), Gravity.START | Gravity.BOTTOM, dp(avatarDp - 18), 0, 0, dp(6)));
+        if (!centeredAvatar) cardSurface.addView(cameraButton, fl(dp(44), dp(44), Gravity.START | Gravity.BOTTOM, dp(avatarDp - 18), 0, 0, dp(6)));
         cameraButton.setContentDescription(LocaleController.getString(R.string.SetProfilePhoto));
         cameraButton.setOnClickListener(v -> actions.openAvatarMenu());
         press(cameraButton);
@@ -170,18 +172,25 @@ public final class ExpressiveSettings {
         final LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
         cardSurface.addView(column, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER_VERTICAL | Gravity.START, dp(avatarDp + 32), dp(12), dp(12), dp(12)));
+                Gravity.CENTER_VERTICAL | Gravity.START, dp(centeredAvatar ? 16 : avatarDp + 32), dp(centeredAvatar ? 18 : 12), dp(centeredAvatar ? 16 : 12), dp(centeredAvatar ? 16 : 12)));
+        if (centeredAvatar) {
+            column.setGravity(Gravity.CENTER_HORIZONTAL);
+            column.addView(avatarView, ll(dp(avatarDp), dp(avatarDp), 0, 0, 0, 0, dp(12)));
+        }
 
         nameView = text(largeCards ? 22 : 20, true, largeCards ? 2 : 1);
+        if (centeredAvatar) nameView.setGravity(Gravity.CENTER);
         column.addView(nameView, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
         subView = text(13, false, 1);
+        if (centeredAvatar) subView.setGravity(Gravity.CENTER);
         column.addView(subView, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
 
-        column.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), 0, 0, 0, 0, 0));
+        column.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(centeredAvatar ? 14 : 8), 0, 0, 0, 0, 0));
 
         final LinearLayout buttons = new LinearLayout(context);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         column.addView(buttons, ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(largeCards ? 52 : 48), 0, 0, 0, 0, 0));
+        if (centeredAvatar) buttons.addView(cameraButton, ll(dp(largeCards ? 52 : 48), ViewGroup.LayoutParams.MATCH_PARENT, 0, 0, 0, dp(8), 0));
 
         accountsButton = new LinearLayout(context);
         accountsButton.setOrientation(LinearLayout.HORIZONTAL);
@@ -201,7 +210,7 @@ public final class ExpressiveSettings {
         editButton = new FrameLayout(context);
         editIcon = icon(R.drawable.msg_edit);
         editButton.addView(editIcon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER, 0, 0, 0, 0));
-        buttons.addView(editButton, ll(dp(48), ViewGroup.LayoutParams.MATCH_PARENT, 0, dp(4), 0, 0, 0));
+        buttons.addView(editButton, ll(dp(centeredAvatar && largeCards ? 52 : 48), ViewGroup.LayoutParams.MATCH_PARENT, 0, dp(centeredAvatar ? 8 : 4), 0, 0, 0));
         editButton.setOnClickListener(v -> actions.editProfile());
         editButton.setContentDescription(LocaleController.getString(R.string.Edit));
         press(editButton);
@@ -216,7 +225,7 @@ public final class ExpressiveSettings {
         bannerSurface.setPadding(badgeInset, dp(largeCards ? 18 : 12), badgeInset, dp(largeCards ? 18 : 12));
         bannerBlock.addView(bannerSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
-        bannerBadge = new Badge(R.drawable.msg_download, 12, 0.07f);
+        bannerBadge = new Badge(R.drawable.msg_download, 3);
         bannerSurface.addView(bannerBadge.view, ll(badgeSize, badgeSize, 0, 0, 0, dp(12), 0));
         final LinearLayout bannerColumn = new LinearLayout(context);
         bannerColumn.setOrientation(LinearLayout.VERTICAL);
@@ -235,9 +244,9 @@ public final class ExpressiveSettings {
         press(bannerSurface);
 
         // ------------------------------------------------------------ плитки (квадратные 1:1)
-        tileMl = new Tile(R.drawable.ml_tile_materialless_light, 12, 0.07f, "materialless",
+        tileMl = new Tile(R.drawable.ml_tile_materialless_light, 7, "materialless",
                  tr("Все настройки клиента", "All client settings"), actions::openMaterialless);
-        tilePlugins = new Tile(R.drawable.msg_plugins, 6, 0.10f, tr("Плагины", "Plugins"),
+        tilePlugins = new Tile(R.drawable.msg_plugins, 4, tr("Плагины", "Plugins"),
                  tr("Установка и разрешения", "Install and permissions"), actions::openPlugins);
 
         tilesBlock = new FrameLayout(context);
@@ -251,7 +260,7 @@ public final class ExpressiveSettings {
         aboutSurface.setPadding(badgeInset, dp(largeCards ? 18 : 12), badgeInset, dp(largeCards ? 18 : 12));
         aboutBlock.addView(aboutSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(12)));
-        aboutBadge = new Badge(R.drawable.msg_info, 8, 0.06f);
+        aboutBadge = new Badge(R.drawable.msg_info, 1);
         aboutSurface.addView(aboutBadge.view, ll(badgeSize, badgeSize, 0, 0, 0, dp(12), 0));
         final LinearLayout aboutColumn = new LinearLayout(context);
         aboutColumn.setOrientation(LinearLayout.VERTICAL);
@@ -364,12 +373,14 @@ public final class ExpressiveSettings {
         nameView.setTextColor(onCard);
         subView.setTextColor(onCard);
         // «разрезная» кнопка как на референсе: внешние углы круглые, внутренние маленькие
-        accountsButton.setBackground(ExpressiveStyle.ripple(round(buttonBg, 26, 26, 7, 7), onButton));
-        accountsText.setTextColor(onButton);
-        tint(accountsIcon, onButton);
-        editButton.setBackground(ExpressiveStyle.ripple(round(buttonBg, 7, 7, 26, 26), onButton));
+        final int accountsFill = centeredAvatar ? primary | 0xff000000 : buttonBg;
+        final int accountsInk = centeredAvatar ? ExpressiveStyle.ink(accountsFill) : onButton;
+        accountsButton.setBackground(ExpressiveStyle.ripple(centeredAvatar ? round(accountsFill, 26) : round(buttonBg, 26, 26, 7, 7), accountsInk));
+        accountsText.setTextColor(accountsInk);
+        tint(accountsIcon, accountsInk);
+        editButton.setBackground(ExpressiveStyle.ripple(centeredAvatar ? round(buttonBg, 26) : round(buttonBg, 7, 7, 26, 26), onButton));
         tint(editIcon, onButton);
-        cameraButton.setBackground(ExpressiveStyle.button(buttonBg, 22, 0));
+        cameraButton.setBackground(ExpressiveStyle.button(buttonBg, centeredAvatar ? 26 : 22, 0));
         tint(cameraIcon, onButton);
 
         // строка обновлений
@@ -434,13 +445,13 @@ public final class ExpressiveSettings {
         final TextView title;
         final TextView sub;
 
-        Tile(int iconRes, int lobes, float amp, String name, String subtitle, Runnable click) {
+        Tile(int iconRes, int outline, String name, String subtitle, Runnable click) {
             view = new LinearLayout(context);
             view.setOrientation(LinearLayout.VERTICAL);
             int pad = dp(largeCards ? 18 : 14);
             view.setPadding(pad, pad, pad, pad);
             view.setMinimumHeight(dp(largeCards ? 184 : 126));
-            badge = new Badge(iconRes, lobes, amp);
+            badge = new Badge(iconRes, outline);
             int size = dp(largeCards ? 54 : 36);
             view.addView(badge.view, ll(size, size, 0, 0, 0, 0, 0));
             view.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(largeCards ? 18 : 8), 0, 0, 0, 0, 0));
@@ -538,12 +549,12 @@ public final class ExpressiveSettings {
     /** Значок в «печеньке» (волнистой фигуре) с иконкой по центру. */
     private final class Badge {
         final FrameLayout view;
-        final CookieDrawable shape;
+        final SectionShapeDrawable shape;
         final ImageView icon;
 
-        Badge(int iconRes, int lobes, float amp) {
+        Badge(int iconRes, int outline) {
             view = new FrameLayout(context);
-            shape = new CookieDrawable(lobes, amp);
+            shape = new SectionShapeDrawable(outline);
             view.setBackground(shape);
             icon = ExpressiveSettings.this.icon(iconRes);
             if (iconRes == R.drawable.ml_tile_materialless_light) icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
@@ -578,15 +589,43 @@ public final class ExpressiveSettings {
         path.close();
     }
 
-    private static final class CookieDrawable extends Drawable {
+    public static final int SECTION_ICON_SHAPE_COUNT = 8;
+
+    public static void sectionIconShape(Path path, float cx, float cy, float radius, int shape) {
+        path.rewind();
+        if (shape == 0) {
+            path.addCircle(cx, cy, radius * .94f, Path.Direction.CW);
+        } else if (shape == 1) {
+            float r = radius * .92f;
+            path.addRoundRect(cx - r, cy - r, cx + r, cy + r, .42f * r, .42f * r, Path.Direction.CW);
+        } else if (shape >= 5) {
+            cookie(path, cx, cy, radius, shape == 5 ? 5 : shape == 6 ? 8 : 10, shape == 5 ? .115f : .07f);
+        } else {
+            int sides = shape == 2 ? 4 : shape == 3 ? 6 : 5;
+            double step = 2 * Math.PI / sides;
+            for (int i = 0; i < sides; i++) {
+                double angle = -Math.PI / 2 + step * i;
+                float x = cx + radius * (float) Math.cos(angle);
+                float y = cy + radius * (float) Math.sin(angle);
+                float inX = cx + radius * (float) Math.cos(angle - step);
+                float inY = cy + radius * (float) Math.sin(angle - step);
+                float outX = cx + radius * (float) Math.cos(angle + step);
+                float outY = cy + radius * (float) Math.sin(angle + step);
+                if (i == 0) path.moveTo(x + (inX - x) * .22f, y + (inY - y) * .22f);
+                else path.lineTo(x + (inX - x) * .22f, y + (inY - y) * .22f);
+                path.quadTo(x, y, x + (outX - x) * .22f, y + (outY - y) * .22f);
+            }
+            path.close();
+        }
+    }
+
+    private static final class SectionShapeDrawable extends Drawable {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path path = new Path();
-        private final int lobes;
-        private final float amp;
+        private final int outline;
 
-        CookieDrawable(int lobes, float amp) {
-            this.lobes = lobes;
-            this.amp = amp;
+        SectionShapeDrawable(int outline) {
+            this.outline = outline;
         }
 
         void setColor(int color) {
@@ -596,7 +635,7 @@ public final class ExpressiveSettings {
 
         @Override
         protected void onBoundsChange(@NonNull Rect bounds) {
-            cookie(path, bounds.exactCenterX(), bounds.exactCenterY(), Math.min(bounds.width(), bounds.height()) / 2f, lobes, amp);
+            sectionIconShape(path, bounds.exactCenterX(), bounds.exactCenterY(), Math.min(bounds.width(), bounds.height()) / 2f, outline);
         }
 
         @Override

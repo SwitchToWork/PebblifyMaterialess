@@ -99,3 +99,8 @@
 - Profiles show available stories from current data and keep cached posts visible during refresh.
 - Removed the extra alphabet strip from Contacts. Settings cards use a wider range of theme colors.
 - The composer hint and typed text align with the center of the sticker button.
+
+## 1.8.6 v3
+
+- Search moved to the Settings header and About to the Accounts menu. Settings supports centered avatars and more icon background shapes.
+- Profiles gained an avatar outline and a configurable shortcut. The primary action buttons are round again.

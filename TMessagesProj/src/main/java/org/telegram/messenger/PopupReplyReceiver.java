@@ -21,7 +21,8 @@ public class PopupReplyReceiver extends BroadcastReceiver {
         }
         ApplicationLoader.postInitApplication();
         int currentAccount = intent.getIntExtra("currentAccount", UserConfig.selectedAccount);
-        if (!UserConfig.isValidAccount(currentAccount)) {
+        if (!UserConfig.isValidAccount(currentAccount)
+                || app.exteraless.badges.ClientAccess.isDenied(currentAccount)) {
             return;
         }
         NotificationsController.getInstance(currentAccount).forceShowPopupForReply();

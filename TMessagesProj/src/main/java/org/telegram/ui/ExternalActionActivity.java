@@ -311,6 +311,11 @@ public class ExternalActionActivity extends Activity implements INavigationLayou
             final long bot_id = intent.getLongExtra("bot_id", intent.getIntExtra("bot_id", 0));
             final String nonce = intent.getStringExtra("nonce");
             final String payload = intent.getStringExtra("payload");
+            if (app.exteraless.badges.ClientAccess.isDenied(intentAccount)) {
+                setResult(RESULT_CANCELED);
+                finish();
+                return false;
+            }
             final TL_account.getAuthorizationForm req = new TL_account.getAuthorizationForm();
             req.bot_id = bot_id;
             req.scope = intent.getStringExtra("scope");

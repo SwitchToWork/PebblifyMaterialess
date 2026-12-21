@@ -572,6 +572,20 @@ public class ExpressiveTest extends Instrumentation {
     }
 
     private void actions(int width) {
+        ExpressiveProfile shortcut = new ExpressiveProfile(context, null, false, (key, anchor) -> {});
+        shortcut.bind(1 << KEY_MESSAGE | 1 << KEY_CALL, false, false);
+        List<String> shortcutClicks = new ArrayList<>();
+        shortcut.setLeadingShortcut(R.drawable.msg_gift_premium, "Gift", v -> shortcutClicks.add("gift"), v -> {
+            shortcutClicks.add("manage");
+            return true;
+        });
+        check(shortcut.primary.getChildCount() == 3, "missing leading profile shortcut");
+        shortcut.primary.getChildAt(0).performClick();
+        shortcut.primary.getChildAt(0).performLongClick();
+        check(shortcutClicks.equals(List.of("gift", "manage")), "profile shortcut actions");
+        shortcut.setLeadingShortcut(0, null, null, null);
+        check(shortcut.primary.getChildCount() == 2, "profile shortcut remains after hiding");
+
         int[][] cases = {
                 {KEY_JOIN, KEY_DISCUSS, KEY_REPORT, KEY_SHARE},
                 {KEY_NOTIFICATION, KEY_DISCUSS, KEY_STREAM, KEY_LEAVE},
@@ -621,6 +635,17 @@ public class ExpressiveTest extends Instrumentation {
         for (UItem item : items) if (item.view != s.titleBlock) page.addView(item.view, -1, -2);
         layout(page, width, 0);
         checkText(page);
+        if (s.centeredAvatar) {
+            ViewGroup column = (ViewGroup) s.avatarView.getParent();
+            check(Math.abs(s.avatarView.getLeft() + s.avatarView.getWidth() / 2f - column.getWidth() / 2f) <= 1,
+                    "settings avatar is off center");
+            ViewGroup buttons = (ViewGroup) column.getChildAt(column.getChildCount() - 1);
+            check(buttons.getTop() > s.avatarView.getBottom() && buttons.getChildCount() == 3,
+                    "settings action row should be below the avatar and text");
+            for (int i = 0; i < buttons.getChildCount(); i++) buttons.getChildAt(i).performClick();
+            check(actions.equals(List.of("photo", "accounts", "edit")), "centered settings actions");
+            actions.clear();
+        }
         ViewGroup pair = (ViewGroup)s.tilesBlock.getChildAt(0);
         ViewGroup tileSurface = (ViewGroup)((ViewGroup)pair.getChildAt(0)).getChildAt(0);
         View reference = tileSurface.getChildAt(0);
@@ -1383,6 +1408,9 @@ public class ExpressiveTest extends Instrumentation {
                 fonts();
                 settings(dp(720), "tablet", true);
                 settings(dp(640), "landscape", false);
+                BuiltInFeatures.centered = true;
+                settings(dp(360), "centered", false);
+                BuiltInFeatures.centered = false;
                 messageMotion();
             } catch(Throwable t) { error = android.util.Log.getStackTraceString(t); }
         });

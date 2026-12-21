@@ -194,8 +194,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
     private UniversalRecyclerView listView;
 
     private SimpleActionBarMenuItem searchItem;
-    private ActionBarMenuItem otherItem;
-    private ImageView floatingSearchButton;
+    private SimpleActionBarMenuItem otherItem;
     private String query;
     private ProfileActivity.SearchAdapter search;
 
@@ -370,7 +369,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             @Override
             public void onSearchCollapse() {
                 animatorSearchPageVisible.setValue(false, true);
-                updateFloatingSearchButton();
+                updateSettingsBottomPadding();
                 updateActionBarVisible();
                 listView.adapter.update(false);
             }
@@ -378,7 +377,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             @Override
             public void onSearchExpand() {
                 animatorSearchPageVisible.setValue(true, true);
-                updateFloatingSearchButton();
+                updateSettingsBottomPadding();
                 search.search(query = "");
                 updateActionBarVisible();
                 listView.adapter.update(false);
@@ -560,13 +559,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             return true;
         });
 
-        floatingSearchButton = new ImageView(context);
-        floatingSearchButton.setImageResource(R.drawable.outline_header_search);
-        floatingSearchButton.setScaleType(ImageView.ScaleType.CENTER);
-        floatingSearchButton.setContentDescription(getString(R.string.Search));
-        floatingSearchButton.setOnClickListener(v -> simpleActionBar.openSearchField(true));
-        floatingSearchButton.setFocusable(true);
-        contentView.addView(floatingSearchButton, LayoutHelper.createFrame(52, 52, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 14, 12));
 
         navigationBar = new View(context);
 //        fragmentView.addView(navigationBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL));
@@ -608,7 +600,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (listView == null || listView.adapter == null) return false;
         boolean sectionsChanged = listView.hasMaterialSettings() != RecyclerListView.materialSettingsEnabled();
         if (!sectionsChanged && (app.exteraless.features.BuiltInFeatures.expressiveSettings() == (expressive != null)
-                && (expressive == null || expressive.largeCards == app.exteraless.features.BuiltInFeatures.largeCards()))) {
+                && (expressive == null || expressive.largeCards == app.exteraless.features.BuiltInFeatures.largeCards()
+                && expressive.centeredAvatar == app.exteraless.features.BuiltInFeatures.centeredProfile()))) {
             return false;
         }
         if (sectionsChanged) listView.setSettingsSections();
@@ -695,8 +688,9 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         simpleActionBar.setSolidButtons(expressive != null);
         simpleActionBar.setSettingsTitlePlate(RecyclerListView.materialSettingsEnabled());
         simpleActionBar.setFitTitlePlateToButtons(expressive != null);
-        searchItem.setShown(expressive == null, false);
-        updateFloatingSearchButton();
+        searchItem.setShown(true, false);
+        otherItem.setShown(expressive == null, false);
+        updateSettingsBottomPadding();
         if (searchItem != null && listView != null) {
             updateActionBarVisible(true, false);
         }
@@ -778,12 +772,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         titleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteBlackText));
         subtitleView.setTextColor(getThemedColor(Theme.key_windowBackgroundWhiteGrayText));
         searchItem.updateColor();
-        if (floatingSearchButton != null) {
-            int surface = app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourceProvider);
-            int icon = app.exteraless.appearance.ChatHeaderUiHelper.getButtonIconColor(resourceProvider);
-            floatingSearchButton.setBackground(Theme.createSimpleSelectorCircleDrawable(dp(52), surface, Theme.multAlpha(icon, .16f)));
-            floatingSearchButton.setColorFilter(icon, PorterDuff.Mode.SRC_IN);
-        }
 
         final int navigationBarColor = getThemedColor(Theme.key_windowBackgroundWhite);
         if (navigationBar.getBackground() == null || navigationBarColor != lastNavigationBarColor) {
@@ -1448,10 +1436,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }, 0);
     }
 
-    /** Кнопка «Аккаунты» в карточке профиля: другие аккаунты и «Добавить аккаунт». */
+    /** Действия с аккаунтами и информация о приложении. */
     private void showAccountsMenu(View anchor) {
         final ItemOptions options = ItemOptions.makeOptions(this, anchor);
+        int count = 0;
         for (int i = 0; i < accountNumbers.size(); i++) {
+            if (count == 2) addAccountsAboutItem(options);
             final int account = accountNumbers.get(i);
             final TLRPC.User accountUser = UserConfig.getInstance(account).getCurrentUser();
             final String name = accountUser != null ? UserObject.getUserName(accountUser) : String.valueOf(account + 1);
@@ -1460,22 +1450,24 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                     LaunchActivity.instance.switchToAccount(account, true);
                 }
             });
+            count++;
         }
-        int freeAccount = -1;
-        for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (!UserConfig.getInstance(a).isClientActivated()) {
-                freeAccount = a;
+        if (count == 2) addAccountsAboutItem(options);
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            if (!UserConfig.getInstance(account).isClientActivated()) {
+                final int free = account;
+                options.add(R.drawable.msg_contact_add, getString(R.string.AddAnotherAccount), () -> presentFragment(new LoginActivity(free)));
                 break;
             }
         }
-        if (freeAccount >= 0) {
-            final int free = freeAccount;
-            if (!accountNumbers.isEmpty()) {
-                options.addGap();
-            }
-            options.add(R.drawable.msg_contact_add, getString(R.string.AddAnotherAccount), () -> presentFragment(new LoginActivity(free)));
-        }
+        if (count < 2) addAccountsAboutItem(options);
+        options.add(R.drawable.msg_leave, getString(R.string.LogOut), () -> presentSettingFragment(new LogoutActivity()));
         options.show();
+    }
+
+    private void addAccountsAboutItem(ItemOptions options) {
+        options.add(R.drawable.msg_info, app.exteraless.appearance.FloatingDockConfig.tr("О приложении", "About"),
+                () -> presentFragment(new MateriallessAboutActivity()));
     }
 
     private void showClearSearchHistoryDialog() {
@@ -1520,7 +1512,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         navigationBarHeight = bottom;
         updateActionBarFadeHeight(top);
         BaseFragmentSimpleGlass.setListViewParams(listView, top, bottom, dp(12), settingsBottomPadding());
-        updateFloatingSearchButton();
+        updateSettingsBottomPadding();
         if (expressive != null) {
             scheduleItemsUpdate(false);
             if (atTop) {
@@ -1538,19 +1530,16 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         }
         miniPlayerPadding = padding;
         if (listView != null) {
-            updateFloatingSearchButton();
+            updateSettingsBottomPadding();
         }
     }
 
     private int settingsBottomPadding() {
-        return additionNavigationBarHeight + miniPlayerPadding
-                + (expressive != null && !simpleActionBar.isSearchFieldVisible() ? dp(64) : 0);
+        return additionNavigationBarHeight + miniPlayerPadding;
     }
 
-    private void updateFloatingSearchButton() {
-        if (floatingSearchButton == null || listView == null) return;
-        floatingSearchButton.setVisibility(expressive != null && !simpleActionBar.isSearchFieldVisible() ? View.VISIBLE : View.GONE);
-        floatingSearchButton.setTranslationY(-navigationBarHeight - additionNavigationBarHeight - miniPlayerPadding);
+    private void updateSettingsBottomPadding() {
+        if (listView == null) return;
         int padding = navigationBarHeight + settingsBottomPadding()
                 + BaseFragmentSimpleGlass.getOverscan(navigationBarHeight);
         if (padding != listView.getPaddingBottom()) {
@@ -1847,7 +1836,6 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
             boolean dark = resourcesProvider != null ? resourcesProvider.isDark() : Theme.isCurrentThemeDark();
             return app.exteraless.settingslist.ExpressiveStyle.mix(surface, surfaceAccent, dark ? .19f : .26f);
         }
-        private static final int[] COOKIE_LOBES = {12, 8, 10, 6};
 
         private static boolean expressiveOn() {
             return app.exteraless.features.BuiltInFeatures.expressiveSettings();
@@ -1910,7 +1898,8 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 iconView.setLayoutParams(glyphParams);
             }
             // стиль Expressive: печенька вместо круга, крупный жирный заголовок, подпись в 2 строки
-            iconBackground.setCookie(expressiveMode ? COOKIE_LOBES[Math.abs(icon) % COOKIE_LOBES.length] : 0, 0.07f);
+            iconBackground.setSectionShape(expressiveMode
+                    ? Math.floorMod(icon, app.exteraless.settingslist.ExpressiveSettings.SECTION_ICON_SHAPE_COUNT) : -1);
             titleView.setTextSize(expressiveMode ? TypedValue.COMPLEX_UNIT_SP : TypedValue.COMPLEX_UNIT_DIP, large ? 18 : 16);
             titleView.setTypeface(expressiveMode ? AndroidUtilities.bold() : AndroidUtilities.regular());
             subtitleView.setTextSize(expressiveMode ? TypedValue.COMPLEX_UNIT_SP : TypedValue.COMPLEX_UNIT_DIP, large ? 14 : 13);
@@ -2023,19 +2012,22 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 this.border = drawBorder;
             }
 
-            private int cookieLobes;
-            private float cookieAmp;
-            private int cookieW = -1, cookieH = -1;
+            private int sectionShape = -1;
+            private boolean sectionShapeDirty = true;
             private final android.graphics.Path cookiePath = new android.graphics.Path();
 
-            /** Волнистая «печенька» вместо круга/квадрата; lobes = 0 выключает. */
-            public void setCookie(int lobes, float amp) {
-                if (cookieLobes != lobes || cookieAmp != amp) {
-                    cookieLobes = lobes;
-                    cookieAmp = amp;
-                    cookieW = -1;
+            public void setSectionShape(int shape) {
+                if (sectionShape != shape) {
+                    sectionShape = shape;
+                    sectionShapeDirty = true;
                     invalidateSelf();
                 }
+            }
+
+            @Override
+            protected void onBoundsChange(Rect bounds) {
+                super.onBoundsChange(bounds);
+                sectionShapeDirty = true;
             }
 
             private boolean circle;
@@ -2052,13 +2044,12 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             @Override
             public void draw(@NonNull Canvas canvas) {
-                if (cookieLobes > 0) {
+                if (sectionShape >= 0) {
                     final Rect b = getBounds();
-                    if (b.width() != cookieW || b.height() != cookieH) {
-                        cookieW = b.width();
-                        cookieH = b.height();
-                        app.exteraless.settingslist.ExpressiveSettings.cookie(cookiePath, b.exactCenterX(), b.exactCenterY(),
-                                Math.min(b.width(), b.height()) / 2f, cookieLobes, cookieAmp);
+                    if (sectionShapeDirty) {
+                        sectionShapeDirty = false;
+                        app.exteraless.settingslist.ExpressiveSettings.sectionIconShape(cookiePath, b.exactCenterX(), b.exactCenterY(),
+                                Math.min(b.width(), b.height()) / 2f, sectionShape);
                     }
                     canvas.drawPath(cookiePath, paint);
                     return;

@@ -23,6 +23,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -83,6 +84,11 @@ public final class BadgesRepository {
 
     private static final String SIGN_PREFIX = "materialless-badges-v1";
 
+    // A reserved range outside Telegram peer IDs keeps the catalog readable by older clients.
+    private static final long CLIENT_USER_ID_LIMIT = 1L << 52;
+    private static final String CLIENT_ACCESS_DENIED = "materialless:client-access:denied";
+
+    private final HashSet<Long> deniedClientUsers = new HashSet<>();
     private final TreeMap<Long, Entry> entries = new TreeMap<>();
     private final ArrayDeque<Publication> publications = new ArrayDeque<>();
     private Download download;
@@ -155,13 +161,16 @@ public final class BadgesRepository {
     public synchronized ArrayList<Entry> list() {
         ensureStarted();
         ArrayList<Entry> result = new ArrayList<>(entries.size());
-        for (Entry e : entries.values()) result.add(new Entry(e.id, e.badges));
+        for (Entry e : entries.values()) {
+            if (!isAccessRecord(e.id)) result.add(new Entry(e.id, e.badges));
+        }
         return result;
     }
 
     /** Все бейджи пользователя (до трёх); пусто, если ничего не выдано. */
     public synchronized List<BadgeDTO> badgesOf(long id) {
         ensureStarted();
+        if (isAccessRecord(id)) return Collections.emptyList();
         Entry e = entries.get(id);
         if (e == null) return Collections.emptyList();
         ArrayList<BadgeDTO> result = new ArrayList<>(e.badges.size());
@@ -171,8 +180,57 @@ public final class BadgesRepository {
 
     public synchronized Entry get(long userId) {
         ensureStarted();
+        if (isAccessRecord(userId)) return null;
         Entry e = entries.get(userId);
         return e == null ? null : new Entry(e.id, e.badges);
+    }
+
+    public static boolean validClientUserId(long userId) {
+        return userId > 0 && userId < CLIENT_USER_ID_LIMIT;
+    }
+
+    private static boolean isAccessRecord(long id) {
+        return id > Long.MIN_VALUE && id < Long.MIN_VALUE + CLIENT_USER_ID_LIMIT;
+    }
+
+    public synchronized boolean isClientAccessDenied(long userId) {
+        initialize();
+        return deniedClientUsers.contains(userId);
+    }
+
+    public synchronized boolean hasClientAccessRestriction(long userId) {
+        initialize();
+        return validClientUserId(userId) && isDenial(entries.get(Long.MIN_VALUE + userId));
+    }
+
+    public synchronized void setClientAccessDenied(long userId, boolean denied) {
+        initialize();
+        if (!BadgesConfig.canPublishClientAccess() || !validClientUserId(userId)) return;
+        long key = Long.MIN_VALUE + userId;
+        if (denied) {
+            if (isDenial(entries.get(key))) return;
+            entries.put(key, new Entry(key, 0, CLIENT_ACCESS_DENIED));
+        } else if (entries.remove(key) == null) {
+            return;
+        }
+        edited();
+    }
+
+    private static boolean isDenial(Entry entry) {
+        return entry != null && isAccessRecord(entry.id) && entry.badges.size() == 1
+                && entry.documentId == 0 && CLIENT_ACCESS_DENIED.equals(entry.text);
+    }
+
+    private boolean updateClientAccess(Snapshot snapshot) {
+        if (!snapshot.authoritative) return false;
+        HashSet<Long> next = new HashSet<>();
+        for (Entry e : snapshot.entries.values()) {
+            if (isDenial(e)) next.add(e.id - Long.MIN_VALUE);
+        }
+        if (deniedClientUsers.equals(next)) return false;
+        deniedClientUsers.clear();
+        deniedClientUsers.addAll(next);
+        return true;
     }
 
     public synchronized long pendingRevision() {
@@ -181,6 +239,7 @@ public final class BadgesRepository {
 
     // A menu refers to the badges it displayed. An index alone can point at a different badge later.
     private boolean matches(Entry shown) {
+        if (isAccessRecord(shown.id)) return false;
         Entry current = entries.get(shown.id);
         if (current == null || current.badges.size() != shown.badges.size()) return false;
         for (int i = 0; i < current.badges.size(); i++) {
@@ -210,6 +269,7 @@ public final class BadgesRepository {
 
     /** Старое поведение: заменяет все бейджи пользователя одним. */
     public synchronized void put(long userId, long documentId, String text) {
+        if (isAccessRecord(userId)) return;
         initialize();
         entries.put(userId, new Entry(userId, documentId, text));
         edited();
@@ -217,6 +277,7 @@ public final class BadgesRepository {
 
     /** @return false, если у пользователя уже {@link #MAX_BADGES} бейджа. */
     public synchronized boolean addBadge(long userId, long documentId, String text) {
+        if (isAccessRecord(userId)) return false;
         initialize();
         Entry old = entries.get(userId);
         ArrayList<Badge> list = old == null ? new ArrayList<>() : new ArrayList<>(old.badges);
@@ -230,6 +291,7 @@ public final class BadgesRepository {
     }
 
     public synchronized void setBadge(long userId, int index, long documentId, String text) {
+        if (isAccessRecord(userId)) return;
         initialize();
         Entry old = entries.get(userId);
         if (old == null || index < 0 || index >= old.badges.size()) {
@@ -242,6 +304,7 @@ public final class BadgesRepository {
     }
 
     public synchronized void removeBadge(long userId, int index) {
+        if (isAccessRecord(userId)) return;
         initialize();
         Entry old = entries.get(userId);
         if (old == null || index < 0 || index >= old.badges.size()) {
@@ -258,6 +321,7 @@ public final class BadgesRepository {
     }
 
     public synchronized void remove(long userId) {
+        if (isAccessRecord(userId)) return;
         initialize();
         if (entries.remove(userId) != null) edited();
     }
@@ -272,7 +336,7 @@ public final class BadgesRepository {
     private void apply() {
         HashMap<Long, BadgeInfo> badges = new HashMap<>();
         for (Entry e : entries.values()) {
-            if (e.badges.isEmpty()) {
+            if (isAccessRecord(e.id) || e.badges.isEmpty()) {
                 continue;
             }
             badges.put(e.id, new BadgeInfo(new BadgeDTO(e.documentId, e.text), ProfileStatus.DEFAULT, false));
@@ -294,21 +358,18 @@ public final class BadgesRepository {
         return sb.toString();
     }
 
-    private static boolean verifyAny(String message, String sig) {
-        return BadgesCrypto.verify(BadgesConfig.OWNER_PUBLIC_KEY, message, sig)
-                || BadgesCrypto.verify(BadgesConfig.localPublicKey(), message, sig);
-    }
-
     private static final class Snapshot {
         final String json;
         final long updated;
         final int minutes;
+        final boolean authoritative;
         final TreeMap<Long, Entry> entries;
 
-        Snapshot(String json, long updated, int minutes, TreeMap<Long, Entry> entries) {
+        Snapshot(String json, long updated, int minutes, boolean authoritative, TreeMap<Long, Entry> entries) {
             this.json = json;
             this.updated = updated;
             this.minutes = minutes;
+            this.authoritative = authoritative;
             this.entries = entries;
         }
     }
@@ -336,10 +397,13 @@ public final class BadgesRepository {
                 parsed.put(e.id, e);
             }
         }
-        if (!verifyAny(canonical(updated, parsed.values()), root.optString("sig", null))) {
+        String message = canonical(updated, parsed.values());
+        String signature = root.optString("sig", null);
+        boolean authoritative = BadgesCrypto.verify(BadgesConfig.OWNER_PUBLIC_KEY, message, signature);
+        if (!authoritative && !BadgesCrypto.verify(BadgesConfig.localPublicKey(), message, signature)) {
             throw new IOException("bad signature");
         }
-        return new Snapshot(json, updated, root.optInt("refresh", -1), parsed);
+        return new Snapshot(json, updated, root.optInt("refresh", -1), authoritative, parsed);
     }
 
     private void install(Snapshot snapshot) {
@@ -350,7 +414,7 @@ public final class BadgesRepository {
         entries.clear();
         entries.putAll(snapshot.entries);
         apply();
-        if (changed) notifyChanged();
+        if (updateClientAccess(snapshot) || changed) notifyChanged();
     }
 
     private static String buildSigned(Publication publication, long updated) throws Exception {
@@ -542,6 +606,10 @@ public final class BadgesRepository {
                     verifiedJson = json;
                     if (revision == job.revision) dirty = false;
                     saveCache(json, null, job.minutes);
+                    if (BadgesConfig.isOfficialCatalog(job.repo, job.branch, job.path)
+                            && updateClientAccess(parse(json))) {
+                        notifyChanged();
+                    }
                 }
             } catch (Exception e) {
                 error = String.valueOf(e.getMessage());

@@ -149,6 +149,26 @@ class BadgesRepositoryTest {
             assert repo.get(-2).documentId == 31;
             return;
         }
+        if (scenario.equals("local-key-client-access")) {
+            long key = Long.MIN_VALUE + 12;
+            String value = "materialless:client-access:denied";
+            JSONObject record = new JSONObject().put("id", key).put("doc", 0).put("text", value);
+            String message = "materialless-badges-v1\n200\n" + key + "|0|" + value + "\n";
+            String catalog = new JSONObject().put("v", 1).put("updated", 200).put("users", new JSONArray().put(record))
+                    .put("sig", BadgesCrypto.sign(BadgesConfig.privateKey(), message)).toString();
+            repo.refresh(BadgesRepositoryTest::done);
+            request("GET").respond(200, catalog);
+            expect(true);
+
+            assert !repo.isClientAccessDenied(12);
+            assert repo.list().isEmpty();
+            assert repo.get(key) == null && repo.badgesOf(key).isEmpty();
+            assert !repo.addBadge(key, 1, "badge");
+            repo.setClientAccessDenied(13, true);
+            assert !repo.hasClientAccessRestriction(13);
+            assert repo.pendingRevision() == -1;
+            return;
+        }
         if (scenario.startsWith("menu-") || scenario.startsWith("grant-")) {
             new BadgeMenuTest().run(scenario);
             return;

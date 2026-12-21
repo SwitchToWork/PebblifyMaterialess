@@ -61,6 +61,7 @@ public class BadgesAdminActivity extends BaseFragment {
     private static final int ID_REFRESH = -409;
     private static final int ID_AUTO = -410;
     private static final int ID_PUSH = -411;
+    private static final int ID_CLIENT_ACCESS = -412;
     /** Варианты автообновления для всех пользователей, минуты (0 = только при запуске приложения). */
     private static final int[] AUTO_MINUTES = {1, 5, 15, 30, 60, 360, 1440, 0};
     private static final int ID_USER = 1_000_000;
@@ -180,6 +181,9 @@ public class BadgesAdminActivity extends BaseFragment {
                 "Интервал уходит в опубликованный список, и все клиенты проверяют его с этим периодом. «Обновить у всех сейчас» публикует список заново: пользователи получат его при ближайшей проверке, то есть не позже выбранного интервала.",
                 "The interval is stored in the published list and every client checks it at that period. “Update everyone now” republishes the list: users get it on their next check, no later than the chosen interval.")));
 
+        if (owner) {
+            items.add(UItem.asButton(ID_CLIENT_ACCESS, tr("Доступ к materialless", "materialless access")));
+        }
         items.add(UItem.asHeader(tr("Выданные бейджи", "Issued badges")));
         items.add(UItem.asButton(ID_GIVE, R.drawable.msg_add, tr("Выдать бейдж", "Give a badge")));
         for (BadgesRepository.Entry e : BadgesRepository.INSTANCE.list()) {
@@ -258,6 +262,11 @@ public class BadgesAdminActivity extends BaseFragment {
         schedule.addView(push, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 46, 0, 12, 0, 0));
         addDashboardRow(items, ID_AUTO, schedule, 0, 14);
 
+        if (owner) {
+            addDashboardRow(items, ID_CLIENT_ACCESS, dashboardTile(context, R.drawable.baseline_vpn_key_24,
+                    tr("Доступ к materialless", "materialless access"), tr("По Telegram ID", "By Telegram ID"),
+                    true, () -> runAction(ID_CLIENT_ACCESS)), 0, 14);
+        }
         var entries = BadgesRepository.INSTANCE.list();
         addDashboardSection(items, context, -423, tr("Выданные бейджи", "Issued badges"), Integer.toString(entries.size()));
         for (BadgesRepository.Entry entry : entries) {
@@ -489,6 +498,9 @@ public class BadgesAdminActivity extends BaseFragment {
     private void runAction(int id) {
         if (getParentActivity() == null) return;
         switch (id) {
+            case ID_CLIENT_ACCESS:
+                editClientAccess();
+                break;
             case ID_GENERATE:
                 confirmGenerate();
                 break;
@@ -623,6 +635,50 @@ public class BadgesAdminActivity extends BaseFragment {
             return false;
         }
         return true;
+    }
+
+    private void editClientAccess() {
+        if (!ready()) return;
+        if (!BadgesConfig.canPublishClientAccess()) {
+            toast(false, tr("Нужны ключ владельца и настройки общего каталога",
+                    "The owner's key and shared catalog settings are required"));
+            return;
+        }
+        prompt(tr("Telegram ID пользователя", "Telegram user ID"), "", false, input -> {
+            long userId;
+            try {
+                userId = Long.parseLong(input.trim());
+            } catch (NumberFormatException e) {
+                userId = 0;
+            }
+            if (!BadgesRepository.validClientUserId(userId)) {
+                toast(false, tr("Введи числовой Telegram ID", "Enter a numeric Telegram ID"));
+                return;
+            }
+            if (userId == getUserConfig().getClientUserId()) {
+                toast(false, tr("Выбери другой аккаунт", "Select another account"));
+                return;
+            }
+            confirmClientAccess(userId);
+        });
+    }
+
+    private void confirmClientAccess(long userId) {
+        BadgesRepository repository = BadgesRepository.INSTANCE;
+        boolean deny = !repository.hasClientAccessRestriction(userId);
+        String action = deny ? tr("Ограничить доступ", "Restrict access") : tr("Вернуть доступ", "Restore access");
+        showDialog(new AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                .setTitle(action)
+                .setMessage(deny
+                        ? tr("ID будет записан в публичный каталог ограничений materialless.",
+                                "This ID will be recorded in the public materialless access catalog.") + "\n\n" + userId
+                        : Long.toString(userId))
+                .setNegativeButton(tr("Отмена", "Cancel"), null)
+                .setPositiveButton(action, (dialog, which) -> {
+                    if (!ready() || !BadgesConfig.canPublishClientAccess()) return;
+                    repository.setClientAccessDenied(userId, deny);
+                    publish(tr("Доступ обновлён", "Access updated"));
+                }).create());
     }
 
     private void giveBadge() {

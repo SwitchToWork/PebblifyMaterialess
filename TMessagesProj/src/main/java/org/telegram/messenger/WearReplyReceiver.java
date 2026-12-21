@@ -38,7 +38,8 @@ public class WearReplyReceiver extends BroadcastReceiver {
         long topicId = intent.getLongExtra("topic_id", 0);
         int currentAccount = intent.getIntExtra("currentAccount", 0);
         int[] voiceMsgIds = intent.getIntArrayExtra("voice_msg_ids");
-        if (dialogId == 0 || maxId == 0 || !UserConfig.isValidAccount(currentAccount)) {
+        if (dialogId == 0 || maxId == 0 || !UserConfig.isValidAccount(currentAccount)
+                || app.exteraless.badges.ClientAccess.isDenied(currentAccount)) {
             return;
         }
         AccountInstance accountInstance = AccountInstance.getInstance(currentAccount);

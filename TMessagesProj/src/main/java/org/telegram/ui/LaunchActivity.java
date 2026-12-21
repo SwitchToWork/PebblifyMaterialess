@@ -78,6 +78,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.Toast;
+import android.widget.TextView;
 import android.window.BackEvent;
 import android.window.OnBackAnimationCallback;
 import android.window.OnBackInvokedCallback;
@@ -280,7 +281,12 @@ import tw.nekomimi.nekogram.helpers.SettingsHelper;
 import tw.nekomimi.nekogram.helpers.remote.EmojiHelper;
 import tw.nekomimi.nekogram.helpers.remote.PagePreviewRulesHelper;
 import tw.nekomimi.nekogram.helpers.remote.UpdateHelper;
+import app.exteraless.appearance.FloatingDockConfig;
+import app.exteraless.badges.BadgesRepository;
+import app.exteraless.badges.ClientAccess;
 import app.exteraless.chats.UserLookup;
+import app.exteraless.settingslist.ExpressiveStyle;
+import tw.nekomimi.nekogram.helpers.PasscodeHelper;
 import app.exteraless.contacts.SystemContacts;
 import app.exteraless.settings.OpenExteraSettingsActivity;
 import tw.nekomimi.nekogram.utils.AlertUtil;
@@ -720,6 +726,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
         checkLayout();
         checkSystemBarColors();
+        BadgesRepository.INSTANCE.addListener(clientAccessListener);
+        updateClientAccess();
         handleIntent(getIntent(), false, savedInstanceState != null, false, null, true, true);
         try {
             String os1 = Build.DISPLAY;
@@ -1253,7 +1261,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
             if (splash.getParent() instanceof ViewGroup) {
                 ((ViewGroup) splash.getParent()).removeView(splash);
             }
-            app.exteraless.updater.ChangelogHelper.maybeShow(this);
+            if (!showingClientAccessScreen()) {
+                app.exteraless.updater.ChangelogHelper.maybeShow(this);
+            }
         }), START_SPLASH_MIN_MS);
     }
 
@@ -1359,12 +1369,105 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private boolean switchingAccount;
+    private FrameLayout clientAccessScreen;
+    private TextView clientAccessSwitch;
+    private int previousDrawerAccessibility;
+    private final BadgesRepository.Listener clientAccessListener = this::updateClientAccess;
+
+    private static String clientAccessMessage() {
+        return FloatingDockConfig.tr("Доступ к materialless ограничен для этого аккаунта.",
+                "This account’s access to materialless is restricted.");
+    }
+
+    private boolean showingClientAccessScreen() {
+        return clientAccessScreen != null && clientAccessScreen.getVisibility() == View.VISIBLE;
+    }
+
+    private int findAllowedAccount() {
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            if (account != currentAccount && UserConfig.getInstance(account).isClientActivated()
+                    && !PasscodeHelper.isAccountHidden(account) && !ClientAccess.isDenied(account)) {
+                return account;
+            }
+        }
+        return -1;
+    }
+
+    private void updateClientAccess() {
+        if (!isActive || isFinishing() || drawerLayoutContainer == null) return;
+        if (!ClientAccess.isDenied(currentAccount)) {
+            if (showingClientAccessScreen()) {
+                clientAccessScreen.setVisibility(View.GONE);
+                drawerLayoutContainer.setImportantForAccessibility(previousDrawerAccessibility);
+            }
+            return;
+        }
+        if (clientAccessScreen == null) {
+            clientAccessScreen = new FrameLayout(this);
+            clientAccessScreen.setClickable(true);
+            clientAccessScreen.setFocusableInTouchMode(true);
+            clientAccessScreen.setVisibility(View.GONE);
+            LinearLayout content = new LinearLayout(this);
+            content.setOrientation(LinearLayout.VERTICAL);
+            content.setGravity(Gravity.CENTER_HORIZONTAL);
+            TextView title = ExpressiveStyle.label(this, clientAccessMessage(), 20,
+                    Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), true);
+            title.setGravity(Gravity.CENTER);
+            content.addView(title);
+            clientAccessSwitch = ExpressiveStyle.label(this,
+                    FloatingDockConfig.tr("Переключить аккаунт", "Switch account"), 16,
+                    Theme.getColor(Theme.key_windowBackgroundWhiteBlueText), true);
+            clientAccessSwitch.setGravity(Gravity.CENTER);
+            clientAccessSwitch.setOnClickListener(v -> {
+                if (SharedConfig.isWaitingForPasscodeEnter) return;
+                if (AndroidUtilities.needShowPasscode(true)) {
+                    showPasscodeActivity(true, false, -1, -1, null, null);
+                    return;
+                }
+                int next = findAllowedAccount();
+                if (next != -1) switchToAccount(next, true);
+            });
+            content.addView(clientAccessSwitch, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 0, 12, 0, 0));
+            TextView close = ExpressiveStyle.label(this, FloatingDockConfig.tr("Закрыть", "Close"), 16,
+                    Theme.getColor(Theme.key_windowBackgroundWhiteBlackText), true);
+            close.setGravity(Gravity.CENTER);
+            close.setOnClickListener(v -> finish());
+            content.addView(close, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48));
+            frameLayout.addView(clientAccessScreen, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            clientAccessScreen.addView(content, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
+                    LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 32, 0, 32, 0));
+        }
+        clientAccessScreen.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundWhite));
+        clientAccessSwitch.setVisibility(findAllowedAccount() == -1 ? View.GONE : View.VISIBLE);
+        if (!showingClientAccessScreen()) {
+            previousDrawerAccessibility = drawerLayoutContainer.getImportantForAccessibility();
+            drawerLayoutContainer.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            AndroidUtilities.hideKeyboard(getCurrentFocus());
+            actionBarLayout.dismissDialogs();
+            if (AndroidUtilities.isTablet()) {
+                if (rightActionBarLayout != null) rightActionBarLayout.dismissDialogs();
+                if (layersActionBarLayout != null) layersActionBarLayout.dismissDialogs();
+            }
+            if (PhotoViewer.hasInstance() && PhotoViewer.getInstance().isVisible()) {
+                PhotoViewer.getInstance().closePhoto(false, true);
+            }
+            StoryRecorder.destroyInstance();
+            clientAccessScreen.setVisibility(View.VISIBLE);
+            clientAccessScreen.requestFocus();
+        }
+        clientAccessScreen.bringToFront();
+    }
+
     public void switchToAccount(int account, boolean removeAll) {
         switchToAccount(account, removeAll, obj -> new MainTabsActivity());
     }
 
     public void switchToAccount(int account, boolean removeAll, GenericProvider<Void, MainTabsActivity> dialogsActivityProvider) {
         if (account == UserConfig.selectedAccount || !UserConfig.isValidAccount(account)) {
+            return;
+        }
+        if (ClientAccess.isDenied(account)) {
+            Toast.makeText(this, clientAccessMessage(), Toast.LENGTH_SHORT).show();
             return;
         }
         switchingAccount = true;
@@ -1412,6 +1515,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         }
 
         switchingAccount = false;
+        updateClientAccess();
     }
 
     /**
@@ -1431,9 +1535,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     private void switchToAvailableAccountOrLogout() {
+        updateClientAccess();
         int account = -1;
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
-            if (UserConfig.getInstance(a).isClientActivated()) {
+            if (UserConfig.getInstance(a).isClientActivated() && !ClientAccess.isDenied(a)) {
                 account = a;
                 break;
             }
@@ -1717,6 +1822,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     // before, вернувший true, глотает интент (оригинальная обработка не выполняется);
     // after зовётся всегда (finally) после оригинальной обработки.
     private boolean handleIntent(Intent intent, boolean isNew, boolean restore, boolean fromPassword, Browser.Progress progress, boolean rebuildFragments, boolean openedTelegram) {
+        int targetAccount = intent == null ? UserConfig.selectedAccount
+                : intent.getIntExtra("currentAccount", UserConfig.selectedAccount);
+        if (!UserConfig.isValidAccount(targetAccount)) targetAccount = UserConfig.selectedAccount;
+        if (ClientAccess.isDenied(targetAccount)) {
+            updateClientAccess();
+            if (!showingClientAccessScreen()) {
+                Toast.makeText(this, clientAccessMessage(), Toast.LENGTH_SHORT).show();
+            }
+            return false;
+        }
         if (intent != null && app.exteraless.plugins.PluginsController.getInstance().isEngineEnabled()
                 && app.exteraless.plugins.intents.IntentsDispatcher.hasHandlers()) {
             java.util.Map<String, Object> pluginContext = app.exteraless.plugins.intents.IntentsDispatcher.buildIntentContext(
@@ -7458,6 +7573,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     protected void onDestroy() {
+        BadgesRepository.INSTANCE.removeListener(clientAccessListener);
         pendingIconImage = null;
         app.exteraless.icons.picker.IconPickerController.onDestroy(this);
         app.exteraless.plugins.PluginsController.getInstance().executeOnAppEvent(app.exteraless.plugins.PluginsConstants.EVENT_APP_STOP);
@@ -7587,6 +7703,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         super.onResume();
         WidgetMedia.onAppPaused(false);
         isResumed = true;
+        updateClientAccess();
         app.exteraless.plugins.PluginsController.getInstance().executeOnAppEvent(app.exteraless.plugins.PluginsConstants.EVENT_APP_RESUME);
         app.exteraless.plugins.PluginDenialNotice.flush();
         app.exteraless.crash.CrashReportDialog.showIfPending(this);
@@ -7838,6 +7955,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 updateCurrentConnectionState(account);
             }
         } else if (id == NotificationCenter.mainUserInfoChanged) {
+            updateClientAccess();
 
         } else if (id == NotificationCenter.attachMenuBotsDidLoad) {
 
@@ -8993,6 +9111,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
     }
 
     public boolean onBackPressed(boolean invoked) {
+        if (showingClientAccessScreen()) {
+            if (invoked) finish();
+            return false;
+        }
         if (app.exteraless.icons.picker.IconPickerController.onBackPressed(invoked)) {
             return false;
         }
@@ -9102,6 +9224,7 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (showingClientAccessScreen()) return super.dispatchKeyEvent(event);
         int keyCode = event.getKeyCode();
         if (event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_UP || event.getKeyCode() == KeyEvent.KEYCODE_VOLUME_DOWN) {
             BaseFragment baseFragment = getLastFragment();

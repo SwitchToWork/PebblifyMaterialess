@@ -119,6 +119,7 @@ public class BadgesController {
 
 @pytest.mark.parametrize('scenario', [
     'fresh', 'expired', 'damaged', 'future', 'long-session', 'retry', 'shared', 'shared-error',
+    'local-key-client-access',
     'reject-old', 'invalid', 'truncated', 'edit', 'remove', 'cold-edit', 'snapshot', 'atomic-cache',
     'close-refresh', 'close-error', 'close-publish', 'close-read-error', 'publish', 'publish-failure',
     'queued-edits', 'during-publish', 'after-publish', 'changed-branch', 'remote-changed', 'limit',

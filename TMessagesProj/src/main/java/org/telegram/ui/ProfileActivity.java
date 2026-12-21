@@ -478,8 +478,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private void bindExpressiveActions() {
         if (expressiveProfile == null || actionsView == null) return;
+        ActionBarMenuSubItem selectedShortcut = getProfileShortcutItem();
+        int selectedId = selectedShortcut == null ? 0 : (Integer) selectedShortcut.getTag();
         boolean ongoing = chatId != 0 && getMessagesController().getGroupCall(chatId, false) != null;
         int mask = actionsView.visibleActionsMask();
+        if (selectedId == gift_premium) mask &= ~(1 << ProfileActionsView.KEY_GIFT);
         if (hasChatEditTile()) mask |= 1 << ProfileActionsView.KEY_EDIT_INFO;
         if (hasAliasTile()) mask |= 1 << ExpressiveProfile.KEY_LOCAL_NAME;
         if (expressiveProfile.bind(mask, actionsView.notificationsEnabled(), ongoing) && listView != null) {
@@ -489,6 +492,65 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 expressiveProfile.bindTiles((LinearLayout) holder.itemView);
             }
             listView.requestLayout();
+        }
+        expressiveProfile.setLeadingShortcut(selectedShortcut == null ? 0 : profileShortcutIcon(selectedShortcut),
+                selectedShortcut == null ? null : selectedShortcut.getTextView().getText(), v -> {
+                    ActionBarMenuSubItem item = getProfileShortcutItem();
+                    if (item != null) item.performClick();
+                }, this::showProfileShortcutOptions);
+    }
+
+    private String profileShortcutPreference() {
+        return "profile_quick_action_" + getDialogId();
+    }
+
+    private ActionBarMenuSubItem getProfileShortcutItem() {
+        if (otherItem == null) return null;
+        int fallback = userId != 0 && userId == getUserConfig().getClientUserId() ? edit_color : gift_premium;
+        int id = getMessagesController().getMainSettings().getInt(profileShortcutPreference(), fallback);
+        ActionBarMenuSubItem item = id > 0 ? otherItem.getSubItem(id) : null;
+        return item != null && item.getVisibility() == View.VISIBLE ? item : null;
+    }
+
+    private int profileShortcutIcon(ActionBarMenuSubItem item) {
+        int icon = item.getIconResId();
+        if (icon == 0 && Integer.valueOf(edit_color).equals(item.getTag())) return R.drawable.menu_profile_colors;
+        return icon != 0 ? icon : R.drawable.msg_settings;
+    }
+
+    private void setProfileShortcut(int id) {
+        getMessagesController().getMainSettings().edit().putInt(profileShortcutPreference(), id).apply();
+        bindExpressiveActions();
+    }
+
+    private boolean showProfileShortcutOptions(View anchor) {
+        if (otherItem == null || getParentActivity() == null) return false;
+        ItemOptions options = ItemOptions.makeOptions(this, anchor);
+        options.add(R.drawable.msg_edit, app.exteraless.appearance.FloatingDockConfig.tr("Заменить кнопку", "Replace button"), () -> {
+            anchor.post(() -> {
+                if (otherItem == null || !otherItem.isAttachedToWindow()) return;
+                otherItem.toggleSubMenu();
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.info,
+                        app.exteraless.appearance.FloatingDockConfig.tr("Зажмите нужный пункт меню", "Press and hold a menu item")).show();
+            });
+        });
+        options.add(R.drawable.msg_cancel, app.exteraless.appearance.FloatingDockConfig.tr("Скрыть кнопку", "Hide button"),
+                () -> setProfileShortcut(-1));
+        options.show();
+        return true;
+    }
+
+    private void bindProfileShortcutMenu() {
+        if (expressiveProfile == null || otherItem == null || !otherItem.hasSubMenu()) return;
+        ActionBarPopupWindow.ActionBarPopupWindowLayout popup = otherItem.getPopupLayout();
+        for (int i = 0; i < popup.getItemsCount(); i++) {
+            if (popup.getItemAt(i) instanceof ActionBarMenuSubItem item && item.getTag() instanceof Integer id && id > 0) {
+                item.setOnLongClickListener(v -> {
+                    otherItem.closeSubMenu();
+                    setProfileShortcut(id);
+                    return true;
+                });
+            }
         }
     }
 
@@ -5716,8 +5778,14 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             @Override public void draw(Canvas canvas) {
                 final float frame = ExpressiveProfile.photoFrameProgress(currentExpandAnimatorValue);
-                if (expressiveProfile == null || frame >= 1f || needInsetForStories()) {
+                if (expressiveProfile == null || frame >= 1f) {
                     super.draw(canvas);
+                    return;
+                }
+                final float outlineAlpha = (1f - frame) * (1f - pullUpProgress);
+                if (needInsetForStories()) {
+                    super.draw(canvas);
+                    if (drawAvatar) ExpressiveProfile.drawAvatarOutline(canvas, null, getWidth(), getHeight(), outlineAlpha);
                     return;
                 }
                 if (maskCollapse != pullUpProgress || maskProgress != frame || maskWidth != getWidth() || maskHeight != getHeight()) {
@@ -5730,6 +5798,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 canvas.save();
                 canvas.clipPath(mask);
                 super.draw(canvas);
+                if (drawAvatar) ExpressiveProfile.drawAvatarOutline(canvas, mask, maskWidth, maskHeight, outlineAlpha);
                 canvas.restore();
             }
 
@@ -13775,6 +13844,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (otherItem != null && app.exteraless.badges.BadgeGrant.available() && (userId != 0 || chatId != 0)) {
             otherItem.addSubItem(give_badge, R.drawable.msg_gift_premium, app.exteraless.appearance.FloatingDockConfig.tr("Выдать бейдж", "Give a badge"));
         }
+
+        bindProfileShortcutMenu();
 
         // exteraless plugins: подменю PROFILE_ACTION_MENU в конце меню «⋮».
         if (otherItem != null) {

@@ -11,6 +11,10 @@
 - Removed the extra alphabet strip from Contacts. Settings cards use a wider range of theme colors.
 - The composer hint and typed text align with the center of the sticker button.
 
+**Changes in v3**
+- Search moved to the Settings header and About to the Accounts menu. Settings supports centered avatars and more icon background shapes.
+- Profiles gained an avatar outline and a configurable shortcut. The primary action buttons are round again.
+
 ## 1.8.5
 **Search and folders**
 - The chat list and search screen use the same search field height. Spacing between the header, search field and folders is consistent.
