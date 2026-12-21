@@ -2360,8 +2360,9 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
 
             giftsContainer = new ProfileGiftsContainer(profileActivity, context, profileActivity.getCurrentAccount(), ((ProfileActivity) profileActivity).getDialogId(), resourcesProvider, iBlur3FactoryLiquidGlass) {
                 @Override
-                protected void onMateriallessDecorationsLoaded() {
+                protected void onMateriallessDecorationPresenceChanged() {
                     SharedMediaLayout.this.updateTabs(true);
+                    SharedMediaLayout.this.onMateriallessGiftPresenceChanged();
                 }
 
                 @Override
@@ -6759,6 +6760,8 @@ public class SharedMediaLayout extends FrameLayout implements Theme.Colorable, N
     private long giftsLastHash;
     private boolean wasReordering;
     private int firstTab = -1;
+    protected void onMateriallessGiftPresenceChanged() {}
+
     public void updateTabs(boolean animated) {
         if (scrollSlidingTextTabStrip == null) {
             return;

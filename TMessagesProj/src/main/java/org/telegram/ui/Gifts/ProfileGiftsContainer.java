@@ -1473,7 +1473,7 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
         return materiallessDecorations != null && materiallessDecorations.length() > 0;
     }
 
-    protected void onMateriallessDecorationsLoaded() {}
+    protected void onMateriallessDecorationPresenceChanged() {}
 
     public void loadMateriallessDecorations() {
         if (dialogId <= 0 || materiallessDecorationsLoading) return;
@@ -1482,10 +1482,11 @@ public class ProfileGiftsContainer extends FrameLayout implements NotificationCe
                 null, false, (result, error) -> {
                     materiallessDecorationsLoading = false;
                     if (result == null || fragment.isFinished) return;
+                    boolean hadDecorations = hasMateriallessDecorations();
                     materiallessDecorations = result.optJSONArray("gifts");
                     Page page = getCurrentPage();
                     if (page != null) page.update(false);
-                    onMateriallessDecorationsLoaded();
+                    if (hadDecorations != hasMateriallessDecorations()) onMateriallessDecorationPresenceChanged();
                 });
     }
 

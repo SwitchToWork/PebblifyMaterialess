@@ -3923,6 +3923,12 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
 
             @Override
+            protected void onMateriallessGiftPresenceChanged() {
+                updateRowsIds();
+                if (listAdapter != null) listAdapter.notifyDataSetChanged();
+            }
+
+            @Override
             protected void onReorderingChanged() {
                 updateHeaderItems(true);
             }
@@ -12253,11 +12259,13 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     reportDividerRow = rowCount++;
                 }
 
+                boolean hasMateriallessGifts = sharedMediaLayout != null && sharedMediaLayout.giftsContainer != null &&
+                        sharedMediaLayout.giftsContainer.hasMateriallessDecorations();
                 if (myProfile && NaConfig.INSTANCE.getDisableStories().Bool()) {
-                    if (userInfo != null && userInfo.stargifts_count > 0) {
+                    if (hasMateriallessGifts || userInfo != null && userInfo.stargifts_count > 0) {
                         sharedMediaRow = rowCount++;
                     }
-                } else if (hasMedia || (user != null && user.bot && user.bot_can_edit && user.bot_has_main_app) || userInfo != null && userInfo.common_chats_count != 0 || myProfile) {
+                } else if (hasMateriallessGifts || hasMedia || (user != null && user.bot && user.bot_can_edit && user.bot_has_main_app) || userInfo != null && userInfo.common_chats_count != 0 || myProfile) {
                     sharedMediaRow = rowCount++;
                 } else if (lastSectionRow == -1 && needSendMessage) {
                     sendMessageRow = rowCount++;

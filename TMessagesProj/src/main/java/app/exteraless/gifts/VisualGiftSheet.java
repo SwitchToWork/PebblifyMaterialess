@@ -13,6 +13,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.NotificationCenter;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
@@ -40,6 +41,7 @@ import static android.view.View.VISIBLE;
 
 public final class VisualGiftSheet extends BottomSheet implements NotificationCenter.NotificationCenterDelegate {
     private final int account;
+    private final long sender;
     private final TLRPC.User recipient;
     private final Runnable onSent;
     private final Theme.ResourcesProvider colors;
@@ -70,6 +72,7 @@ public final class VisualGiftSheet extends BottomSheet implements NotificationCe
     private VisualGiftSheet(Context context, int account, TLRPC.User recipient, Theme.ResourcesProvider colors, Runnable onSent) {
         super(context, false, colors);
         this.account = account;
+        this.sender = UserConfig.getInstance(account).getClientUserId();
         this.recipient = recipient;
         this.colors = colors;
         this.onSent = onSent;
@@ -234,6 +237,10 @@ public final class VisualGiftSheet extends BottomSheet implements NotificationCe
     }
 
     private void send(JSONObject body) {
+        if (UserConfig.getInstance(account).getClientUserId() != sender) {
+            showError(tr("Аккаунт изменился. Открой меню подарков заново.", "The account changed. Open the gift menu again."), null);
+            return;
+        }
         busy = true;
         SharedLocalPremium.requestGifts(account, "/v1/gifts/give", body, true, (result, error) -> {
             busy = false;
