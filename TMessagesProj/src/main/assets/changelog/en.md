@@ -15,6 +15,11 @@
 - Search moved to the Settings header and About to the Accounts menu. Settings supports centered avatars and more icon background shapes.
 - Profiles gained an avatar outline and a configurable shortcut. The primary action buttons are round again.
 
+**Changes in v4**
+- AyuGram can share your Local Premium profile color, background emoji, and badge with other materialless users.
+- Bot profiles group invitation actions and put the owner’s Edit tile next to Stop. The invitation and chat pickers use the materialless header.
+- Storage tabs use the chat folder style. The media picker has a back-button pill and a single background behind the caption and send controls.
+
 ## 1.8.5
 **Search and folders**
 - The chat list and search screen use the same search field height. Spacing between the header, search field and folders is consistent.

@@ -8,6 +8,8 @@
 
 package org.telegram.ui;
 
+import app.exteraless.premium.SharedLocalPremium;
+
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 import static org.telegram.messenger.AndroidUtilities.ilerp;
@@ -466,6 +468,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 && editItemVisible && getContactsController().contactsDict.get(userId) == null;
     }
 
+    private boolean hasBotEditTile() {
+        return expressiveProfile != null && isBot && BotInvite.canInvite(getMessagesController().getUser(userId));
+    }
+
     private boolean hasChatEditTile() {
         return expressiveProfile != null && chatId != 0 && !isTopic && editItemVisible && currentChat != null;
     }
@@ -483,7 +489,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         boolean ongoing = chatId != 0 && getMessagesController().getGroupCall(chatId, false) != null;
         int mask = actionsView.visibleActionsMask();
         if (selectedId == gift_premium) mask &= ~(1 << ProfileActionsView.KEY_GIFT);
-        if (hasChatEditTile()) mask |= 1 << ProfileActionsView.KEY_EDIT_INFO;
+        if (hasChatEditTile() || hasBotEditTile()) mask |= 1 << ProfileActionsView.KEY_EDIT_INFO;
         if (hasAliasTile()) mask |= 1 << ExpressiveProfile.KEY_LOCAL_NAME;
         if (expressiveProfile.bind(mask, actionsView.notificationsEnabled(), ongoing) && listView != null) {
             lastMeasuredContentWidth = 0;
@@ -560,7 +566,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             setUserAlias();
             return;
         }
-        if (key == ProfileActionsView.KEY_EDIT_INFO && hasChatEditTile()) {
+        if (key == ProfileActionsView.KEY_EDIT_INFO && (hasChatEditTile() || hasBotEditTile())) {
             actionBar.getActionBarMenuOnItemClick().onItemClick(edit_channel);
             return;
         }
@@ -8750,7 +8756,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         final boolean photo = isPulledDown;
         setHeaderItemShown(callItem, profile && !photo && callItemVisible, animated);
         setHeaderItemShown(videoCallItem, profile && !photo && videoCallItemVisible, animated);
-        setHeaderItemShown(editItem, profile && !photo && editItemVisible && !hasChatEditTile() && !hasAliasTile(), animated);
+        setHeaderItemShown(editItem, profile && !photo && editItemVisible && !hasChatEditTile() && !hasBotEditTile() && !hasAliasTile(), animated);
         // the media's ⋮ takes the place of the profile's ⋮ (both the last in the pill): the same button, nothing to animate
         final boolean optionsSwap = sharedMediaLayout != null && sharedMediaLayout.hasSimpleOptions() && !sharedMediaLayout.isReordering();
         setHeaderItemShown(otherItem, profile, animated && !optionsSwap);
@@ -10667,6 +10673,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onResume() {
         super.onResume();
+        if (userId > 0 && userId != getUserConfig().getClientUserId()) {
+            SharedLocalPremium.load(userId, () -> {
+                if (!isFinished && fragmentView != null) updateProfileData(false);
+            });
+        }
         updateCoverMotion();
         if (miniPlayer != null) {
             miniPlayer.update(true);
@@ -12181,11 +12192,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
 
                 boolean divider = false;
-                if (isBot && BotInvite.canInvite(user)) {
-                    // a card of its own, before the balances and Add to Group: the divider closes it
-                    inviteToBotRow = rowCount++;
-                    inviteToBotDividerRow = rowCount++;
-                }
                 if (user != null && user.bot) {
                     if (userInfo != null && userInfo.can_view_revenue && BotStarsController.getInstance(currentAccount).getTONBalance(userId) > 0) {
                         botTonBalanceRow = rowCount++;
@@ -12195,6 +12201,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     }
                 }
 
+                if (isBot && BotInvite.canInvite(user)) {
+                    inviteToBotRow = rowCount++;
+                    if (user.bot_nochats || expressiveProfile == null) inviteToBotDividerRow = rowCount++;
+                }
                 if (user != null && isBot && !user.bot_nochats) {
                     addToGroupButtonRow = rowCount++;
                     addToGroupInfoRow = rowCount++;
@@ -12828,10 +12838,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
             avatarDrawable.setInfo(currentAccount, user);
 
+            final SharedLocalPremium.Appearance shared = user.self ? null : SharedLocalPremium.appearance(userId);
             final MessagesController.PeerColor wasPeerColor = peerColor;
-            peerColor = MessagesController.PeerColor.fromCollectible(user.emoji_status);
+            peerColor = shared != null && shared.color != null ? null : MessagesController.PeerColor.fromCollectible(user.emoji_status);
             if (peerColor == null) {
-                final int colorId = UserObject.getProfileColorId(user);
+                final int colorId = shared != null && shared.color != null ? shared.color : UserObject.getProfileColorId(user);
                 final MessagesController.PeerColors peerColors = MessagesController.getInstance(currentAccount).profilePeerColors;
                 peerColor = peerColors == null ? null : peerColors.getColor(colorId);
             }
@@ -12839,7 +12850,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 updatedPeerColor();
             }
             if (topView != null) {
-                topView.setBackgroundEmojiId(UserObject.getProfileEmojiId(user), user != null && user.emoji_status instanceof TLRPC.TL_emojiStatusCollectible, true);
+                final long sharedEmoji = shared == null ? 0 : shared.emoji;
+                topView.setBackgroundEmojiId(sharedEmoji == 0 ? UserObject.getProfileEmojiId(user) : sharedEmoji,
+                        sharedEmoji == 0 && user.emoji_status instanceof TLRPC.TL_emojiStatusCollectible, true);
             }
             if (ratingView != null) {
                 ratingView.updateColors(peerColor);
@@ -12981,7 +12994,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         nameTextView.setRightDrawable(getEmojiStatusDrawable(user.emoji_status, true, true));
                     }
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
-                } else if (getMessagesController().isPremiumUser(user)) {
+                } else if (getMessagesController().isPremiumUser(user) || shared != null && shared.icon) {
                     rightIconIsPremium = true;
                     nameTextView.setRightDrawable(getEmojiStatusDrawable(null, true, true));
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
@@ -13573,7 +13586,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         createExtraItems(otherItem);
                         otherItem.addSubItem(add_shortcut, R.drawable.msg_home, LocaleController.getString(R.string.AddShortcut));
                         if (isBot) {
-                            otherItem.addSubItem(share, R.drawable.msg_share, LocaleController.getString(R.string.BotShare));
+                            if (expressiveProfile == null) {
+                                otherItem.addSubItem(share, R.drawable.msg_share, LocaleController.getString(R.string.BotShare));
+                            }
                             shareAction = true;
                         } else {
                             otherItem.addSubItem(add_contact, R.drawable.msg_addcontact, LocaleController.getString(R.string.AddContact));
@@ -15462,7 +15477,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         textCell.setTextAndIcon(LocaleController.getString(R.string.BotInviteToBot), R.drawable.msg_contact_add, false);
                         textCell.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueButton);
                     } else if (position == addToGroupButtonRow) {
-                        textCell.setTextAndIcon(LocaleController.getString(R.string.AddToGroupOrChannel), R.drawable.msg_groups_create, false);
+                        textCell.setTextAndIcon(LocaleController.getString(R.string.AddToGroupOrChannel), R.drawable.msg_groups, false);
                     } else if (position == premiumRow) {
                         textCell.setTextAndIcon(LocaleController.getString(R.string.TelegramPremium), new AnimatedEmojiDrawable.WrapSizeDrawable(PremiumGradient.getInstance().premiumStarMenuDrawable, dp(24), dp(24)), true);
                         textCell.setImageLeft(23);
@@ -15490,6 +15505,17 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         textCell.setTextAndCheckAndColorfulIcon(LocaleController.getString(R.string.BotProfilePermissionEmojiStatus), userInfo != null && userInfo.bot_can_manage_emoji_status, R.drawable.filled_access_sleeping, getThemedColor(Theme.key_color_lightblue), botPermissionLocation != -1 || botPermissionBiometry != -1);
                     }
                     ThemeBind.textColor(textCell.valueTextView, Theme.key_windowBackgroundWhiteValueText, resourcesProvider);
+                    if (expressiveProfile != null && (position == inviteToBotRow || position == addToGroupButtonRow)) {
+                        boolean invite = position == inviteToBotRow;
+                        boolean grouped = inviteToBotRow >= 0 && addToGroupButtonRow >= 0;
+                        textCell.styleProfileManagementIcon(expressiveProfile.colors,
+                                invite ? R.drawable.msg_contact_add : R.drawable.msg_groups,
+                                invite ? -45 : 184, invite ? 2 : 0);
+                        textCell.setBackground(app.exteraless.settingslist.ExpressiveStyle.shape(
+                                expressiveProfile.colors.surface,
+                                grouped && !invite ? 4 : 22, grouped && invite ? 4 : 22));
+                        textCell.setNeedDivider(false);
+                    }
                     if (channelAction) {
                         float hue = position == administratorsRow ? -45 : position == blockedUsersRow ? 125
                                 : position == subscribersRequestsRow ? -80 : position == channelBalanceRow ? 184
@@ -15940,7 +15966,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         position == questionRow || position == devicesRow || position == filtersRow ||
                         position == faqRow || position == policyRow || position == sendLogsRow || position == sendLastLogsRow ||
                         position == clearLogsRow || position == switchBackendRow || position == setAvatarRow ||
-                        position == addToGroupButtonRow || position == premiumRow || position == premiumGiftingRow ||
+                        position == addToGroupButtonRow || position == inviteToBotRow || position == premiumRow || position == premiumGiftingRow ||
                         position == businessRow || position == liteModeRow || position == birthdayRow || position == channelRow ||
                         position == starsRow || position == tonRow || position == linkedCommunityRow || position == idDcRow || position == nekoRow;
             }

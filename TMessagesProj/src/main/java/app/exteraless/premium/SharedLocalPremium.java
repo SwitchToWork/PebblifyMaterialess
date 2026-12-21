@@ -1,0 +1,322 @@
+package app.exteraless.premium;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.SystemClock;
+
+import org.json.JSONObject;
+import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.ApplicationLoader;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.UserConfig;
+import org.telegram.messenger.Utilities;
+import org.telegram.tgnet.ConnectionsManager;
+import org.telegram.tgnet.TLRPC;
+
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import tw.nekomimi.nekogram.NekoConfig;
+import xyz.nextalone.nagram.helper.LocalPeerColorHelper;
+
+public final class SharedLocalPremium {
+    private static final String BASE = "https://materialless.bonanalama.workers.dev";
+    private static final String BOT = "materiallesspremiumbot";
+    private static final long BOT_ID = 9270811972L;
+    private static final String APPEARANCE = "/v1/me/appearance";
+    private static final long CACHE_MS = 5 * 60_000L;
+
+    private static final ExecutorService writes = Executors.newSingleThreadExecutor();
+    private static final ExecutorService reads = Executors.newFixedThreadPool(2);
+    // Profile and subscription state below is accessed on the UI thread.
+    private static final HashMap<Long, Boolean> changing = new HashMap<>();
+    private static final LinkedHashMap<Long, CachedProfile> profiles = new LinkedHashMap<>(32, .75f, true);
+    private static final HashMap<Long, ArrayList<Runnable>> loading = new HashMap<>();
+
+    private SharedLocalPremium() {}
+
+    public interface Result {
+        void done(boolean successful);
+    }
+
+    public static final class Appearance {
+        public final Integer color;
+        public final long emoji;
+        public final boolean icon;
+
+        Appearance(JSONObject data) {
+            int value = data.optInt("profile_color_id", -1);
+            color = value >= 0 && value <= 255 ? value : null;
+            emoji = Math.max(0, data.optLong("profile_emoji_id", 0));
+            icon = data.optInt("show_premium_icon") == 1;
+        }
+    }
+
+    private static final class CachedProfile {
+        final Appearance appearance;
+        final long expires = SystemClock.elapsedRealtime() + CACHE_MS;
+
+        CachedProfile(Appearance appearance) {
+            this.appearance = appearance;
+        }
+    }
+
+    private static SharedPreferences prefs() {
+        return ApplicationLoader.applicationContext.getSharedPreferences("materialless_local_premium", Context.MODE_PRIVATE);
+    }
+
+    public static boolean enabled(long userId) {
+        return prefs().getBoolean("published_" + userId, false);
+    }
+
+    public static boolean busy(long userId) {
+        return changing.containsKey(userId);
+    }
+
+    public static Appearance appearance(long userId) {
+        CachedProfile profile = profiles.get(userId);
+        return profile == null ? null : profile.appearance;
+    }
+
+    public static void load(long userId, Runnable callback) {
+        if (userId <= 0 || userId == BOT_ID) return;
+        CachedProfile cached = profiles.get(userId);
+        if (cached != null && cached.expires > SystemClock.elapsedRealtime()) return;
+        ArrayList<Runnable> waiting = loading.get(userId);
+        if (waiting != null) {
+            waiting.add(callback);
+            return;
+        }
+        waiting = new ArrayList<>();
+        waiting.add(callback);
+        loading.put(userId, waiting);
+        reads.execute(() -> {
+            try {
+                JSONObject data = request("GET", "/v1/profiles/" + userId, null, null, 404);
+                CachedProfile result = new CachedProfile(data == null ? null : new Appearance(data));
+                AndroidUtilities.runOnUIThread(() -> {
+                    profiles.put(userId, result);
+                    if (profiles.size() > 256) profiles.remove(profiles.keySet().iterator().next());
+                    for (Runnable listener : loading.remove(userId)) listener.run();
+                });
+            } catch (Exception e) {
+                AndroidUtilities.runOnUIThread(() -> loading.remove(userId));
+            }
+        });
+    }
+
+    public static void setEnabled(int account, boolean enable, Result result) {
+        TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        if (user == null || (enable && !NekoConfig.localPremium.Bool()) || busy(user.id)) {
+            result.done(false);
+            return;
+        }
+        long userId = user.id;
+        changing.put(userId, enable);
+        JSONObject data = appearanceFor(user);
+        writes.execute(() -> {
+            try {
+                String token = prefs().getString("token_" + userId, "");
+                if (enable && token.isEmpty()) {
+                    JSONObject body = new JSONObject().put("telegram_user_id", userId);
+                    JSONObject link = request("POST", "/v1/link/start", null, body, 0);
+                    String code = link.getString("code");
+                    String secret = link.getString("secret");
+                    if (!code.matches("[A-Za-z0-9_-]{1,64}") || secret.isEmpty()) throw new IOException();
+                    AndroidUtilities.runOnUIThread(() -> startBot(account, userId, code, secret, result));
+                } else {
+                    publish(account, userId, enable, token, data, result);
+                }
+            } catch (Exception e) {
+                complete(userId, false, result);
+            }
+        });
+    }
+
+    public static void appearanceChanged(int account) {
+        TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        if (user == null || !enabled(user.id) || !NekoConfig.localPremium.Bool()) return;
+        JSONObject data = appearanceFor(user);
+        writes.execute(() -> {
+            if (!enabled(user.id) || !NekoConfig.localPremium.Bool()
+                    || UserConfig.getInstance(account).getClientUserId() != user.id) return;
+            try {
+                String snapshot = data.toString();
+                if (snapshot.equals(prefs().getString("appearance_" + user.id, ""))) return;
+                request("PUT", APPEARANCE, prefs().getString("token_" + user.id, ""), data, 0);
+                prefs().edit().putString("appearance_" + user.id, snapshot).apply();
+            } catch (Exception e) {
+                // Foreground sync retries an appearance that has not been published.
+            }
+        });
+    }
+
+    public static void resumeSync(int currentAccount) {
+        if (NekoConfig.localPremium.Bool()) {
+            appearanceChanged(currentAccount);
+        } else {
+            revokeWhenLocalPremiumDisabled();
+        }
+    }
+
+    public static void revokeWhenLocalPremiumDisabled() {
+        if (NekoConfig.localPremium.Bool()) return;
+        for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
+            long userId = UserConfig.getInstance(account).getClientUserId();
+            if (userId != 0 && enabled(userId) && !busy(userId)) {
+                setEnabled(account, false, ignored -> {});
+            }
+        }
+    }
+
+    private static JSONObject appearanceFor(TLRPC.User user) {
+        JSONObject data = new JSONObject();
+        try {
+            Integer color = LocalPeerColorHelper.getProfileColorId(user);
+            Long emoji = LocalPeerColorHelper.getProfileEmojiId(user);
+            data.put("profile_color_id", color == null || color < 0 ? JSONObject.NULL : color);
+            data.put("profile_emoji_id", emoji == null || emoji == 0 ? JSONObject.NULL : Long.toString(emoji));
+            data.put("show_premium_icon", true);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+        return data;
+    }
+
+    private static void startBot(int account, long userId, String code, String secret, Result result) {
+        if (UserConfig.getInstance(account).getClientUserId() != userId) {
+            complete(userId, false, result);
+            return;
+        }
+        TLRPC.TL_contacts_resolveUsername resolve = new TLRPC.TL_contacts_resolveUsername();
+        resolve.username = BOT;
+        ConnectionsManager connection = ConnectionsManager.getInstance(account);
+        connection.sendRequest(resolve, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (!(response instanceof TLRPC.TL_contacts_resolvedPeer resolved)
+                    || UserConfig.getInstance(account).getClientUserId() != userId || !NekoConfig.localPremium.Bool()) {
+                complete(userId, false, result);
+                return;
+            }
+            MessagesController controller = MessagesController.getInstance(account);
+            for (TLRPC.User bot : resolved.users) {
+                if (!bot.bot || bot.id != BOT_ID) continue;
+                controller.putUser(bot, false);
+                TLRPC.TL_messages_startBot start = new TLRPC.TL_messages_startBot();
+                start.bot = controller.getInputUser(bot);
+                start.peer = controller.getInputPeer(bot.id);
+                start.start_param = code;
+                start.random_id = Utilities.random.nextLong();
+                connection.sendRequest(start, (updates, startError) -> {
+                    if (updates instanceof TLRPC.Updates accepted && startError == null) {
+                        controller.processUpdates(accepted, false);
+                        AndroidUtilities.runOnUIThread(() -> finishLink(account, userId, secret, 0, result));
+                    } else {
+                        complete(userId, false, result);
+                    }
+                });
+                return;
+            }
+            complete(userId, false, result);
+        }));
+    }
+
+    private static void finishLink(int account, long userId, String secret, int attempt, Result result) {
+        TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        if (user == null || user.id != userId || !NekoConfig.localPremium.Bool()) {
+            complete(userId, false, result);
+            return;
+        }
+        JSONObject data = appearanceFor(user);
+        writes.execute(() -> {
+            try {
+                JSONObject body = new JSONObject().put("secret", secret);
+                JSONObject response = request("POST", "/v1/link/finish", null, body, 409);
+                if (response == null && attempt < 14) {
+                    AndroidUtilities.runOnUIThread(() -> finishLink(account, userId, secret, attempt + 1, result), 1800);
+                    return;
+                }
+                if (response == null) throw new IOException();
+                String token = response.getString("token");
+                prefs().edit().putString("token_" + userId, token).apply();
+                publish(account, userId, true, token, data, result);
+            } catch (Exception e) {
+                complete(userId, false, result);
+            }
+        });
+    }
+
+    private static void publish(int account, long userId, boolean enable, String token, JSONObject data, Result result) throws Exception {
+        if (enable && (UserConfig.getInstance(account).getClientUserId() != userId || !NekoConfig.localPremium.Bool())) {
+            complete(userId, false, result);
+            return;
+        }
+        if (!token.isEmpty()) {
+            request(enable ? "PUT" : "DELETE", APPEARANCE, token, enable ? data : null, 0);
+        } else if (enable || enabled(userId)) {
+            throw new IOException();
+        }
+        SharedPreferences.Editor editor = prefs().edit().putBoolean("published_" + userId, enable);
+        if (enable) {
+            editor.putString("appearance_" + userId, data.toString());
+        } else {
+            editor.remove("appearance_" + userId);
+        }
+        editor.apply();
+        complete(userId, true, result);
+        if (enable) AndroidUtilities.runOnUIThread(() -> appearanceChanged(account));
+        if (enable && !NekoConfig.localPremium.Bool()) {
+            AndroidUtilities.runOnUIThread(SharedLocalPremium::revokeWhenLocalPremiumDisabled);
+        }
+    }
+
+    private static void complete(long userId, boolean success, Result result) {
+        AndroidUtilities.runOnUIThread(() -> {
+            changing.remove(userId);
+            if (success) profiles.remove(userId);
+            result.done(success);
+        });
+    }
+
+    private static JSONObject request(String method, String path, String token, JSONObject body, int ignoredCode) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(BASE + path).openConnection();
+        try {
+            connection.setInstanceFollowRedirects(false);
+            connection.setUseCaches(false);
+            connection.setConnectTimeout(8000);
+            connection.setReadTimeout(8000);
+            connection.setRequestMethod(method);
+            connection.setRequestProperty("Accept", "application/json");
+            if (token != null && !token.isEmpty()) connection.setRequestProperty("Authorization", "Bearer " + token);
+            if (body != null) {
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json");
+                try (var stream = connection.getOutputStream()) {
+                    stream.write(body.toString().getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            int status = connection.getResponseCode();
+            if (status == ignoredCode) return null;
+            if (status < 200 || status >= 300) throw new IOException("HTTP " + status);
+            try (InputStream input = connection.getInputStream(); ByteArrayOutputStream bytes = new ByteArrayOutputStream()) {
+                byte[] buffer = new byte[1024];
+                int count;
+                while ((count = input.read(buffer)) != -1) {
+                    if (bytes.size() + count > 8192) throw new IOException("Response too long");
+                    bytes.write(buffer, 0, count);
+                }
+                return new JSONObject(new String(bytes.toByteArray(), StandardCharsets.UTF_8));
+            }
+        } finally {
+            connection.disconnect();
+        }
+    }
+}

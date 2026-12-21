@@ -3679,6 +3679,12 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         }
         if (onlySelect) {
             actionBar.setBackButtonImage(R.drawable.ic_ab_back);
+            if (materialPickerHeader && initialDialogsType == DIALOGS_TYPE_ADD_USERS_TO) {
+                actionBar.setSymmetricTitlePill(true);
+                ImageView back = actionBar.getBackButton();
+                back.setPadding(0, 0, 0, 0);
+                back.setTranslationX(app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() - dp(4));
+            }
             if (initialDialogsType == DIALOGS_TYPE_BOT_SELECT_VERIFY) {
                 actionBar.setTitle(actionBarTitleNax = getString(R.string.BotChooseChatToVerify));
             } else if (isReplyTo) {

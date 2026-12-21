@@ -7134,6 +7134,25 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
         containerView.addView(livePhotoButton, LayoutHelper.createFrame(45, 45, Gravity.LEFT | Gravity.BOTTOM, 8, 0, 0, -4));
 
         captionEdit = new CaptionPhotoViewer(containerView.getContext(), windowView, containerView, containerView, resourcesProvider, blurManager, this::applyCaption) {
+            private final RectF composerPlate = new RectF();
+            private final RectF sendBounds = new RectF();
+
+            @Override
+            protected void drawExpressiveMediaBackground(Canvas canvas, RectF bounds, float radius, Paint paint) {
+                composerPlate.set(bounds);
+                if (captionEditContainer != null && pickerViewSendButton != null && pickerViewSendButton.getVisibility() == View.VISIBLE
+                        && pickerViewSendButton.getAlpha() > 0) {
+                    pickerViewSendButton.getBounds(sendBounds);
+                    sendBounds.offset(pickerViewSendButton.getX() - captionEditContainer.getX() - getX(),
+                            pickerViewSendButton.getY() - captionEditContainer.getY() - getY());
+                    if (Math.abs(sendBounds.centerY() - bounds.centerY()) < dp(32)) {
+                        sendBounds.inset(-dp(4), -dp(4));
+                        composerPlate.union(sendBounds);
+                    }
+                }
+                canvas.drawRoundRect(composerPlate, dp(26), dp(26), paint);
+            }
+
             private final Path path = new Path();
 
             @Override
@@ -16229,19 +16248,28 @@ public class PhotoViewer implements NotificationCenter.NotificationCenterDelegat
             setItemVisible(deleteItem, sendPhotoTypeIsPollMediaEdit, false);
         }
 
-        final boolean needGlass = sendPhotoTypeIsPollMedia;
+        final boolean pickerPlate = editing && setAvatarFor == null
+                && app.exteraless.features.BuiltInFeatures.expressiveSettings();
+        final boolean needGlass = sendPhotoTypeIsPollMedia && !pickerPlate;
         if (needGlass && actionBarBackButtonDrawableGlass == null) {
             actionBarBackButtonDrawableGlass = Blur3Utils.wrapCenteredDrawable(
                 iBlur3FactoryFrostedLiquidGlass.create(actionBarBackButton)
                     .setColorProvider(BlurredBackgroundProviderImpl.photoViewer(resourcesProvider))
                     .setRadius(dp(20)).setPadding(dp(7)), dp(54), dp(54));
         }
-        if (needGlass) {
+        if (pickerPlate) {
+            var tones = app.exteraless.settingslist.ExpressiveStyle.media(resourcesProvider);
+            ScaleStateListAnimator.apply(actionBarBackButton);
+            actionBarBackButton.setBackground(Theme.createInsetRoundRectDrawable(tones.surface, dp(22), dp(5), dp(5)));
+            actionBarBackButton.setColorFilter(tones.text, PorterDuff.Mode.SRC_IN);
+        } else if (needGlass) {
             ScaleStateListAnimator.apply(actionBarBackButton);
             actionBarBackButton.setBackground(actionBarBackButtonDrawableGlass);
+            actionBarBackButton.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
         } else {
             actionBarBackButton.setStateListAnimator(null);
             actionBarBackButton.setBackground(actionBarBackButtonDrawableDeafult);
+            actionBarBackButton.setColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
         }
     }
 

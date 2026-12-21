@@ -7704,6 +7704,9 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
         WidgetMedia.onAppPaused(false);
         isResumed = true;
         updateClientAccess();
+        if (!showingClientAccessScreen()) {
+            app.exteraless.premium.SharedLocalPremium.resumeSync(currentAccount);
+        }
         app.exteraless.plugins.PluginsController.getInstance().executeOnAppEvent(app.exteraless.plugins.PluginsConstants.EVENT_APP_RESUME);
         app.exteraless.plugins.PluginDenialNotice.flush();
         app.exteraless.crash.CrashReportDialog.showIfPending(this);

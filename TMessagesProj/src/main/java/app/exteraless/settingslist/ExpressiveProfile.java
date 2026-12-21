@@ -513,11 +513,13 @@ public final class ExpressiveProfile {
             lp.setMarginStart(dp(8));
             primary.addView(button, lp);
         }
+        final boolean botActionTiles = has(KEY_STOP) && has(KEY_EDIT_INFO);
         for (int key : new int[]{KEY_NOTIFICATION, KEY_VIDEO, KEY_CALL, KEY_DISCUSS, KEY_VOICE_CHAT, KEY_STREAM,
                 KEY_STORY, KEY_GIFT, KEY_SHARE, KEY_SET_PHOTO, KEY_EDIT_USERNAME, KEY_SETTINGS, KEY_STOP}) {
+            if (key == KEY_STOP && botActionTiles && main != KEY_EDIT_INFO) tiles.add(KEY_EDIT_INFO);
             if (has(key) && key != main && !(split && shortcut == key)) tiles.add(key);
         }
-        if (has(KEY_EDIT_INFO) && main != KEY_EDIT_INFO) tiles.add(KEY_EDIT_INFO);
+        if (has(KEY_EDIT_INFO) && main != KEY_EDIT_INFO && !botActionTiles) tiles.add(KEY_EDIT_INFO);
         if (has(KEY_REPORT)) tiles.add(KEY_REPORT);
         if (has(KEY_LOCAL_NAME)) tiles.add(KEY_LOCAL_NAME);
         if (has(KEY_LEAVE)) tiles.add(KEY_LEAVE);
@@ -657,7 +659,8 @@ public final class ExpressiveProfile {
                 icon = R.drawable.msg_edit; shift = 58; lobes = 8; break;
             case KEY_EDIT_INFO:
                 title = tr("Изменить", "Edit");
-                sub = group || channel ? tr("Название и настройки", "Name and settings") : tr("Локальное имя", "Local name");
+                sub = has(KEY_STOP) ? tr("Настройки бота", "Bot settings")
+                        : group || channel ? tr("Название и настройки", "Name and settings") : tr("Локальное имя", "Local name");
                 icon = R.drawable.msg_edit; shift = 58; lobes = 8; break;
             case KEY_LEAVE:
                 title = tr("Покинуть", "Leave"); sub = channel ? tr("Отписаться", "Leave channel") : tr("Выйти из группы", "Leave group");

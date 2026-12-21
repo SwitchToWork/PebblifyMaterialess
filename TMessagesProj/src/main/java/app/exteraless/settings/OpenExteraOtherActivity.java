@@ -219,6 +219,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
             presentFragment(new OpenExteraAyuMomentsActivity());
         } else if (position == localPremiumRow) {
             toggleCheck(view, NekoConfig.localPremium);
+            app.exteraless.premium.SharedLocalPremium.revokeWhenLocalPremiumDisabled();
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
             NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
         } else if (position == unlimitedPinnedDialogsRow) {

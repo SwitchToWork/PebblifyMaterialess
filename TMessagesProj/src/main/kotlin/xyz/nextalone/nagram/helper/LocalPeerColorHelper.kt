@@ -112,5 +112,6 @@ object LocalPeerColorHelper {
 
         val userKey = KEY_PREFIX + userId
         NaConfig.getPreferences().edit { putString(userKey, Gson().toJson(localData)) }
+        app.exteraless.premium.SharedLocalPremium.appearanceChanged(currentAccount)
     }
 }

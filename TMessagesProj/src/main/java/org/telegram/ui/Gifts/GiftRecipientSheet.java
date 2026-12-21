@@ -352,8 +352,14 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
         glass.setViews((FrameLayout) containerView, recyclerListView, simpleActionBar, resourcesProvider);
         // the sheet is wider than the screen by its shadow
         AndroidUtilities.setViewLayoutMargins(simpleActionBar, backgroundPaddingLeft, 0, backgroundPaddingLeft, 0);
-        headerFade = glass.createActionBarFadeDrawable(simpleActionBar);
-        simpleActionBar.setBackground(headerFade);
+        if (multiSelect != null && app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            glass.applyMaterialHeader(simpleActionBar, resourcesProvider);
+            simpleActionBar.setFitTitlePlateToButtons(true);
+            headerFade = null;
+        } else {
+            headerFade = glass.createActionBarFadeDrawable(simpleActionBar);
+            simpleActionBar.setBackground(headerFade);
+        }
         glassEngine.setRoot(containerView);
 
         if (multiSelect != null) {
@@ -904,7 +910,9 @@ public class GiftRecipientSheet extends BottomSheetWithRecyclerListView implemen
         final float translation = Math.max(0, rowTop - AndroidUtilities.statusBarHeight);
         simpleActionBar.setTranslationY(translation);
         // the fade under the header only at the top of the screen, over the content scrolled under it
-        headerFade.setAlpha((int) (0xFF * Utilities.clamp01(1f - translation / dp(24))));
+        if (headerFade != null) {
+            headerFade.setAlpha((int) (0xFF * Utilities.clamp01(1f - translation / dp(24))));
+        }
     }
 
     /**

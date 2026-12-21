@@ -549,6 +549,10 @@ public class CaptionContainerView extends FrameLayout {
         invalidate();
     }
 
+    protected void drawExpressiveMediaBackground(Canvas canvas, RectF bounds, float radius, Paint paint) {
+        canvas.drawRoundRect(bounds, radius, radius, paint);
+    }
+
     public void setBlurredBackgroundDrawableForMentions(BlurredBackgroundDrawableViewFactory factoryForMentions) {
         this.factoryForMentions = factoryForMentions;
     }
@@ -1071,7 +1075,7 @@ public class CaptionContainerView extends FrameLayout {
         final float r = lerp(dp(expressiveMediaCaption ? 24 : 21), 0, keyboardT * (1.0f - forceRound()));
         if (expressiveMediaCaption) {
             backgroundPaint.setColor(expressiveMediaSurface);
-            canvas.drawRoundRect(bounds, r, r, backgroundPaint);
+            drawExpressiveMediaBackground(canvas, bounds, r, backgroundPaint);
         } else if (factoryForMentions != null) {
             if (backgroundForCaptionField == null) {
                 backgroundForCaptionField = factoryForMentions.create(this)

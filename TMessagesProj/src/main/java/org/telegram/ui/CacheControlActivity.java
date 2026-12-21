@@ -1502,7 +1502,7 @@ public class CacheControlActivity extends BaseFragment implements NotificationCe
             }
         };
         tabsContainer = cachedMediaLayout.takeTabsContainer();
-        tabsContainer.setBackground(getBaseSimpleGlass().factory
+        tabsContainer.setBackground(app.exteraless.features.BuiltInFeatures.expressiveSettings() ? null : getBaseSimpleGlass().factory
                 .create(tabsContainer)
                 .setColorProvider(BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider))
                 .setPadding(dp(9.66f))

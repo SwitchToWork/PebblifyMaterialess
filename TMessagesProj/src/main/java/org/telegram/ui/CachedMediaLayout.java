@@ -148,6 +148,9 @@ public class CachedMediaLayout extends FrameLayout implements Theme.Colorable, N
         addView(viewPagerFixed, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT,
                 Gravity.TOP, 0, glassEngine != null || scrollCoordinator != null ? 0 : 48, 0, 0));
         tabsContainer.addView(tabs = viewPagerFixed.createTabsView(true, glassEngine != null ? ViewPagerFixed.SELECTOR_TYPE_BUBBLE_STYLE : 3), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36 + 6 + 6));
+        if (scrollCoordinator != null && app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            tabs.setMaterialFolderStyle(true);
+        }
         if (glassEngine != null) {
             tabsContainer.setPadding(dp(4), dp(4), dp(4), dp(4));
         }
