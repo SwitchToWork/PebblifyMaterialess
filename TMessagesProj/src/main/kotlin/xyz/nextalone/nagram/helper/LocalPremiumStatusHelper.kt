@@ -18,7 +18,10 @@ object LocalPremiumStatusHelper {
     private val loadedUsers = mutableSetOf<Long>()
 
     @JvmStatic
-    fun getDocumentId(user: TLRPC.User?): Long? {
+    fun getDocumentId(user: TLRPC.User?): Long? = getStatus(user)?.documentId
+
+    @JvmStatic
+    fun getStatus(user: TLRPC.User?): LocalEmojiStatusData? {
         if (!NekoConfig.localPremium.Bool()) return null
         if (user == null || !isLocalUser(user.id)) return null
 
@@ -27,7 +30,7 @@ object LocalPremiumStatusHelper {
         if (until != 0 && until <= (System.currentTimeMillis() / 1000).toInt()) {
             return null
         }
-        return data.documentId
+        return data
     }
 
     private fun getDataForUser(userId: Long): LocalEmojiStatusData? {
@@ -93,6 +96,7 @@ object LocalPremiumStatusHelper {
         if (status == null || status is TLRPC.TL_emojiStatusEmpty) {
             dataMap[userId] = null
             NaConfig.getPreferences().edit { putString(userKey, "") }
+            app.exteraless.premium.SharedLocalPremium.appearanceChanged(currentAccount)
             return
         }
 
@@ -113,5 +117,6 @@ object LocalPremiumStatusHelper {
         val localData = LocalEmojiStatusData(documentId, until)
         dataMap[userId] = localData
         NaConfig.getPreferences().edit { putString(userKey, Gson().toJson(localData)) }
+        app.exteraless.premium.SharedLocalPremium.appearanceChanged(currentAccount)
     }
 }

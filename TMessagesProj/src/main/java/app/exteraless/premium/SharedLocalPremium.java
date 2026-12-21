@@ -27,7 +27,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 import tw.nekomimi.nekogram.NekoConfig;
+import xyz.nextalone.nagram.helper.LocalEmojiStatusData;
 import xyz.nextalone.nagram.helper.LocalPeerColorHelper;
+import xyz.nextalone.nagram.helper.LocalPremiumStatusHelper;
 
 public final class SharedLocalPremium {
     private static final String BASE = "https://materialless.bonanalama.workers.dev";
@@ -53,12 +55,29 @@ public final class SharedLocalPremium {
         public final Integer color;
         public final long emoji;
         public final boolean icon;
+        private final long statusDocumentId;
+        private final int statusUntil;
 
         Appearance(JSONObject data) {
             int value = data.optInt("profile_color_id", -1);
             color = value >= 0 && value <= 255 ? value : null;
-            emoji = Math.max(0, data.optLong("profile_emoji_id", 0));
+            emoji = readDocumentId(data, "profile_emoji_id");
             icon = data.optInt("show_premium_icon") == 1;
+            statusDocumentId = readDocumentId(data, "emoji_status_id");
+            statusUntil = Math.max(0, data.optInt("emoji_status_until"));
+        }
+
+        public long activeStatusDocumentId() {
+            return statusUntil == 0 || System.currentTimeMillis() / 1000 < statusUntil ? statusDocumentId : 0;
+        }
+    }
+
+    private static long readDocumentId(JSONObject data, String field) {
+        try {
+            // Android's JSONObject.optLong parses numeric strings through double, losing Telegram ID bits.
+            return Math.max(0, Long.parseLong(data.optString(field, "")));
+        } catch (NumberFormatException ignored) {
+            return 0;
         }
     }
 
@@ -153,8 +172,10 @@ public final class SharedLocalPremium {
             try {
                 String snapshot = data.toString();
                 if (snapshot.equals(prefs().getString("appearance_" + user.id, ""))) return;
-                request("PUT", APPEARANCE, prefs().getString("token_" + user.id, ""), data, 0);
-                prefs().edit().putString("appearance_" + user.id, snapshot).apply();
+                JSONObject response = request("PUT", APPEARANCE, prefs().getString("token_" + user.id, ""), data, 0);
+                if (response.optInt("appearance_version") >= 2) {
+                    prefs().edit().putString("appearance_" + user.id, snapshot).apply();
+                }
             } catch (Exception e) {
                 // Foreground sync retries an appearance that has not been published.
             }
@@ -186,6 +207,11 @@ public final class SharedLocalPremium {
             Long emoji = LocalPeerColorHelper.getProfileEmojiId(user);
             data.put("profile_color_id", color == null || color < 0 ? JSONObject.NULL : color);
             data.put("profile_emoji_id", emoji == null || emoji == 0 ? JSONObject.NULL : Long.toString(emoji));
+            LocalEmojiStatusData status = LocalPremiumStatusHelper.getStatus(user);
+            Long statusId = status == null ? null : status.getDocumentId();
+            Integer statusUntil = status == null ? null : status.getUntil();
+            data.put("emoji_status_id", statusId == null || statusId <= 0 ? JSONObject.NULL : Long.toString(statusId));
+            data.put("emoji_status_until", statusUntil == null ? JSONObject.NULL : statusUntil);
             data.put("show_premium_icon", true);
         } catch (Exception e) {
             throw new IllegalStateException(e);
@@ -281,13 +307,14 @@ public final class SharedLocalPremium {
             complete(userId, false, result);
             return;
         }
+        JSONObject response = null;
         if (!token.isEmpty()) {
-            request(enable ? "PUT" : "DELETE", APPEARANCE, token, enable ? data : null, 0);
+            response = request(enable ? "PUT" : "DELETE", APPEARANCE, token, enable ? data : null, 0);
         } else if (enable || enabled(userId)) {
             throw new IOException();
         }
         SharedPreferences.Editor editor = prefs().edit().putBoolean("published_" + userId, enable);
-        if (enable) {
+        if (enable && response != null && response.optInt("appearance_version") >= 2) {
             editor.putString("appearance_" + userId, data.toString());
         } else {
             editor.remove("appearance_" + userId);

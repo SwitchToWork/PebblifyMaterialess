@@ -12983,16 +12983,19 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     nameTextView.setRightDrawable2(null);
                     nameTextViewRightDrawable2ContentDescription = null;
                 }
-                Long selfEmojiDocId = (user != null && user.self) ? UserObject.getEmojiStatusDocumentId(user) : null;
-                if (user != null && !MessagesController.isSupportUser(user) && (DialogObject.getEmojiStatusDocumentId(user.emoji_status) != 0 || (user.self && selfEmojiDocId != null && selfEmojiDocId != 0))) {
-                    rightIconIsStatus = true;
-                    if (user.self && (selfEmojiDocId != null && selfEmojiDocId != 0) && DialogObject.getEmojiStatusDocumentId(user.emoji_status) == 0) {
+                TLRPC.EmojiStatus displayStatus = user.emoji_status;
+                if (DialogObject.getEmojiStatusDocumentId(displayStatus) == 0) {
+                    Long selfStatusId = user.self ? UserObject.getEmojiStatusDocumentId(user) : null;
+                    long statusId = selfStatusId != null ? selfStatusId : shared != null ? shared.activeStatusDocumentId() : 0;
+                    if (statusId != 0) {
                         TLRPC.TL_emojiStatus status = new TLRPC.TL_emojiStatus();
-                        status.document_id = selfEmojiDocId;
-                        nameTextView.setRightDrawable(getEmojiStatusDrawable(status, true, true));
-                    } else {
-                        nameTextView.setRightDrawable(getEmojiStatusDrawable(user.emoji_status, true, true));
+                        status.document_id = statusId;
+                        displayStatus = status;
                     }
+                }
+                if (!MessagesController.isSupportUser(user) && DialogObject.getEmojiStatusDocumentId(displayStatus) != 0) {
+                    rightIconIsStatus = true;
+                    nameTextView.setRightDrawable(getEmojiStatusDrawable(displayStatus, true, true));
                     nameTextViewRightDrawableContentDescription = LocaleController.getString(R.string.AccDescrPremium);
                 } else if (getMessagesController().isPremiumUser(user) || shared != null && shared.icon) {
                     rightIconIsPremium = true;
