@@ -20,6 +20,7 @@ import java.util.ArrayList;
 
 import app.exteraless.appearance.FloatingDockConfig;
 import app.exteraless.badges.BadgesConfig;
+import app.exteraless.premium.SharedLocalPremium;
 import app.exteraless.badges.BadgesCrypto;
 import app.exteraless.badges.BadgePicker;
 import app.exteraless.badges.BadgesRepository;
@@ -50,7 +51,6 @@ public class BadgesAdminActivity extends BaseFragment {
 
     @Override public boolean isSupportEdgeToEdge() { return true; }
 
-    private static final int ID_GENERATE = -401;
     private static final int ID_COPY_PUBLIC = -402;
     private static final int ID_IMPORT = -403;
     private static final int ID_REPO = -404;
@@ -72,6 +72,15 @@ public class BadgesAdminActivity extends BaseFragment {
 
     private static String tr(String ru, String en) {
         return FloatingDockConfig.tr(ru, en);
+    }
+
+    public static boolean canOpen(int account) {
+        return BadgesConfig.hasOfficialSigningKey() || SharedLocalPremium.canAdministerBadges(account);
+    }
+
+    @Override
+    public boolean onFragmentCreate() {
+        return canOpen(currentAccount) && super.onFragmentCreate();
     }
 
     @Override
@@ -151,18 +160,15 @@ public class BadgesAdminActivity extends BaseFragment {
             fillDashboard(items);
             return;
         }
-        final boolean owner = BadgesConfig.isOwner();
+        final boolean owner = BadgesConfig.hasOfficialSigningKey();
 
         items.add(UItem.asHeader(tr("Ключ подписи", "Signing key")));
-        items.add(UItem.asButton(ID_GENERATE, tr("Создать новую пару ключей", "Generate a new key pair"),
-                owner ? tr("есть", "present") : tr("нет", "missing")));
         if (owner) {
             items.add(UItem.asButton(ID_COPY_PUBLIC, tr("Скопировать публичный ключ", "Copy public key")));
         }
         items.add(UItem.asButton(ID_IMPORT, tr("Импортировать ключи", "Import keys")));
-        items.add(UItem.asShadow(tr(
-                "Приватный ключ остаётся только на этом устройстве. Публичный ключ нужно один раз вставить в BadgesConfig.OWNER_PUBLIC_KEY и пересобрать клиент, иначе чужие устройства не примут подпись.",
-                "The private key stays on this device only. Paste the public key into BadgesConfig.OWNER_PUBLIC_KEY once and rebuild the client, otherwise other devices will reject the signature.")));
+        items.add(UItem.asShadow(tr("Для публикации нужен ключ каталога.",
+                "Publishing requires the catalogue signing key.")));
 
         items.add(UItem.asHeader(tr("GitHub", "GitHub")));
         items.add(UItem.asButton(ID_REPO, tr("Репозиторий", "Repository"),
@@ -209,7 +215,7 @@ public class BadgesAdminActivity extends BaseFragment {
 
     private void fillDashboard(ArrayList<UItem> items) {
         Context context = actionBar.getContext();
-        final boolean owner = BadgesConfig.isOwner();
+        final boolean owner = BadgesConfig.hasOfficialSigningKey();
         LinearLayout keyCard = dashboardColumn(context);
         final int keySurface = ExpressiveStyle.mix(dashboardSurface, dashboardAccent, .21f);
         keyCard.setBackground(ExpressiveStyle.shape(keySurface, 24, 24));
@@ -218,11 +224,10 @@ public class BadgesAdminActivity extends BaseFragment {
                 owner ? tr("Приватный ключ только на этом устройстве", "Private key stored on this device")
                         : tr("Ключ ещё не добавлен", "No key configured"), false, null));
         LinearLayout controls = new LinearLayout(context);
-        keyControl(controls, R.drawable.msg_retry, tr("Новая пара", "New pair"), ID_GENERATE, true, true);
         keyControl(controls, R.drawable.msg_copy, tr("Копировать", "Copy"), ID_COPY_PUBLIC, false, owner);
-        keyControl(controls, R.drawable.msg_download, tr("Импорт", "Import"), ID_IMPORT, false, true);
+        keyControl(controls, R.drawable.msg_download, tr("Импорт", "Import"), ID_IMPORT, true, true);
         keyCard.addView(controls, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 0));
-        addDashboardRow(items, ID_GENERATE, keyCard, 10, 14);
+        addDashboardRow(items, ID_IMPORT, keyCard, 10, 14);
 
         addDashboardSection(items, context, -421, "GitHub", null);
         addDashboardRow(items, ID_REPO, dashboardTile(context, R.drawable.github_logo_white, BadgesConfig.repo().isEmpty()
@@ -483,7 +488,7 @@ public class BadgesAdminActivity extends BaseFragment {
     }
 
     private void onItemClick(UItem item, View view, int position, float x, float y) {
-        if (getParentActivity() == null) {
+        if (getParentActivity() == null || !canOpen(currentAccount)) {
             return;
         }
         if (item.id == ID_USER) {
@@ -496,13 +501,10 @@ public class BadgesAdminActivity extends BaseFragment {
     }
 
     private void runAction(int id) {
-        if (getParentActivity() == null) return;
+        if (getParentActivity() == null || !canOpen(currentAccount)) return;
         switch (id) {
             case ID_CLIENT_ACCESS:
                 editClientAccess();
-                break;
-            case ID_GENERATE:
-                confirmGenerate();
                 break;
             case ID_COPY_PUBLIC:
                 AndroidUtilities.addToClipboard(BadgesConfig.localPublicKey());
@@ -578,39 +580,15 @@ public class BadgesAdminActivity extends BaseFragment {
 
     // ------------------------------------------------------------------ ключи
 
-    private void confirmGenerate() {
-        if (!BadgesConfig.isOwner()) {
-            generateKeys();
-            return;
-        }
-        AlertDialog.Builder b = new AlertDialog.Builder(getParentActivity());
-        b.setTitle(tr("Новая пара ключей?", "New key pair?"));
-        b.setMessage(tr("Старый приватный ключ будет заменён. Все ранее подписанные списки перестанут проходить проверку, пока ты не опубликуешь список заново и не обновишь публичный ключ в клиенте.",
-                "The old private key will be replaced. Previously signed lists will fail verification until you republish and update the public key in the client."));
-        b.setPositiveButton(tr("Создать", "Generate"), (d, w) -> generateKeys());
-        b.setNegativeButton(getParentActivity().getString(R.string.Cancel), null);
-        showDialog(b.create());
-    }
-
-    private void generateKeys() {
-        try {
-            String[] keys = BadgesCrypto.generateKeys();
-            BadgesConfig.setKeys(keys[0], keys[1]);
-            AndroidUtilities.addToClipboard(keys[0]);
-            toast(true, tr("Ключи созданы, публичный ключ в буфере обмена", "Keys created, public key copied"));
-        } catch (Throwable t) {
-            toast(false, String.valueOf(t.getMessage()));
-        }
-        update();
-    }
-
     private void importKeys() {
         prompt(tr("Публичный ключ (Base64)", "Public key (Base64)"), "", false, pub ->
                 prompt(tr("Приватный ключ (Base64)", "Private key (Base64)"), "", true, priv -> {
                     try {
-                        String probe = "probe";
-                        if (!BadgesCrypto.verify(pub, probe, BadgesCrypto.sign(priv, probe))) {
-                            toast(false, tr("Ключи не подходят друг к другу", "Keys do not match"));
+                        if (!canOpen(currentAccount)) return;
+                        String probe = "materialless:badge-owner-device";
+                        if (!BadgesConfig.OWNER_PUBLIC_KEY.equals(pub.trim()) ||
+                                !BadgesCrypto.verify(BadgesConfig.OWNER_PUBLIC_KEY, probe, BadgesCrypto.sign(priv, probe))) {
+                            toast(false, tr("Это не ключ каталога бейджей", "This is not the badge catalogue key"));
                             return;
                         }
                         BadgesConfig.setKeys(pub.trim(), priv.trim());
@@ -626,8 +604,8 @@ public class BadgesAdminActivity extends BaseFragment {
 
     private boolean ready() {
         if (isFinished || isFinishing() || getParentActivity() == null) return false;
-        if (!BadgesConfig.isOwner()) {
-            toast(false, tr("Сначала создай или импортируй ключи", "Generate or import keys first"));
+        if (!BadgesConfig.hasOfficialSigningKey()) {
+            toast(false, tr("Импортируй ключ каталога бейджей", "Import the badge catalogue key"));
             return false;
         }
         if (BadgesConfig.repo().isEmpty() || BadgesConfig.token().isEmpty()) {

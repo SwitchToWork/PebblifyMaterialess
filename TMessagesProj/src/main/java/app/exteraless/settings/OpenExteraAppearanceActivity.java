@@ -141,7 +141,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     private int tabTitleStyleRow;
     private int startupFolderRow;
     private int tabCounterRow;
-    private int localPremiumFolderIconsRow;
     private int foldersDividerRow;
 
     // Links
@@ -201,7 +200,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         tabTitleStyleRow = addRow("tabTitleStyle");
         startupFolderRow = getMessagesController().getDialogFilters().size() > 1 ? addRow("startupFolder") : -1;
         tabCounterRow = addRow("tabCounter");
-        localPremiumFolderIconsRow = addRow("localPremiumFolderIcons");
         foldersDividerRow = addRow();
 
         // Порядок как в 12.9.0: строки-переходы идут сразу после «Chat Folders»,
@@ -866,8 +864,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             rebuild = true;
         } else if (position == senderMiniAvatarsRow) {
             item = AppearanceConfig.senderMiniAvatars;
-        } else if (position == localPremiumFolderIconsRow) {
-            item = AppearanceConfig.localPremiumFolderIcons;
         }
 
         if (item == null) {
@@ -875,14 +871,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         }
 
         boolean value = item.toggleConfigBool();
-        if (position == localPremiumFolderIconsRow) {
-            for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
-                if (UserConfig.isValidAccount(account)) {
-                    NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.localFolderIconsChanged);
-                }
-            }
-            notifyRow(foldersDividerRow);
-        }
         if (clearTypefaces) {
             app.exteraless.appearance.InterfaceFonts.apply(app.exteraless.appearance.InterfaceFonts.DEFAULT, null);
         }
@@ -1022,9 +1010,6 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceSingleCornerRadius), AppearanceConfig.singleCornerRadius.Bool(), false);
                     } else if (position == forceSnowRow) {
                         cell.setTextAndValueAndCheck(getString(R.string.OEAppearanceForceSnow), getString(R.string.OEAppearanceForceSnowInfo), NekoConfig.actionBarDecoration.Int() == 1, true, true);
-                    } else if (position == localPremiumFolderIconsRow) {
-                        cell.setTextAndCheck(getString(R.string.OEAppearanceLocalPremiumFolderIcons),
-                                AppearanceConfig.localPremiumFolderIcons(), false);
                     } else if (position == senderMiniAvatarsRow) {
                         cell.setTextAndCheck(getString(R.string.OEAppearanceSenderMiniAvatars), AppearanceConfig.senderMiniAvatars.Bool(), false);
                     }

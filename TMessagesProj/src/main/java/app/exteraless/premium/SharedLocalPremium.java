@@ -45,6 +45,9 @@ public final class SharedLocalPremium {
     private static final LinkedHashMap<Long, CachedProfile> profiles = new LinkedHashMap<>(32, .75f, true);
     private static final HashMap<Long, ArrayList<Runnable>> loading = new HashMap<>();
 
+    private record BadgeAccess(boolean allowed, long expires) {}
+    private static final HashMap<Long, BadgeAccess> badgeAccess = new HashMap<>();
+
     private SharedLocalPremium() {}
 
     public interface Result {
@@ -134,6 +137,46 @@ public final class SharedLocalPremium {
         });
     }
 
+    public static void activate(int account, Result result) {
+        long userId = UserConfig.getInstance(account).getClientUserId();
+        if (userId <= 0 || !NekoConfig.localPremium.Bool()) {
+            result.done(false);
+            return;
+        }
+        prefs().edit().putBoolean("pending_publish_" + userId, true).apply();
+        setEnabled(account, true, result);
+    }
+
+    public static boolean canAdministerBadges(int account) {
+        long userId = UserConfig.getInstance(account).getClientUserId();
+        BadgeAccess access = badgeAccess.get(userId);
+        return hasGiftSession(account) && access != null && access.allowed && access.expires > SystemClock.elapsedRealtime();
+    }
+
+    public static void refreshBadgeAccess(int account, Result changed) {
+        if (!hasGiftSession(account)) {
+            changed.done(false);
+            return;
+        }
+        long userId = UserConfig.getInstance(account).getClientUserId();
+        BadgeAccess previous = badgeAccess.get(userId);
+        if (previous != null && previous.expires > SystemClock.elapsedRealtime()) {
+            changed.done(false);
+            return;
+        }
+        String token = prefs().getString("token_" + userId, "");
+        requestForAccount(account, "/v1/me/capabilities", null, true, (data, error) -> {
+            if (UserConfig.getInstance(account).getClientUserId() != userId ||
+                    !token.equals(prefs().getString("token_" + userId, ""))) {
+                changed.done(previous != null && previous.allowed);
+                return;
+            }
+            boolean allowed = data != null && data.optBoolean("badge_admin");
+            badgeAccess.put(userId, new BadgeAccess(allowed, SystemClock.elapsedRealtime() + (allowed ? CACHE_MS : 30_000L)));
+            changed.done(allowed || (previous != null && previous.allowed));
+        });
+    }
+
     public static void setEnabled(int account, boolean enable, Result result) {
         TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
         if (user == null || (enable && !NekoConfig.localPremium.Bool()) || busy(user.id)) {
@@ -144,14 +187,18 @@ public final class SharedLocalPremium {
         changing.put(userId, enable);
         JSONObject data = appearanceFor(user);
         writes.execute(() -> {
+            String token = prefs().getString("token_" + userId, "");
             try {
-                String token = prefs().getString("token_" + userId, "");
                 if (enable && token.isEmpty()) {
                     createLink(account, userId, true, result);
                 } else {
                     publish(account, userId, enable, token, data, result);
                 }
             } catch (Exception e) {
+                if (e instanceof HttpError failure && failure.status == 401 &&
+                        token.equals(prefs().getString("token_" + userId, ""))) {
+                    prefs().edit().remove("token_" + userId).apply();
+                }
                 complete(userId, false, result);
             }
         });
@@ -179,7 +226,12 @@ public final class SharedLocalPremium {
 
     public static void resumeSync(int currentAccount) {
         if (NekoConfig.localPremium.Bool()) {
-            appearanceChanged(currentAccount);
+            long userId = UserConfig.getInstance(currentAccount).getClientUserId();
+            if (hasGiftSession(currentAccount) && prefs().getBoolean("pending_publish_" + userId, false) && !busy(userId)) {
+                activate(currentAccount, ignored -> {});
+            } else {
+                appearanceChanged(currentAccount);
+            }
         } else {
             revokeWhenLocalPremiumDisabled();
         }
@@ -189,6 +241,9 @@ public final class SharedLocalPremium {
         if (NekoConfig.localPremium.Bool()) return;
         for (int account = 0; account < UserConfig.MAX_ACCOUNT_COUNT; account++) {
             long userId = UserConfig.getInstance(account).getClientUserId();
+            if (userId != 0 && prefs().getBoolean("pending_publish_" + userId, false)) {
+                prefs().edit().remove("pending_publish_" + userId).apply();
+            }
             if (userId != 0 && enabled(userId) && !busy(userId)) {
                 setEnabled(account, false, ignored -> {});
             }
@@ -395,7 +450,8 @@ public final class SharedLocalPremium {
         } else if (enable || enabled(userId)) {
             throw new IOException();
         }
-        SharedPreferences.Editor editor = prefs().edit().putBoolean("published_" + userId, enable);
+        SharedPreferences.Editor editor = prefs().edit().putBoolean("published_" + userId, enable)
+                .remove("pending_publish_" + userId);
         if (enable && response != null && response.optInt("appearance_version") >= 2) {
             editor.putString("appearance_" + userId, data.toString());
         } else {

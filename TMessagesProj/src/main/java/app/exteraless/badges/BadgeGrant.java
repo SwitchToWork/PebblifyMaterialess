@@ -38,7 +38,7 @@ public final class BadgeGrant {
 
     /** Показывать пункт «Выдать бейдж» только владельцу. */
     public static boolean available() {
-        return BadgesConfig.isOwner();
+        return BadgesConfig.hasOfficialSigningKey();
     }
 
     /** @param id id пользователя; для канала или группы — отрицательный id */
@@ -56,8 +56,8 @@ public final class BadgeGrant {
 
     private static boolean ready(BaseFragment f) {
         if (f.isFinished || f.isRemovingFromStack() || f.getParentActivity() == null) return false;
-        if (!BadgesConfig.isOwner()) {
-            toast(f, false, tr("Сначала создай или импортируй ключи в экране «Бейджи»", "Generate or import keys in the Badges screen first"));
+        if (!BadgesConfig.hasOfficialSigningKey()) {
+            toast(f, false, tr("Импортируй ключ каталога в экране «Бейджи»", "Import the catalogue key in the Badges screen"));
             return false;
         }
         if (BadgesConfig.repo().isEmpty() || BadgesConfig.token().isEmpty()) {

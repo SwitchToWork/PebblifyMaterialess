@@ -49,12 +49,12 @@ public class SettingsLinkLifecycleTest {
         // BASE
     }
     static class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
-        static final int PAGE_MAIN=0, PAGE_INTERFACE=1, PAGE_CHATS=2, PAGE_NOTIFICATIONS=3;
+        static final int PAGE_MAIN=0, PAGE_INTERFACE=1, PAGE_CHATS=2, PAGE_NOTIFICATIONS=3, PAGE_LOCAL_PREMIUM=4;
         final int page;
         MateriallessSettingsActivity() { this(PAGE_MAIN); }
         MateriallessSettingsActivity(int page) { this.page=page; }
         boolean presentFragment(MateriallessSettingsActivity target) { return false; }
-        void buildRowsForSearch() { rowMap.put(new String[]{"interface", "inputPlate", "messageMotion", "pushServiceType"}[page], 2); }
+        void buildRowsForSearch() { rowMap.put(new String[]{"interface", "inputPlate", "messageMotion", "pushServiceType", "localPremium"}[page], 2); }
         // NAVIGATION
     }
     static void expect(boolean b) { if (!b) throw new AssertionError(); }
@@ -73,7 +73,7 @@ public class SettingsLinkLifecycleTest {
         switch(args[0]) {
             case "resolve":
                 int index=0;
-                for(String key:new String[]{"interface","inputPlate","messageMotion","pushServiceType"}) {
+                for(String key:new String[]{"interface","inputPlate","messageMotion","pushServiceType","localPremium"}) {
                     var target=MateriallessSettingsActivity.forRow(key);
                     expect(target.page==index++);
                     target.scrollToRow(key,failure); target.create();

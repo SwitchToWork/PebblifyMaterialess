@@ -283,6 +283,11 @@ public class SettingsHelper {
         OpenExteraAppNavigationActivity navigation_fragment = null;
         String screen = exteraless ? (segments.size() == 1 ? HOST_MATERIALLESS : segments.get(1))
                 : nagramScreen(segments.size() == 1 ? null : segments.get(1), row);
+        if ("sharedLocalPremium".equals(row)) row = "localPremium";
+        if ("localPremium".equals(row) || "localPremiumFolderIcons".equals(row)
+                || "localPremiumReactions".equals(row)) {
+            screen = HOST_MATERIALLESS;
+        }
         if (screen == null && segments.size() == 2 && segments.get(1).startsWith("exteraless_")) {
             String base = segments.get(1).substring("exteraless_".length());
             if (row != null && MOVED_ROWS.containsKey(base + ":" + row)) {

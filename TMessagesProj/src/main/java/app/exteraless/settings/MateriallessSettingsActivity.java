@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.messenger.AndroidUtilities;
+import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.ui.ActionBar.ActionBar;
@@ -48,6 +49,7 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
     public static final int PAGE_INTERFACE = 1;
     public static final int PAGE_CHATS = 2;
     public static final int PAGE_NOTIFICATIONS = 3;
+    public static final int PAGE_LOCAL_PREMIUM = 4;
     private static final int MENU_SEARCH = 2;
 
     private static final class Row {
@@ -245,11 +247,6 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
             link("chats", tr("Поведение чатов", "Chat behavior"),
                     tr("Сообщения, поиск и поле ввода", "Messages, search and composer"), R.drawable.msg_discussion,
                     () -> presentFragment(new OpenExteraChatsActivity()));
-            link("localPremiumReactions", tr("Реакции materialless", "materialless reactions"),
-                    SharedLocalPremium.hasGiftSession(currentAccount)
-                            ? tr("Аккаунт подключён", "Account linked")
-                            : tr("Подключите аккаунт, чтобы видеть реакции в личных чатах", "Link your account to see reactions in private chats"),
-                    R.drawable.msg_reactions, this::linkLocalPremiumReactions);
             link("menus", tr("Меню и действия", "Menus and actions"),
                     tr("Команды чата и меню сообщений", "Chat actions and message menus"), R.drawable.msg_list,
                     () -> presentFragment(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_MENUS)));
@@ -279,6 +276,31 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     () -> NekoConfig.unlimitedFavedStickers.Bool(), () -> NekoConfig.unlimitedFavedStickers.toggleConfigBool());
             toggle("unlinkedStickers", tr("Стикеры без привязки к паку", "Unlinked stickers"), R.drawable.msg_sticker,
                     BuiltInFeatures::unlinkedStickers, () -> BuiltInFeatures.setBool(BuiltInFeatures.UNLINKED_STICKERS, !BuiltInFeatures.unlinkedStickers()));
+        } else if (page == PAGE_LOCAL_PREMIUM) {
+            header("Оформление и реакции", "Appearance and reactions");
+            toggle("localPremium", tr("Локальный Premium", "Local Premium"), R.drawable.msg_emoji_gem,
+                    () -> NekoConfig.localPremium.Bool(), this::toggleLocalPremium);
+            boolean linked = SharedLocalPremium.hasGiftSession(currentAccount);
+            boolean premium = NekoConfig.localPremium.Bool();
+            boolean published = linked && SharedLocalPremium.enabled(getUserConfig().getClientUserId());
+            link("localPremiumReactions",
+                    linked ? tr("Синхронизация materialless", "materialless sync") : tr("Подключить аккаунт", "Link account"),
+                    premium ? (published ? tr("Оформление опубликовано. Реакции доступны в личных чатах.",
+                                    "Appearance is published. Reactions are available in private chats.")
+                            : tr("Подключает оформление и реакции через бота materialless.",
+                                    "Connects appearance and reactions through the materialless bot."))
+                            : tr("Подключи аккаунт, чтобы видеть реакции собеседника в личных чатах.",
+                                    "Link an account to see the other person's reactions in private chats."),
+                    R.drawable.msg_reactions, this::linkLocalPremiumReactions);
+            toggle("localPremiumFolderIcons", tr("Локальные значки папок", "Local folder icons"), R.drawable.msg_folders,
+                    () -> AppearanceConfig.localPremiumFolderIcons.Bool(), () -> {
+                        AppearanceConfig.localPremiumFolderIcons.toggleConfigBool();
+                        for (int account = 0; account < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                            if (org.telegram.messenger.UserConfig.isValidAccount(account)) {
+                                NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.localFolderIconsChanged);
+                            }
+                        }
+                    });
         } else if (page == PAGE_NOTIFICATIONS) {
             header("В приложении", "In the app");
             toggle("inAppNotifications", tr("Уведомления в приложении", "In-app notifications"), R.drawable.msg_notifications,
@@ -323,9 +345,14 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
             link("other", tr("Дополнительно", "Advanced"),
                     tr("Эксперименты, импорт и сброс", "Experiments, import and reset"), R.drawable.msg_settings,
                     () -> presentFragment(new OpenExteraOtherActivity()));
-            link("badges", org.telegram.messenger.LocaleController.getString(R.string.OpenExteraBadges),
-                    tr("Управление бейджами", "Manage badges"), R.drawable.msg_emoji_gem,
-                    () -> presentFragment(new BadgesAdminActivity()));
+            link("localPremiumMenu", tr("Локальный Premium", "Local Premium"),
+                    tr("Оформление профиля, эмодзи и реакции", "Profile appearance, emoji and reactions"), R.drawable.msg_emoji_gem,
+                    () -> presentFragment(new MateriallessSettingsActivity(PAGE_LOCAL_PREMIUM)));
+            if (BadgesAdminActivity.canOpen(currentAccount)) {
+                link("badges", org.telegram.messenger.LocaleController.getString(R.string.OpenExteraBadges),
+                        tr("Управление бейджами", "Manage badges"), R.drawable.msg_emoji_gem,
+                        () -> presentFragment(new BadgesAdminActivity()));
+            }
             header("О проекте", "Project");
             link("updates", tr("Обновления", "Updates"), tr("Версия, загрузка и список изменений", "Version, download and changelog"),
                     R.drawable.msg_download, () -> presentFragment(new MateriallessUpdateActivity()));
@@ -355,18 +382,54 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
         refreshDesign();
     }
 
+    private void toggleLocalPremium() {
+        if (NekoConfig.localPremium.Bool()) {
+            NekoConfig.localPremium.toggleConfigBool();
+            SharedLocalPremium.revokeWhenLocalPremiumDisabled();
+            refreshPremiumRows();
+        } else if (getParentActivity() != null) {
+            showDialog(new org.telegram.ui.ActionBar.AlertDialog.Builder(getParentActivity(), getResourceProvider())
+                    .setTitle(tr("Включить Local Premium?", "Enable Local Premium?"))
+                    .setMessage(tr("materialless опубликует оформление профиля и откроет премиум-реакции в личных чатах. При первой привязке клиент отправит одну команду служебному боту.",
+                            "materialless will publish your profile appearance and enable premium reactions in private chats. Linking sends one command to the service bot."))
+                    .setNegativeButton(org.telegram.messenger.LocaleController.getString(R.string.Cancel), null)
+                    .setPositiveButton(tr("Включить", "Enable"), (dialog, which) -> {
+                        if (isFinished || NekoConfig.localPremium.Bool()) return;
+                        NekoConfig.localPremium.toggleConfigBool();
+                        refreshPremiumRows();
+                        SharedLocalPremium.activate(currentAccount, this::onPremiumSynced);
+                    }).create());
+        }
+    }
+
     private void linkLocalPremiumReactions() {
-        if (SharedLocalPremium.hasGiftSession(currentAccount)) return;
-        LocalPremiumReactions.confirmLink(this, linked -> {
-            if (isFinished) return;
-            if (linked) {
-                updateRows();
-                if (listAdapter != null) listAdapter.notifyDataSetChanged();
-            } else {
-                BulletinFactory.of(this).createSimpleBulletin(R.raw.e_hand_2,
-                        tr("Не удалось привязать аккаунт", "Could not link the account")).show();
+        if (SharedLocalPremium.busy(getUserConfig().getClientUserId())) return;
+        if (NekoConfig.localPremium.Bool()) {
+            if (SharedLocalPremium.hasGiftSession(currentAccount) &&
+                    SharedLocalPremium.enabled(getUserConfig().getClientUserId())) return;
+            if (SharedLocalPremium.hasGiftSession(currentAccount)) {
+                SharedLocalPremium.activate(currentAccount, this::onPremiumSynced);
+                return;
             }
-        });
+        } else if (SharedLocalPremium.hasGiftSession(currentAccount)) {
+            return;
+        }
+        LocalPremiumReactions.confirmLink(this, this::onPremiumSynced);
+    }
+
+    private void onPremiumSynced(boolean ok) {
+        if (isFinished) return;
+        refreshPremiumRows();
+        if (!ok && getParentActivity() != null) {
+            BulletinFactory.of(this).createErrorBulletin(tr("Не удалось подключить синхронизацию", "Could not connect sync")).show();
+        }
+    }
+
+    private void refreshPremiumRows() {
+        updateRows();
+        if (listAdapter != null) listAdapter.notifyDataSetChanged();
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
+        NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
     }
 
     private void refreshDesign() {
@@ -459,12 +522,21 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
     public void onResume() {
         updateRows();
         super.onResume();
+        if (page == PAGE_MAIN && !app.exteraless.badges.BadgesConfig.hasOfficialSigningKey()) {
+            SharedLocalPremium.refreshBadgeAccess(currentAccount, changed -> {
+                if (changed && !isFinished && listAdapter != null) {
+                    updateRows();
+                    listAdapter.notifyDataSetChanged();
+                }
+            });
+        }
     }
 
     @Override
     protected String getActionBarTitle() {
         if (page == PAGE_INTERFACE) return tr("Оформление и навигация", "Appearance and navigation");
         if (page == PAGE_CHATS) return tr("Чаты и сообщения", "Chats and messages");
+        if (page == PAGE_LOCAL_PREMIUM) return tr("Локальный Premium", "Local Premium");
         if (page == PAGE_NOTIFICATIONS) return tr("Уведомления", "Notifications");
         return "materialless";
     }
@@ -484,7 +556,7 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
     /** Resolve before presentation so a link needs only one navigation transition. */
     public static MateriallessSettingsActivity forRow(String key) {
         if (key != null && !key.isEmpty()) {
-            for (int candidate = PAGE_MAIN; candidate <= PAGE_NOTIFICATIONS; candidate++) {
+            for (int candidate = PAGE_MAIN; candidate <= PAGE_LOCAL_PREMIUM; candidate++) {
                 MateriallessSettingsActivity target = new MateriallessSettingsActivity(candidate);
                 target.buildRowsForSearch();
                 if (target.rowMap.containsKey(key)) return target;

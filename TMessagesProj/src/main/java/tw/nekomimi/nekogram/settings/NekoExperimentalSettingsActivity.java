@@ -1,6 +1,5 @@
 package tw.nekomimi.nekogram.settings;
 
-import app.exteraless.appearance.FloatingDockConfig;
 import app.exteraless.premium.SharedLocalPremium;
 
 import static org.telegram.messenger.LocaleController.getString;
@@ -115,9 +114,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                     getString(R.string.BackAnimationSpring),
             }, null));
     private final AbstractConfigCell springAnimationCrossfadeRow = cellGroup.appendCell(new ConfigCellTextCheck(NaConfig.INSTANCE.getSpringAnimationCrossfade()));
-    private final AbstractConfigCell localPremiumRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.localPremium));
-    private final AbstractConfigCell publishLocalPremiumRow = cellGroup.appendCell(
-            new ConfigCellCustom("sharedLocalPremium", CellGroup.ITEM_TYPE_TEXT_CHECK, true));
     private final AbstractConfigCell unlimitedPinnedDialogsRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedPinnedDialogs, getString(R.string.UnlimitedPinnedDialogsAbout)));
     private final AbstractConfigCell unlimitedFavedStickersRow = cellGroup.appendCell(new ConfigCellTextCheck(NekoConfig.unlimitedFavedStickers, getString(R.string.UnlimitedFavoredStickersAbout)));
     private final AbstractConfigCell dividerGeneral = cellGroup.appendCell(new ConfigCellDivider());
@@ -267,11 +263,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 checkSaveDeletedRows();
             } else if (key.equals(NaConfig.INSTANCE.getDisableStories().getKey())) {
                 tooltip.showWithAction(0, UndoView.ACTION_NEED_RESTART, null, null);
-            } else if (key.equals(NekoConfig.localPremium.getKey())) {
-                SharedLocalPremium.revokeWhenLocalPremiumDisabled();
-                listAdapter.notifyItemChanged(cellGroup.rows.indexOf(publishLocalPremiumRow));
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
-                NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
             } else if (key.equals(NaConfig.INSTANCE.getUseDeletedIcon().getKey())) {
                 checkUseDeletedIconRows();
             } else if (key.equals(NaConfig.INSTANCE.getSaveDeletedMessageForBotUser().getKey())) {
@@ -353,22 +344,7 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
 
     @Override
     protected void onCustomCellClick(View view, int position, float x, float y) {
-        if (position == cellGroup.rows.indexOf(publishLocalPremiumRow)) {
-            long userId = getUserConfig().getClientUserId();
-            if (userId == 0 || SharedLocalPremium.busy(userId)) return;
-            boolean publish = !SharedLocalPremium.enabled(userId);
-            if (publish && !NekoConfig.localPremium.Bool()) return;
-            SharedLocalPremium.setEnabled(currentAccount, publish, ok -> {
-                if (listAdapter == null || getParentActivity() == null) return;
-                listAdapter.notifyItemChanged(cellGroup.rows.indexOf(publishLocalPremiumRow));
-                if (!ok) {
-                    android.widget.Toast.makeText(getParentActivity(), FloatingDockConfig.tr(
-                            "Не удалось обновить публикацию. Попробуй ещё раз.",
-                            "Could not update sharing. Try again."), android.widget.Toast.LENGTH_SHORT).show();
-                }
-            });
-            listAdapter.notifyItemChanged(position);
-        } else if (position == cellGroup.rows.indexOf(disableFilteringRow)) {
+        if (position == cellGroup.rows.indexOf(disableFilteringRow)) {
             sensitiveEnabled = !sensitiveEnabled;
             TL_account.setContentSettings req = new TL_account.setContentSettings();
             req.sensitive_enabled = sensitiveEnabled;
@@ -494,17 +470,6 @@ public class NekoExperimentalSettingsActivity extends BaseNekoXSettingsActivity 
                 if (position == cellGroup.rows.indexOf(disableFilteringRow)) {
                     textCheckCell.setTextAndValueAndCheck(getString(R.string.SensitiveDisableFiltering), getString(R.string.SensitiveAbout), sensitiveEnabled, true, true);
                     textCheckCell.setEnabled(sensitiveCanChange, null);
-                } else if (position == cellGroup.rows.indexOf(publishLocalPremiumRow)) {
-                    long userId = getUserConfig().getClientUserId();
-                    boolean enabled = SharedLocalPremium.enabled(userId);
-                    boolean busy = SharedLocalPremium.busy(userId);
-                    textCheckCell.setTextAndValueAndCheck(
-                            FloatingDockConfig.tr("Показывать мой Local Premium другим", "Show my Local Premium to others"),
-                            busy ? FloatingDockConfig.tr("Обновляем публикацию…", "Updating sharing…")
-                                    : FloatingDockConfig.tr("При первом включении materialless отправит команду служебному боту.",
-                                            "When you first enable this, materialless sends a command to its service bot."),
-                            enabled, true, true);
-                    textCheckCell.setEnabled(userId != 0 && !busy && (enabled || NekoConfig.localPremium.Bool()), null);
                 }
             } else if (holder.itemView instanceof TextSettingsCell textSettingsCell) {
                 textSettingsCell.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteBlackText));

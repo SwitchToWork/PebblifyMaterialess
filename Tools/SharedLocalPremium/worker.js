@@ -407,6 +407,15 @@ export default {
         return json({ token });
       }
 
+      if (method === "GET" && path === "/v1/me/capabilities") {
+        const id = Number(await userFromToken(request, env));
+        if (!validUserId(id)) return json({ error: "unauthorized" }, 401);
+        const owner = String(env.BADGE_ADMIN_TELEGRAM_ID ?? "").trim();
+        return Response.json({ badge_admin: String(id) === owner }, {
+          headers: { "Cache-Control": "no-store" },
+        });
+      }
+
       if (path === "/v1/me/appearance" && (method === "PUT" || method === "DELETE")) {
         const id = await userFromToken(request, env);
         if (!id) return json({ error: "unauthorized" }, 401);

@@ -532,7 +532,8 @@ public class SaveHeaderTest {
                     + "".join(f"public static final int {name}=1;" for name in sorted(set(re.findall(r"R\.drawable\.(\w+)", rows))))
                     + "}public static class string {public static int OpenExteraBadges=1;}}",
                 "org/telegram/messenger/LocaleController.java": 'package org.telegram.messenger;public class LocaleController {public static String getString(int i){return "Badges";}}',
-                "org/telegram/messenger/UserConfig.java": "package org.telegram.messenger;public class UserConfig {public static int MAX_ACCOUNT_COUNT=1;public static UserConfig getInstance(int a){return new UserConfig();}public boolean isClientActivated(){return false;}}",
+                "org/telegram/messenger/UserConfig.java": "package org.telegram.messenger;public class UserConfig {public static int MAX_ACCOUNT_COUNT=1;public static UserConfig getInstance(int a){return new UserConfig();}public boolean isClientActivated(){return false;}public long getClientUserId(){return 1;}public static boolean isValidAccount(int account){return false;}}",
+                "org/telegram/messenger/NotificationCenter.java": "package org.telegram.messenger;public class NotificationCenter {public static int localFolderIconsChanged=1;public static NotificationCenter getInstance(int a){return new NotificationCenter();}public void postNotificationName(int id){}}",
                 "org/telegram/messenger/MediaDataController.java": "package org.telegram.messenger;public class MediaDataController {public static MediaDataController getInstance(int a){return new MediaDataController();}public void buildShortcuts(){}}",
                 "android/os/Build.java": 'package android.os;public class Build {public static final class VERSION {public static int SDK_INT=37;}public static String MANUFACTURER="Nothing";}',
             }
@@ -541,7 +542,7 @@ public class SaveHeaderTest {
             rows = rows.replace("app.exteraless.appearance.FloatingDockStudio", "FloatingDockStudio")
             harness = harness.replace("static class Fragment {", "static class PluginManager extends Fragment {}\n    static class Fragment {")
             harness = harness.replace("instanceof app.exteraless.plugins.ui.PluginsActivity", "instanceof PluginManager")
-            rows = rows.replace("R.drawable", "org.telegram.messenger.R.drawable")
+            rows = rows.replace("R.drawable", "org.telegram.messenger.R.drawable").replace("NotificationCenter.", "org.telegram.messenger.NotificationCenter.")
             files = []
             for name, content in stubs.items():
                 path = folder / name

@@ -291,3 +291,19 @@ test("local reactions are private to the two linked accounts and can be replaced
     assert.equal((await react(2, 1, { message, emoji: null })).ok, true);
     assert.deepEqual((await react(1, 2)).reactions, [{ actor: 2, message, emoji: "-19" }]);
 });
+
+test("badge administration is advertised only to the authenticated owner", async () => {
+    const { DB } = await setup();
+    function capabilities(token, env = {}) {
+        return worker.fetch(new Request("https://worker.test/v1/me/capabilities?telegram_user_id=2", {
+            headers: token ? { Authorization: "Bearer " + token } : {},
+        }), { DB, ...env });
+    }
+
+    assert.equal((await capabilities(null, { BADGE_ADMIN_TELEGRAM_ID: "2" })).status, 401);
+    assert.deepEqual(await (await capabilities("two")).json(), { badge_admin: false });
+    assert.deepEqual(await (await capabilities("one", { BADGE_ADMIN_TELEGRAM_ID: "2" })).json(), { badge_admin: false });
+    const owner = await capabilities("two", { BADGE_ADMIN_TELEGRAM_ID: "2" });
+    assert.equal(owner.headers.get("Cache-Control"), "no-store");
+    assert.deepEqual(await owner.json(), { badge_admin: true });
+});

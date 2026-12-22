@@ -37,9 +37,9 @@ public class SettingsNavigationTest {
         static boolean enabled() { return enabled; }
         static void setEnabled(boolean value) { enabled = value; }
     }
-    static class AppearanceConfig { static Flag floatingDock=new Flag(); }
+    static class AppearanceConfig { static Flag floatingDock=new Flag(),localPremiumFolderIcons=new Flag(); }
     static class ChatsConfig { static Flag textAnimation=new Flag(); }
-    static class NekoConfig { static Flag unlimitedFavedStickers=new Flag(),disableVibration=new Flag(); }
+    static class NekoConfig { static Flag unlimitedFavedStickers=new Flag(),disableVibration=new Flag(),localPremium=new Flag(); }
     static class NewYearHat { static boolean value,tilt; static boolean enabled(){return value;} static void setEnabled(boolean v){value=v;} static boolean tilted(){return tilt;} static void setTilted(boolean v){tilt=v;} }
     static class MslConfig { static final String KEY_ENABLED="list"; static boolean value; static boolean enabled(){return value;} static void setBool(String k,boolean v){value=v;} }
     static class BuiltInFeatures {
@@ -101,15 +101,21 @@ public class SettingsNavigationTest {
     static class OpenExteraAyuMomentsActivity extends Fragment {}
     static class OpenExteraCloudActivity extends Fragment {}
     static class OpenExteraOtherActivity extends Fragment {}
-    static class BadgesAdminActivity extends Fragment {}
+    static class BadgesAdminActivity extends Fragment {
+        static boolean owner;
+        static boolean canOpen(int account) { return owner; }
+    }
     static class MateriallessUpdateActivity extends Fragment {}
     static class MateriallessAboutActivity extends Fragment {}
     static class SharedLocalPremium {
         static boolean hasGiftSession(int account) { return false; }
+        static boolean enabled(long userId) { return false; }
     }
     static class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
         int currentAccount;
         boolean linkRequested;
+        void toggleLocalPremium() { NekoConfig.localPremium.toggleConfigBool(); }
+        org.telegram.messenger.UserConfig getUserConfig() { return org.telegram.messenger.UserConfig.getInstance(currentAccount); }
         void linkLocalPremiumReactions() { linkRequested = true; }
         // PRODUCTION_ROWS
         @Override BaseNekoSettingsActivity getParentLayout(){return null;}
@@ -126,8 +132,21 @@ public class SettingsNavigationTest {
         MateriallessSettingsActivity root=new MateriallessSettingsActivity();root.updateRows();root.verifyRows();
         MateriallessSettingsActivity appearance=(MateriallessSettingsActivity)root.open("interface");appearance.updateRows();appearance.verifyRows();
         MateriallessSettingsActivity chats=(MateriallessSettingsActivity)root.open("messages");chats.updateRows();chats.verifyRows();
-        chats.open("localPremiumReactions");
-        expect(chats.linkRequested, "reaction linking is reachable from chat settings");
+        expect(!chats.rowMap.containsKey("localPremiumReactions"), "reactions moved out of chat settings");
+        MateriallessSettingsActivity premium = (MateriallessSettingsActivity) root.open("localPremiumMenu");
+        premium.updateRows();
+        premium.verifyRows();
+        premium.open("localPremium");
+        expect(premium.find("localPremium").checked.getAsBoolean(), "Local Premium switch is on its own page");
+        premium.open("localPremiumReactions");
+        expect(premium.linkRequested && premium.find("localPremiumReactions").checked == null,
+                "account linking is reachable without an extra switch");
+        expect(!root.rowMap.containsKey("badges"), "public settings hide badge administration");
+        BadgesAdminActivity.owner = true;
+        root.updateRows();
+        expect(root.open("badges") instanceof BadgesAdminActivity, "owner retains the badge menu");
+        BadgesAdminActivity.owner = false;
+        root.updateRows();
         MateriallessSettingsActivity notifications=(MateriallessSettingsActivity)root.open("notifications");notifications.updateRows();notifications.verifyRows();
         expect(root.open("privacy") instanceof OpenExteraAyuMomentsActivity,"Ayu privacy features remain reachable");
         expect(root.open("general") instanceof OpenExteraGeneralActivity,"exteraless general features remain reachable");

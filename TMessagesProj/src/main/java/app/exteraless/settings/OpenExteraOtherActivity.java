@@ -1,7 +1,5 @@
 package app.exteraless.settings;
 
-import app.exteraless.appearance.FloatingDockConfig;
-import app.exteraless.premium.SharedLocalPremium;
 
 import static org.telegram.messenger.LocaleController.getString;
 
@@ -79,8 +77,6 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
     private int nagramDividerRow;
 
     private int experimentalHeaderRow;
-    private int localPremiumRow;
-    private int shareLocalPremiumRow;
     private int unlimitedPinnedDialogsRow;
     private int voiceEnhancementsRow;
     private int enhancedVideoBitrateRow;
@@ -115,7 +111,6 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
     public void onResume() {
         super.onResume();
         checkSensitiveContent();
-        if (listAdapter != null) listAdapter.notifyItemChanged(shareLocalPremiumRow);
     }
 
     @Override
@@ -146,8 +141,6 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
         nagramDividerRow = ayuSeparate ? -1 : addRow();
 
         experimentalHeaderRow = addRow("experimentalHeader");
-        localPremiumRow = addRow("localPremium");
-        shareLocalPremiumRow = addRow("sharedLocalPremium");
         unlimitedPinnedDialogsRow = -1;
         voiceEnhancementsRow = -1;
         enhancedVideoBitrateRow = -1;
@@ -223,27 +216,6 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
             }
         } else if (position == ayuMomentsRow) {
             presentFragment(new OpenExteraAyuMomentsActivity());
-        } else if (position == localPremiumRow) {
-            toggleCheck(view, NekoConfig.localPremium);
-            SharedLocalPremium.revokeWhenLocalPremiumDisabled();
-            listAdapter.notifyItemChanged(shareLocalPremiumRow);
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.mainUserInfoChanged);
-            NotificationCenter.getGlobalInstance().postNotificationName(NotificationCenter.reloadInterface);
-        } else if (position == shareLocalPremiumRow) {
-            long userId = getUserConfig().getClientUserId();
-            if (userId == 0 || SharedLocalPremium.busy(userId)) return;
-            boolean publish = !SharedLocalPremium.enabled(userId);
-            if (publish && !NekoConfig.localPremium.Bool()) return;
-            SharedLocalPremium.setEnabled(currentAccount, publish, ok -> {
-                if (listAdapter == null || getParentActivity() == null) return;
-                listAdapter.notifyItemChanged(shareLocalPremiumRow);
-                if (!ok) {
-                    BulletinFactory.of(this).createErrorBulletin(FloatingDockConfig.tr(
-                            "Не удалось обновить публикацию. Попробуй ещё раз.",
-                            "Could not update sharing. Try again.")).show();
-                }
-            });
-            listAdapter.notifyItemChanged(shareLocalPremiumRow);
         } else if (position == unlimitedPinnedDialogsRow) {
             toggleCheck(view, NekoConfig.unlimitedPinnedDialogs);
         } else if (position == voiceEnhancementsRow) {
@@ -555,21 +527,7 @@ public class OpenExteraOtherActivity extends BaseNekoSettingsActivity {
                         cell.setIcon(R.drawable.msg_settings);
                     } else {
                         cell.setIcon(0);
-                        if (position == localPremiumRow) {
-                            cell.setTextAndValueAndCheck(getString(R.string.localPremium),
-                                    getString(R.string.OELocalPremiumInfo), NekoConfig.localPremium.Bool(), true, true);
-                        } else if (position == shareLocalPremiumRow) {
-                            long userId = getUserConfig().getClientUserId();
-                            boolean enabled = SharedLocalPremium.enabled(userId);
-                            boolean busy = SharedLocalPremium.busy(userId);
-                            cell.setTextAndValueAndCheck(
-                                    FloatingDockConfig.tr("Показывать мой Local Premium другим", "Show my Local Premium to others"),
-                                    busy ? FloatingDockConfig.tr("Обновляем публикацию…", "Updating sharing…")
-                                            : FloatingDockConfig.tr("При первом включении materialless отправит команду служебному боту.",
-                                                    "When you first enable this, materialless sends a command to its service bot."),
-                                    enabled, true, true);
-                            cell.setEnabled(userId != 0 && !busy && (enabled || NekoConfig.localPremium.Bool()), null);
-                        } else if (position == unlimitedPinnedDialogsRow) {
+                        if (position == unlimitedPinnedDialogsRow) {
                             cell.setTextAndValueAndCheck(getString(R.string.UnlimitedPinnedDialogs),
                                     getString(R.string.UnlimitedPinnedDialogsAbout),
                                     NekoConfig.unlimitedPinnedDialogs.Bool(), true, true);

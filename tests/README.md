@@ -46,8 +46,6 @@ python3 -m unittest discover -s tests -p test_materialless_updater.py -v
 
 Они не заменяют сборку Android и проверку экранов на устройстве: жесты, отступы,
 переходы и системные панели нужно проверять отдельно в обычном и Expressive-режимах.
-Область текущего аудита и границы подтверждённых проверок описаны в
-[`docs/overlay-audit-174.md`](../docs/overlay-audit-174.md).
 
 ## История AyuGram и ghost mode
 

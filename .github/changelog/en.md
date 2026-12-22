@@ -174,7 +174,7 @@
 - Added a Navigation spring switch under Appearance and navigation.
 
 ## 1.8.9 v1
-- Main tabs use a YouGram-style spring slide with a fade for the outgoing screen.
+- Main tabs use a spring slide with a fade for the outgoing screen.
 - The Settings profile card shows the profile background color, emoji pattern, and Premium status.
 - materialless settings links open without an exteraless channel preview.
 - The wavy Material 3 Expressive transfer indicator follows the button edge.
@@ -201,3 +201,5 @@
 - List animation sliders are larger and can also be adjusted with minus and plus buttons.
 - Screen transitions have four presets, playback preview, duration, and travel controls.
 - Fixed a crash when opening Screen transitions.
+- Local Premium has its own settings page. Enabling it connects profile appearance sharing and premium reactions in private materialless chats.
+- Badge administration is restricted to the catalogue owner.

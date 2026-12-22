@@ -48,12 +48,17 @@ public final class LocalPremiumReactions {
 
     public static void confirmLink(BaseFragment fragment, SharedLocalPremium.Result result) {
         if (fragment.getParentActivity() == null) return;
+        final boolean premium = NekoConfig.localPremium.Bool();
         fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity(), fragment.getResourceProvider())
                 .setTitle(LocaleController.getString(R.string.MateriallessLocalReactionLinkTitle))
-                .setMessage(LocaleController.getString(R.string.MateriallessLocalReactionLinkText))
+                .setMessage(premium ? LocaleController.getString(R.string.MateriallessLocalPremiumLinkText)
+                        : LocaleController.getString(R.string.MateriallessLocalReactionLinkText))
                 .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
                 .setPositiveButton(LocaleController.getString(R.string.MateriallessLocalReactionLinkAction),
-                        (dialog, which) -> SharedLocalPremium.linkForGifts(fragment.getCurrentAccount(), result))
+                        (dialog, which) -> {
+                            if (premium) SharedLocalPremium.activate(fragment.getCurrentAccount(), result);
+                            else SharedLocalPremium.linkForGifts(fragment.getCurrentAccount(), result);
+                        })
                 .create());
     }
 

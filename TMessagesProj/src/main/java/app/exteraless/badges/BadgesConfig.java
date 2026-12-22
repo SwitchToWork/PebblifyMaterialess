@@ -14,17 +14,9 @@ import org.telegram.messenger.ApplicationLoader;
  */
 public final class BadgesConfig {
 
-    /**
-     * Откуда клиенты берут список бейджей. Создай публичный репозиторий materialless-badges на аккаунте bodyaga1 (или поменяй ссылку на свой)
-     * (raw-ссылка на badges.json в репозитории, который ты выбрал для данных).
-     */
     public static final String DATA_URL = "https://raw.githubusercontent.com/bodyaga1/materialless-badges/main/badges.json";
 
-    /**
-     * Публичный ключ владельца (Base64, X.509). Его показывает экран «Бейджи» после создания ключей
-     * (кнопка «Скопировать публичный ключ»): вставь сюда и пересобери. Пока пусто, посторонние клиенты
-     * не показывают чужие бейджи, а на устройстве владельца работает его локальный ключ.
-     */
+    /** Verification key for the official badge catalogue. */
     public static final String OWNER_PUBLIC_KEY = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEercGP/xx4zF2BIZuZh+GhRvWyUGrYItLkSjvxa23QhQ7NQ0+Ydy8VeeUiIcfTDL9NkeW+n50RcmHILyJGkELDQ==";
 
     /** Интервал проверки по умолчанию, пока в списке нет интервала владельца. */
@@ -48,6 +40,8 @@ public final class BadgesConfig {
     private static final String KEY_AUTO_MINUTES = "auto_minutes";
     private static final String KEY_REMOTE_MINUTES = "remote_auto_minutes";
     private static final String KEY_ETAG = "etag";
+
+    private static volatile Boolean officialSigningKey;
 
     private BadgesConfig() {
     }
@@ -78,9 +72,24 @@ public final class BadgesConfig {
         return get(KEY_PUBLIC, "");
     }
 
-    public static void setKeys(String publicKeyB64, String privateKeyB64) {
-        set(KEY_PUBLIC, publicKeyB64);
-        set(KEY_PRIVATE, privateKeyB64);
+    public static synchronized void setKeys(String publicKeyB64, String privateKeyB64) {
+        prefs().edit().putString(KEY_PUBLIC, publicKeyB64).putString(KEY_PRIVATE, privateKeyB64).apply();
+        officialSigningKey = null;
+    }
+
+    public static synchronized boolean hasOfficialSigningKey() {
+        if (officialSigningKey != null) return officialSigningKey;
+        if (!OWNER_PUBLIC_KEY.equals(localPublicKey().trim()) || !isOwner()) {
+            officialSigningKey = false;
+            return false;
+        }
+        try {
+            String challenge = "materialless:badge-owner-device";
+            officialSigningKey = BadgesCrypto.verify(OWNER_PUBLIC_KEY, challenge, BadgesCrypto.sign(privateKey(), challenge));
+        } catch (Exception ignored) {
+            officialSigningKey = false;
+        }
+        return officialSigningKey;
     }
 
     public static boolean isOwner() {
@@ -88,7 +97,7 @@ public final class BadgesConfig {
     }
 
     public static boolean canPublishClientAccess() {
-        return isOwner() && OWNER_PUBLIC_KEY.equals(localPublicKey().trim()) && !token().isEmpty()
+        return hasOfficialSigningKey() && !token().isEmpty()
                 && isOfficialCatalog(repo(), branch(), path());
     }
 
