@@ -147,6 +147,9 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     BuiltInFeatures::materialMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, !BuiltInFeatures.materialMotion()));
             toggle("springNavigation", tr("Плавные переходы экранов", "Smooth screen transitions"), R.drawable.msg_speed,
                     BuiltInFeatures::springNavigation, () -> BuiltInFeatures.setBool(BuiltInFeatures.SPRING_NAVIGATION, !BuiltInFeatures.springNavigation()));
+            link("sectionAnimationEditor", tr("Переходы экранов", "Screen transitions"),
+                    tr("Пресеты, скорость и предпросмотр", "Presets, speed and preview"), R.drawable.msg_speed,
+                    () -> presentFragment(new SectionAnimationSettingsActivity()));
             toggle("profileDropdownMotion", tr("Анимация открытия профилей", "Profile opening animation"), R.drawable.msg_openprofile,
                     BuiltInFeatures::profileDropdownMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.PROFILE_DROPDOWN_MOTION, !BuiltInFeatures.profileDropdownMotion()));
             if (BuiltInFeatures.expressiveSettings()) {

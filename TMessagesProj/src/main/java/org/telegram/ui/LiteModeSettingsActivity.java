@@ -666,7 +666,7 @@ public class LiteModeSettingsActivity extends BaseFragment {
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             super.onMeasure(
                 MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY),
-                MeasureSpec.makeMeasureSpec(dp(50), MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(dp(RecyclerListView.settingsRowHeight(this, 50)), MeasureSpec.EXACTLY)
             );
         }
 
@@ -675,6 +675,10 @@ public class LiteModeSettingsActivity extends BaseFragment {
                 checkBoxView.setVisibility(GONE);
                 imageView.setVisibility(VISIBLE);
                 imageView.setImageResource(item.iconResId);
+                if (RecyclerListView.materialSettingsEnabled()) {
+                    org.telegram.ui.Cells.MaterialRowStyle.badge(imageView,
+                            new app.exteraless.settingslist.ExpressiveStyle(getResourceProvider()), item.iconResId);
+                }
                 textView.setText(item.text);
                 if (containing = item.getFlagsCount() > 1) {
                     updateCount(item, false);

@@ -75,7 +75,7 @@ public class TextDetailSettingsCell extends FrameLayout {
         textView.setTypeface(AndroidUtilities.bold());
         textView.setTextColor(colors.text);
         valueTextView.setTextColor(colors.secondary);
-        MaterialRowStyle.badge(imageView, colors);
+        MaterialRowStyle.badge(imageView, colors, textView.getText());
     }
 
     @Override

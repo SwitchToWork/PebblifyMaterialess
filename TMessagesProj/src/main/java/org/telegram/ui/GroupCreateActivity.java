@@ -14,6 +14,8 @@ import static org.telegram.messenger.LocaleController.getString;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
 import android.content.Context;
+import app.exteraless.settingslist.ExpressiveStyle;
+
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
@@ -125,6 +127,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
     private GroupCreateAdapter adapter;
     private GroupCreateActivityDelegate delegate;
     private ContactsAddActivityDelegate delegate2;
+    private ExpressiveStyle groupDesign;
     private FragmentFloatingButton floatingButton;
     private boolean doneButtonVisible;
     private FrameLayout buttonsContainer;
@@ -307,9 +310,19 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
             doneButtonVisible = !addToGroup;
         }
 
+        groupDesign = chatType == ChatObject.CHAT_TYPE_CHAT && !addToGroup && !isCall
+                && !isAlwaysShare && !isNeverShare && TextUtils.isEmpty(customTitle)
+                && app.exteraless.features.BuiltInFeatures.expressiveSettings()
+                ? new ExpressiveStyle(resourceProvider) : null;
+
         actionBar.setBackgroundColor(0);
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
         actionBar.setAllowOverlayTitle(true);
+        if (groupDesign != null) {
+            actionBar.setTitleColor(groupDesign.text);
+            actionBar.setSubtitleColor(groupDesign.secondary);
+            actionBar.setItemsColor(groupDesign.text, false);
+        }
         if (!TextUtils.isEmpty(customTitle)) {
             actionBar.setTitle(customTitle);
         } else if (chatType == ChatObject.CHAT_TYPE_CHANNEL) {
@@ -356,6 +369,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
         });
 
         searchField = new FragmentSearchField(context, resourceProvider);
+        searchField.setSolidFill(groupDesign != null);
         FrameLayout contentView;
         fragmentView = contentView = new FrameLayout(context) {
             @Override
@@ -375,7 +389,8 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 }
 
                 super.dispatchDraw(canvas);
-                AndroidUtilities.drawNavigationBarProtection(canvas, this, getThemedColor(Theme.key_windowBackgroundWhite), navigationBarHeight);
+                AndroidUtilities.drawNavigationBarProtection(canvas, this,
+                        groupDesign == null ? getThemedColor(Theme.key_windowBackgroundWhite) : groupDesign.canvas, navigationBarHeight);
             }
 
             @Override
@@ -413,6 +428,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 checkUi_headerShadowY();
             }
         };
+        if (groupDesign != null) contentView.setBackgroundColor(groupDesign.canvas);
         contentView.setFocusableInTouchMode(true);
         contentView.setDescendantFocusability(ViewGroup.FOCUS_BEFORE_DESCENDANTS);
 
@@ -521,6 +537,10 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
         listView.setLayoutManager(layoutManager);
         listView.setVerticalScrollBarEnabled(false);
         listView.setClipToPadding(false);
+        if (groupDesign != null) {
+            listView.setSelectorRadius(dp(22));
+            listView.setSelectorDrawableColor(groupDesign.dark ? 0x30000000 : 0x18000000);
+        }
         listView.setVerticalScrollbarPosition(LocaleController.isRTL ? View.SCROLLBAR_POSITION_LEFT : View.SCROLLBAR_POSITION_RIGHT);
         contentView.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, -ADDITIONAL_LIST_HEIGHT_DP, 0,  -ADDITIONAL_LIST_HEIGHT_DP));
         contentView.addView(emptyView);
@@ -665,7 +685,21 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
         });
         listView.setAnimateEmptyView(true, RecyclerListView.EMPTY_VIEW_ANIMATION_TYPE_ALPHA);
 
-        floatingButton = new FragmentFloatingButton(context, resourceProvider);
+        floatingButton = new FragmentFloatingButton(context, resourceProvider) {
+            @Override
+            public void updateColors() {
+                super.updateColors();
+                if (groupDesign == null || imageView == null || progressView == null) return;
+                int ink = ExpressiveStyle.ink(groupDesign.primary);
+                setBackground(ExpressiveStyle.ripple(ExpressiveStyle.shape(groupDesign.primary, 20, 20), ink));
+                imageView.setColorFilter(ink);
+                progressView.setProgressColor(ink);
+            }
+        };
+        if (groupDesign != null) {
+            floatingButton.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
+            floatingButton.updateColors();
+        }
         if (isNeverShare || isAlwaysShare || addToGroup) {
             floatingButton.imageView.setImageResource(R.drawable.floating_check);
         } else {
@@ -741,9 +775,19 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                 super.dispatchDraw(canvas);
                 final int searchH = dp(DialogsActivity.SEARCH_FIELD_HEIGHT) + (int) (animatorSelectorContainerHeight.getFactor());
 
-                paint.setColor(getThemedColor(Theme.key_actionBarDefault));
+                paint.setColor(groupDesign == null ? getThemedColor(Theme.key_actionBarDefault) : groupDesign.canvas);
                 rectTmp.set(0, 0, getMeasuredWidth(), actionBar.getMeasuredHeight() + searchH);
-                drawBlurRect(canvas, rectTmp, paint);
+                if (groupDesign == null) {
+                    drawBlurRect(canvas, rectTmp, paint);
+                    return;
+                }
+                canvas.drawRect(rectTmp, paint);
+                View back = actionBar.getBackButton();
+                float centerY = back.getY() + back.getHeight() / 2f;
+                paint.setColor(groupDesign.surface);
+                canvas.drawCircle(back.getX() + back.getWidth() / 2f, centerY, dp(22), paint);
+                rectTmp.set(dp(66), centerY - dp(23), getWidth() - dp(66), centerY + dp(23));
+                canvas.drawRoundRect(rectTmp, dp(23), dp(23), paint);
             }
         };
         contentView.addView(actionBarBackgroundView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 0, Gravity.TOP));
@@ -759,6 +803,7 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
 
         headerShadowView = new HeaderShadowView(context, parentLayout);
         headerShadowView.setShadowVisible(false, false);
+        if (groupDesign != null) headerShadowView.setVisibility(View.GONE);
         contentView.addView(headerShadowView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 5, Gravity.TOP));
 
         if (LaunchActivity.instance != null) {
@@ -1368,7 +1413,17 @@ public class GroupCreateActivity extends BaseFragment implements NotificationCen
                     view = new GraySectionCell(context);
                     break;
                 case 1:
-                    view = new GroupCreateUserCell(context, 1, 0, false);//.showPremiumBlocked();
+                    view = new GroupCreateUserCell(context, 1, 0, false);
+                    if (groupDesign != null) {
+                        RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        params.setMargins(dp(14), dp(3), dp(14), dp(3));
+                        view.setLayoutParams(params);
+                        view.setBackground(ExpressiveStyle.shape(groupDesign.surface, 22, 22));
+                        if (app.exteraless.appearance.MaterialMotion.enabled()) {
+                            org.telegram.ui.Components.ScaleStateListAnimator.apply(view, .045f, .8f);
+                        }
+                    }
                     break;
                 case 3:
                     StickerEmptyView stickerEmptyView = new StickerEmptyView(context, null, StickerEmptyView.STICKER_TYPE_NO_CONTACTS) {

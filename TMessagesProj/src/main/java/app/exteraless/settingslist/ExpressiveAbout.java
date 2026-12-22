@@ -1,15 +1,9 @@
 package app.exteraless.settingslist;
 
 import android.content.Context;
-import android.graphics.Canvas;
-import android.graphics.ColorFilter;
-import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
-import android.graphics.Rect;
-import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -80,7 +74,6 @@ public final class ExpressiveAbout {
     private final ArrayList<Integer> heights = new ArrayList<>();
     private final ArrayList<TextView> headers = new ArrayList<>();
     private final ArrayList<Badge> badges = new ArrayList<>();
-    private final ArrayList<Integer> tones = new ArrayList<>();
     private final ArrayList<Row> rows = new ArrayList<>();
     private final ArrayList<Tile> tiles = new ArrayList<>();
     private boolean firstRowInSection;
@@ -130,7 +123,7 @@ public final class ExpressiveAbout {
         heroHeader.setGravity(Gravity.CENTER_VERTICAL);
         heroContent.addView(heroHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
-        heroBadge = badge(R.drawable.msg_info, 8, 0.06f, 0);
+        heroBadge = badge(R.drawable.msg_info, 0);
         heroHeader.addView(heroBadge.view, ll(dp(72), dp(72), 0, 0, 0, dp(18), 0));
         final LinearLayout heroText = new LinearLayout(context);
         heroText.setOrientation(LinearLayout.VERTICAL);
@@ -153,56 +146,56 @@ public final class ExpressiveAbout {
         // ------------------------------------------------------------ информация
         header(tr("Информация", "Information"));
 
-        final Row versionRow = row(R.drawable.msg_info, 6, 0.10f, 0,
+        final Row versionRow = row(R.drawable.msg_info, 0,
                 tr("Версия materialless", "materialless version"), tr("Текущий релиз", "Current release"),
                 null, H_ROW, -1);
         versionValue = versionRow.value;
 
-        final Row telegramRow = row(R.drawable.msg_info, 6, 0.10f, 1,
+        final Row telegramRow = row(R.drawable.msg_info, 1,
                 tr("Версия API", "API version"), tr("Слой Telegram API", "Telegram API layer"),
                 null, H_ROW, -1);
         telegramValue = telegramRow.value;
 
-        final Row pluginsRow = row(R.drawable.msg_plugins, 4, 0.12f, 0,
+        final Row pluginsRow = row(R.drawable.msg_plugins, 0,
                 tr("Версия API плагинов", "Plugins API version"),
                 tr("Python SDK exteraless", "exteraless Python SDK"),
                 null, H_ROW_TALL, 22);
         pluginsValue = pluginsRow.value;
         pluginsSub = pluginsRow.sub;
 
-        final Row buildRow = row(R.drawable.msg_settings, 8, 0.07f, 0,
+        final Row buildRow = row(R.drawable.msg_settings, 0,
                 tr("Сборка", "Build"), tr("Код версии", "Version code"),
                 null, H_ROW, -1);
         buildValue = buildRow.value;
 
         // ------------------------------------------------------------ ссылки
         header(tr("Ссылки", "Links"));
-        row(R.drawable.msg_link, 6, 0.10f, 0,
+        row(R.drawable.msg_link, 0,
                 tr("Вопросы о Telegram", "Telegram FAQ"), null, URL_FAQ, H_ROW, -1);
-        row(R.drawable.msg_info, 6, 0.10f, 1,
+        row(R.drawable.msg_info, 1,
                 tr("Политика конфиденциальности", "Privacy Policy"), null, URL_PRIVACY, H_ROW_TALL, -1);
 
         // ------------------------------------------------------------ проект
         header(tr("Проект", "Project"));
         tilesRow(
-                tile(R.drawable.msg_link, 6, 0.10f, 0,
+                tile(R.drawable.msg_link, 0,
                         tr("Исходный код", "Source code"), tr("Открытый код на GitHub", "Open source on GitHub"), URL_SOURCE),
-                tile(R.drawable.msg_share, 8, 0.07f, 1,
+                tile(R.drawable.msg_share, 1,
                         tr("Официальный канал", "Official channel"), tr("Новости, опросы и релизы", "News, polls and releases"), URL_CHANNEL));
         tilesRow(
-                tile(R.drawable.settings_folders, 5, 0.12f, 2,
+                tile(R.drawable.settings_folders, 2,
                          tr("Сообщить об ошибке", "Report a bug"), "GitHub Issues", URL_ISSUES),
-                tile(R.drawable.msg_language, 6, 0.10f, 0,
+                tile(R.drawable.msg_language, 0,
                          tr("Обновления", "Releases"), tr("APK и заметки к версиям", "APKs and release notes"), URL_RELEASES));
 
         // ------------------------------------------------------------ разработчики
         header(tr("Разработчики и благодарности", "Developers and credits"));
-        row(R.drawable.msg_openprofile, 6, 0.10f, 0, "bodyaga1", "materialless", "https://github.com/bodyaga1", H_ROW, -1);
-        row(R.drawable.msg_info, 8, 0.06f, 1, "exteraless", tr("Основа форка и плагины", "Fork base and plugins"),
+        row(R.drawable.msg_openprofile, 0, "bodyaga1", "materialless", "https://github.com/bodyaga1", H_ROW, -1);
+        row(R.drawable.msg_info, 1, "exteraless", tr("Основа форка и плагины", "Fork base and plugins"),
                 "https://github.com/exteraless/exteraless", H_ROW, -1);
-        row(R.drawable.msg_edit, 8, 0.07f, 1, "@the8055u · @BlueprintDsgn", tr("Дизайн exteraGram", "exteraGram design"),
+        row(R.drawable.msg_edit, 1, "@the8055u · @BlueprintDsgn", tr("Дизайн exteraGram", "exteraGram design"),
                 URL_SOURCE + "#credits", H_ROW, -1);
-        row(R.drawable.msg_info, 8, 0.06f, 0, "Telegram", "Telegram for Android",
+        row(R.drawable.msg_info, 0, "Telegram", "Telegram for Android",
                 "https://github.com/DrKLO/Telegram", H_ROW, -1);
 
         add(new FrameLayout(context), H_GAP);
@@ -247,7 +240,7 @@ public final class ExpressiveAbout {
         final int textVar = colors.get(Theme.key_windowBackgroundWhiteGrayText);
         final int primary = colors.get(Theme.getActiveTheme().isMonetNight()
                 ? Theme.key_featuredStickers_unread : Theme.key_featuredStickers_addButton);
-        final int tertiary = rotate(primary, 55f);
+        final ExpressiveStyle palette = new ExpressiveStyle(bg, primary);
         final int valueColor = dark ? blend(primary, 0xFFFFFFFF, 0.45f) : primary;
 
         // герой
@@ -281,7 +274,7 @@ public final class ExpressiveAbout {
 
         // плитки
         for (Tile tile : tiles) {
-            tile.surface.setBackground(round(surface, 24));
+            tile.surface.setBackground(ExpressiveStyle.ripple(ExpressiveStyle.shape(surface, 24, 24), text));
             tile.title.setTextColor(text);
             tile.sub.setTextColor(textVar);
         }
@@ -289,9 +282,7 @@ public final class ExpressiveAbout {
         // «печеньки»
         for (int i = 0; i < badges.size(); i++) {
             if (badges.get(i) == heroBadge) continue;
-            final int tone = tones.get(i);
-            final int base = tone == 1 ? tertiary : primary;
-            final int badgeColor = blend(surface, base, dark ? 0.45f : 0.25f);
+            final int badgeColor = palette.settingsAccent(badges.get(i).seed);
             badges.get(i).setColors(badgeColor, on(badgeColor));
         }
     }
@@ -315,7 +306,7 @@ public final class ExpressiveAbout {
         add(block, LayoutHelper.WRAP_CONTENT);
     }
 
-    private Row row(int iconRes, int lobes, float amp, int tone, CharSequence title, CharSequence sub,
+    private Row row(int iconRes, int tone, CharSequence title, CharSequence sub,
                     String url, int heightDp, int valueTopDp) {
         final Row row = new Row();
         row.first = firstRowInSection;
@@ -333,7 +324,7 @@ public final class ExpressiveAbout {
         row.surface.addView(line, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, 0, 0, 0, 0));
 
-        row.badge = badge(iconRes, lobes, amp, tone);
+        row.badge = badge(iconRes, tone);
         line.addView(row.badge.view, ll(dp(48), dp(48), 0, 0, 0, dp(12), 0));
 
         final LinearLayout column = new LinearLayout(context);
@@ -381,7 +372,7 @@ public final class ExpressiveAbout {
         return row;
     }
 
-    private Tile tile(int iconRes, int lobes, float amp, int tone, CharSequence title, CharSequence sub, String url) {
+    private Tile tile(int iconRes, int tone, CharSequence title, CharSequence sub, String url) {
         final Tile tile = new Tile();
         tile.surface = new FrameLayout(context);
 
@@ -392,7 +383,7 @@ public final class ExpressiveAbout {
         tile.surface.addView(column, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, 0, 0, 0, 0));
 
-        tile.badge = badge(iconRes, lobes, amp, tone);
+        tile.badge = badge(iconRes, tone);
         column.addView(tile.badge.view, ll(dp(48), dp(48), 0, 0, 0, 0, 0));
         column.addView(new View(context), ll(ViewGroup.LayoutParams.MATCH_PARENT, dp(8), 0, 0, 0, 0, 0));
 
@@ -424,10 +415,9 @@ public final class ExpressiveAbout {
         add(block, LayoutHelper.WRAP_CONTENT);
     }
 
-    private Badge badge(int iconRes, int lobes, float amp, int tone) {
-        final Badge badge = new Badge(iconRes, lobes, amp);
+    private Badge badge(int iconRes, int tone) {
+        final Badge badge = new Badge(iconRes, tone);
         badges.add(badge);
-        tones.add(tone);
         return badge;
     }
 
@@ -442,16 +432,6 @@ public final class ExpressiveAbout {
         final double dark = ColorUtils.calculateContrast(0xFF10151C, background);
         if (dark >= 4.5 && dark >= light) return 0xFF10151C;
         return light >= 4.5 ? 0xFFFFFFFF : 0xFF000000;
-    }
-
-    private static int rotate(int color, float degrees) {
-        final float[] hsl = new float[3];
-        ColorUtils.colorToHSL(color, hsl);
-        hsl[0] = (hsl[0] + degrees) % 360f;
-        if (hsl[0] < 0) {
-            hsl[0] += 360f;
-        }
-        return ColorUtils.HSLToColor(hsl);
     }
 
     private static GradientDrawable round(int color, float radiusDp) {
@@ -507,20 +487,19 @@ public final class ExpressiveAbout {
     /** Значок в волнистой «печеньке» с иконкой по центру. */
     private final class Badge {
         final FrameLayout view;
-        final CookieDrawable shape;
+        final int seed;
         final ImageView icon;
 
-        Badge(int iconRes, int lobes, float amp) {
+        Badge(int iconRes, int tone) {
             view = new FrameLayout(context);
-            shape = new CookieDrawable(lobes, amp);
-            view.setBackground(shape);
+            seed = iconRes + tone * 31;
             icon = ExpressiveAbout.this.icon(iconRes);
             view.addView(icon, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
                     Gravity.CENTER, 0, 0, 0, 0));
         }
 
         void setColors(int background, int iconColor) {
-            shape.setColor(background);
+            view.setBackground(ExpressiveStyle.settingsBadge(seed, background));
             tint(icon, iconColor);
         }
     }
@@ -560,46 +539,4 @@ public final class ExpressiveAbout {
         path.close();
     }
 
-    private static final class CookieDrawable extends Drawable {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path();
-        private final int lobes;
-        private final float amp;
-
-        CookieDrawable(int lobes, float amp) {
-            this.lobes = lobes;
-            this.amp = amp;
-        }
-
-        void setColor(int color) {
-            paint.setColor(color);
-            invalidateSelf();
-        }
-
-        @Override
-        protected void onBoundsChange(@NonNull Rect bounds) {
-            cookie(path, bounds.exactCenterX(), bounds.exactCenterY(),
-                    Math.min(bounds.width(), bounds.height()) / 2f, lobes, amp);
-        }
-
-        @Override
-        public void draw(@NonNull Canvas canvas) {
-            canvas.drawPath(path, paint);
-        }
-
-        @Override
-        public void setAlpha(int alpha) {
-            paint.setAlpha(alpha);
-        }
-
-        @Override
-        public void setColorFilter(ColorFilter colorFilter) {
-            paint.setColorFilter(colorFilter);
-        }
-
-        @Override
-        public int getOpacity() {
-            return PixelFormat.TRANSLUCENT;
-        }
-    }
 }

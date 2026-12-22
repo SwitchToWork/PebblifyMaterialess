@@ -144,7 +144,7 @@ public class TextSettingsCell extends FrameLayout {
     }
 
     void styleSettingsRow(app.exteraless.settingslist.ExpressiveStyle colors) {
-        if (!imageViewIsColorful) MaterialRowStyle.badge(imageView, colors);
+        if (!imageViewIsColorful) MaterialRowStyle.badge(imageView, colors, textView.getText());
         if (!wrapText) {
             textView.setSingleLine(false);
             textView.setMaxLines(3);

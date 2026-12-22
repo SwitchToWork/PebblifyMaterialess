@@ -3,7 +3,6 @@ package app.exteraless.settings;
 import static org.telegram.messenger.AndroidUtilities.dp;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -11,7 +10,6 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.SeekBar;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -34,7 +32,7 @@ import app.exteraless.settingslist.ExpressiveStyle;
 
 /** A real scrollable preview uses the same appearance motion as the chat and settings lists. */
 public final class ScrollAnimationSettingsActivity extends BaseFragment {
-    private final ArrayList<Runnable> refreshControls = new ArrayList<>();
+    private final ArrayList<AnimationSlider> refreshControls = new ArrayList<>();
     private ExpressiveStyle colors;
     private SectionsScrollView scroll;
 
@@ -78,7 +76,7 @@ public final class ScrollAnimationSettingsActivity extends BaseFragment {
         TextView heading = ExpressiveStyle.label(context, tr("Прокрутите для предпросмотра", "Scroll to preview"), 16, colors.primary, true);
         heading.setPadding(dp(8), 0, dp(8), dp(8));
         content.addView(heading, new LinearLayout.LayoutParams(-1, -2));
-        content.addView(createPreview(context), new LinearLayout.LayoutParams(-1, dp(224)));
+        content.addView(createPreview(context), new LinearLayout.LayoutParams(-1, dp(196)));
 
         addSlider(content, tr("Скорость", "Speed"), 50, 150, BuiltInFeatures.SCROLL_APPEAR_SPEED,
                 BuiltInFeatures::scrollAppearSpeed);
@@ -104,7 +102,7 @@ public final class ScrollAnimationSettingsActivity extends BaseFragment {
             BuiltInFeatures.setInt(BuiltInFeatures.SCROLL_APPEAR_SCALE, 100);
             BuiltInFeatures.setInt(BuiltInFeatures.SCROLL_APPEAR_BOUNCE, 50);
             BuiltInFeatures.setInt(BuiltInFeatures.SCROLL_BLUR_STRENGTH, 1);
-            for (Runnable refresh : refreshControls) refresh.run();
+            for (AnimationSlider slider : refreshControls) slider.refresh();
         });
         LinearLayout.LayoutParams resetParams = new LinearLayout.LayoutParams(-1, dp(52));
         resetParams.topMargin = dp(12);
@@ -127,7 +125,7 @@ public final class ScrollAnimationSettingsActivity extends BaseFragment {
         preview.setLayoutManager(new LinearLayoutManager(context));
         preview.setVerticalScrollBarEnabled(false);
         preview.setPadding(dp(6), dp(6), dp(6), dp(6));
-        preview.setBackground(ExpressiveStyle.shape(colors.canvas, 24, 24));
+        preview.setBackground(ExpressiveStyle.shape(colors.surface, 24, 24));
         String[] names = {tr("Избранное", "Saved Messages"), tr("Друзья", "Friends"), tr("Обсуждения", "Discussions"),
                 tr("Музыка", "Music"), tr("Фотографии", "Photos"), tr("Новые сообщения", "New messages"),
                 tr("Профиль", "Profile"), tr("Настройки", "Settings"), tr("Архив", "Archive"), tr("Контакты", "Contacts"),
@@ -142,7 +140,7 @@ public final class ScrollAnimationSettingsActivity extends BaseFragment {
                 TextView label = ExpressiveStyle.label(context, "", 17, colors.text, true);
                 label.setGravity(Gravity.CENTER_VERTICAL);
                 label.setPadding(dp(18), 0, dp(18), 0);
-                label.setBackground(ExpressiveStyle.shape(colors.hero, 20, 20));
+                label.setBackground(ExpressiveStyle.shape(colors.hero, 16, 16));
                 RecyclerView.LayoutParams params = new RecyclerView.LayoutParams(-1, dp(54));
                 params.topMargin = params.bottomMargin = dp(3);
                 label.setLayoutParams(params);
@@ -151,7 +149,10 @@ public final class ScrollAnimationSettingsActivity extends BaseFragment {
 
             @Override
             public void onBindViewHolder(@NonNull RecyclerView.ViewHolder holder, int position) {
-                ((TextView) holder.itemView).setText(names[position]);
+                TextView label = (TextView) holder.itemView;
+                label.setText(names[position]);
+                int accent = colors.settingsAccent(names[position].hashCode());
+                label.setBackground(ExpressiveStyle.shape(ExpressiveStyle.mix(colors.surface, accent, .22f), 16, 16));
             }
         });
         return preview;
@@ -164,45 +165,9 @@ public final class ScrollAnimationSettingsActivity extends BaseFragment {
 
     private void addSlider(LinearLayout content, String label, int min, int max,
                            String key, IntSupplier current, IntFunction<String> format) {
-        Context context = content.getContext();
-        LinearLayout card = new LinearLayout(context);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(18), dp(12), dp(18), dp(10));
-        card.setBackground(ExpressiveStyle.shape(colors.surface, 22, 22));
-        LinearLayout.LayoutParams cardParams = new LinearLayout.LayoutParams(-1, -2);
-        cardParams.topMargin = dp(8);
-        content.addView(card, cardParams);
-        LinearLayout title = new LinearLayout(context);
-        title.setGravity(Gravity.CENTER_VERTICAL);
-        TextView name = ExpressiveStyle.label(context, label, 16, colors.text, true);
-        title.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView value = ExpressiveStyle.label(context, "", 15, colors.primary, true);
-        title.addView(value, new LinearLayout.LayoutParams(-2, -2));
-        card.addView(title);
-        SeekBar slider = new SeekBar(context);
-        slider.setMax(max - min);
-        slider.setProgressTintList(ColorStateList.valueOf(colors.primary));
-        slider.setProgressBackgroundTintList(ColorStateList.valueOf(colors.outline));
-        slider.setThumbTintList(ColorStateList.valueOf(colors.primary));
-        slider.setContentDescription(label);
-        card.addView(slider, new LinearLayout.LayoutParams(-1, dp(42)));
-        slider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override
-            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
-                int selected = min + progress;
-                value.setText(format.apply(selected));
-                if (fromUser) BuiltInFeatures.setInt(key, selected);
-            }
-
-            @Override public void onStartTrackingTouch(SeekBar bar) {}
-            @Override public void onStopTrackingTouch(SeekBar bar) {}
-        });
-        Runnable refresh = () -> {
-            int stored = Math.max(min, Math.min(max, current.getAsInt()));
-            slider.setProgress(stored - min);
-            value.setText(format.apply(stored));
-        };
-        refreshControls.add(refresh);
-        refresh.run();
+        AnimationSlider slider = new AnimationSlider(content.getContext(), colors, label, min, max,
+                max - min <= 10 ? 1 : 5, current, value -> BuiltInFeatures.setInt(key, value), format);
+        content.addView(slider, ExpressiveStyle.row(-1, -2, 0, 8));
+        refreshControls.add(slider);
     }
 }

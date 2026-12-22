@@ -20,6 +20,12 @@
 - Interface fonts have a weight slider with a live preview and a saved value per family.
 - Profile rows for users, groups and channels use their standard order.
 
+**v4 updates**
+- Settings use colorful shaped icon backgrounds. Materialless tiles press inward and highlight along their outlines.
+- The group creation screen has a redesigned header, search field, contact cards, and Next button.
+- List animation sliders are larger and can also be adjusted with minus and plus buttons.
+- Screen transitions have four presets, playback preview, duration, and travel controls.
+
 ## 1.8.8
 - Profile icons use more varied shapes and colors, and the add-contact icon keeps its proportions.
 - Links render in the Links tab, and shared media sections have a title background again.

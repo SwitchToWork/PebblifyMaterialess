@@ -118,6 +118,24 @@ public final class ExpressiveStyle {
         return p;
     }
 
+    private static final int[] SETTINGS_HUES = {0, 27, -34, 57, 91, 126, 158, 187, 217, 240, 273, 310};
+
+    public int settingsAccent(int seed) {
+        return pastel(SETTINGS_HUES[Math.floorMod(seed ^ (seed >>> 11), SETTINGS_HUES.length)]);
+    }
+
+    public static Drawable settingsBadge(int seed, int color) {
+        int outline = Math.floorMod(seed ^ (seed >>> 17), ExpressiveSettings.SECTION_ICON_SHAPE_COUNT);
+        ExpressiveSettings.SectionShapeDrawable shape = new ExpressiveSettings.SectionShapeDrawable(outline);
+        shape.setColor(color);
+        return shape;
+    }
+
+    public static Drawable settingsPress(int top, int bottom, boolean dark) {
+        return new RippleDrawable(ColorStateList.valueOf(dark ? 0x59000000 : 0x26000000),
+                null, shape(Color.WHITE, top, bottom));
+    }
+
     public static ImageView badge(Context context, int icon, int color, int lobes, int inset) {
         ImageView view = new ImageView(context) {
             private final Path path = new Path();

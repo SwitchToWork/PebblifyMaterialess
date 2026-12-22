@@ -15,19 +15,19 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.Switch;
+import org.telegram.ui.Components.ScaleStateListAnimator;
 
 import app.exteraless.appearance.MaterialMotion;
 
 /** One accessible row. The list owns clicks, highlighting and the long-press link menu. */
 public final class ExpressivePreference extends FrameLayout implements Theme.Colorable {
-    private static final int[] HUES = {0, 27, -34, 57, 91, 126, 158, 187, 217, 240, 273, 310};
     private final Theme.ResourcesProvider provider;
     private final LinearLayout body;
     private final ImageView badge, arrow;
     private final TextView title, detail;
     private final Switch toggle;
     private int top, bottom;
-    private int hue, outline;
+    private int style;
 
     public ExpressivePreference(Context context, Theme.ResourcesProvider provider, boolean check, boolean large) {
         super(context);
@@ -37,6 +37,8 @@ public final class ExpressivePreference extends FrameLayout implements Theme.Col
         body = new LinearLayout(context);
         body.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         body.setGravity(Gravity.CENTER_VERTICAL);
+        body.setDuplicateParentStateEnabled(true);
+        if (MaterialMotion.enabled()) ScaleStateListAnimator.apply(this, .06f, .9f);
         body.setBaselineAligned(false);
         body.setMinimumHeight(dp(large ? 76 : 60));
         int pad = dp(large ? 14 : 10);
@@ -87,8 +89,7 @@ public final class ExpressivePreference extends FrameLayout implements Theme.Col
         badge.setImageResource(icon);
         top = first ? 26 : 6;
         bottom = last ? 26 : 6;
-        hue = HUES[Math.floorMod(style ^ (style >>> 11), HUES.length)];
-        outline = Math.floorMod(style ^ (style >>> 17), ExpressiveSettings.SECTION_ICON_SHAPE_COUNT);
+        this.style = style;
         setContentDescription(TextUtils.isEmpty(description) ? label : label + ", " + description);
         if (toggle != null) toggle.setChecked(checked, false);
         updateColors();
@@ -100,13 +101,12 @@ public final class ExpressivePreference extends FrameLayout implements Theme.Col
 
     @Override public void updateColors() {
         ExpressiveStyle colors = new ExpressiveStyle(provider);
-        int accent = colors.pastel(hue);
+        int accent = colors.settingsAccent(style);
         body.setBackground(ExpressiveStyle.shape(ExpressiveStyle.mix(colors.surface, accent, colors.dark ? .21f : .34f), top, bottom));
         title.setTextColor(colors.text);
         detail.setTextColor(colors.secondary);
-        ExpressiveSettings.SectionShapeDrawable shape = new ExpressiveSettings.SectionShapeDrawable(outline);
-        shape.setColor(accent);
-        badge.setBackground(shape);
+        body.setForeground(ExpressiveStyle.settingsPress(top, bottom, colors.dark));
+        badge.setBackground(ExpressiveStyle.settingsBadge(style, accent));
         badge.setColorFilter(ExpressiveStyle.ink(accent));
         if (arrow != null) arrow.setColorFilter(colors.secondary);
     }

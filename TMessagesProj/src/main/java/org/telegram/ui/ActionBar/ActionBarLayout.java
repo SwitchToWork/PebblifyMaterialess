@@ -100,6 +100,7 @@ import java.util.Collections;
 import java.util.List;
 
 import app.exteraless.appearance.MaterialMotion;
+import app.exteraless.appearance.SectionMotion;
 import app.exteraless.appearance.ProfileDropdownMotion;
 import tw.nekomimi.nekogram.NekoConfig;
 import tw.nekomimi.nekogram.utils.AndroidUtil;
@@ -785,6 +786,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
     private float animationProgress;
     private boolean materialRoute;
     private boolean horizontalChatRoute;
+    private SectionMotion.Options sectionMotion;
     private long lastFrameTime;
 
     private String titleOverlayText;
@@ -2414,6 +2416,11 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         if (first) {
             materialRoute = !preview && !predictiveBackInProgress && MaterialMotion.navigationTransitions();
             horizontalChatRoute = (open ? newFragment : oldFragment) instanceof ChatActivity;
+            sectionMotion = materialRoute && !horizontalChatRoute ? SectionMotion.current() : null;
+            if (sectionMotion != null && sectionMotion.style() == SectionMotion.INSTANT) {
+                onAnimationEndCheck(false);
+                return;
+            }
             animationProgress = 0.0f;
             lastFrameTime = System.nanoTime() / 1000000;
         }
@@ -2551,7 +2558,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 }
                 lastFrameTime = newTime;
                 float duration = materialRoute
-                        ? (horizontalChatRoute ? (open ? 310f : 240f) : (open ? 260f : 200f))
+                        ? (sectionMotion == null ? (open ? 310f : 240f) : sectionMotion.duration() * (open ? 1f : .77f))
                         : preview && open ? 190f : 150f;
                 animationProgress += dt / duration;
                 if (animationProgress > 1.0f) {
@@ -2599,12 +2606,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         foreground.setAlpha(1f);
                         setInnerTranslationX(offset);
                     } else {
-                        foreground.setTranslationX(0f);
-                        foreground.setTranslationY(dp(open ? 18 : 12) * (1f - visible));
-                        float scale = AndroidUtilities.lerp(.985f, 1f, visible);
-                        foreground.setScaleX(scale);
-                        foreground.setScaleY(scale);
-                        foreground.setAlpha(visible);
+                        sectionMotion.apply(foreground, visible);
                     }
                     if (useActionBarCrossfade) {
                         swipeProgress = 1f - visible;

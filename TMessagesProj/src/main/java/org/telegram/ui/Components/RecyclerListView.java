@@ -2836,6 +2836,8 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     private void drawSelector(Canvas canvas) {
+        if (selectorView instanceof app.exteraless.settingslist.ExpressivePreference
+                && removeHighlighSelectionRunnable == null) return;
         if (sectionsItemDecoration != null || materialSettings) {
             canvas.save();
             clipChild(canvas, selectorView);

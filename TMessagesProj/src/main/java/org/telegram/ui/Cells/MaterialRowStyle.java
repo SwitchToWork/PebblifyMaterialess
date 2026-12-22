@@ -51,18 +51,19 @@ public final class MaterialRowStyle {
         // Only style the label pair. Nested controls (e.g. a collapse counter) have their own typography.
         ViewGroup group = (ViewGroup) row;
         if (row instanceof RadioButtonCell && group.getChildAt(0) instanceof ViewGroup labels) group = labels;
-        boolean first = true;
+        CharSequence title = null;
+        ImageView leadingIcon = null;
         for (int i = 0; i < group.getChildCount(); i++) {
             View child = group.getChildAt(i);
-            if (child instanceof ImageView icon && (row instanceof SettingsSearchCell || row instanceof NotificationsCheckCell)) {
-                if (icon.getDrawable() != null) badge(icon, colors);
-                else icon.setBackground(null);
+            if (child instanceof ImageView icon && leadingIcon == null
+                    && (row instanceof SettingsSearchCell || row instanceof NotificationsCheckCell)) {
+                leadingIcon = icon;
             } else if (child instanceof TextView text) {
-                if (first) {
+                if (title == null) {
+                    title = text.getText();
                     text.setTypeface(AndroidUtilities.bold());
-                    // Leave warning, destructive and disabled colors set by the adapter alone.
+                    // Preserve warning, destructive and disabled colors set by the adapter.
                     if (text.getCurrentTextColor() == normal) text.setTextColor(colors.text);
-                    first = false;
                 } else {
                     secondary(text, colors, provider);
                 }
@@ -73,8 +74,12 @@ public final class MaterialRowStyle {
                 }
             }
         }
+        if (leadingIcon != null) {
+            if (leadingIcon.getDrawable() != null) badge(leadingIcon, colors, title);
+            else leadingIcon.setBackground(null);
+        }
         if (row instanceof TextSettingsCell cell) cell.styleSettingsRow(colors);
-        if (row instanceof TextCheckCell cell && !cell.colorfulIcon) badge(cell.imageView, colors);
+        if (row instanceof TextCheckCell cell && !cell.colorfulIcon) badge(cell.imageView, colors, title);
     }
 
     private static void secondary(TextView text, ExpressiveStyle colors, Theme.ResourcesProvider provider) {
@@ -85,7 +90,11 @@ public final class MaterialRowStyle {
         }
     }
 
-    static void badge(ImageView icon, ExpressiveStyle colors) {
+    public static void badge(ImageView icon, ExpressiveStyle colors, CharSequence label) {
+        badge(icon, colors, label == null ? 0 : label.toString().hashCode());
+    }
+
+    public static void badge(ImageView icon, ExpressiveStyle colors, int seed) {
         if (icon == null || icon.getVisibility() != View.VISIBLE) return;
         FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) icon.getLayoutParams();
         params.width = params.height = dp(38);
@@ -94,8 +103,9 @@ public final class MaterialRowStyle {
         params.gravity = (params.gravity & Gravity.HORIZONTAL_GRAVITY_MASK) | Gravity.CENTER_VERTICAL;
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         icon.setPadding(dp(8), dp(8), dp(8), dp(8));
-        icon.setBackground(ExpressiveStyle.shape(colors.hero, 19, 19));
-        icon.setColorFilter(colors.accent(0));
+        int accent = colors.settingsAccent(seed);
+        icon.setBackground(ExpressiveStyle.settingsBadge(seed, accent));
+        icon.setColorFilter(ExpressiveStyle.ink(accent));
     }
 
     static void centerControl(View control) {

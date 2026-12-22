@@ -962,7 +962,7 @@ public class TextCell extends FrameLayout implements Theme.Colorable {
                 || (imageView.getBackground() != null && imageView.getBackground() != settingsBadge)
                 || (iconKeyColors && !Integer.valueOf(Theme.key_windowBackgroundWhiteGrayIcon).equals(imageView.getTag()))
                 || imageView.getColorFilter() == null) return;
-        MaterialRowStyle.badge(imageView, colors);
+        MaterialRowStyle.badge(imageView, colors, textView.getText());
         settingsBadge = imageView.getBackground();
     }
 

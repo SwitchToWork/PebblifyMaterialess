@@ -207,7 +207,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         statusColumn.setGravity(Gravity.CENTER_VERTICAL);
         statusColumn.setPadding(dp(22), dp(22), dp(22), dp(22));
         statusCard.addView(statusColumn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        statusBadge = new Badge(context, 8, 0.06f);
+        statusBadge = new Badge(context);
         statusColumn.addView(statusBadge.view, ll(dp(72), dp(72), 0, 0, 0, dp(18), 0));
         final LinearLayout statusText = new LinearLayout(context);
         statusText.setOrientation(LinearLayout.VERTICAL);
@@ -227,9 +227,9 @@ public class MateriallessUpdateActivity extends BaseFragment {
         // ------------------------------------------------------------ о клиенте
         infoHeader = header(context, tr("О клиенте", "About the client"));
         content.addView(infoHeader, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, dp(14), dp(22), 0, dp(8)));
-        infoRows[0] = new Row(context, 8, 0.06f, tr("Версия клиента", "Client version"), null);
-        infoRows[1] = new Row(context, 4, 0.12f, tr("Версия API", "API version"), tr("Слой Telegram API", "Telegram API layer"));
-        infoRows[2] = new Row(context, 6, 0.10f, tr("Номер сборки", "Build number"), null);
+        infoRows[0] = new Row(context, tr("Версия клиента", "Client version"), null);
+        infoRows[1] = new Row(context, tr("Версия API", "API version"), tr("Слой Telegram API", "Telegram API layer"));
+        infoRows[2] = new Row(context, tr("Номер сборки", "Build number"), null);
         for (int i = 0; i < infoRows.length; i++) {
             content.addView(infoRows[i].view, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, i == 0 ? 0 : dp(2), 0, 0));
         }
@@ -550,9 +550,9 @@ public class MateriallessUpdateActivity extends BaseFragment {
 
         // строки «О клиенте»
         final int valueColor = dark ? blend(primary, 0xFFFFFFFF, 0.45f) : primary;
-        final int[] bases = {primary, tertiary, rotate(primary, 110f)};
+        final ExpressiveStyle palette = new ExpressiveStyle(getResourceProvider());
         for (int i = 0; i < infoRows.length; i++) {
-            final int c = blend(surface, bases[i], dark ? 0.45f : 0.25f);
+            final int c = palette.settingsAccent(infoRows[i].badge.currentIcon);
             infoRows[i].view.setBackground(ExpressiveStyle.shape(surface, i == 0 ? 24 : 6, i == infoRows.length - 1 ? 24 : 6));
             infoRows[i].badge.setColors(c, on(c));
             infoRows[i].title.setTextColor(text);
@@ -679,12 +679,12 @@ public class MateriallessUpdateActivity extends BaseFragment {
         final TextView sub;
         final TextView value;
 
-        Row(Context context, int lobes, float amp, String name, String subtitle) {
+        Row(Context context, String name, String subtitle) {
             view = new LinearLayout(context);
             view.setOrientation(LinearLayout.HORIZONTAL);
             view.setGravity(Gravity.CENTER_VERTICAL);
             view.setPadding(dp(14), dp(14), dp(18), dp(14));
-            badge = new Badge(context, lobes, amp);
+            badge = new Badge(context);
             badge.setIcon(R.drawable.msg_info);
             view.addView(badge.view, ll(dp(48), dp(48), 0, 0, 0, dp(16), 0));
             final LinearLayout column = new LinearLayout(context);
@@ -711,15 +711,13 @@ public class MateriallessUpdateActivity extends BaseFragment {
     /** Значок в «печеньке»: иконка или галочка по центру. */
     private final class Badge {
         final FrameLayout view;
-        final CookieDrawable shape;
+
         final ImageView icon;
         private final CheckDrawable symbol = new CheckDrawable();
         private int currentIcon = -1;
 
-        Badge(Context context, int lobes, float amp) {
+        Badge(Context context) {
             view = new FrameLayout(context);
-            shape = new CookieDrawable(lobes, amp);
-            view.setBackground(shape);
             icon = new ImageView(context);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             view.addView(icon, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER));
@@ -753,7 +751,7 @@ public class MateriallessUpdateActivity extends BaseFragment {
         }
 
         void setColors(int background, int iconColor) {
-            shape.setColor(background);
+            view.setBackground(ExpressiveStyle.settingsBadge(currentIcon, background));
             icon.setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
         }
     }
@@ -817,49 +815,6 @@ public class MateriallessUpdateActivity extends BaseFragment {
                 paint.setStrokeWidth(b.width() * .09f * progress);
                 canvas.drawPoint(b.exactCenterX(), b.top + b.height() * .31f, paint);
             }
-        }
-
-        @Override
-        public void setAlpha(int alpha) {
-            paint.setAlpha(alpha);
-        }
-
-        @Override
-        public void setColorFilter(ColorFilter colorFilter) {
-            paint.setColorFilter(colorFilter);
-        }
-
-        @Override
-        public int getOpacity() {
-            return PixelFormat.TRANSLUCENT;
-        }
-    }
-
-    private static final class CookieDrawable extends Drawable {
-        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path path = new Path();
-        private final int lobes;
-        private final float amp;
-
-        CookieDrawable(int lobes, float amp) {
-            this.lobes = lobes;
-            this.amp = amp;
-        }
-
-        void setColor(int color) {
-            paint.setColor(color);
-            invalidateSelf();
-        }
-
-        @Override
-        protected void onBoundsChange(@NonNull Rect bounds) {
-            ExpressiveSettings.cookie(path, bounds.exactCenterX(), bounds.exactCenterY(),
-                    Math.min(bounds.width(), bounds.height()) / 2f, lobes, amp);
-        }
-
-        @Override
-        public void draw(@NonNull Canvas canvas) {
-            canvas.drawPath(path, paint);
         }
 
         @Override
