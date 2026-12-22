@@ -67,6 +67,12 @@ public class ActionBarMenuSubItem extends FrameLayout implements Theme.Colorable
     protected final Theme.ResourcesProvider resourcesProvider;
     private boolean previewDivider;
 
+    @Override
+    public boolean performClick() {
+        if (hasOnClickListeners()) app.exteraless.appearance.TapFeedback.perform(this);
+        return super.performClick();
+    }
+
     public void setPreviewDivider(boolean enabled) {
         previewDivider = enabled;
         invalidate();

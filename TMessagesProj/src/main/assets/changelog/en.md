@@ -13,6 +13,13 @@
 - Settings use short https://materialless/materialless links. Copying a link adds the @oppochatt channel for its preview. Previously shared links still open.
 - Added support for Local Premium reactions in regular private chats between linked accounts. Sync requires the materialless Worker update.
 
+**v3 updates**
+- The gallery send button aligns with the caption field and moves with it.
+- Interface taps have light haptic feedback and respect Android haptic preferences.
+- Sections appear with a short, vertical transition. Saved Messages opens above the dock like a regular chat.
+- Interface fonts have a weight slider with a live preview and a saved value per family.
+- Profile rows for users, groups and channels use their standard order.
+
 ## 1.8.8
 - Profile icons use more varied shapes and colors, and the add-contact icon keeps its proportions.
 - Links render in the Links tab, and shared media sections have a title background again.

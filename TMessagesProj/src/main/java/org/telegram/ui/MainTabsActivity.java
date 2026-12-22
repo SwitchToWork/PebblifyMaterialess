@@ -133,7 +133,7 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         ArrayList<String> keys = new ArrayList<>();
         if (!MainTabsUiHelper.isFloatingDock()) return keys;
         for (String key : app.exteraless.appearance.FloatingDockConfig.enabledKeys()) {
-            if ("chats".equals(key) || "saved".equals(key) || "contacts".equals(key)
+            if ("chats".equals(key) || "contacts".equals(key)
                     || "settings".equals(key) || "profile".equals(key) || "calls".equals(key) || "feed".equals(key)) {
                 keys.add(key);
             }
@@ -944,7 +944,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             selectTab(viewPager.getCurrentPosition(), true);
             setGestureSelectedOverride(0, false);
         }
-        updateDockPagePosition();
         checkUi_fadeView();
         blur3_invalidateBlur();
 
@@ -978,7 +977,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             }
         }
 
-        updateDockPagePosition();
         checkUi_fadeView();
         blur3_invalidateBlur();
         contentView.invalidate();
@@ -1031,13 +1029,6 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             Bundle args = new Bundle();
             args.putBoolean("hasMainTabs", true);
             switch (key) {
-                case "saved":
-                    args.putLong("user_id", UserConfig.getInstance(currentAccount).getClientUserId());
-                    ChatActivity saved = new ChatActivity(args);
-                    saved.setEmbeddedBackAction(() -> {
-                        if (viewPager != null) viewPager.scrollToPosition(getPositionChats());
-                    });
-                    return prepareTabFragment(saved);
                 case "contacts":
                     args.putBoolean("needPhonebook", true);
                     args.putBoolean("needFinishFragment", false);
@@ -1408,12 +1399,10 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         if (viewPager == null || fadeView == null) {
             return;
         }
-        final float dockTranslation = getDockPageTranslation();
-        if (Float.isNaN(dockTranslation) || NaConfig.INSTANCE.getHideBottomNavigationBar().Bool()) {
+        if (NaConfig.INSTANCE.getHideBottomNavigationBar().Bool()) {
             fadeView.setVisibility(View.GONE);
             return;
         }
-        fadeView.setTranslationX(dockTranslation);
 
         final float animatedPosition = viewPager.getPositionAnimated();
         final float isProfile = 1f - MathUtils.clamp(Math.abs(getPositionProfile() - animatedPosition), 0, 1);
@@ -1490,37 +1479,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
-    /** Saved Messages owns the bottom of the screen as soon as its page becomes visible. */
-    private float getDockPageTranslation() {
-        if (viewPager == null || !usesDockPager()) return 0f;
-        int saved = dockPagerKeys().indexOf("saved");
-        if (saved < 0) return 0f;
-        View next = viewPager.getViewPages()[1];
-        if (viewPager.getCurrentPosition() == saved
-                || next != null && next.getVisibility() == View.VISIBLE && viewPager.getNextPosition() == saved) {
-            return Float.NaN;
-        }
-        return 0f;
-    }
-
-    private boolean updateDockPagePosition() {
-        if (tabsViewWrapper == null) return false;
-        final float dockTranslation = getDockPageTranslation();
-        final boolean visible = !Float.isNaN(dockTranslation) && !NaConfig.INSTANCE.getHideBottomNavigationBar().Bool();
-        tabsViewWrapper.setVisibility(visible ? View.VISIBLE : View.GONE);
-        if (visible) tabsViewWrapper.setTranslationX(dockTranslation);
-        return visible;
-    }
-
     private void checkUi_tabsPosition() {
         checkUi_miniPlayer();
         if (tabsView == null || tabsViewWrapper == null || updateLayoutWrapper == null) return;
-        final boolean dockVisible = updateDockPagePosition();
-        if (NaConfig.INSTANCE.getHideBottomNavigationBar().Bool()) {
+        final boolean visible = !NaConfig.INSTANCE.getHideBottomNavigationBar().Bool();
+        tabsViewWrapper.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) {
             tabsView.setVisibility(View.GONE);
             return;
         }
-        if (!dockVisible) return;
         final boolean isUpdateLayoutVisible = updateLayoutWrapper.isUpdateLayoutVisible();
         final int updateLayoutHeight = isUpdateLayoutVisible ? dp(UpdateLayoutWrapper.HEIGHT) : 0;
         final int normalY = -(updateLayoutHeight);

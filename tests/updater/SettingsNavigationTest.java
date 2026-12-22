@@ -39,7 +39,7 @@ public class SettingsNavigationTest {
     }
     static class AppearanceConfig { static Flag floatingDock=new Flag(); }
     static class ChatsConfig { static Flag textAnimation=new Flag(); }
-    static class NekoConfig { static Flag unlimitedFavedStickers=new Flag(); }
+    static class NekoConfig { static Flag unlimitedFavedStickers=new Flag(),disableVibration=new Flag(); }
     static class NewYearHat { static boolean value,tilt; static boolean enabled(){return value;} static void setEnabled(boolean v){value=v;} static boolean tilted(){return tilt;} static void setTilted(boolean v){tilt=v;} }
     static class MslConfig { static final String KEY_ENABLED="list"; static boolean value; static boolean enabled(){return value;} static void setBool(String k,boolean v){value=v;} }
     static class BuiltInFeatures {
@@ -147,14 +147,14 @@ public class SettingsNavigationTest {
             appearance.open(key); expect(!appearance.find(key).checked.getAsBoolean(),key+" disabled");
         }
         expect(appearance.open("scrollAnimationEditor") instanceof ScrollAnimationSettingsActivity, "animation editor route");
-        expect(appearance.find("springNavigation").checked.getAsBoolean(), "navigation spring is enabled by default");
+        expect(appearance.find("springNavigation").checked.getAsBoolean(), "smooth navigation is enabled by default");
         BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, true);
         appearance.open("springNavigation");
         appearance.updateRows();
         expect(!appearance.find("springNavigation").checked.getAsBoolean() && BuiltInFeatures.materialMotion(),
-                "navigation spring can be disabled independently of Material animations");
+                "smooth navigation can be disabled independently of Material animations");
         appearance.open("springNavigation");
-        expect(BuiltInFeatures.springNavigation(), "navigation spring can be restored");
+        expect(BuiltInFeatures.springNavigation(), "smooth navigation can be restored");
         expect(appearance.find("profileDropdownMotion").checked.getAsBoolean(), "profile opening animation is enabled by default");
         appearance.open("profileDropdownMotion");
         expect(!BuiltInFeatures.profileDropdownMotion() && BuiltInFeatures.scrollAppear(), "profile animation has its own preference");

@@ -1580,6 +1580,7 @@ public class BottomSheet extends Dialog implements BaseFragment.AttachedSheet {
 
         } else {
             window = getWindow();
+            app.exteraless.appearance.TapFeedback.attach(window);
             window.setWindowAnimations(R.style.DialogNoAnimation);
             setContentView(container, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         }

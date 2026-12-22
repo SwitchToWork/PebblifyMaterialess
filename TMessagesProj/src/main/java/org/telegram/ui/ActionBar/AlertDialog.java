@@ -1534,6 +1534,7 @@ public class AlertDialog extends Dialog implements Drawable.Callback, Notificati
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         inflateContent(true);
+        app.exteraless.appearance.TapFeedback.attach(getWindow());
         NotificationCenter.getGlobalInstance().addWeakObserver(this, NotificationCenter.emojiLoaded);
     }
 

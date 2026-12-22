@@ -3056,6 +3056,14 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
 
         frameLayout2 = new FrameLayout(context) {
             @Override
+            public void setTranslationY(float translationY) {
+                super.setTranslationY(translationY);
+                if (writeButton != null && app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+                    checkUi_writeButtonContainerY();
+                }
+            }
+
+            @Override
             public void setAlpha(float alpha) {
                 super.setAlpha(alpha);
                 invalidate();
@@ -3616,6 +3624,15 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
 
         writeButtonContainer = new FrameLayout(context) {
             @Override
+            protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
+                super.onSizeChanged(width, height, oldWidth, oldHeight);
+                if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+                    setPivotX(width - dp(31));
+                    setPivotY(height / 2f);
+                }
+            }
+
+            @Override
             public void onInitializeAccessibilityNodeInfo(AccessibilityNodeInfo info) {
                 super.onInitializeAccessibilityNodeInfo(info);
                 if (currentAttachLayout == photoLayout) {
@@ -3674,13 +3691,15 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
         };
         writeButton.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         writeButtonContainer.addView(writeButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL));
-        writeButton.setTranslationX(backgroundPaddingLeft);
         if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            // A 46dp circle centered in the 58dp caption row, inset 8dp from the sheet edge.
             writeButton.setCircleSize(dp(46));
+            writeButton.setCirclePadding(dp(4), dp(2));
         } else {
+            writeButton.setTranslationX(backgroundPaddingLeft);
             writeButton.setCircleSize(dp(52), dp(38));
+            writeButton.setCirclePadding(dp(7), dp(6));
         }
-        writeButton.setCirclePadding(dp(7), dp(6));
         writeButton.newCounterPos = true;
         writeButton.setOnClickListener(v -> {
             onWriteButtonPressed();
@@ -4345,8 +4364,10 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
     }
 
     private void checkUi_writeButtonContainerY() {
+        final boolean expressive = app.exteraless.features.BuiltInFeatures.expressiveSettings();
+        final float bottomTranslation = expressive ? frameLayout2.getTranslationY() : bottomPannelTranslation;
         if (topCommentContainer == null || topCommentContainer.getVisibility() != View.VISIBLE || topCommentContainer.getAlpha() == 0) {
-            writeButtonContainer.setTranslationY(bottomPannelTranslation);
+            writeButtonContainer.setTranslationY(bottomTranslation);
             writeButton.setAlpha(1f);
             return;
         }
@@ -4357,7 +4378,7 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
 
         writeButton.setAlpha(alpha);
         int captionOffset = app.exteraless.features.BuiltInFeatures.expressiveSettings() ? 0 : dp(8);
-        writeButtonContainer.setTranslationY(lerp(bottomPannelTranslation,
+        writeButtonContainer.setTranslationY(lerp(bottomTranslation,
                 topCommentContainer.getTop() + topCommentContainer.getTranslationY() - writeButtonContainer.getTop() + captionOffset,
                 CubicBezierInterpolator.EASE_BOTH.getInterpolation(topCommentFactor)));
     }
@@ -5295,8 +5316,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             animators.add(ObjectAnimator.ofFloat(writeButtonContainer, View.SCALE_X, show ? 1.0f : 0.2f));
             animators.add(ObjectAnimator.ofFloat(writeButtonContainer, View.SCALE_Y, show ? 1.0f : 0.2f));
             animators.add(ObjectAnimator.ofFloat(writeButtonContainer, View.ALPHA, show ? 1.0f : 0.0f));
-            animators.add(ObjectAnimator.ofFloat(writeButton, View.SCALE_X, show ? 1.0f : 0.2f));
-            animators.add(ObjectAnimator.ofFloat(writeButton, View.SCALE_Y, show ? 1.0f : 0.2f));
             if (typeButtonsAvailable) {
                 animators.add(ObjectAnimator.ofFloat(buttonsRecyclerViewWrapper, View.TRANSLATION_Y, show ? dp(36) : 0));
                 animators.add(ObjectAnimator.ofFloat(buttonsRecyclerViewWrapper, View.ALPHA, show ? 0 : 1f));
@@ -5331,8 +5350,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             writeButtonContainer.setScaleX(show ? 1.0f : 0.2f);
             writeButtonContainer.setScaleY(show ? 1.0f : 0.2f);
             writeButtonContainer.setAlpha(show ? 1.0f : 0.0f);
-            writeButton.setScaleX(show ? 1.0f : 0.2f);
-            writeButton.setScaleY(show ? 1.0f : 0.2f);
             if (typeButtonsAvailable) {
                 buttonsRecyclerViewWrapper.setTranslationY(show ? dp(36) : 0);
                 buttonsRecyclerViewWrapper.setAlpha(show ? 0 : 1f);
@@ -5389,8 +5406,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             animators.add(ObjectAnimator.ofFloat(writeButtonContainer, View.SCALE_X, show ? 1.0f : 0.2f));
             animators.add(ObjectAnimator.ofFloat(writeButtonContainer, View.SCALE_Y, show ? 1.0f : 0.2f));
             animators.add(ObjectAnimator.ofFloat(writeButtonContainer, View.ALPHA, show ? 1.0f : 0.0f));
-            animators.add(ObjectAnimator.ofFloat(writeButton, View.SCALE_X, show ? 1.0f : 0.2f));
-            animators.add(ObjectAnimator.ofFloat(writeButton, View.SCALE_Y, show ? 1.0f : 0.2f));
             if (actionBar.getTag() != null) {
                 animators.add(ObjectAnimator.ofFloat(frameLayout2, View.TRANSLATION_Y, show ? 0.0f : dp(48)));
             } else if (typeButtonsAvailable) {
@@ -5450,8 +5465,6 @@ public class ChatAttachAlert extends BottomSheet implements NotificationCenter.N
             writeButtonContainer.setAlpha(show ? 1.0f : 0.0f);
             topCommentContainer.setVisibility(show && above ? View.VISIBLE : View.GONE);
             topCommentContainer.setAlpha(show && above ? 1.0f : 0.0f);
-            writeButton.setScaleX(show ? 1.0f : 0.2f);
-            writeButton.setScaleY(show ? 1.0f : 0.2f);
             if (actionBar.getTag() != null) {
                 frameLayout2.setTranslationY(show ? 0.0f : dp(48));
             } else if (typeButtonsAvailable) {

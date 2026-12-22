@@ -784,7 +784,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     private float animationProgress;
     private boolean materialRoute;
-    private boolean springRouteOpen;
+    private boolean horizontalChatRoute;
     private long lastFrameTime;
 
     private String titleOverlayText;
@@ -2324,6 +2324,7 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
         containerViewBack.setScaleY(1.0f);
         containerViewBack.setTranslationX(0);
         containerViewBack.setTranslationY(0);
+        if (materialRoute && horizontalChatRoute) setInnerTranslationX(0);
         if (useActionBarCrossfade) {
             invalidateActionBars();
         }
@@ -2411,12 +2412,12 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
 
     private void startLayoutAnimation(final boolean open, final boolean first, final boolean preview) {
         if (first) {
-            materialRoute = !preview && !predictiveBackInProgress && MaterialMotion.expressive();
-            springRouteOpen = open && materialRoute && MaterialMotion.springNavigation();
+            materialRoute = !preview && !predictiveBackInProgress && MaterialMotion.navigationTransitions();
+            horizontalChatRoute = (open ? newFragment : oldFragment) instanceof ChatActivity;
             animationProgress = 0.0f;
             lastFrameTime = System.nanoTime() / 1000000;
         }
-        if (useSpringAnimation) {
+        if (useSpringAnimation && !materialRoute) {
             if (useActionBarCrossfade) {
                 swipeProgress = open ? 1f : 0f;
                 invalidateActionBars();
@@ -2430,19 +2431,14 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                                 fragmentsStack, getLastFragment());
             }
             FloatValueHolder valueHolder = new FloatValueHolder(0);
-            float stiffness = preview ? (open ? SPRING_STIFFNESS_PREVIEW : SPRING_STIFFNESS_PREVIEW_OUT)
-                    : materialRoute ? 1050f : SPRING_STIFFNESS;
-            if (springRouteOpen) {
-                stiffness = MaterialMotion.NAVIGATION_SPRING_STIFFNESS;
-            }
+            float stiffness = preview ? (open ? SPRING_STIFFNESS_PREVIEW : SPRING_STIFFNESS_PREVIEW_OUT) : SPRING_STIFFNESS;
             currentSpringAnimation = new SpringAnimation(valueHolder)
                     .setSpring(new SpringForce(SPRING_MULTIPLIER)
                             .setStiffness(stiffness)
-                            .setDampingRatio(preview ? 0.6f : springRouteOpen
-                                    ? MaterialMotion.NAVIGATION_SPRING_DAMPING : 1f));
+                            .setDampingRatio(preview ? 0.6f : 1f));
             currentSpringAnimation.addUpdateListener((animation, value, velocity) -> {
                 final float springProgress = value / SPRING_MULTIPLIER;
-                animationProgress = springRouteOpen ? MathUtils.clamp(springProgress, 0f, 1f) : springProgress;
+                animationProgress = springProgress;
                 if (useActionBarCrossfade) {
                     swipeProgress = MathUtils.clamp(open ? (1f - animationProgress) : animationProgress, 0f, 1f);
                 }
@@ -2487,10 +2483,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         float slide = (1f - clampedInterpolated) * widthNoPaddings;
                         float rebound = (clampedInterpolated - interpolated) * Math.min(widthNoPaddings, dp(400));
                         containerView.setTranslationX(slide + rebound);
-                        containerViewBack.setTranslationX(-clampedInterpolated * (materialRoute ? .20f : .35f) * widthNoPaddings);
+                        containerViewBack.setTranslationX(-clampedInterpolated * .35f * widthNoPaddings);
                         setInnerTranslationX(slide);
                         // openExtera: открывающийся экран разжимается карточкой (exteraGram)
-                        final float m3s = AndroidUtilities.lerp(materialRoute ? .96f : .85f, 1f, clampedInterpolated);
+                        final float m3s = AndroidUtilities.lerp(.85f, 1f, clampedInterpolated);
                         containerView.setScaleX(m3s);
                         containerView.setScaleY(m3s);
                     }
@@ -2512,10 +2508,10 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                         invalidate();
                     } else {
                         containerViewBack.setTranslationX(interpolated * widthNoPaddings);
-                        containerView.setTranslationX(-(1f - interpolated) * (materialRoute ? .20f : .35f) * widthNoPaddings);
+                        containerView.setTranslationX(-(1f - interpolated) * .35f * widthNoPaddings);
                         setInnerTranslationX(interpolated * widthNoPaddings);
                         // openExtera: закрывающийся экран сжимается карточкой (exteraGram)
-                        final float m3s = AndroidUtilities.lerp(1f, materialRoute ? .96f : .85f, interpolated);
+                        final float m3s = AndroidUtilities.lerp(1f, .85f, interpolated);
                         containerViewBack.setScaleX(m3s);
                         containerViewBack.setScaleY(m3s);
                     }
@@ -2548,16 +2544,15 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 }
                 long newTime = System.nanoTime() / 1000000;
                 long dt = newTime - lastFrameTime;
-                if (first && (springRouteOpen || dt > 40)) {
+                if (first && (materialRoute || dt > 40)) {
                     dt = 0;
-                } else if (!springRouteOpen && dt > 18) {
+                } else if (!materialRoute && dt > 18) {
                     dt = 18;
                 }
                 lastFrameTime = newTime;
-                float duration = materialRoute ? (open ? 240f : 185f) : preview && open ? 190f : 150f;
-                if (springRouteOpen) {
-                    duration = MaterialMotion.NAVIGATION_SPRING_DURATION;
-                }
+                float duration = materialRoute
+                        ? (horizontalChatRoute ? (open ? 310f : 240f) : (open ? 260f : 200f))
+                        : preview && open ? 190f : 150f;
                 animationProgress += dt / duration;
                 if (animationProgress > 1.0f) {
                     animationProgress = 1.0f;
@@ -2592,51 +2587,74 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                     }
                     newFragment.setNavigationBarColor(color);
                 }
-                float interpolated;
-                if (preview) {
+                if (materialRoute) {
+                    float progress = MaterialMotion.ROUTE_EASING.getInterpolation(animationProgress);
+                    float visible = open ? progress : 1f - progress;
+                    View foreground = open ? containerView : containerViewBack;
+                    View background = open ? containerViewBack : containerView;
+                    background.setTranslationX(0f);
+                    if (horizontalChatRoute) {
+                        float offset = (1f - visible) * (getWidth() - getPaddingLeft() - getPaddingRight());
+                        foreground.setTranslationX(offset);
+                        foreground.setAlpha(1f);
+                        setInnerTranslationX(offset);
+                    } else {
+                        foreground.setTranslationX(0f);
+                        foreground.setTranslationY(dp(open ? 18 : 12) * (1f - visible));
+                        float scale = AndroidUtilities.lerp(.985f, 1f, visible);
+                        foreground.setScaleX(scale);
+                        foreground.setScaleY(scale);
+                        foreground.setAlpha(visible);
+                    }
+                    if (useActionBarCrossfade) {
+                        swipeProgress = 1f - visible;
+                        invalidateActionBars();
+                    }
+                } else {
+                    float interpolated;
+                    if (preview) {
+                        if (open) {
+                            interpolated = overshootInterpolator.getInterpolation(animationProgress);
+                        } else {
+                            interpolated = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(animationProgress);
+                        }
+                    } else {
+                        interpolated = decelerateInterpolator.getInterpolation(animationProgress);
+                    }
                     if (open) {
-                        interpolated = overshootInterpolator.getInterpolation(animationProgress);
-                    } else {
-                        interpolated = CubicBezierInterpolator.EASE_OUT_QUINT.getInterpolation(animationProgress);
-                    }
-                } else {
-                    interpolated = materialRoute ? (springRouteOpen ? MaterialMotion.SECTION_OPEN
-                            : CubicBezierInterpolator.EASE_OUT_QUINT).getInterpolation(animationProgress)
-                            : decelerateInterpolator.getInterpolation(animationProgress);
-                }
-                if (open) {
-                    float clampedInterpolated = MathUtils.clamp(interpolated, 0, 1);
-                    containerView.setAlpha(clampedInterpolated);
-                    if (preview) {
-                        containerView.setScaleX(0.7f + 0.3f * interpolated);
-                        containerView.setScaleY(0.7f + 0.3f * interpolated);
-                        if (previewMenu != null) {
-                            containerView.setTranslationY(dp(40) * (1f - interpolated));
-                            previewMenu.setTranslationY(-dp(40 + 30) * (1f - interpolated));
-                            previewMenu.setScaleX(0.95f + 0.05f * interpolated);
-                            previewMenu.setScaleY(0.95f + 0.05f * interpolated);
+                        float clampedInterpolated = MathUtils.clamp(interpolated, 0, 1);
+                        containerView.setAlpha(clampedInterpolated);
+                        if (preview) {
+                            containerView.setScaleX(0.7f + 0.3f * interpolated);
+                            containerView.setScaleY(0.7f + 0.3f * interpolated);
+                            if (previewMenu != null) {
+                                containerView.setTranslationY(dp(40) * (1f - interpolated));
+                                previewMenu.setTranslationY(-dp(40 + 30) * (1f - interpolated));
+                                previewMenu.setScaleX(0.95f + 0.05f * interpolated);
+                                previewMenu.setScaleY(0.95f + 0.05f * interpolated);
+                            }
+                            previewBackgroundDrawable.setAlpha((int) (0x2e * clampedInterpolated));
+                            Theme.moveUpDrawable.setAlpha((int) (255 * clampedInterpolated));
+                            containerView.invalidate();
+                            invalidate();
+                        } else {
+                            containerView.setTranslationX(dp(48) * (1.0f - interpolated));
                         }
-                        previewBackgroundDrawable.setAlpha((int) (0x2e * clampedInterpolated));
-                        Theme.moveUpDrawable.setAlpha((int) (255 * clampedInterpolated));
-                        containerView.invalidate();
-                        invalidate();
                     } else {
-                        containerView.setTranslationX(dp(materialRoute ? 32 : 48) * (1.0f - interpolated));
-                    }
-                } else {
-                    float clampedReverseInterpolated = MathUtils.clamp(1f - interpolated, 0, 1);
-                    containerViewBack.setAlpha(clampedReverseInterpolated);
-                    if (preview) {
-                        containerViewBack.setScaleX(0.9f + 0.1f * (1.0f - interpolated));
-                        containerViewBack.setScaleY(0.9f + 0.1f * (1.0f - interpolated));
-                        previewBackgroundDrawable.setAlpha((int) (0x2e * clampedReverseInterpolated));
-                        if (previewMenu == null) {
-                            Theme.moveUpDrawable.setAlpha((int) (255 * clampedReverseInterpolated));
+                        float clampedReverseInterpolated = MathUtils.clamp(1f - interpolated, 0, 1);
+                        containerViewBack.setAlpha(clampedReverseInterpolated);
+                        if (preview) {
+                            containerViewBack.setScaleX(0.9f + 0.1f * (1.0f - interpolated));
+                            containerViewBack.setScaleY(0.9f + 0.1f * (1.0f - interpolated));
+                            previewBackgroundDrawable.setAlpha((int) (0x2e * clampedReverseInterpolated));
+                            if (previewMenu == null) {
+                                Theme.moveUpDrawable.setAlpha((int) (255 * clampedReverseInterpolated));
+                            }
+                            containerView.invalidate();
+                            invalidate();
+                        } else {
+                            containerViewBack.setTranslationX(dp(48) * interpolated);
                         }
-                        containerView.invalidate();
-                        invalidate();
-                    } else {
-                        containerViewBack.setTranslationX(dp(materialRoute ? 32 : 48) * interpolated);
                     }
                 }
                 if (animationProgress < 1) {
@@ -2646,7 +2664,9 @@ public class ActionBarLayout extends FrameLayout implements INavigationLayout, F
                 }
             }
         };
-        if (springRouteOpen) {
+        if (materialRoute && first) {
+            animationRunnable.run();
+        } else if (materialRoute) {
             postOnAnimation(animationRunnable);
         } else {
             AndroidUtilities.runOnUIThread(animationRunnable);

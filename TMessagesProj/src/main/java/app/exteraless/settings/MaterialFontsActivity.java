@@ -10,6 +10,7 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.view.Gravity;
@@ -17,6 +18,7 @@ import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
+import android.widget.SeekBar;
 import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
@@ -31,9 +33,11 @@ import org.telegram.ui.Components.SectionsScrollView;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
 
 import app.exteraless.appearance.InterfaceFonts;
 import app.exteraless.appearance.MaterialMotion;
+import app.exteraless.appearance.TapFeedback;
 import app.exteraless.settingslist.ExpressiveStyle;
 
 public final class MaterialFontsActivity extends BaseFragment {
@@ -44,7 +48,12 @@ public final class MaterialFontsActivity extends BaseFragment {
     private ExpressiveStyle colors;
     private SectionsScrollView scroll;
     private LinearLayout footer;
-    private TextView headline, sample, apply, pick;
+    private TextView headline, sample, apply, pick, weightLabel;
+    private SeekBar weightSlider;
+    private final int[] pendingWeights = new int[InterfaceFonts.LAST_FAMILY + 1];
+    {
+        Arrays.fill(pendingWeights, -1);
+    }
     private InterfaceFonts.Preview preview;
     private int selection = -1, generation, previewSlot = -1;
     private boolean loading;
@@ -85,6 +94,29 @@ public final class MaterialFontsActivity extends BaseFragment {
         sample = label(context, "Встретимся у метро в 18:30?\nSee you at the café!", 17, colors.text, false);
         hero.addView(headline, row(MATCH_PARENT, WRAP_CONTENT, 0, 0));
         hero.addView(sample, row(MATCH_PARENT, WRAP_CONTENT, 0, 10));
+        LinearLayout weightRow = new LinearLayout(context);
+        weightRow.setGravity(Gravity.CENTER_VERTICAL);
+        weightLabel = label(context, "", 13, colors.text, false);
+        weightRow.addView(weightLabel, new LinearLayout.LayoutParams(0, WRAP_CONTENT, 1));
+        weightSlider = new SeekBar(context);
+        weightSlider.setMax(InterfaceFonts.BOLD);
+        weightSlider.setProgressTintList(ColorStateList.valueOf(colors.text));
+        weightSlider.setThumbTintList(ColorStateList.valueOf(colors.text));
+        weightRow.addView(weightSlider, new LinearLayout.LayoutParams(dp(112), dp(44)));
+        hero.addView(weightRow, row(MATCH_PARENT, WRAP_CONTENT, 0, 8));
+        weightSlider.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar bar, int progress, boolean fromUser) {
+                if (!fromUser || selection < 0) return;
+                pendingWeights[selection] = progress;
+                updatePreview();
+                choices[selection].setTypeface(faceFor(selection));
+                TapFeedback.perform(bar);
+            }
+
+            @Override public void onStartTrackingTouch(SeekBar bar) {}
+            @Override public void onStopTrackingTouch(SeekBar bar) {}
+        });
         column.addView(hero, row(MATCH_PARENT, WRAP_CONTENT, 0, 4));
 
         String[] names = {tr("По умолчанию", "Default"), "Roboto", tr("Узкий", "Condensed"),
@@ -108,7 +140,7 @@ public final class MaterialFontsActivity extends BaseFragment {
         footer.addView(pick, row(MATCH_PARENT, WRAP_CONTENT, 0, 0));
         apply = button(context, tr("Применить", "Apply"), colors.primary);
         apply.setOnClickListener(v -> {
-            if (loading || !InterfaceFonts.apply(selection, selection == previewSlot ? preview : null)) { error(); return; }
+            if (loading || selection < 0 || !InterfaceFonts.apply(selection, weightFor(selection), selection == previewSlot ? preview : null)) { error(); return; }
             if (selection == previewSlot) preview = null;
             if (getParentLayout() != null) getParentLayout().rebuildAllFragmentViews(false, false);
             finishFragment();
@@ -175,8 +207,8 @@ public final class MaterialFontsActivity extends BaseFragment {
             option.setBackground(ExpressiveStyle.ripple(ExpressiveStyle.shape(active ? colors.hero : colors.surface,
                     i == InterfaceFonts.DEFAULT ? 24 : 6, local || i == InterfaceFonts.LAST_FAMILY ? 24 : 6), colors.text));
         }
-        headline.setTypeface(InterfaceFonts.isLocalFamily(family) ? Typeface.create(selectedFace, Typeface.BOLD) : InterfaceFonts.sample(family, true));
-        sample.setTypeface(selectedFace);
+        weightSlider.setProgress(weightFor(family));
+        updatePreview();
         if (animate) {
             MaterialMotion.changed(headline, 5);
             MaterialMotion.changed(sample, 3);
@@ -184,9 +216,27 @@ public final class MaterialFontsActivity extends BaseFragment {
         }
     }
 
+    private int weightFor(int family) {
+        int pending = pendingWeights[family];
+        return pending >= 0 ? pending : InterfaceFonts.weight(family);
+    }
+
     private Typeface faceFor(int family) {
-        if (!InterfaceFonts.isLocalFamily(family)) return InterfaceFonts.sample(family, false);
-        return family == previewSlot && preview != null ? preview.face : InterfaceFonts.local(family);
+        return InterfaceFonts.sample(family, weightFor(family), false, family == previewSlot ? preview : null);
+    }
+
+    private void updatePreview() {
+        int weight = weightFor(selection);
+        InterfaceFonts.Preview selectedPreview = selection == previewSlot ? preview : null;
+        sample.setTypeface(InterfaceFonts.sample(selection, weight, false, selectedPreview));
+        headline.setTypeface(InterfaceFonts.sample(selection, weight, true, selectedPreview));
+        String value = switch (weight) {
+            case InterfaceFonts.BOLD -> tr("Жирная", "Bold");
+            case InterfaceFonts.SEMIBOLD -> tr("Полужирная", "Semibold");
+            default -> tr("Обычная", "Regular");
+        };
+        weightLabel.setText(tr("Жирность", "Weight") + " · " + value);
+        weightSlider.setContentDescription(tr("Жирность шрифта", "Font weight") + " · " + value);
     }
 
     private int emptySlot() {
@@ -204,6 +254,7 @@ public final class MaterialFontsActivity extends BaseFragment {
                 .setPositiveButton(tr("Удалить", "Delete"), (dialog, which) -> {
                     boolean active = InterfaceFonts.selected() == family;
                     if (!InterfaceFonts.delete(family)) return;
+                    pendingWeights[family] = -1;
                     if (selection == family) selection = InterfaceFonts.selected();
                     if (active && getParentLayout() != null) getParentLayout().rebuildAllFragmentViews(false, false);
                     select(selection, false);
@@ -255,6 +306,7 @@ public final class MaterialFontsActivity extends BaseFragment {
                 if (preview != null) preview.discard();
                 preview = result;
                 previewSlot = slot;
+                pendingWeights[slot] = -1;
                 select(slot, true);
             });
         });

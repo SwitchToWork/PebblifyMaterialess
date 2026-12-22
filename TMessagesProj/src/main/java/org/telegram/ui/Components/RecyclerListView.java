@@ -1205,6 +1205,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                         final View view = cv;
                         final int position = currentChildPosition;
                         if (instantClick && position != -1) {
+                            app.exteraless.appearance.TapFeedback.perform(view);
                             try {
                                 view.playSoundEffect(SoundEffectConstants.CLICK);
                             } catch (Exception ignore) {}
@@ -1229,6 +1230,7 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
                                         } catch (Exception ignore) {}
                                         view.sendAccessibilityEvent(AccessibilityEvent.TYPE_VIEW_CLICKED);
                                         if (position != -1) {
+                                            app.exteraless.appearance.TapFeedback.perform(view);
                                             if (onItemClickListener != null) {
                                                 onItemClickListener.onItemClick(view, position);
                                             } else if (onItemClickListenerExtended != null) {
@@ -2087,6 +2089,9 @@ public class RecyclerListView extends RecyclerView implements IBlur3Capture {
     }
 
     public void clickItem(View item, int position) {
+        if (onItemClickListener != null || onItemClickListenerExtended != null) {
+            app.exteraless.appearance.TapFeedback.perform(item);
+        }
         if (onItemClickListener != null) {
             onItemClickListener.onItemClick(item, position);
         } else if (onItemClickListenerExtended != null) {

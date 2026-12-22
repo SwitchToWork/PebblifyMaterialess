@@ -371,6 +371,17 @@ public class ApplicationLoader extends Application implements CameraXConfig.Prov
             return;
         }
         installCrashReportFilter();
+        registerActivityLifecycleCallbacks(new ActivityLifecycleCallbacks() {
+            @Override public void onActivityCreated(Activity activity, android.os.Bundle state) {}
+            @Override public void onActivityStarted(Activity activity) {
+                app.exteraless.appearance.TapFeedback.attach(activity.getWindow());
+            }
+            @Override public void onActivityResumed(Activity activity) {}
+            @Override public void onActivityPaused(Activity activity) {}
+            @Override public void onActivityStopped(Activity activity) {}
+            @Override public void onActivitySaveInstanceState(Activity activity, android.os.Bundle state) {}
+            @Override public void onActivityDestroyed(Activity activity) {}
+        });
 
         // AndroidUtilities must be initialized before FileLog
         final String helloWorld = AndroidUtilities.getHelloWorld();

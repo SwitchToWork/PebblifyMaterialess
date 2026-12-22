@@ -27,7 +27,8 @@ public final class InterfaceFonts {
     private static final BundledFont[] BUNDLED_FONTS = BundledFont.values();
     public static final int LAST_FAMILY = LAST_CUSTOM + BUNDLED_FONTS.length;
     public static final int MAX_BYTES = 16 * 1024 * 1024;
-    private static final String FAMILY = "family", FILE = "local_face";
+    private static final String FAMILY = "family", FILE = "local_face", WEIGHT = "weight_";
+    public static final int REGULAR = 0, SEMIBOLD = 1, BOLD = 2;
     private static volatile int current = -1;
     private static volatile Typeface imported;
     private InterfaceFonts() {}
@@ -60,20 +61,18 @@ public final class InterfaceFonts {
             return LAST_CUSTOM + 1 + ordinal();
         }
 
-        private Typeface face(String path) {
-            boolean italic = path.equals(AndroidUtilities.TYPEFACE_RITALIC)
-                    || path.equals(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC);
-            String style = switch (path) {
-                case AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM -> "semibold";
-                case AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD -> "extrabold";
-                case AndroidUtilities.TYPEFACE_RITALIC -> hasItalic ? "italic" : "regular";
-                case AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC -> hasItalic ? "semibold-italic" : "semibold";
-                default -> "regular";
+        private Typeface face(String path, int weight) {
+            boolean italic = isItalic(path);
+            int styleWeight = styleWeight(path, weight);
+            final String asset = switch (styleWeight) {
+                case BOLD -> "extrabold";
+                case SEMIBOLD -> italic && hasItalic ? "semibold-italic" : "semibold";
+                default -> italic && hasItalic ? "italic" : "regular";
             };
             try {
                 Typeface face = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(),
-                        assetDirectory + style + ".ttf");
-                return italic && !hasItalic ? Typeface.create(face, face.getStyle() | Typeface.ITALIC) : face;
+                        assetDirectory + asset + ".ttf");
+                return italic && !asset.endsWith("italic") ? Typeface.create(face, face.getStyle() | Typeface.ITALIC) : face;
             } catch (RuntimeException e) {
                 FileLog.e(e);
                 return null;
@@ -99,6 +98,21 @@ public final class InterfaceFonts {
             current = value >= DEFAULT && value <= LAST_FAMILY ? value : DEFAULT;
         }
         return Math.max(0, current);
+    }
+
+    public static int weight(int family) {
+        if (ApplicationLoader.applicationContext == null) return REGULAR;
+        return Math.max(REGULAR, Math.min(BOLD, prefs().getInt(WEIGHT + family, REGULAR)));
+    }
+
+    private static boolean isItalic(String path) {
+        return path.equals(AndroidUtilities.TYPEFACE_RITALIC) || path.equals(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC);
+    }
+
+    private static int styleWeight(String path, int weight) {
+        int base = path.equals(AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD) ? BOLD
+                : path.equals(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM) || path.equals(AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC) ? SEMIBOLD : REGULAR;
+        return Math.min(BOLD, base + weight);
     }
 
     private static File directory() {
@@ -197,7 +211,7 @@ public final class InterfaceFonts {
         File file = stored(family);
         if (file == null) return false;
         boolean active = savedSelection() == family;
-        SharedPreferences.Editor edit = prefs().edit().remove(key(family));
+        SharedPreferences.Editor edit = prefs().edit().remove(key(family)).remove(WEIGHT + family);
         if (active) edit.putInt(FAMILY, DEFAULT);
         if (!edit.commit()) return false;
         file.delete();
@@ -211,45 +225,76 @@ public final class InterfaceFonts {
     }
 
     public static Typeface resolve(String path) {
+        if (!app.exteraless.features.BuiltInFeatures.redesignsEnabled()) return null;
         int family = selected();
-        if (family == DEFAULT) return null;
+        int weight = weight(family);
+        if (family == DEFAULT && weight == REGULAR) return null;
         return switch (path) {
             case AndroidUtilities.TYPEFACE_ROBOTO_REGULAR, AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM,
                  AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD, AndroidUtilities.TYPEFACE_RITALIC,
-                 AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC -> face(family, path);
+                 AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC -> face(family, path, weight, null);
             default -> null;
         };
     }
 
     public static Typeface sample(int family, boolean bold) {
-        String path = bold ? AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM : AndroidUtilities.TYPEFACE_ROBOTO_REGULAR;
-        if (family == DEFAULT && NekoConfig.typeface.Bool()) return TypefaceHelper.createTypeface(path);
-        return face(family == DEFAULT ? ROBOTO : family, path);
+        return sample(family, weight(family), bold, null);
     }
 
-    private static Typeface face(int family, String path) {
+    public static Typeface sample(int family, int weight, boolean bold, Preview preview) {
+        String path = bold ? AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM : AndroidUtilities.TYPEFACE_ROBOTO_REGULAR;
+        return face(family, path, weight, preview != null ? preview.face : null);
+    }
+
+    private static Typeface face(int family, String path, int weight, Typeface preview) {
         if (family > LAST_CUSTOM && family <= LAST_FAMILY) {
-            return BUNDLED_FONTS[family - LAST_CUSTOM - 1].face(path);
+            return BUNDLED_FONTS[family - LAST_CUSTOM - 1].face(path, weight);
         }
-        if (family == ROBOTO) return Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), path);
+        boolean italic = isItalic(path);
+        if (family == DEFAULT && NekoConfig.typeface.Bool()) {
+            Typeface base = TypefaceHelper.createTypeface(path);
+            return weight == REGULAR ? base : weighted(base, styleWeight(path, weight), italic);
+        }
+        if (family == DEFAULT || family == ROBOTO) {
+            String asset = switch (styleWeight(path, weight)) {
+                case BOLD -> AndroidUtilities.TYPEFACE_ROBOTO_EXTRA_BOLD;
+                case SEMIBOLD -> italic ? AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM_ITALIC : AndroidUtilities.TYPEFACE_ROBOTO_MEDIUM;
+                default -> italic ? AndroidUtilities.TYPEFACE_RITALIC : AndroidUtilities.TYPEFACE_ROBOTO_REGULAR;
+            };
+            Typeface base = Typeface.createFromAsset(ApplicationLoader.applicationContext.getAssets(), asset);
+            return italic && !isItalic(asset) ? Typeface.create(base, base.getStyle() | Typeface.ITALIC) : base;
+        }
         Typeface base = switch (family) {
             case CONDENSED -> Typeface.create("sans-serif-condensed", Typeface.NORMAL);
             case SERIF -> Typeface.SERIF;
             case SYSTEM -> Typeface.DEFAULT;
-            case CUSTOM, CUSTOM + 1, LAST_CUSTOM -> local(family);
+            case CUSTOM, CUSTOM + 1, LAST_CUSTOM -> preview != null ? preview : local(family);
             default -> null;
         };
-        if (base == null || path.equals(AndroidUtilities.TYPEFACE_ROBOTO_REGULAR)) return base;
-        boolean italic = path.contains("italic");
-        int weight = path.contains("extra") ? 800 : path.contains("medium") ? 650 : 400;
-        return Build.VERSION.SDK_INT >= 28 ? Typeface.create(base, weight, italic)
-                : Typeface.create(base, (italic ? Typeface.ITALIC : 0) | (weight > 400 ? Typeface.BOLD : 0));
+        if (base == null || weight == REGULAR && path.equals(AndroidUtilities.TYPEFACE_ROBOTO_REGULAR)) return base;
+        return weighted(base, styleWeight(path, weight), italic);
     }
 
-    public static synchronized boolean apply(int family, Preview preview) {
-        if (family < DEFAULT || family > LAST_FAMILY || (preview != null && !isLocalFamily(family))) return false;
-        if (family > LAST_CUSTOM && sample(family, false) == null) return false;
-        SharedPreferences.Editor edit = prefs().edit().putInt(FAMILY, family);
+    private static Typeface weighted(Typeface base, int weight, boolean italic) {
+        if (base == null) return null;
+        int value = switch (weight) {
+            case BOLD -> 800;
+            case SEMIBOLD -> 650;
+            default -> 400;
+        };
+        return Build.VERSION.SDK_INT >= 28 ? Typeface.create(base, value, italic)
+                : Typeface.create(base, (italic ? Typeface.ITALIC : 0) | (weight > REGULAR ? Typeface.BOLD : 0));
+    }
+
+    public static boolean apply(int family, Preview preview) {
+        return apply(family, weight(family), preview);
+    }
+
+    public static synchronized boolean apply(int family, int weight, Preview preview) {
+        if (family < DEFAULT || family > LAST_FAMILY || weight < REGULAR || weight > BOLD ||
+                (preview != null && !isLocalFamily(family))) return false;
+        if (family > LAST_CUSTOM && sample(family, weight, false, null) == null) return false;
+        SharedPreferences.Editor edit = prefs().edit().putInt(FAMILY, family).putInt(WEIGHT + family, weight);
         Typeface next = null;
         if (isLocalFamily(family)) {
             File previous = stored(family);

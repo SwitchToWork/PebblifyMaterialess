@@ -259,8 +259,7 @@ public class ViewPagerFixed extends FrameLayout {
 
     private ValueAnimator manualScrolling;
     private boolean expressiveTabTransition;
-    private static final long EXPRESSIVE_TAB_DURATION = 300;
-    private static final CubicBezierInterpolator TAB_NAVIGATION_EASING = new CubicBezierInterpolator(.4, 0, .2, 1);
+    private static final long EXPRESSIVE_TAB_DURATION = 240;
     public boolean scrollToPosition(int page) {
         if (page == currentPosition || (manualScrolling != null && nextPosition == page)) {
             return false;
@@ -279,9 +278,10 @@ public class ViewPagerFixed extends FrameLayout {
         if (expressive) currentProgress = 0f;
         onTabPageSelected(page, forward);
         final int tX = viewPages[0] != null ? viewPages[0].getMeasuredWidth() : 0;
-        setTranslationX(viewPages[1], forward ? tX : -tX);
+        setTranslationX(viewPages[1], expressive ? 0f : forward ? tX : -tX);
         if (expressive) {
             viewPages[1].setAlpha(0f);
+            viewPages[1].setTranslationY(dp(12));
             viewPages[1].bringToFront();
         }
 
@@ -292,14 +292,9 @@ public class ViewPagerFixed extends FrameLayout {
                 return;
             }
             if (expressive) {
-                final int width = viewPages[0].getMeasuredWidth();
-                final float slide = TAB_NAVIGATION_EASING.getInterpolation(progress);
-                final float direction = forward ? 1f : -1f;
-                setTranslationX(viewPages[1], direction * width * (1f - slide));
-                setTranslationX(viewPages[0], -direction * width * slide / 3f);
-                viewPages[1].setAlpha(slide);
-                viewPages[0].setAlpha(1f - slide);
-                progress = slide;
+                progress = app.exteraless.appearance.MaterialMotion.ROUTE_EASING.getInterpolation(progress);
+                viewPages[1].setTranslationY(dp(12) * (1f - progress));
+                viewPages[1].setAlpha(progress);
             } else if (animatingForward) {
                 setTranslationX(viewPages[1], viewPages[0].getMeasuredWidth() * (1f - progress));
                 setTranslationX(viewPages[0], -viewPages[0].getMeasuredWidth() * progress);
@@ -320,8 +315,8 @@ public class ViewPagerFixed extends FrameLayout {
             public void onAnimationEnd(Animator animation) {
                 if (viewPages[1] != null) {
                     if (expressive) {
-                        viewPages[0].setAlpha(1f);
                         viewPages[1].setAlpha(1f);
+                        viewPages[1].setTranslationY(0f);
                     }
                     swapViews();
                     viewsByType.put(viewTypes[1], viewPages[1]);

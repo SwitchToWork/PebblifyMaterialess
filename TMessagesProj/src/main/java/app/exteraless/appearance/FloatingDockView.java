@@ -17,7 +17,6 @@ import android.text.TextUtils;
 import android.util.Log;
 import android.view.Gravity;
 import android.view.WindowManager;
-import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ViewParent;
 import android.view.View;
@@ -432,7 +431,7 @@ public class FloatingDockView extends LinearLayout {
 
     private void haptic(View v) {
         if (v != null && FloatingDockConfig.bool("haptic")) {
-            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            TapFeedback.perform(v);
         }
     }
 

@@ -546,7 +546,7 @@ public abstract class ViewPagerActivity extends BaseFragment {
 
         @Override
         protected boolean useExpressiveTabTransition() {
-            return ViewPagerActivity.this instanceof MainTabsActivity && MaterialMotion.springNavigation();
+            return ViewPagerActivity.this instanceof MainTabsActivity && MaterialMotion.navigationTransitions();
         }
 
         @Override

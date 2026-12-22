@@ -15,19 +15,7 @@ import app.exteraless.features.BuiltInFeatures;
 /** Timings shared by Material controls. Decorative motion follows the system and Telegram. */
 public final class MaterialMotion {
     public static final int PRESS = 120, EXIT = 160, ENTER = 240, EMPHASIS = 320;
-    public static final int NAVIGATION_SPRING_DURATION = 300;
-    public static final float NAVIGATION_SPRING_STIFFNESS = 740f;
-    public static final float NAVIGATION_SPRING_DAMPING = .85f;
-    public static final Interpolator SECTION_OPEN = progress -> {
-        // A damped spring with a short, clean settle at the end of the timed transition.
-        final double drag = 7.5;
-        final double frequency = 4.65;
-        final double phase = frequency * progress;
-        final double settle = 1 - Math.pow(progress, 4);
-        final double offset = Math.exp(-drag * progress)
-                * (Math.cos(phase) + drag / frequency * Math.sin(phase));
-        return (float) (1 - offset * settle * settle);
-    };
+    public static final Interpolator ROUTE_EASING = new CubicBezierInterpolator(.2, 0, 0, 1);
 
     private MaterialMotion() {}
 
@@ -50,8 +38,8 @@ public final class MaterialMotion {
         return BuiltInFeatures.expressiveSettings() && enabled();
     }
 
-    public static boolean springNavigation() {
-        return BuiltInFeatures.springNavigation() && enabled();
+    public static boolean navigationTransitions() {
+        return BuiltInFeatures.springNavigation() && expressive();
     }
 
     public static void changed(View text, int distance) {

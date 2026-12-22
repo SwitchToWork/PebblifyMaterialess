@@ -328,6 +328,7 @@ class ForegroundDetector {
     static java.util.Calendar now=java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("Europe/Amsterdam"));
     static void advance(int seconds){elapsed+=seconds*1000L;now.add(java.util.Calendar.SECOND,seconds);}
 }
+class TapFeedback {static void perform(android.view.View view){}}
 class NekoConfig {static NekoConfig typeface=new NekoConfig(),disableVibration=new NekoConfig(); boolean Bool(){return false;}}
 class TypefaceHelper {static Typeface createTypeface(String ignored){return Typeface.DEFAULT;}}
 class LiteMode {static boolean saver;static boolean isPowerSaverApplied(){return saver;}}

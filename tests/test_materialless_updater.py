@@ -409,16 +409,20 @@ public class SaveHeaderTest {
         harness = (ROOT / "tests/updater/DockSelectionLifecycleTest.java").read_text(encoding="utf-8")
         self.run_java("DockSelectionLifecycleTest", harness.replace("// PRODUCTION_SELECTION", selection))
 
-    def test_saved_messages_dock_and_fade_follow_the_other_page(self):
+    def test_saved_messages_open_as_chat_above_the_dock(self):
         from java_source import java_block
         source = (JAVA / "org/telegram/ui/MainTabsActivity.java").read_text(encoding="utf-8")
         methods = "\n".join(java_block(source, signature) for signature in (
-            "private float getDockPageTranslation(",
-            "private boolean updateDockPagePosition(",
+            "private java.util.List<String> dockPagerKeys(",
             "private void checkUi_fadeView(",
         ))
+        dock = (JAVA / "app/exteraless/appearance/FloatingDockView.java").read_text(encoding="utf-8")
+        path = java_block(dock, "case \"saved\":", "private void runAction(")
+        self.assertIn('b.putLong("user_id", uc.getClientUserId());', path)
+        self.assertIn('frag.presentFragment(new ChatActivity(b));', path)
         harness = (ROOT / "tests/updater/SavedDockTransitionTest.java").read_text(encoding="utf-8")
-        self.run_java("SavedDockTransitionTest", harness.replace("// PRODUCTION_DOCK", methods))
+        self.run_java("SavedDockTransitionTest", harness.replace("// PRODUCTION_DOCK", methods)
+                      .replace("app.exteraless.appearance.FloatingDockConfig.", "FloatingDockConfig."))
 
     def test_segmented_settings_background_without_legacy_decorator(self):
         from java_source import java_block
