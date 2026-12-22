@@ -203,3 +203,11 @@
 - Fixed a crash when opening Screen transitions.
 - Local Premium has its own settings page. Enabling it connects profile appearance sharing and premium reactions in private materialless chats.
 - Badge administration is restricted to the catalogue owner.
+
+## 1.8.9 v5
+- Chat, Saved Messages, and chat-selection header controls share consistent edges. The chat-list title moves smoothly when the downloads button appears.
+- Chat selection keeps the list anchored. Pinned messages leave room for the empty menu slot on the right.
+- Selected files and photos can be downloaded from the chat. The wavy progress indicator fits inside the download row.
+- Profile action cards are back, and story outlines follow the shape of the avatar.
+- Call screens and broadcast selection use colors from the active theme and slowly rotating background shapes.
+- Materialless settings search opens full-screen. The in-chat badge picker loads animated emoji and pack tabs.

@@ -95,6 +95,13 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
     private TextView showMoreTextView;
     private FrameLayout showMoreTextBackgroundView;
     private FrameLayout bottomShadow;
+    private boolean drawBottomShadow = true;
+
+    public void setDrawBottomShadow(boolean draw) {
+        if (drawBottomShadow == draw) return;
+        drawBottomShadow = draw;
+        invalidate();
+    }
     private Drawable showMoreBackgroundDrawable;
 
     private LinkSpanDrawable pressedLink;
@@ -305,7 +312,7 @@ public class AboutLinkCell extends FrameLayout implements Theme.Colorable {
             canvas.restore();
         }
         viewAlpha = bottomShadow.getAlpha();
-        if (viewAlpha > 0) {
+        if (drawBottomShadow && viewAlpha > 0) {
             canvas.save();
             canvas.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (viewAlpha * 255), Canvas.ALL_SAVE_FLAG);
             canvas.translate(bottomShadow.getLeft(), bottomShadow.getTop());

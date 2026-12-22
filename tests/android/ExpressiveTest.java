@@ -216,7 +216,14 @@ public class ExpressiveTest extends Instrumentation {
         for (int i=0; i<grid.getChildCount(); i++) {
             LinearLayout pair = (LinearLayout)grid.getChildAt(i);
             check(pair.getHeight() >= dp(90), "tile collapsed");
-            for (int j=0; j<pair.getChildCount(); j++) pair.getChildAt(j).performClick();
+            for (int j = 0; j < pair.getChildCount(); j++) {
+                View tile = pair.getChildAt(j);
+                Bitmap background = Bitmap.createBitmap(tile.getWidth(), tile.getHeight(), Bitmap.Config.ARGB_8888);
+                tile.getBackground().draw(new Canvas(background));
+                check(Color.alpha(background.getPixel(tile.getWidth() / 2, tile.getHeight() / 2)) == 255, "profile tile missing surface");
+                background.recycle();
+                tile.performClick();
+            }
         }
         int observed = 0;
         for (int key : clicks) observed |= 1 << key;
@@ -1194,6 +1201,9 @@ public class ExpressiveTest extends Instrumentation {
         story.avatarImage.draw(new Canvas(avatar));
         check(Color.alpha(avatar.getPixel(dp(8), dp(8))) == 0
                 && Color.alpha(avatar.getPixel(avatarSize / 2, avatarSize / 2)) == 255, "story avatar mask");
+        check(Color.alpha(avatar.getPixel(Math.round(avatarSize * .894f), Math.round(avatarSize * .663f))) == 0
+                && Color.alpha(avatar.getPixel(Math.round(avatarSize * .93f), avatarSize / 2)) == 255,
+                "story portrait must retain the lobe and the valley next to it");
         avatar.recycle();
 
         for (boolean material : new boolean[]{false,true}) {

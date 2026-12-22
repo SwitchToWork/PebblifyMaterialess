@@ -1294,8 +1294,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             ImageReceiver imageReceiver = animatedEmojiDrawable != null ? animatedEmojiDrawable.getImageReceiver() : this.imageReceiver;
 
+            final float storyMaskProgress = getMaterialStoryMaskProgress();
             int r = /*isMetaballWorking && !hasStories ? roundRadiusCollapse : */roundRadiusExpand;
-            if (r > 0) {
+            if (storyMaskProgress < 0f && r > 0) {
                 clipPath.rewind();
                 AndroidUtilities.rectTmp.set(inset, inset, thisWidth - inset, thisHeight - inset);
                 clipPath.addRoundRect(AndroidUtilities.rectTmp, r, r, Path.Direction.CW);
@@ -1309,11 +1310,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 // Reverse the same crop even if the list has not yet settled at a square photo.
                 thisHeight = Math.max(1, thisHeight - Math.round(blurView.actionSize * blurSizeFraction / avatarScale));
             }
-            final float storyMaskProgress = getMaterialStoryMaskProgress();
-            if (storyMaskProgress >= 0f && storyMaskProgress < 1f) {
-                final float radius = Math.max(0f, Math.min(thisWidth, thisHeight) / 2f - inset) * (1f - storyMaskProgress);
-                clipPath.rewind();
-                clipPath.addRoundRect(inset, inset, thisWidth - inset, thisHeight - inset, radius, radius, Path.Direction.CW);
+            final boolean clipStoryAvatar = storyMaskProgress >= 0f && storyMaskProgress < 1f;
+            if (clipStoryAvatar) {
+                ExpressiveProfile.avatarMask(clipPath, inset, inset, thisWidth - inset * 2f, thisHeight - inset * 2f, storyMaskProgress, 0f);
                 canvas.clipPath(clipPath);
             }
 
@@ -1340,11 +1339,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 imageReceiver.setAlpha(wasAlpha * alpha);
                 if (drawAvatar) {
                     int wasRadius = imageReceiver.getRoundRadius()[0];
-                    if (shouldDrawBlur) {
+                    if (shouldDrawBlur || clipStoryAvatar) {
                         imageReceiver.setRoundRadius(0);
                     }
                     imageReceiver.draw(canvas);
-                    if (shouldDrawBlur) {
+                    if (shouldDrawBlur || clipStoryAvatar) {
                         imageReceiver.setRoundRadius(wasRadius);
                     }
                 }
@@ -1354,7 +1353,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (foregroundImageReceiver.getDrawable() != null) {
                     foregroundImageReceiver.setImageCoords(inset, inset, thisWidth - inset * 2f, thisHeight - inset * 2f);
                     foregroundImageReceiver.setAlpha(alpha * foregroundAlpha);
+                    int wasRadius = foregroundImageReceiver.getRoundRadius()[0];
+                    if (clipStoryAvatar) foregroundImageReceiver.setRoundRadius(0);
                     foregroundImageReceiver.draw(canvas);
+                    if (clipStoryAvatar) foregroundImageReceiver.setRoundRadius(wasRadius);
                 } else {
                     rect.set(0f, 0f, thisWidth, thisHeight);
                     placeholderPaint.setAlpha((int) (alpha * foregroundAlpha * 255f));
@@ -1363,6 +1365,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 }
             }
 
+            if (clipStoryAvatar && drawAvatar) {
+                ExpressiveProfile.drawAvatarOutline(canvas, clipPath, thisWidth, thisHeight, 1f - storyMaskProgress);
+            }
             if (shouldDrawBlur) {
                 canvas.translate(inset, thisHeight - inset);
                 float fraction = !isPulledDown && !blurView.isUsingRenderNode() && avatarsViewPager.getRealPosition() != 0 ? 1f : (1f - blurSizeFraction);
@@ -5807,7 +5812,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 final float outlineAlpha = (1f - frame) * (1f - pullUpProgress);
                 if (needInsetForStories()) {
                     super.draw(canvas);
-                    if (drawAvatar) ExpressiveProfile.drawAvatarOutline(canvas, null, getWidth(), getHeight(), outlineAlpha);
                     return;
                 }
                 if (maskCollapse != pullUpProgress || maskProgress != frame || maskWidth != getWidth() || maskHeight != getHeight()) {
@@ -15203,7 +15207,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         long id = getId(true);
                         int dc = getDc();
                         boolean isUserSelf = userId == UserConfig.getInstance(currentAccount).getClientUserId();
-                        detailCell.setTextAndValue(id + "", dc != 0 ? String.format(Locale.US, "DC%d %s, %s", dc, getDCName(dc), getDCLocation(dc)) : "DC " + getString(R.string.NumberUnknown), isUserSelf);
+                        detailCell.setTextAndValue(id + "", dc != 0 ? String.format(Locale.US, "DC%d %s, %s", dc, getDCName(dc), getDCLocation(dc)) : "DC " + getString(R.string.NumberUnknown), isUserSelf && expressiveProfile == null);
                     } else if (position == restrictionReasonRow) {
                         ArrayList<TLRPC.RestrictionReason> reasons = new ArrayList<>();
                         if (userId != 0) {
@@ -15316,7 +15320,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     break;
                 case VIEW_TYPE_ABOUT_LINK:
                     AboutLinkCell aboutLinkCell = (AboutLinkCell) holder.itemView;
-                    if (expressiveProfile != null) aboutLinkCell.setProfileBadge(expressiveProfile.colors.pastel(-42));
+                    if (expressiveProfile != null) {
+                        aboutLinkCell.setProfileBadge(expressiveProfile.colors.pastel(-42));
+                        aboutLinkCell.setDrawBottomShadow(position + 1 != idDcRow);
+                    }
                     if (position == userInfoRow) {
                         // TLRPC.User user = userInfo.user != null ? userInfo.user : getMessagesController().getUser(userInfo.id);
                         // boolean addlinks = isBot || (user != null && user.premium && userInfo.about != null);

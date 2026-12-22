@@ -234,8 +234,9 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
 
         progressView = new LineProgressView(context);
         progressView.setProgressColor(getThemedColor(Theme.key_sharedMedia_startStopLoadIcon));
-        int transferHeight = Math.min(8, LineProgressView.transferHeightDp(2));
-        addView(progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, transferHeight, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, LocaleController.isRTL ? 0 : 72, 0, LocaleController.isRTL ? 72 : 0, 0));
+        int transferHeight = LineProgressView.transferHeightDp(2);
+        int endInset = transferHeight > 2 ? 8 : 0;
+        addView(progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, transferHeight, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, LocaleController.isRTL ? endInset : 72, 0, LocaleController.isRTL ? 72 : endInset, 0));
 
         checkBox = new CheckBox2(context, 21, resourcesProvider);
         checkBox.setVisibility(INVISIBLE);
@@ -525,6 +526,15 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
         }
     }
 
+    private void setTransferVisible(boolean visible) {
+        int visibility = visible ? VISIBLE : INVISIBLE;
+        if (progressView.getVisibility() == visibility) return;
+        progressView.setVisibility(visibility);
+        if (viewType == VIEW_TYPE_GLOBAL_SEARCH && LineProgressView.transferHeightDp(2) > 2) {
+            requestLayout();
+        }
+    }
+
     public void updateFileExistIcon(boolean animated) {
         if (animated && Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
             TransitionSet transition = new TransitionSet();
@@ -539,7 +549,7 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
             loaded = false;
             if (message.attachPathExists || message.mediaExists || !drawDownloadIcon) {
                 statusImageView.setVisibility(INVISIBLE);
-                progressView.setVisibility(INVISIBLE);
+                setTransferVisible(false);
 
                 LayoutParams layoutParams = (LayoutParams) dateTextView.getLayoutParams();
                 if (layoutParams != null) {
@@ -570,20 +580,20 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
                     dateTextView.requestLayout();
                 }
                 if (loading) {
-                    progressView.setVisibility(VISIBLE);
+                    setTransferVisible(true);
                     Float progress = ImageLoader.getInstance().getFileProgress(fileName);
                     if (progress == null) {
                         progress = 0.0f;
                     }
                     progressView.setProgress(progress, false);
                 } else {
-                    progressView.setVisibility(INVISIBLE);
+                    setTransferVisible(false);
                 }
             }
         } else {
             loading = false;
             loaded = true;
-            progressView.setVisibility(INVISIBLE);
+            setTransferVisible(false);
             progressView.setProgress(0, false);
             statusImageView.setVisibility(INVISIBLE);
             LayoutParams layoutParams = (LayoutParams) dateTextView.getLayoutParams();
@@ -620,7 +630,9 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(56), MeasureSpec.EXACTLY));
         } else {
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(56), MeasureSpec.EXACTLY));
-            int h = AndroidUtilities.dp(5 + 29) + nameTextView.getMeasuredHeight() + (needDivider ? 1 : 0);
+            int transferSpace = progressView.getVisibility() == VISIBLE
+                    ? Math.max(0, LineProgressView.transferHeightDp(2) - 2) : 0;
+            int h = AndroidUtilities.dp(5 + 29 + transferSpace) + nameTextView.getMeasuredHeight() + (needDivider ? 1 : 0);
             if (caption != null && captionTextView != null && message.hasHighlightedWords()) {
                 ignoreRequestLayout = true;
                 captionTextView.setText(AndroidUtilities.ellipsizeCenterEnd(caption, message.highlightedWords.get(0), captionTextView.getMeasuredWidth(), captionTextView.getPaint(), 130));

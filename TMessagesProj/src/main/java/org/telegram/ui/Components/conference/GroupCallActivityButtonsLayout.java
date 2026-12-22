@@ -27,7 +27,17 @@ public class GroupCallActivityButtonsLayout extends ViewGroup {
         super(context);
     }
 
+    private VoIPToggleButton materialLeaveButton;
+    private boolean materialRows;
     private int lastWidth, lastHeight;
+
+    public void setMaterialLeaveButton(VoIPToggleButton leave) {
+        materialLeaveButton = leave;
+        for (ButtonHolder holder : holders.values()) {
+            holder.view.setMaterialShape(false);
+        }
+        requestLayout();
+    }
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -36,11 +46,23 @@ public class GroupCallActivityButtonsLayout extends ViewGroup {
 
         setMeasuredDimension(width, height);
 
-        final int viewWidthSpec = MeasureSpec.makeMeasureSpec(dp(76), MeasureSpec.EXACTLY);
+        materialRows = materialLeaveButton != null && width > height && height >= dp(148);
+        int controls = 0;
+        if (materialRows) {
+            materialLeaveButton.setMaterialShape(true);
+            for (ButtonHolder holder : holders.values()) {
+                if (holder.view != materialLeaveButton && holder.isVisible) controls++;
+            }
+        } else if (materialLeaveButton != null) {
+            materialLeaveButton.setMaterialShape(false);
+        }
+        final int innerWidth = Math.max(0, width - dp(24));
+        final int controlWidth = materialRows ? innerWidth / Math.max(1, controls) : dp(76);
         final int viewHeightSpec = MeasureSpec.makeMeasureSpec(dp(76), MeasureSpec.EXACTLY);
         for (int a = 0, N = getChildCount(); a < N; a++) {
             View view = getChildAt(a);
-            view.measure(viewWidthSpec, viewHeightSpec);
+            int childWidth = materialRows && view == materialLeaveButton ? innerWidth : controlWidth;
+            view.measure(MeasureSpec.makeMeasureSpec(childWidth, MeasureSpec.EXACTLY), viewHeightSpec);
         }
 
         if (lastWidth != width || lastHeight != height) {
@@ -73,6 +95,7 @@ public class GroupCallActivityButtonsLayout extends ViewGroup {
             if (h.isVisible != visible) {
                 h.isVisible = visible;
                 doLayout(animated, false);
+                if (materialRows) requestLayout();
             }
         }
     }
@@ -128,7 +151,10 @@ public class GroupCallActivityButtonsLayout extends ViewGroup {
 
             if (holder.isVisible) {
                 final int l, t;
-                if (orientation == LinearLayout.HORIZONTAL) {
+                if (materialRows) {
+                    l = holder.view == materialLeaveButton ? dp(12) : dp(12) + holder.view.getMeasuredWidth() * index;
+                    t = height - (holder.view == materialLeaveButton ? dp(62) : dp(140));
+                } else if (orientation == LinearLayout.HORIZONTAL) {
                     l = paddingStart + viewWidth * index + (viewWidth - holder.view.getMeasuredWidth()) / 2;
                     t = getMeasuredHeight() - dp(BUTTON_HEIGHT);
                 } else {
@@ -147,7 +173,7 @@ public class GroupCallActivityButtonsLayout extends ViewGroup {
                     holder.yAnimator.forceFactor(t);
                 }
 
-                index++;
+                if (!materialRows || holder.view != materialLeaveButton) index++;
             }
 
             holder.visibility.setValue(holder.isVisible, !immediately && (animated || holder.visibility.isAnimating()));

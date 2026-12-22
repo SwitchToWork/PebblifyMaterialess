@@ -117,253 +117,268 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
     protected void updateRows() {
         super.updateRows();
         rows.clear();
-        if (page == PAGE_INTERFACE) {
-            header("Оформление", "Appearance");
-            toggle("materiallessRedesigns", tr("Редизайны materialless", "Materialless redesigns"), R.drawable.msg_theme,
-                    BuiltInFeatures::redesignsEnabled, this::toggleRedesigns);
-            toggle("tapVibration", tr("Вибрация интерфейса", "Interface vibration"), R.drawable.msg_notifications,
-                    () -> !NekoConfig.disableVibration.Bool(), () -> NekoConfig.disableVibration.toggleConfigBool());
-            if (!BuiltInFeatures.redesignsEnabled()) {
-                row(TYPE_SHADOW, null, null, null, 0, null);
-                return;
-            }
-            link("appearance", tr("Темы и элементы интерфейса", "Themes and interface"),
-                    tr("Material, аватары, шрифты и значки", "Material, avatars, fonts and icons"), R.drawable.msg_theme,
-                    () -> presentFragment(new OpenExteraAppearanceActivity()));
-            toggle("expressiveSettings", "Material 3 Expressive", R.drawable.msg_customize,
-                    BuiltInFeatures::expressiveSettings, () -> {
-                        BuiltInFeatures.setBool(BuiltInFeatures.EXPRESSIVE_SETTINGS, !BuiltInFeatures.expressiveSettings());
-                        refreshDesign();
-                    });
-            link("fontFamily", tr("Шрифт интерфейса", "Interface font"),
-                    tr("Предпросмотр и импорт TTF или OTF", "Preview and import TTF or OTF"), R.drawable.msg_edit,
-                    () -> presentFragment(new MaterialFontsActivity()));
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
-                link("customAccents", tr("Акценты темы", "Theme accents"),
-                        tr("Палитра Monet из своих цветов", "Monet palette from your colors"), R.drawable.msg_theme,
-                        () -> presentFragment(new MaterialAccentActivity()));
-            }
-            link("cardSize", tr("Размер карточек настроек", "Settings card size"),
-                    cardNames()[BuiltInFeatures.largeCards() ? 1 : 0], R.drawable.msg_list, this::chooseCardSize);
-            toggle("materialMotion", tr("Анимации Material", "Material animations"), R.drawable.msg_autodelete,
-                    BuiltInFeatures::materialMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, !BuiltInFeatures.materialMotion()));
-            toggle("springNavigation", tr("Плавные переходы экранов", "Smooth screen transitions"), R.drawable.msg_speed,
-                    BuiltInFeatures::springNavigation, () -> BuiltInFeatures.setBool(BuiltInFeatures.SPRING_NAVIGATION, !BuiltInFeatures.springNavigation()));
-            link("sectionAnimationEditor", tr("Переходы экранов", "Screen transitions"),
-                    tr("Пресеты, скорость и предпросмотр", "Presets, speed and preview"), R.drawable.msg_speed,
-                    () -> presentFragment(new SectionAnimationSettingsActivity()));
-            toggle("profileDropdownMotion", tr("Анимация открытия профилей", "Profile opening animation"), R.drawable.msg_openprofile,
-                    BuiltInFeatures::profileDropdownMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.PROFILE_DROPDOWN_MOTION, !BuiltInFeatures.profileDropdownMotion()));
-            if (BuiltInFeatures.expressiveSettings()) {
-                toggle("centeredProfile", tr("Аватар по центру в профиле", "Centered profile avatar"), R.drawable.msg_openprofile,
-                        BuiltInFeatures::centeredProfile, () -> BuiltInFeatures.setBool(BuiltInFeatures.CENTERED_PROFILE, !BuiltInFeatures.centeredProfile()));
-            }
-            toggle("scrollAppear", tr("Появление карточек при прокрутке", "Card appearance on scroll"), R.drawable.msg_list,
-                    BuiltInFeatures::scrollAppear, () -> BuiltInFeatures.setBool(BuiltInFeatures.SCROLL_APPEAR, !BuiltInFeatures.scrollAppear()));
-            link("scrollAnimationEditor", tr("Редактор анимаций списков", "List animation editor"),
-                    tr("Скорость, масштаб, смещение и пружина", "Speed, scale, travel and spring"), R.drawable.msg_speed,
-                    () -> presentFragment(new ScrollAnimationSettingsActivity()));
-            if (android.os.Build.VERSION.SDK_INT >= 31) {
-                toggle("scrollBlur", tr("Размытие при прокрутке", "Motion blur on scroll"), R.drawable.msg_list,
-                        BuiltInFeatures::scrollBlur, () -> BuiltInFeatures.setBool(BuiltInFeatures.SCROLL_BLUR, !BuiltInFeatures.scrollBlur()));
-                link("scrollBlurStrength", tr("Интенсивность размытия в движении", "Motion blur intensity"),
-                        scrollBlurStrengthNames()[BuiltInFeatures.scrollBlurStrength()], R.drawable.msg_list, this::chooseScrollBlurStrength);
-            }
-            toggle("newLoginDesign", tr("Новый дизайн входа", "New login design"), R.drawable.msg_customize,
-                    () -> NaConfig.INSTANCE.getNewLoginDesign().Bool(),
-                    () -> NaConfig.INSTANCE.getNewLoginDesign().toggleConfigBool());
-            toggle("chatCards", tr("Карточки чатов", "Chat cards"), R.drawable.msg_discussion,
-                    ChatCardStyle::enabled, () -> {
-                        ChatCardStyle.setEnabled(!ChatCardStyle.enabled());
-                        refreshDesign();
-                    });
-
-            header("Подложки", "Surfaces");
-            toggle("headerSurface", tr("Общий фон шапок", "Header backdrop"), R.drawable.msg_customize,
-                    BuiltInFeatures::headerSurface, () -> changePlate(BuiltInFeatures.HEADER_SURFACE, !BuiltInFeatures.headerSurface()));
-            toggle("bottomSurface", tr("Общий фон нижних панелей", "Bottom bar backdrop"), R.drawable.msg_customize,
-                    BuiltInFeatures::bottomSurface, () -> changePlate(BuiltInFeatures.BOTTOM_SURFACE, !BuiltInFeatures.bottomSurface()));
-            link("plateStyle", tr("Стиль подложек", "Surface style"), plateNames()[BuiltInFeatures.plateStyle()],
-                    R.drawable.msg_theme, this::choosePlateStyle);
-            toggle("inputPlate", tr("Подложка панели ввода", "Input plate"), R.drawable.msg_customize,
-                    BuiltInFeatures::inputPlate, () -> changePlate(BuiltInFeatures.INPUT_PLATE, !BuiltInFeatures.inputPlate()));
-            toggle("inputPlateBlur", tr("Размытие под панелью ввода", "Blur behind the composer"), R.drawable.msg_customize,
-                    BuiltInFeatures::inputPlateBlur, () -> changePlate(BuiltInFeatures.INPUT_PLATE_BLUR, !BuiltInFeatures.inputPlateBlur()));
-            toggle("headerPlateBlur", tr("Размытие под шапкой", "Blur behind the header"), R.drawable.msg_customize,
-                    BuiltInFeatures::headerPlateBlur, () -> changePlate(BuiltInFeatures.HEADER_PLATE_BLUR, !BuiltInFeatures.headerPlateBlur()));
-            toggle("separateMediaActions", tr("Раздельные кнопки выбора медиа", "Separate media selection buttons"), R.drawable.msg_customize,
-                    BuiltInFeatures::separateMediaActions, () -> changePlate(BuiltInFeatures.SEPARATE_MEDIA_ACTIONS, !BuiltInFeatures.separateMediaActions()));
-            toggle("groupHeaderButtons", tr("Объединять кнопки шапки", "Group header buttons"), R.drawable.msg_customize,
-                    BuiltInFeatures::groupHeaderButtons, () -> changePlate(BuiltInFeatures.GROUP_HEADER_BUTTONS, !BuiltInFeatures.groupHeaderButtons()));
-            toggle("headerPlate", tr("Подложка шапки чата", "Chat header plate"), R.drawable.msg_customize,
-                    BuiltInFeatures::headerPlate, () -> changePlate(BuiltInFeatures.HEADER_PLATE, !BuiltInFeatures.headerPlate()));
-
-            header("Навигация и настройки", "Navigation and settings");
-            toggle("dialogsSearchLeft", tr("Лупа слева при прокрутке", "Collapse search to the left"), R.drawable.outline_header_search,
-                    BuiltInFeatures::searchLeft, () -> BuiltInFeatures.setBool(BuiltInFeatures.SEARCH_LEFT, !BuiltInFeatures.searchLeft()));
-            toggle("dialogsGhostButton", tr("Кнопка «Призрак» в свободном углу", "Ghost button in the free corner"), R.drawable.ayu_ghost,
-                    BuiltInFeatures::ghostButton, () -> BuiltInFeatures.setBool(BuiltInFeatures.GHOST_BUTTON, !BuiltInFeatures.ghostButton()));
-            toggle("floatingDock", tr("Плавающая панель навигации", "Floating navigation dock"), R.drawable.msg_home,
-                    () -> AppearanceConfig.floatingDock.Bool(), () -> {
-                        AppearanceConfig.floatingDock.toggleConfigBool();
-                        showRestartHint();
-                    });
-            link("floatingDockSettings", tr("Настройки dock", "Dock settings"),
-                    tr("Кнопки, порядок, размеры и цвета", "Buttons, order, size and colors"), R.drawable.msg_home,
-                    () -> app.exteraless.appearance.FloatingDockStudio.open(getParentActivity(), "home", null,
-                            () -> presentFragment(new FloatingDockSettingsActivity())));
-            toggle("materialSettingsListSwitch", tr("Настраиваемый список настроек", "Custom settings list"), R.drawable.msg_reorder,
-                    MslConfig::enabled, () -> MslConfig.setBool(MslConfig.KEY_ENABLED, !MslConfig.enabled()));
-            link("materialSettingsList", tr("Настройки списка", "List settings"),
-                    tr("Группы, порядок и скрытые пункты", "Groups, order and hidden items"), R.drawable.msg_reorder,
-                    () -> presentFragment(new MaterialSettingsListActivity()));
-            toggle("hideShortcuts", tr("Скрыть ярлыки чатов", "Hide chat shortcuts"), R.drawable.msg_customize,
-                    BuiltInFeatures::hideShortcuts, () -> {
-                        BuiltInFeatures.setBool(BuiltInFeatures.HIDE_SHORTCUTS, !BuiltInFeatures.hideShortcuts());
-                        for (int a = 0; a < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; a++) {
-                            if (org.telegram.messenger.UserConfig.getInstance(a).isClientActivated()) {
-                                org.telegram.messenger.MediaDataController.getInstance(a).buildShortcuts();
-                            }
-                        }
-                    });
-            header("Запуск и украшения", "Launch and decoration");
-            link("splashSpeed", tr("Анимация запуска", "Launch animation"),
-                    new String[]{tr("Быстро", "Fast"), tr("Обычно", "Normal"), tr("Медленно", "Slow")}[BuiltInFeatures.splashSpeed()],
-                    R.drawable.msg_autodelete, this::chooseSplashSpeed);
-            toggle("newYearHat", tr("Новогодняя шапочка", "New Year hat"), R.drawable.msg_emoji_smiles,
-                    NewYearHat::enabled, () -> NewYearHat.setEnabled(!NewYearHat.enabled()));
-            toggle("hatTilt", tr("Наклонить шапочку вправо", "Tilt the hat to the right"), R.drawable.msg_emoji_smiles,
-                    NewYearHat::tilted, () -> NewYearHat.setTilted(!NewYearHat.tilted()));
-            toggle("selectionGarland", tr("Гирлянда на названии и при выборе чатов", "Title and chat selection lights"), R.drawable.deproko_baseline_lamp_filled_24,
-                    BuiltInFeatures::garland, () -> BuiltInFeatures.setBool(BuiltInFeatures.GARLAND, !BuiltInFeatures.garland()));
-            if (BuiltInFeatures.expressiveSettings()) {
-                toggle("hideUnusedSettings", tr("Скрыть дополнительные функции", "Hide extra features"), R.drawable.msg_customize,
-                        BuiltInFeatures::hideUnusedSettings, () -> changePlate(BuiltInFeatures.HIDE_UNUSED_SETTINGS, !BuiltInFeatures.hideUnusedSettings()));
-            }
-        } else if (page == PAGE_CHATS) {
-            toggle("hideViaBot", tr("Скрывать отметку через бота", "Hide via bot"), R.drawable.msg_customize,
-                    BuiltInFeatures::hideViaBot, () -> changePlate(BuiltInFeatures.HIDE_VIA_BOT, !BuiltInFeatures.hideViaBot()));
-            header("Чаты и сообщения", "Chats and messages");
-            link("chats", tr("Поведение чатов", "Chat behavior"),
-                    tr("Сообщения, поиск и поле ввода", "Messages, search and composer"), R.drawable.msg_discussion,
-                    () -> presentFragment(new OpenExteraChatsActivity()));
-            link("menus", tr("Меню и действия", "Menus and actions"),
-                    tr("Команды чата и меню сообщений", "Chat actions and message menus"), R.drawable.msg_list,
-                    () -> presentFragment(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_MENUS)));
-            link("media", tr("Фото, видео и голосовые", "Photos, video and voice"),
-                    tr("Камера, качество и воспроизведение", "Camera, quality and playback"), R.drawable.msg_media,
-                    () -> presentFragment(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_MEDIA)));
-            link("hiding", tr("Скрытие элементов", "Hidden interface elements"),
-                    tr("Истории, кнопки и предложения", "Stories, buttons and suggestions"), R.drawable.msg_customize,
-                    () -> presentFragment(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_HIDING)));
-            toggle("nextChatPreview", tr("Карточка следующего чата", "Next chat preview"), R.drawable.msg_discussion,
-                    BuiltInFeatures::nextChatPreview, () -> BuiltInFeatures.setBool(BuiltInFeatures.NEXT_CHAT_PREVIEW, !BuiltInFeatures.nextChatPreview()));
-            header("Анимации", "Animations");
-            toggle("messageMotion", tr("Анимации сообщений", "Message animations"), R.drawable.msg_message,
-                    MessageMotion::enabled, () -> BuiltInFeatures.setBool(MessageMotion.ENABLED, !MessageMotion.enabled()));
-            link("messageMotionSettings", tr("Настройки анимаций", "Animation settings"),
-                    tr("Появление сообщений и прокрутка", "Message appearance and scrolling"), R.drawable.msg_message,
-                    () -> presentFragment(new MessageMotionSettingsActivity()));
-            toggle("textAnimation", tr("Анимация текста при вводе", "Typing animation"), R.drawable.msg_edit,
-                    () -> ChatsConfig.textAnimation.Bool(), () -> ChatsConfig.textAnimation.toggleConfigBool());
-            header("Стикеры", "Stickers");
-            toggle("quickStickers", tr("Быстрые стикеры", "Quick stickers"), R.drawable.msg_sticker,
-                    QuickStickers::enabled, () -> BuiltInFeatures.setBool(QuickStickers.ENABLED, !QuickStickers.enabled()));
-            link("quickStickersSettings", tr("Настройки быстрых стикеров", "Quick sticker settings"),
-                    tr("Подложка и скорость появления", "Background and appearance speed"), R.drawable.msg_sticker,
-                    () -> presentFragment(new QuickStickersSettingsActivity()));
-            toggle("favStickers", tr("Безлимитные избранные стикеры", "Unlimited favorite stickers"), R.drawable.msg_fave,
-                    () -> NekoConfig.unlimitedFavedStickers.Bool(), () -> NekoConfig.unlimitedFavedStickers.toggleConfigBool());
-            toggle("unlinkedStickers", tr("Стикеры без привязки к паку", "Unlinked stickers"), R.drawable.msg_sticker,
-                    BuiltInFeatures::unlinkedStickers, () -> BuiltInFeatures.setBool(BuiltInFeatures.UNLINKED_STICKERS, !BuiltInFeatures.unlinkedStickers()));
-        } else if (page == PAGE_LOCAL_PREMIUM) {
-            header("Оформление и реакции", "Appearance and reactions");
-            toggle("localPremium", tr("Локальный Premium", "Local Premium"), R.drawable.msg_emoji_gem,
-                    () -> NekoConfig.localPremium.Bool(), this::toggleLocalPremium);
-            boolean linked = SharedLocalPremium.hasGiftSession(currentAccount);
-            boolean premium = NekoConfig.localPremium.Bool();
-            boolean published = linked && SharedLocalPremium.enabled(getUserConfig().getClientUserId());
-            link("localPremiumReactions",
-                    linked ? tr("Синхронизация materialless", "materialless sync") : tr("Подключить аккаунт", "Link account"),
-                    premium ? (published ? tr("Оформление опубликовано. Реакции доступны в личных чатах.",
-                                    "Appearance is published. Reactions are available in private chats.")
-                            : tr("Подключает оформление и реакции через бота materialless.",
-                                    "Connects appearance and reactions through the materialless bot."))
-                            : tr("Подключи аккаунт, чтобы видеть реакции собеседника в личных чатах.",
-                                    "Link an account to see the other person's reactions in private chats."),
-                    R.drawable.msg_reactions, this::linkLocalPremiumReactions);
-            toggle("localPremiumFolderIcons", tr("Локальные значки папок", "Local folder icons"), R.drawable.msg_folders,
-                    () -> AppearanceConfig.localPremiumFolderIcons.Bool(), () -> {
-                        AppearanceConfig.localPremiumFolderIcons.toggleConfigBool();
-                        for (int account = 0; account < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; account++) {
-                            if (org.telegram.messenger.UserConfig.isValidAccount(account)) {
-                                NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.localFolderIconsChanged);
-                            }
-                        }
-                    });
-        } else if (page == PAGE_NOTIFICATIONS) {
-            header("В приложении", "In the app");
-            toggle("inAppNotifications", tr("Уведомления в приложении", "In-app notifications"), R.drawable.msg_notifications,
-                    BuiltInFeatures::inAppEnabled, () -> BuiltInFeatures.setBool(BuiltInFeatures.IN_APP, !BuiltInFeatures.inAppEnabled()));
-            link("inAppNotificationsSettings", tr("Настройки уведомлений", "Notification settings"),
-                    tr("Источники, положение, звук и вибрация", "Sources, position, sound and vibration"), R.drawable.msg_notifications,
-                    () -> presentFragment(new InAppNotificationsSettingsActivity()));
-            header("Доставка уведомлений", "Notification delivery");
-            link("pushServiceType", tr("Системные уведомления", "System notifications"),
-                    tr("Push-служба и работа в фоне", "Push service and background operation"), R.drawable.msg_notifications, () -> {
-                        OpenExteraGeneralActivity target = new OpenExteraGeneralActivity();
-                        presentFragment(target);
-                        AndroidUtilities.runOnUIThread(() -> target.scrollToRow("pushServiceType", null));
-                    });
-            if (android.os.Build.MANUFACTURER.equalsIgnoreCase("Nothing")) {
-                link("glyph", "Nothing Glyph", tr("Подсветка при сообщениях и звонках", "Lights for messages and calls"),
-                        R.drawable.deproko_baseline_lamp_filled_24, () -> presentFragment(new OpenExteraGlyphActivity()));
-            }
-        } else {
-            header("Настройки клиента", "Client settings");
-            link("interface", tr("Оформление и навигация", "Appearance and navigation"),
-                    tr("Темы, Material, dock и список настроек", "Themes, Material, dock and settings list"), R.drawable.msg_theme,
-                    () -> presentFragment(new MateriallessSettingsActivity(PAGE_INTERFACE)));
-            link("messages", tr("Чаты и сообщения", "Chats and messages"),
-                    tr("Поле ввода, анимации, медиа и стикеры", "Composer, animations, media and stickers"), R.drawable.msg_discussion,
-                    () -> presentFragment(new MateriallessSettingsActivity(PAGE_CHATS)));
-            link("notifications", tr("Уведомления", "Notifications"),
-                    tr("Всплывающие сообщения, звук и push", "In-app alerts, sound and push"), R.drawable.msg_notifications,
-                    () -> presentFragment(new MateriallessSettingsActivity(PAGE_NOTIFICATIONS)));
-            link("privacy", tr("Приватность и история", "Privacy and history"),
-                    tr("Режим призрака, удалённые сообщения и правки", "Ghost mode, deleted messages and edits"), R.drawable.ayu_ghost,
-                    () -> presentFragment(new OpenExteraAyuMomentsActivity()));
-            header("Инструменты", "Tools");
-            link("plugins", tr("Плагины", "Plugins"), tr("Установка, разрешения и журнал", "Install, permissions and activity log"),
-                    R.drawable.msg_plugins, () -> presentFragment(new app.exteraless.plugins.ui.PluginsActivity()));
-            link("general", tr("Сеть и общие параметры", "Network and general"),
-                    tr("Перевод, загрузки, архив и карты", "Translation, downloads, archive and maps"), R.drawable.msg_media,
-                    () -> presentFragment(new OpenExteraGeneralActivity()));
-            link("cloud", tr("Облако настроек", "Settings cloud"),
-                    tr("Копия в Telegram и восстановление", "Back up to Telegram and restore"), R.drawable.cloud_sync,
-                    () -> presentFragment(new OpenExteraCloudActivity()));
-            link("other", tr("Дополнительно", "Advanced"),
-                    tr("Эксперименты, импорт и сброс", "Experiments, import and reset"), R.drawable.msg_settings,
-                    () -> presentFragment(new OpenExteraOtherActivity()));
-            link("localPremiumMenu", tr("Локальный Premium", "Local Premium"),
-                    tr("Оформление профиля, эмодзи и реакции", "Profile appearance, emoji and reactions"), R.drawable.msg_emoji_gem,
-                    () -> presentFragment(new MateriallessSettingsActivity(PAGE_LOCAL_PREMIUM)));
-            if (BadgesAdminActivity.canOpen(currentAccount)) {
-                link("badges", org.telegram.messenger.LocaleController.getString(R.string.OpenExteraBadges),
-                        tr("Управление бейджами", "Manage badges"), R.drawable.msg_emoji_gem,
-                        () -> presentFragment(new BadgesAdminActivity()));
-            }
-            header("О проекте", "Project");
-            link("updates", tr("Обновления", "Updates"), tr("Версия, загрузка и список изменений", "Version, download and changelog"),
-                    R.drawable.msg_download, () -> presentFragment(new MateriallessUpdateActivity()));
-            link("about", tr("О приложении", "About"), "materialless", R.drawable.msg_info,
-                    () -> presentFragment(new MateriallessAboutActivity()));
-            link("source", tr("Исходный код", "Source code"), "GitHub · bodyaga1/materialless", R.drawable.msg_link,
-                    () -> Browser.openUrl(getParentActivity(), "https://github.com/bodyaga1/materialless"));
-            link("channel", tr("Канал проекта", "Project channel"), "@oppochatt", R.drawable.msg_channel,
-                    () -> getMessagesController().openByUserName("oppochatt", this, 1));
+        switch (page) {
+            case PAGE_INTERFACE -> addAppearanceRows();
+            case PAGE_CHATS -> addChatRows();
+            case PAGE_LOCAL_PREMIUM -> addLocalPremiumRows();
+            case PAGE_NOTIFICATIONS -> addNotificationRows();
+            default -> addMainRows();
         }
         row(TYPE_SHADOW, null, null, null, 0, null);
+    }
+
+    private void addAppearanceRows() {
+        header("Оформление", "Appearance");
+        toggle("materiallessRedesigns", tr("Редизайны materialless", "Materialless redesigns"), R.drawable.msg_theme,
+                BuiltInFeatures::redesignsEnabled, this::toggleRedesigns);
+        toggle("tapVibration", tr("Вибрация интерфейса", "Interface vibration"), R.drawable.msg_notifications,
+                () -> !NekoConfig.disableVibration.Bool(), () -> NekoConfig.disableVibration.toggleConfigBool());
+        if (!BuiltInFeatures.redesignsEnabled()) {
+            return;
+        }
+        link("appearance", tr("Темы и элементы интерфейса", "Themes and interface"),
+                tr("Material, аватары, шрифты и значки", "Material, avatars, fonts and icons"), R.drawable.msg_theme,
+                () -> presentFragment(new OpenExteraAppearanceActivity()));
+        toggle("expressiveSettings", "Material 3 Expressive", R.drawable.msg_customize,
+                BuiltInFeatures::expressiveSettings, () -> {
+                    BuiltInFeatures.setBool(BuiltInFeatures.EXPRESSIVE_SETTINGS, !BuiltInFeatures.expressiveSettings());
+                    refreshDesign();
+                });
+        link("fontFamily", tr("Шрифт интерфейса", "Interface font"),
+                tr("Предпросмотр и импорт TTF или OTF", "Preview and import TTF or OTF"), R.drawable.msg_edit,
+                () -> presentFragment(new MaterialFontsActivity()));
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            link("customAccents", tr("Акценты темы", "Theme accents"),
+                    tr("Палитра Monet из своих цветов", "Monet palette from your colors"), R.drawable.msg_theme,
+                    () -> presentFragment(new MaterialAccentActivity()));
+        }
+        link("cardSize", tr("Размер карточек настроек", "Settings card size"),
+                cardNames()[BuiltInFeatures.largeCards() ? 1 : 0], R.drawable.msg_list, this::chooseCardSize);
+        toggle("materialMotion", tr("Анимации Material", "Material animations"), R.drawable.msg_autodelete,
+                BuiltInFeatures::materialMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, !BuiltInFeatures.materialMotion()));
+        toggle("springNavigation", tr("Плавные переходы экранов", "Smooth screen transitions"), R.drawable.msg_speed,
+                BuiltInFeatures::springNavigation, () -> BuiltInFeatures.setBool(BuiltInFeatures.SPRING_NAVIGATION, !BuiltInFeatures.springNavigation()));
+        link("sectionAnimationEditor", tr("Переходы экранов", "Screen transitions"),
+                tr("Пресеты, скорость и предпросмотр", "Presets, speed and preview"), R.drawable.msg_speed,
+                () -> presentFragment(new SectionAnimationSettingsActivity()));
+        toggle("profileDropdownMotion", tr("Анимация открытия профилей", "Profile opening animation"), R.drawable.msg_openprofile,
+                BuiltInFeatures::profileDropdownMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.PROFILE_DROPDOWN_MOTION, !BuiltInFeatures.profileDropdownMotion()));
+        if (BuiltInFeatures.expressiveSettings()) {
+            toggle("centeredProfile", tr("Аватар по центру в профиле", "Centered profile avatar"), R.drawable.msg_openprofile,
+                    BuiltInFeatures::centeredProfile, () -> BuiltInFeatures.setBool(BuiltInFeatures.CENTERED_PROFILE, !BuiltInFeatures.centeredProfile()));
+        }
+        toggle("scrollAppear", tr("Появление карточек при прокрутке", "Card appearance on scroll"), R.drawable.msg_list,
+                BuiltInFeatures::scrollAppear, () -> BuiltInFeatures.setBool(BuiltInFeatures.SCROLL_APPEAR, !BuiltInFeatures.scrollAppear()));
+        link("scrollAnimationEditor", tr("Редактор анимаций списков", "List animation editor"),
+                tr("Скорость, масштаб, смещение и пружина", "Speed, scale, travel and spring"), R.drawable.msg_speed,
+                () -> presentFragment(new ScrollAnimationSettingsActivity()));
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            toggle("scrollBlur", tr("Размытие при прокрутке", "Motion blur on scroll"), R.drawable.msg_list,
+                    BuiltInFeatures::scrollBlur, () -> BuiltInFeatures.setBool(BuiltInFeatures.SCROLL_BLUR, !BuiltInFeatures.scrollBlur()));
+            link("scrollBlurStrength", tr("Интенсивность размытия в движении", "Motion blur intensity"),
+                    scrollBlurStrengthNames()[BuiltInFeatures.scrollBlurStrength()], R.drawable.msg_list, this::chooseScrollBlurStrength);
+        }
+        toggle("newLoginDesign", tr("Новый дизайн входа", "New login design"), R.drawable.msg_customize,
+                () -> NaConfig.INSTANCE.getNewLoginDesign().Bool(),
+                () -> NaConfig.INSTANCE.getNewLoginDesign().toggleConfigBool());
+        toggle("chatCards", tr("Карточки чатов", "Chat cards"), R.drawable.msg_discussion,
+                ChatCardStyle::enabled, () -> {
+                    ChatCardStyle.setEnabled(!ChatCardStyle.enabled());
+                    refreshDesign();
+                });
+
+        header("Подложки", "Surfaces");
+        toggle("headerSurface", tr("Общий фон шапок", "Header backdrop"), R.drawable.msg_customize,
+                BuiltInFeatures::headerSurface, () -> changePlate(BuiltInFeatures.HEADER_SURFACE, !BuiltInFeatures.headerSurface()));
+        toggle("bottomSurface", tr("Общий фон нижних панелей", "Bottom bar backdrop"), R.drawable.msg_customize,
+                BuiltInFeatures::bottomSurface, () -> changePlate(BuiltInFeatures.BOTTOM_SURFACE, !BuiltInFeatures.bottomSurface()));
+        link("plateStyle", tr("Стиль подложек", "Surface style"), plateNames()[BuiltInFeatures.plateStyle()],
+                R.drawable.msg_theme, this::choosePlateStyle);
+        toggle("inputPlate", tr("Подложка панели ввода", "Input plate"), R.drawable.msg_customize,
+                BuiltInFeatures::inputPlate, () -> changePlate(BuiltInFeatures.INPUT_PLATE, !BuiltInFeatures.inputPlate()));
+        toggle("inputPlateBlur", tr("Размытие под панелью ввода", "Blur behind the composer"), R.drawable.msg_customize,
+                BuiltInFeatures::inputPlateBlur, () -> changePlate(BuiltInFeatures.INPUT_PLATE_BLUR, !BuiltInFeatures.inputPlateBlur()));
+        toggle("headerPlateBlur", tr("Размытие под шапкой", "Blur behind the header"), R.drawable.msg_customize,
+                BuiltInFeatures::headerPlateBlur, () -> changePlate(BuiltInFeatures.HEADER_PLATE_BLUR, !BuiltInFeatures.headerPlateBlur()));
+        toggle("separateMediaActions", tr("Раздельные кнопки выбора медиа", "Separate media selection buttons"), R.drawable.msg_customize,
+                BuiltInFeatures::separateMediaActions, () -> changePlate(BuiltInFeatures.SEPARATE_MEDIA_ACTIONS, !BuiltInFeatures.separateMediaActions()));
+        toggle("groupHeaderButtons", tr("Объединять кнопки шапки", "Group header buttons"), R.drawable.msg_customize,
+                BuiltInFeatures::groupHeaderButtons, () -> changePlate(BuiltInFeatures.GROUP_HEADER_BUTTONS, !BuiltInFeatures.groupHeaderButtons()));
+        toggle("headerPlate", tr("Подложка шапки чата", "Chat header plate"), R.drawable.msg_customize,
+                BuiltInFeatures::headerPlate, () -> changePlate(BuiltInFeatures.HEADER_PLATE, !BuiltInFeatures.headerPlate()));
+
+        header("Навигация и настройки", "Navigation and settings");
+        toggle("dialogsSearchLeft", tr("Лупа слева при прокрутке", "Collapse search to the left"), R.drawable.outline_header_search,
+                BuiltInFeatures::searchLeft, () -> BuiltInFeatures.setBool(BuiltInFeatures.SEARCH_LEFT, !BuiltInFeatures.searchLeft()));
+        toggle("dialogsGhostButton", tr("Кнопка «Призрак» в свободном углу", "Ghost button in the free corner"), R.drawable.ayu_ghost,
+                BuiltInFeatures::ghostButton, () -> BuiltInFeatures.setBool(BuiltInFeatures.GHOST_BUTTON, !BuiltInFeatures.ghostButton()));
+        toggle("floatingDock", tr("Плавающая панель навигации", "Floating navigation dock"), R.drawable.msg_home,
+                () -> AppearanceConfig.floatingDock.Bool(), () -> {
+                    AppearanceConfig.floatingDock.toggleConfigBool();
+                    showRestartHint();
+                });
+        link("floatingDockSettings", tr("Настройки dock", "Dock settings"),
+                tr("Кнопки, порядок, размеры и цвета", "Buttons, order, size and colors"), R.drawable.msg_home,
+                () -> app.exteraless.appearance.FloatingDockStudio.open(getParentActivity(), "home", null,
+                        () -> presentFragment(new FloatingDockSettingsActivity())));
+        toggle("materialSettingsListSwitch", tr("Настраиваемый список настроек", "Custom settings list"), R.drawable.msg_reorder,
+                MslConfig::enabled, () -> MslConfig.setBool(MslConfig.KEY_ENABLED, !MslConfig.enabled()));
+        link("materialSettingsList", tr("Настройки списка", "List settings"),
+                tr("Группы, порядок и скрытые пункты", "Groups, order and hidden items"), R.drawable.msg_reorder,
+                () -> presentFragment(new MaterialSettingsListActivity()));
+        toggle("hideShortcuts", tr("Скрыть ярлыки чатов", "Hide chat shortcuts"), R.drawable.msg_customize,
+                BuiltInFeatures::hideShortcuts, () -> {
+                    BuiltInFeatures.setBool(BuiltInFeatures.HIDE_SHORTCUTS, !BuiltInFeatures.hideShortcuts());
+                    for (int a = 0; a < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; a++) {
+                        if (org.telegram.messenger.UserConfig.getInstance(a).isClientActivated()) {
+                            org.telegram.messenger.MediaDataController.getInstance(a).buildShortcuts();
+                        }
+                    }
+                });
+        header("Запуск и украшения", "Launch and decoration");
+        link("splashSpeed", tr("Анимация запуска", "Launch animation"),
+                new String[]{tr("Быстро", "Fast"), tr("Обычно", "Normal"), tr("Медленно", "Slow")}[BuiltInFeatures.splashSpeed()],
+                R.drawable.msg_autodelete, this::chooseSplashSpeed);
+        toggle("newYearHat", tr("Новогодняя шапочка", "New Year hat"), R.drawable.msg_emoji_smiles,
+                NewYearHat::enabled, () -> NewYearHat.setEnabled(!NewYearHat.enabled()));
+        toggle("hatTilt", tr("Наклонить шапочку вправо", "Tilt the hat to the right"), R.drawable.msg_emoji_smiles,
+                NewYearHat::tilted, () -> NewYearHat.setTilted(!NewYearHat.tilted()));
+        toggle("selectionGarland", tr("Гирлянда на названии и при выборе чатов", "Title and chat selection lights"), R.drawable.deproko_baseline_lamp_filled_24,
+                BuiltInFeatures::garland, () -> BuiltInFeatures.setBool(BuiltInFeatures.GARLAND, !BuiltInFeatures.garland()));
+        if (BuiltInFeatures.expressiveSettings()) {
+            toggle("hideUnusedSettings", tr("Скрыть дополнительные функции", "Hide extra features"), R.drawable.msg_customize,
+                    BuiltInFeatures::hideUnusedSettings, () -> changePlate(BuiltInFeatures.HIDE_UNUSED_SETTINGS, !BuiltInFeatures.hideUnusedSettings()));
+        }
+    }
+
+    private void addChatRows() {
+        toggle("hideViaBot", tr("Скрывать отметку через бота", "Hide via bot"), R.drawable.msg_customize,
+                BuiltInFeatures::hideViaBot, () -> changePlate(BuiltInFeatures.HIDE_VIA_BOT, !BuiltInFeatures.hideViaBot()));
+        header("Чаты и сообщения", "Chats and messages");
+        link("chats", tr("Поведение чатов", "Chat behavior"),
+                tr("Сообщения, поиск и поле ввода", "Messages, search and composer"), R.drawable.msg_discussion,
+                () -> presentFragment(new OpenExteraChatsActivity()));
+        link("menus", tr("Меню и действия", "Menus and actions"),
+                tr("Команды чата и меню сообщений", "Chat actions and message menus"), R.drawable.msg_list,
+                () -> presentFragment(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_MENUS)));
+        link("media", tr("Фото, видео и голосовые", "Photos, video and voice"),
+                tr("Камера, качество и воспроизведение", "Camera, quality and playback"), R.drawable.msg_media,
+                () -> presentFragment(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_MEDIA)));
+        link("hiding", tr("Скрытие элементов", "Hidden interface elements"),
+                tr("Истории, кнопки и предложения", "Stories, buttons and suggestions"), R.drawable.msg_customize,
+                () -> presentFragment(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_HIDING)));
+        toggle("nextChatPreview", tr("Карточка следующего чата", "Next chat preview"), R.drawable.msg_discussion,
+                BuiltInFeatures::nextChatPreview, () -> BuiltInFeatures.setBool(BuiltInFeatures.NEXT_CHAT_PREVIEW, !BuiltInFeatures.nextChatPreview()));
+        header("Анимации", "Animations");
+        toggle("messageMotion", tr("Анимации сообщений", "Message animations"), R.drawable.msg_message,
+                MessageMotion::enabled, () -> BuiltInFeatures.setBool(MessageMotion.ENABLED, !MessageMotion.enabled()));
+        link("messageMotionSettings", tr("Настройки анимаций", "Animation settings"),
+                tr("Появление сообщений и прокрутка", "Message appearance and scrolling"), R.drawable.msg_message,
+                () -> presentFragment(new MessageMotionSettingsActivity()));
+        toggle("textAnimation", tr("Анимация текста при вводе", "Typing animation"), R.drawable.msg_edit,
+                () -> ChatsConfig.textAnimation.Bool(), () -> ChatsConfig.textAnimation.toggleConfigBool());
+        header("Стикеры", "Stickers");
+        toggle("quickStickers", tr("Быстрые стикеры", "Quick stickers"), R.drawable.msg_sticker,
+                QuickStickers::enabled, () -> BuiltInFeatures.setBool(QuickStickers.ENABLED, !QuickStickers.enabled()));
+        link("quickStickersSettings", tr("Настройки быстрых стикеров", "Quick sticker settings"),
+                tr("Подложка и скорость появления", "Background and appearance speed"), R.drawable.msg_sticker,
+                () -> presentFragment(new QuickStickersSettingsActivity()));
+        toggle("favStickers", tr("Безлимитные избранные стикеры", "Unlimited favorite stickers"), R.drawable.msg_fave,
+                () -> NekoConfig.unlimitedFavedStickers.Bool(), () -> NekoConfig.unlimitedFavedStickers.toggleConfigBool());
+        toggle("unlinkedStickers", tr("Стикеры без привязки к паку", "Unlinked stickers"), R.drawable.msg_sticker,
+                BuiltInFeatures::unlinkedStickers, () -> BuiltInFeatures.setBool(BuiltInFeatures.UNLINKED_STICKERS, !BuiltInFeatures.unlinkedStickers()));
+    }
+
+    private void addLocalPremiumRows() {
+        header("Оформление и реакции", "Appearance and reactions");
+        toggle("localPremium", tr("Локальный Premium", "Local Premium"), R.drawable.msg_emoji_gem,
+                () -> NekoConfig.localPremium.Bool(), this::toggleLocalPremium);
+        boolean linked = SharedLocalPremium.hasGiftSession(currentAccount);
+        boolean premium = NekoConfig.localPremium.Bool();
+        boolean published = linked && SharedLocalPremium.enabled(getUserConfig().getClientUserId());
+        link("localPremiumReactions",
+                linked ? tr("Синхронизация materialless", "materialless sync") : tr("Подключить аккаунт", "Link account"),
+                premium ? (published ? tr("Оформление опубликовано. Реакции доступны в личных чатах.",
+                                "Appearance is published. Reactions are available in private chats.")
+                        : tr("Подключает оформление и реакции через бота materialless.",
+                                "Connects appearance and reactions through the materialless bot."))
+                        : tr("Подключи аккаунт, чтобы видеть реакции собеседника в личных чатах.",
+                                "Link an account to see the other person's reactions in private chats."),
+                R.drawable.msg_reactions, this::linkLocalPremiumReactions);
+        toggle("localPremiumFolderIcons", tr("Локальные значки папок", "Local folder icons"), R.drawable.msg_folders,
+                () -> AppearanceConfig.localPremiumFolderIcons.Bool(), () -> {
+                    AppearanceConfig.localPremiumFolderIcons.toggleConfigBool();
+                    for (int account = 0; account < org.telegram.messenger.UserConfig.MAX_ACCOUNT_COUNT; account++) {
+                        if (org.telegram.messenger.UserConfig.isValidAccount(account)) {
+                            NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.localFolderIconsChanged);
+                        }
+                    }
+                });
+    }
+
+    private void addNotificationRows() {
+        header("В приложении", "In the app");
+        toggle("inAppNotifications", tr("Уведомления в приложении", "In-app notifications"), R.drawable.msg_notifications,
+                BuiltInFeatures::inAppEnabled, () -> BuiltInFeatures.setBool(BuiltInFeatures.IN_APP, !BuiltInFeatures.inAppEnabled()));
+        link("inAppNotificationsSettings", tr("Настройки уведомлений", "Notification settings"),
+                tr("Источники, положение, звук и вибрация", "Sources, position, sound and vibration"), R.drawable.msg_notifications,
+                () -> presentFragment(new InAppNotificationsSettingsActivity()));
+        header("Доставка уведомлений", "Notification delivery");
+        link("pushServiceType", tr("Системные уведомления", "System notifications"),
+                tr("Push-служба и работа в фоне", "Push service and background operation"), R.drawable.msg_notifications, () -> {
+                    OpenExteraGeneralActivity target = new OpenExteraGeneralActivity();
+                    presentFragment(target);
+                    AndroidUtilities.runOnUIThread(() -> target.scrollToRow("pushServiceType", null));
+                });
+        if (android.os.Build.MANUFACTURER.equalsIgnoreCase("Nothing")) {
+            link("glyph", "Nothing Glyph", tr("Подсветка при сообщениях и звонках", "Lights for messages and calls"),
+                    R.drawable.deproko_baseline_lamp_filled_24, () -> presentFragment(new OpenExteraGlyphActivity()));
+        }
+    }
+
+    private void addMainRows() {
+        header("Настройки клиента", "Client settings");
+        link("interface", tr("Оформление и навигация", "Appearance and navigation"),
+                tr("Темы, Material, dock и список настроек", "Themes, Material, dock and settings list"), R.drawable.msg_theme,
+                () -> presentFragment(new MateriallessSettingsActivity(PAGE_INTERFACE)));
+        link("messages", tr("Чаты и сообщения", "Chats and messages"),
+                tr("Поле ввода, анимации, медиа и стикеры", "Composer, animations, media and stickers"), R.drawable.msg_discussion,
+                () -> presentFragment(new MateriallessSettingsActivity(PAGE_CHATS)));
+        link("notifications", tr("Уведомления", "Notifications"),
+                tr("Всплывающие сообщения, звук и push", "In-app alerts, sound and push"), R.drawable.msg_notifications,
+                () -> presentFragment(new MateriallessSettingsActivity(PAGE_NOTIFICATIONS)));
+        link("privacy", tr("Приватность и история", "Privacy and history"),
+                tr("Режим призрака, удалённые сообщения и правки", "Ghost mode, deleted messages and edits"), R.drawable.ayu_ghost,
+                () -> presentFragment(new OpenExteraAyuMomentsActivity()));
+        header("Инструменты", "Tools");
+        link("plugins", tr("Плагины", "Plugins"), tr("Установка, разрешения и журнал", "Install, permissions and activity log"),
+                R.drawable.msg_plugins, () -> presentFragment(new app.exteraless.plugins.ui.PluginsActivity()));
+        link("general", tr("Сеть и общие параметры", "Network and general"),
+                tr("Перевод, загрузки, архив и карты", "Translation, downloads, archive and maps"), R.drawable.msg_media,
+                () -> presentFragment(new OpenExteraGeneralActivity()));
+        link("cloud", tr("Облако настроек", "Settings cloud"),
+                tr("Копия в Telegram и восстановление", "Back up to Telegram and restore"), R.drawable.cloud_sync,
+                () -> presentFragment(new OpenExteraCloudActivity()));
+        link("other", tr("Дополнительно", "Advanced"),
+                tr("Эксперименты, импорт и сброс", "Experiments, import and reset"), R.drawable.msg_settings,
+                () -> presentFragment(new OpenExteraOtherActivity()));
+        link("localPremiumMenu", tr("Локальный Premium", "Local Premium"),
+                tr("Оформление профиля, эмодзи и реакции", "Profile appearance, emoji and reactions"), R.drawable.msg_emoji_gem,
+                () -> presentFragment(new MateriallessSettingsActivity(PAGE_LOCAL_PREMIUM)));
+        if (BadgesAdminActivity.canOpen(currentAccount)) {
+            link("badges", org.telegram.messenger.LocaleController.getString(R.string.OpenExteraBadges),
+                    tr("Управление бейджами", "Manage badges"), R.drawable.msg_emoji_gem,
+                    () -> presentFragment(new BadgesAdminActivity()));
+        }
+        header("О проекте", "Project");
+        link("updates", tr("Обновления", "Updates"), tr("Версия, загрузка и список изменений", "Version, download and changelog"),
+                R.drawable.msg_download, () -> presentFragment(new MateriallessUpdateActivity()));
+        link("about", tr("О приложении", "About"), "materialless", R.drawable.msg_info,
+                () -> presentFragment(new MateriallessAboutActivity()));
+        link("source", tr("Исходный код", "Source code"), "GitHub · bodyaga1/materialless", R.drawable.msg_link,
+                () -> Browser.openUrl(getParentActivity(), "https://github.com/bodyaga1/materialless"));
+        link("channel", tr("Канал проекта", "Project channel"), "@oppochatt", R.drawable.msg_channel,
+                () -> getMessagesController().openByUserName("oppochatt", this, 1));
     }
 
     private void changePlate(String key, boolean value) {
@@ -508,7 +523,7 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) finishFragment();
-                else if (id == MENU_SEARCH) showSettingsSearchDialog();
+                else if (id == MENU_SEARCH) presentFragment(org.telegram.ui.SettingsActivity.forSearch());
             }
         });
         return view;

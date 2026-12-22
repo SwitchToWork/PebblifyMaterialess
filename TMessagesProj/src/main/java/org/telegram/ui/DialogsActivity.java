@@ -333,6 +333,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private static final int ANIMATOR_ID_FORWARD_BUTTON_VISIBLE = 7;
     private static final int ANIMATOR_ID_FILTER_TABS_VISIBLE = 8;
     private static final int ANIMATOR_ID_SEARCH_FILTER_TABS_VISIBLE = 9;
+    private static final int ANIMATOR_ID_DOWNLOADS_BUTTON_VISIBLE = 10;
 
     private final BoolAnimator animatorSearchVisible = new BoolAnimator(ANIMATOR_ID_SEARCH_VISIBLE,
             this, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
@@ -352,6 +353,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             this, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
     private final BoolAnimator animatorSearchFilterTabsVisible = new BoolAnimator(ANIMATOR_ID_SEARCH_FILTER_TABS_VISIBLE,
             this, CubicBezierInterpolator.EASE_OUT_QUINT, 350);
+    private final BoolAnimator animatorDownloadsButtonVisible = new BoolAnimator(ANIMATOR_ID_DOWNLOADS_BUTTON_VISIBLE,
+            this, CubicBezierInterpolator.DEFAULT, 220);
 
 
     private final WindowInsetsStateHolder windowInsetsStateHolder = new WindowInsetsStateHolder(this::checkInsets);
@@ -374,6 +377,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private boolean animateToHasStories = false;
     private float scrollYOffset;
     private boolean actionModeFullyShowed;
+    private boolean selectionKeepsHeader;
     private int actionModeAdditionalHeight;
     private boolean invalidateScrollY = true;
     private boolean fixScrollYAfterArchiveOpened;
@@ -555,7 +559,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     private ActionBarMenuItem passcodeItem;
     private ActionBarMenuItem downloadsItem;
     private DownloadProgressIcon downloadProgressIcon;
-    private boolean downloadsItemVisible;
     public ActionBarMenuItem searchItem;
     private CornerButton cornerButton;
     private boolean cornerIsSearch;
@@ -1750,7 +1753,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private float headerCollapseForSelection() {
-        return usesMaterialFolderSpacing() ? 0f : progressToActionMode;
+        return selectionKeepsHeader ? 0f : progressToActionMode;
     }
 
     private void updateStoriesViewAlpha(float alpha) {
@@ -2191,10 +2194,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
         private int calculatePaddingTop(float filterTabsVisibility) {
             int t = ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0);
-            if (hasStories && (!actionModeFullyShowed || usesMaterialFolderSpacing())) {
+            if (hasStories && (!actionModeFullyShowed || selectionKeepsHeader)) {
                 t += dp(DialogStoriesCell.HEIGHT_IN_DP);
             }
-            if (!actionModeFullyShowed || usesMaterialFolderSpacing()) {
+            if (!actionModeFullyShowed || selectionKeepsHeader) {
                 t += getIdleSearchFieldHeight();
             }
             final float topPanelsVisibility = topPanelLayout != null ? topPanelLayout.getMetadata().getTotalVisibility() : 0f;
@@ -2213,6 +2216,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             int t = 0;
             int pos = parentPage.layoutManager.findFirstVisibleItemPosition();
             if (pos != RecyclerView.NO_POSITION && parentPage.itemTouchhelper.isIdle() && !parentPage.layoutManager.hasPendingScrollPosition() && parentPage.listView.getScrollState() != RecyclerView.SCROLL_STATE_DRAGGING) {
+                if (parentPage.dialogsType == DIALOGS_TYPE_DEFAULT && hasHiddenArchive() && parentPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN) {
+                    // Anchor the first chat after the hidden archive to its own top.
+                    pos = Math.max(1, pos);
+                }
                 RecyclerView.ViewHolder holder = parentPage.listView.findViewHolderForAdapterPosition(pos);
                 if (holder == null) {
                     // right after notifyDataSetChanged (dialogs loaded) adapter positions are unknown until the next layout;
@@ -2224,9 +2231,6 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     android.graphics.Rect bounds = new android.graphics.Rect();
                     parentPage.layoutManager.getDecoratedBoundsWithMargins(holder.itemView, bounds);
                     int top = bounds.top;
-                    if (parentPage.dialogsType == DIALOGS_TYPE_DEFAULT && hasHiddenArchive() && parentPage.archivePullViewState == ARCHIVE_ITEM_STATE_HIDDEN) {
-                        pos = Math.max(1, pos);
-                    }
                     ignoreLayout = true;
                     parentPage.layoutManager.scrollToPositionWithOffset(pos, (int) (top - lastListPadding + scrollAdditionalOffset + parentPage.pageAdditionalOffset));
                     ignoreLayout = false;
@@ -3369,6 +3373,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         pacmanAnimation = null;
         filterTabsView = null;
         selectedDialogs.clear();
+        downloadsItem = null;
+        animatorDownloadsButtonVisible.setValue(false, false);
 
         additionNavigationBarHeight = hasMainTabs && MainTabsLayout.isBottomNavigationVisible() && !MainTabsLayout.isBottomNavigationFloating() ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsViewHeightDp()) : 0;
         additionFloatingButtonOffset = hasMainTabs && MainTabsLayout.isBottomNavigationVisible() ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsFabOffsetDp()) : 0;
@@ -3386,8 +3392,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         headerPlateOn = app.exteraless.appearance.HeaderPlate.enabled() && !onlySelect && !inPreviewMode && communityId == 0;
 
         ActionBarMenu menu = actionBar.createMenu();
-        final boolean materialPickerHeader = !inPreviewMode && (onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD)
-                && app.exteraless.features.BuiltInFeatures.expressiveSettings();
+        final boolean materialPickerHeader = usesMaterialPickerHeader();
         if (materialPickerHeader) {
             actionBar.setupGlass(getBaseSimpleGlass().factoryColor, BlurredBackgroundProviderImpl.simpleActionBar(resourceProvider));
             actionBar.setSeparateGlassButtons(true);
@@ -7151,6 +7156,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         final ActionBarMenu actionMode = actionBar.createActionMode(false, tag);
+        actionModeViews.clear();
         // actionMode.setBackgroundColor(Color.TRANSPARENT);
         // actionMode.drawBlur = false;
 
@@ -7204,8 +7210,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         deleteItem = actionMode.addItemWithWidth(delete, R.drawable.msg_delete, dp(48), LocaleController.getString(R.string.Delete));
 
         ActionBarMenuItem otherItem = actionMode.addItemWithWidth(0, R.drawable.ic_ab_other, dp(48), LocaleController.getString(R.string.AccDescrMoreOptions));
-        actionMode.addView(new View(getContext()), LayoutHelper.createLinear(
-                Math.max(0, Math.round(ChatHeaderUiHelper.getEdgeMargin() / AndroidUtilities.density - 3)), LayoutHelper.MATCH_PARENT));
+        // Separate-button action menus already supply the trailing inset in onMeasure.
+        if (!usesSeparateDialogHeaderButtons()) {
+            actionMode.addView(new View(getContext()), LayoutHelper.createLinear(
+                    Math.max(0, Math.round(ChatHeaderUiHelper.getEdgeMargin() / AndroidUtilities.density - 3)), LayoutHelper.MATCH_PARENT));
+        }
         archiveItem = otherItem.addSubItem(archive, R.drawable.msg_archive, LocaleController.getString(R.string.Archive));
         pin2Item = otherItem.addSubItem(pin2, R.drawable.msg_pin, LocaleController.getString(R.string.DialogPin));
         addToFolderItem = otherItem.addSubItem(add_to_folder, R.drawable.msg_addfolder, LocaleController.getString(R.string.FilterAddTo));
@@ -9671,7 +9680,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             return;
         }
         float translateListHeight = 0;
-        final boolean keepHeader = usesMaterialFolderSpacing();
+        final boolean keepHeader = selectionKeepsHeader;
         if (!keepHeader) setScrollY(-getMaxScrollYOffset());
         for (int i = 0; i < viewPages.length; i++) {
             if (viewPages[i] != null) {
@@ -10815,6 +10824,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             }
             updateAnimated = true;
         } else {
+            selectionKeepsHeader = usesMaterialFolderSpacing() || searchIsShowed;
             if (searchIsShowed) {
                 createActionMode(ACTION_MODE_SEARCH_DIALOGS_TAG);
                 if (actionBar.getBackButton() != null && actionBar.getBackButton().getDrawable() instanceof MenuDrawable) {
@@ -10859,7 +10869,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                     viewPages[i].listView.cancelClickRunnables(true);
                 }
             }
-            final boolean keepHeader = usesMaterialFolderSpacing();
+            final boolean keepHeader = selectionKeepsHeader;
             translateListHeight = keepHeader ? 0 : Math.max(0,
                     dp(hasStories ? DialogStoriesCell.HEIGHT_IN_DP : 0) + getIdleSearchFieldHeight() + scrollYOffset);
             if (translateListHeight != 0) {
@@ -11031,7 +11041,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void updateProxyButton(boolean animated, boolean force) {
-        if (proxyDrawable == null || doneItem != null && doneItem.getVisibility() == View.VISIBLE) {
+        if (proxyDrawable == null || downloadsItem == null || doneItem != null && doneItem.getVisibility() == View.VISIBLE) {
             return;
         }
         boolean showDownloads = false;
@@ -11044,11 +11054,9 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         if (NaConfig.INSTANCE.getAlwaysShowDownloadIcon().Bool()) {
             showDownloads = true;
         }
-        if ((getDownloadController().hasUnviewedDownloads() || showDownloads || (downloadsItem.getVisibility() == View.VISIBLE && downloadsItem.getAlpha() == 1 && !force))) {
-            downloadsItemVisible = true;
-        } else {
-            downloadsItemVisible = false;
-        }
+        final boolean keepVisible = !force && downloadsItem.getVisibility() == View.VISIBLE && downloadsItem.getAlpha() == 1f;
+        animatorDownloadsButtonVisible.setValue(getDownloadController().hasUnviewedDownloads() || showDownloads || keepVisible,
+                animated && usesSeparateDialogHeaderButtons());
         checkUi_itemDownloadsVisibility();
 
         final SharedPreferences preferences = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", Activity.MODE_PRIVATE);
@@ -14636,6 +14644,8 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             checkUi_searchFieldVisibility();
         } else if (id == ANIMATOR_ID_SPEED_BUTTON_VISIBLE) {
             checkUi_itemSpeedVisibility();
+        } else if (id == ANIMATOR_ID_DOWNLOADS_BUTTON_VISIBLE) {
+            checkUi_itemDownloadsVisibility();
         } else if (id == ANIMATOR_ID_SHADOW_VISIBLE) {
             if (fragmentView != null) {
                 fragmentView.invalidate();
@@ -14818,7 +14828,7 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
         final int idleSearchHeight = getIdleSearchFieldHeight();
         final float alphaByScrollOffset = idleSearchHeight > 0 ? 1f - MathUtils.clamp((-scrollYOffset - maxScrollWithoutSearch) / idleSearchHeight, 0, 1) : 0f;
 
-        final float actionModeVisible = usesMaterialFolderSpacing() ? 0f
+        final float actionModeVisible = usesMaterialFolderSpacing() || (selectionKeepsHeader && searchIsShowed) ? 0f
                 : Math.max(progressToActionMode, animatorActionModeVisible.getFloatValue());
         final float searchFieldVisible = animatorSearchVisible.getFloatValue();
 
@@ -14985,11 +14995,19 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
     }
 
     private void checkUi_itemDownloadsVisibility() {
-        final float factor0 = downloadsItemVisible ? 1 : 0;
-        final float factor1 = 1f - animatorSearchVisible.getFloatValue();
-        final float factor2 = 1f - getRightSlidingProgress();
-        final float factor3 = 1f - animatorDoneButtonVisible.getFloatValue();
-        final float factor = factor0 * factor1 * factor2 * factor3;
+        if (downloadsItem == null) return;
+        final float factor = animatorDownloadsButtonVisible.getFloatValue()
+                * (1f - animatorSearchVisible.getFloatValue())
+                * (1f - getRightSlidingProgress())
+                * (1f - animatorDoneButtonVisible.getFloatValue());
+        if (usesSeparateDialogHeaderButtons()) {
+            final ViewGroup.LayoutParams params = downloadsItem.getLayoutParams();
+            final int width = Math.round(dp(48) * factor);
+            if (params.width != width) {
+                params.width = width;
+                downloadsItem.requestLayout();
+            }
+        }
         FragmentFloatingButton.setAnimatedVisibility(downloadsItem, factor);
     }
 
@@ -15397,6 +15415,15 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
 
     private boolean usesMaterialFolderSpacing() {
         return app.exteraless.features.BuiltInFeatures.expressiveSettings();
+    }
+
+    private boolean usesMaterialPickerHeader() {
+        return !inPreviewMode && (onlySelect || initialDialogsType == DIALOGS_TYPE_FORWARD)
+                && usesMaterialFolderSpacing();
+    }
+
+    private boolean usesSeparateDialogHeaderButtons() {
+        return headerPlateOn || usesMaterialPickerHeader();
     }
 
     private int getDialogsHeaderGapOffset() {

@@ -339,6 +339,7 @@ import org.telegram.ui.Components.chat.ChatActivityDraftMessageMeasureController
 import org.telegram.ui.Components.chat.ChatActivityMessageMetricsView;
 import org.telegram.ui.Components.chat.ChatActivitySearchContainer;
 import org.telegram.ui.Components.chat.layouts.ChatActivityActionsButtonsLayout;
+import org.telegram.ui.Components.chat.buttons.ChatActivityBlurredRoundButton;
 import org.telegram.ui.Components.chat.layouts.ChatActivityChannelButtonsLayout;
 import org.telegram.ui.Components.chat.ChatInputViewsContainer;
 import org.telegram.ui.Components.chat.ChatListViewPaddingsAnimator;
@@ -4426,6 +4427,14 @@ public class ChatActivity extends BaseFragment implements
                         hideTagSelector();
                     }
                 } else if (id == save_to) {
+                    if (getParentActivity() == null || !canSaveSelectedFiles()) {
+                        return;
+                    }
+                    if (Build.VERSION.SDK_INT >= 23 && (Build.VERSION.SDK_INT <= 28 || BuildVars.NO_SCOPED_STORAGE)
+                            && getParentActivity().checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                        getParentActivity().requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 4);
+                        return;
+                    }
                     ArrayList<MessageObject> messageObjects = new ArrayList<>();
                     for (int a = 1; a >= 0; a--) {
                         for (int b = 0; b < selectedMessagesIds[a].size(); b++) {
@@ -4435,7 +4444,7 @@ public class ChatActivity extends BaseFragment implements
                         selectedMessagesCanCopyIds[a].clear();
                         selectedMessagesCanStarIds[a].clear();
                     }
-                    boolean isMusic = canSaveMusicCount > 0;
+                    boolean isMusic = canSaveDocumentsCount == 0;
                     hideActionMode();
                     updatePinnedMessageView(true);
                     updateVisibleRows();
@@ -5310,11 +5319,13 @@ public class ChatActivity extends BaseFragment implements
             BlurredBackgroundProviderImpl.topPanelChatActivity(themeDelegate),
             ChatObject.isForum(currentChat));
         app.exteraless.appearance.ChatHeaderUiHelper.applyChatHeaderGlassStyle(actionBar);
+        actionBar.setAlignChatMenuToEdge(getDialogId() == getUserConfig().getClientUserId());
         //actionBar.setChatAvatarContainer(avatarContainer);
         //avatarContainer.setActionBar(actionBar);
         setupHeaderMenuOverlay(parentView);
 
         if (chatMode == MODE_PINNED) {
+            actionBar.setReserveTitleMenuSlot(true);
             actionBar.setChatAvatarContainer(avatarContainer);
             avatarContainer.setActionBar(actionBar);
         } else if (chatMode == MODE_WELCOME_MESSAGES) {
@@ -8965,7 +8976,10 @@ public class ChatActivity extends BaseFragment implements
         });
         // left button action end
         bottomViewsVisibilityController.setViewVisible(MESSAGE_ACTION_CONTAINER, false, false);
-        actionsButtonsLayout.setPadding(0, dp(56), 0, 0);
+        final int actionInset = app.exteraless.appearance.ChatHeaderUiHelper.isSeparateButtonsStyle()
+                ? Math.max(0, app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin()
+                        - dp(ChatActivityBlurredRoundButton.CLICK_ZONE_MARGIN + 1)) : 0;
+        actionsButtonsLayout.setPadding(actionInset, dp(56), actionInset, 0);
         actionsButtonsLayout.setClipToPadding(false);
         chatInputBubbleContainer.addView(actionsButtonsLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 106, Gravity.BOTTOM));
         chatActivityEnterView.setSuggestionButtonVisible(ChatObject.isMonoForum(currentChat), false);
@@ -11810,7 +11824,11 @@ public class ChatActivity extends BaseFragment implements
                     app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(getResourceProvider())));
         }
         LinearLayout.LayoutParams counterParams = LayoutHelper.createLinear(0, counterPill ? 46 : LayoutHelper.MATCH_PARENT,
-                1.0f, counterPill ? 69 : 68, 0, counterPill ? 8 : 4, 0);
+                1.0f, 68, 0, 4, 0);
+        if (counterPill) {
+            counterParams.leftMargin = app.exteraless.appearance.ChatHeaderUiHelper.getTitleInsetWithBackButton();
+            counterParams.rightMargin = app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
+        }
         counterParams.gravity = Gravity.CENTER_VERTICAL;
         actionMode.addView(selectedMessagesCountTextView, counterParams);
         actionMode.setOnLayoutListener(actionBar::invalidate);
@@ -11864,6 +11882,7 @@ public class ChatActivity extends BaseFragment implements
         actionMode.setItemVisibility(star, selectedMessagesCanStarIds[0].size() + selectedMessagesCanStarIds[1].size() != 0 ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(combine_message, selectedMessagesCanCopyIds[0].size() + selectedMessagesCanCopyIds[1].size() != 0 ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(delete, cantDeleteMessagesCount == 0 ? View.VISIBLE : View.GONE);
+        actionMode.setItemVisibility(save_to, canSaveSelectedFiles() ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(tag_message, getUserConfig().isPremium() ? View.VISIBLE : View.GONE);
         actionMode.setItemVisibility(share, View.GONE);
 
@@ -14497,7 +14516,14 @@ public class ChatActivity extends BaseFragment implements
     }
 
     private boolean canSaveSelectedMessage(MessageObject messageObject) {
-        return !isPeerNoForwards() && !(messageObject.messageOwner != null && messageObject.messageOwner.noforwards) && !messageObject.isRoundOnce() && !messageObject.isVoiceOnce();
+        return !isPeerNoForwards() && messageObject.messageOwner != null && !messageObject.messageOwner.noforwards
+                && !messageObject.needDrawBluredPreview() && !messageObject.hasExtendedMediaPreview()
+                && !messageObject.isRoundOnce() && !messageObject.isVoiceOnce() && !messageObject.isAyuDeleted();
+    }
+
+    private boolean canSaveSelectedFiles() {
+        return currentEncryptedChat == null && cantSaveMessagesCount == 0
+                && canSaveMusicCount + canSaveDocumentsCount > 0;
     }
 
     private boolean hasSelectedNoforwardsMessage() {
@@ -22054,7 +22080,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                     if (messageObject.isMusic() && canSaveSelectedMessage(messageObject)) {
                         canSaveMusicCount--;
-                    } else if (messageObject.isDocument() && canSaveSelectedMessage(messageObject)) {
+                    } else if ((messageObject.isDocument() || messageObject.isPhoto() || messageObject.isVideo()) && canSaveSelectedMessage(messageObject)) {
                         canSaveDocumentsCount--;
                     } else {
                         cantSaveMessagesCount--;
@@ -22091,7 +22117,7 @@ public class ChatActivity extends BaseFragment implements
                     }
                     if (messageObject.isMusic() && canSaveSelectedMessage(messageObject)) {
                         canSaveMusicCount++;
-                    } else if (messageObject.isDocument() && canSaveSelectedMessage(messageObject)) {
+                    } else if ((messageObject.isDocument() || messageObject.isPhoto() || messageObject.isVideo()) && canSaveSelectedMessage(messageObject)) {
                         canSaveDocumentsCount++;
                     } else {
                         cantSaveMessagesCount++;
@@ -22166,8 +22192,8 @@ public class ChatActivity extends BaseFragment implements
                     actionsButtonsLayout.setForwardButtonEnabled(cantForwardMessagesCount == 0 || noforwards, changed);
                 }
                 if (saveItem != null) {
-                    saveItem.setVisibility(((canSaveMusicCount > 0 && canSaveDocumentsCount == 0) || (canSaveMusicCount == 0 && canSaveDocumentsCount > 0)) && cantSaveMessagesCount == 0 ? View.VISIBLE : View.GONE);
-                    saveItem.setContentDescription(canSaveMusicCount > 0 ? LocaleController.getString(R.string.SaveToMusic) : LocaleController.getString(R.string.SaveToDownloads));
+                    saveItem.setVisibility(canSaveSelectedFiles() ? View.VISIBLE : View.GONE);
+                    saveItem.setContentDescription(LocaleController.getString(canSaveDocumentsCount == 0 ? R.string.SaveToMusic : R.string.SaveToDownloads));
                 }
 
                 int copyVisible = View.GONE, starVisible = View.GONE, newCopyVisible = View.GONE, newStarVisible = View.GONE;

@@ -60,6 +60,8 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
     private boolean isDismissed;
 
     private FrameLayout viewPager;
+    private final MaterialCallStyle.Palette material = MaterialCallStyle.enabled() ? MaterialCallStyle.palette() : null;
+    private MaterialCallStyle.BroadcastHeader materialHeader;
     private TextView positiveButton;
     private LinearLayout titlesLayout;
     private VoIpBitmapTextView[] titles;
@@ -146,6 +148,9 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
         };
         viewPager.setClickable(true);
 
+        if (material != null) {
+            addView(MaterialCallStyle.backdrop(context, material), LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+        }
         addView(viewPager, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         textureView = new VoIPTextureView(context, false, false);
@@ -171,9 +176,16 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
             }
         });
         addView(actionBar);
+        if (material != null) {
+            actionBar.setItemsColor(material.foreground(), false);
+            materialHeader = new MaterialCallStyle.BroadcastHeader(context, material);
+            addView(materialHeader, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP,
+                    67, 5 + AndroidUtilities.statusBarHeight / AndroidUtilities.density, 12, 0));
+        }
 
         positiveButton = new TextView(getContext()) {
-            private final Paint whitePaint = new Paint();
+            private final Paint whitePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            private final Paint themedButton = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Paint[] gradientPaint = new Paint[titles.length];
 
             {
@@ -206,6 +218,16 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
 
             @Override
             protected void onDraw(Canvas canvas) {
+                if (material != null) {
+                    themedButton.setColor(material.highlight());
+                    float radius = getHeight() / 2f;
+                    canvas.drawRoundRect(0, 0, getWidth(), getHeight(), radius, radius, themedButton);
+                    if (positiveButtonDrawText) {
+                        int baseline = (int) (getHeight() / 2f - (getPaint().descent() + getPaint().ascent()) / 2f);
+                        canvas.drawText(LocaleController.getString(R.string.MateriallessCallStartBroadcast), getWidth() / 2f, baseline, getPaint());
+                    }
+                    return;
+                }
                 bgGreenShaderTools.setBounds(-getX(), -getY(), PrivateVideoPreviewDialogNew.this.getWidth() - getX(), PrivateVideoPreviewDialogNew.this.getHeight() - getY());
                 bgBlueVioletShaderTools.setBounds(-getX(), -getY(), PrivateVideoPreviewDialogNew.this.getWidth() - getX(), PrivateVideoPreviewDialogNew.this.getHeight() - getY());
 
@@ -239,7 +261,9 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
         positiveButton.setGravity(Gravity.CENTER);
         positiveButton.setTypeface(AndroidUtilities.bold());
         positiveButton.getPaint().setTextAlign(Paint.Align.CENTER);
-        positiveButton.setContentDescription(LocaleController.getString(R.string.VoipShareVideo));
+        positiveButton.setContentDescription(LocaleController.getString(material == null ? R.string.VoipShareVideo
+                : R.string.MateriallessCallStartBroadcast));
+        if (material != null) positiveButton.setTextColor(material.onHighlight());
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             positiveButton.setForeground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(8), Color.TRANSPARENT, ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_voipgroup_nameText), (int) (255 * 0.3f))));
@@ -263,6 +287,10 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
 
             @Override
             protected void dispatchDraw(Canvas canvas) {
+                if (material != null) {
+                    super.dispatchDraw(canvas);
+                    return;
+                }
                 int halfWidth = getWidth() / 2;
                 int halfHeight = getHeight() / 2;
 
@@ -303,6 +331,7 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
             } else {
                 text = LocaleController.getString(R.string.VoipBackCamera);
             }
+            if (material != null) text = LocaleController.getString(MaterialCallStyle.sourceTitle(i, true));
             titles[i] = new VoIpBitmapTextView(context, text);
             titles[i].setContentDescription(text);
             titles[i].setPadding(AndroidUtilities.dp(16), 0, AndroidUtilities.dp(10), 0);
@@ -490,7 +519,12 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
     private void createPages(FrameLayout container) {
         {
             FrameLayout frameLayout = new FrameLayout(getContext());
-            frameLayout.setBackground(new MotionBackgroundDrawable(0xff212E3A, 0xff2B5B4D, 0xff245863, 0xff274558, true));
+            if (material == null) {
+                frameLayout.setBackground(new MotionBackgroundDrawable(0xff212E3A, 0xff2B5B4D, 0xff245863, 0xff274558, true));
+            } else {
+                frameLayout.addView(MaterialCallStyle.backdrop(getContext(), material),
+                        LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
+            }
 
             ImageView imageView = new ImageView(getContext());
             imageView.setScaleType(ImageView.ScaleType.CENTER);
@@ -648,6 +682,7 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
     }
 
     private void updateTitlesLayout() {
+        if (materialHeader != null) materialHeader.select(realCurrentPage);
         View current = titles[strangeCurrentPage];
         View next = strangeCurrentPage < titles.length - 1 ? titles[strangeCurrentPage + 1] : null;
 

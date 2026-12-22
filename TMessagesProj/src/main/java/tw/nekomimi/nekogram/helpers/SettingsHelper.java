@@ -547,6 +547,7 @@ public class SettingsHelper {
         exteralessFragments.add(new MateriallessSettingsActivity(MateriallessSettingsActivity.PAGE_INTERFACE));
         exteralessFragments.add(new MateriallessSettingsActivity(MateriallessSettingsActivity.PAGE_CHATS));
         exteralessFragments.add(new MateriallessSettingsActivity(MateriallessSettingsActivity.PAGE_NOTIFICATIONS));
+        exteralessFragments.add(new MateriallessSettingsActivity(MateriallessSettingsActivity.PAGE_LOCAL_PREMIUM));
         exteralessFragments.add(new MessageMotionSettingsActivity());
         exteralessFragments.add(new QuickStickersSettingsActivity());
         exteralessFragments.add(new InAppNotificationsSettingsActivity());

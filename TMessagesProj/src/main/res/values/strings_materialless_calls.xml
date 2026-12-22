@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MateriallessCallBroadcast">Broadcast</string>
+    <string name="MateriallessCallStartBroadcast">Start broadcast</string>
+    <string name="MateriallessCallScreen">Screen</string>
+    <string name="MateriallessCallFront">Front</string>
+    <string name="MateriallessCallBack">Rear</string>
+    <string name="MateriallessCallFrontCamera">Front camera</string>
+    <string name="MateriallessCallBackCamera">Rear camera</string>
+</resources>

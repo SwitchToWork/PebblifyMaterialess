@@ -65,6 +65,7 @@ const giftFields = "g.id, g.serial, COALESCE(g.title, m.title) AS title, " + mod
   "CASE WHEN g.source_slug LIKE 'base:%' THEN NULL ELSE COALESCE(g.source_slug, " + modelSource + ") END AS source_slug, " +
   "g.edition_number, m.edition_size, g.created_at";
 const giftJoin = " FROM ml_gifts g JOIN ml_gift_models m ON m.id = g.model_id ";
+const giftPageSize = 30;
 
 function validUserId(value) {
   return Number.isSafeInteger(value) && value > 0 && value < 2 ** 52;
@@ -189,6 +190,26 @@ async function giftAdmin(env, msg) {
   if (saved) await reply(values.summary, [[`Подтвердить ${saved.code}`], ["Отмена"]]);
 }
 
+async function publicGiftCollection(db, owner, params) {
+  if (!validUserId(owner)) return json({ error: "bad_user" }, 400);
+  const cursor = Number(params.get("before") ?? Number.MAX_SAFE_INTEGER);
+  if (!Number.isSafeInteger(cursor) || cursor <= 0) return json({ error: "bad_cursor" }, 400);
+  const badgeQuery = db.prepare("SELECT " + giftFields + giftJoin +
+    "JOIN ml_gift_showcase s ON s.gift_id = g.id WHERE s.user_id = ? AND g.owner_id = ?")
+    .bind(owner, owner);
+  if (params.get("badge") === "1") {
+    return json({ badge: await badgeQuery.first() ?? null });
+  }
+  const [page, badge] = await db.batch([
+    db.prepare("SELECT " + giftFields + giftJoin + "WHERE g.owner_id = ? AND g.serial < ? ORDER BY g.serial DESC LIMIT ?")
+      .bind(owner, cursor, giftPageSize + 1),
+    badgeQuery,
+  ]);
+  const gifts = page.results.slice(0, giftPageSize);
+  const before = page.results.length > giftPageSize ? gifts[giftPageSize - 1].serial : null;
+  return json({ gifts, badge: badge.results[0] ?? null, before });
+}
+
 async function gifts(request, env, url) {
   const path = url.pathname;
   const method = request.method;
@@ -203,23 +224,7 @@ async function gifts(request, env, url) {
 
   const publicUser = path.match(/^\/v1\/gifts\/users\/(\d+)$/);
   if (method === "GET" && publicUser) {
-    const owner = Number(publicUser[1]);
-    if (!validUserId(owner)) return json({ error: "bad_user" }, 400);
-    const cursor = Number(url.searchParams.get("before") ?? Number.MAX_SAFE_INTEGER);
-    if (!Number.isSafeInteger(cursor) || cursor <= 0) return json({ error: "bad_cursor" }, 400);
-    const badgeQuery = db.prepare("SELECT " + giftFields + giftJoin +
-      "JOIN ml_gift_showcase s ON s.gift_id = g.id WHERE s.user_id = ? AND g.owner_id = ?")
-      .bind(owner, owner);
-    if (url.searchParams.get("badge") === "1") {
-      return json({ badge: await badgeQuery.first() ?? null });
-    }
-    const [page, badge] = await db.batch([
-      db.prepare("SELECT " + giftFields + giftJoin + "WHERE g.owner_id = ? AND g.serial < ? ORDER BY g.serial DESC LIMIT 31")
-        .bind(owner, cursor),
-      badgeQuery,
-    ]);
-    const results = page.results.slice(0, 30);
-    return json({ gifts: results, badge: badge.results[0] ?? null, before: page.results.length > 30 ? results[29].serial : null });
+    return publicGiftCollection(db, Number(publicUser[1]), url.searchParams);
   }
 
   const chat = path.match(/^\/v1\/gifts\/chat\/(\d+)$/);

@@ -211,6 +211,7 @@ import org.telegram.ui.Components.voip.PrivateVideoPreviewDialog;
 import org.telegram.ui.Components.voip.RtmpStreamPipContent;
 import org.telegram.ui.Components.voip.VoIPTextureView;
 import org.telegram.ui.Components.voip.VoIPToggleButton;
+import org.telegram.ui.Components.voip.MaterialCallStyle;
 import org.telegram.ui.Stories.recorder.DominantColors;
 import org.webrtc.voiceengine.WebRtcAudioTrack;
 
@@ -266,6 +267,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
 
     private final AccountInstance accountInstance;
 
+    private final MaterialCallStyle.Palette materialCallPalette = MaterialCallStyle.enabled() ? MaterialCallStyle.palette() : null;
     private final GroupCallActivityButtonsLayout buttonsContainer;
 
     private final VoIPToggleButton flipButton;
@@ -2486,6 +2488,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         handDrawables = new RLottieDrawable(R.raw.hand_2, dp(46), dp(46), true, null);
 
         containerView = sizeNotifierFrameLayout = new SizeNotifierFrameLayout(context) {
+            private final MaterialCallStyle.Flowers callFlowers = materialCallPalette == null ? null : new MaterialCallStyle.Flowers();
             private boolean ignoreLayout = false;
             private RectF rect = new RectF();
             private int lastSize;
@@ -2614,7 +2617,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     layoutParams.gravity = Gravity.BOTTOM;
                 }
 
-                int buttonsGradientSize = dp(isRtmpStream() ? 40 : 90);
+                int buttonsGradientSize = dp(isRtmpStream() ? 40 : materialCallPalette == null ? 90 : 148);
                 //listView layoutParams
                 layoutParams = (LayoutParams) listView.getLayoutParams();
                 if (isTabletMode) {
@@ -2678,7 +2681,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 layoutParams = (LayoutParams) buttonsContainer.getLayoutParams();
                 if (isTabletMode) {
                     layoutParams.width = dp(TABLET_LIST_SIZE);
-                    layoutParams.height = dp(120);
+                    layoutParams.height = dp(materialCallPalette == null || isRtmpStream() ? 120 : 150);
                     layoutParams.gravity = hasVideo ? Gravity.RIGHT | Gravity.BOTTOM : Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM;
                     layoutParams.rightMargin = 0;
                 } else if (isLandscapeMode) {
@@ -2687,7 +2690,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     layoutParams.gravity = Gravity.RIGHT | Gravity.TOP;
                 } else {
                     layoutParams.width = LayoutHelper.MATCH_PARENT;
-                    layoutParams.height = dp(120);
+                    layoutParams.height = dp(materialCallPalette == null || isRtmpStream() ? 120 : 150);
                     layoutParams.gravity = Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM;
                     layoutParams.rightMargin = 0;
                 }
@@ -2918,6 +2921,10 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 if (renderersContainer.progressToFullscreenMode != 1f) {
                     shadowDrawable.setBounds(0, (int) top, getMeasuredWidth(), height);
                     shadowDrawable.draw(canvas);
+                    if (callFlowers != null && previewDialog == null) {
+                        callFlowers.drawBackground(this, canvas, backgroundPaddingLeft, Math.max(0, backgroundPaddingTop + top),
+                                getWidth() - backgroundPaddingLeft, getHeight(), materialCallPalette);
+                    }
 
                     if (rad != 1.0f) {
                         Theme.dialogs_onlineCirclePaint.setColor(backgroundColor);
@@ -4100,6 +4107,11 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                             soundButtonColor = colorsTmp[2];
                             activeColor = colorsTmp[3];
                         }
+                        if (materialCallPalette != null && !isRtmpStream()) {
+                            lightingColor = activeColor = materialCallPalette.highlight();
+                            soundButtonColor = materialCallPalette.control();
+                            soundButtonColorChecked = ColorUtils.blendARGB(soundButtonColor, activeColor, .38f);
+                        }
                         if (currentLightColor != lightingColor) {
                             radialGradient = new RadialGradient(0, 0, dp(100 * (25f / 55f)), new int[]{ColorUtils.setAlphaComponent(lightingColor, 60), ColorUtils.setAlphaComponent(lightingColor, 0)}, null, Shader.TileMode.CLAMP);
                             radialPaint.setShader(radialGradient);
@@ -4110,7 +4122,8 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                         soundButton.setBackgroundColor(soundButtonColor, soundButtonColorChecked);
                         cameraButton.setBackgroundColor(soundButtonColor, soundButtonColorChecked);
                         flipButton.setBackgroundColor(soundButtonColor, soundButtonColorChecked);
-                        leaveButton.setBackgroundColor(Theme.getColor(Theme.key_voipgroup_leaveButton), Theme.getColor(Theme.key_voipgroup_leaveButton));
+                        int leaveColor = materialCallPalette == null ? Theme.getColor(Theme.key_voipgroup_leaveButton) : materialCallPalette.endCall();
+                        leaveButton.setBackgroundColor(leaveColor, leaveColor);
                         speakerButton.setBackgroundColor(soundButtonColorChecked, activeColor);
                     }
 
@@ -4258,6 +4271,12 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                             messageButton.setBackgroundColor(AndroidUtilities.getOffsetColor(Theme.getColor(Theme.key_voipgroup_listViewBackgroundUnscrolled), Theme.getColor(Theme.key_voipgroup_disabledButton), colorProgress, 1.0f), bgColor);
                         }
 
+                        if (materialCallPalette != null && !isRtmpStream()) {
+                            paint.setShader(null);
+                            paint.setColor(currentState.currentState == MUTE_BUTTON_STATE_UNMUTE ? materialCallPalette.control()
+                                    : ColorUtils.blendARGB(materialCallPalette.control(), materialCallPalette.highlight(), .38f));
+                        }
+
                         int cx = (int) (muteButton.getX() + muteButton.getMeasuredWidth() / 2f);
                         int cy = (int) (muteButton.getY() + dp(25));
                         radialMatrix.setTranslate(cx, cy);
@@ -4318,7 +4337,11 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                         float h = (startY + (buttonRadius  - startY)) * switchToButtonProgress;
 
                         rect.set(cx - w, cy - h, cx + w, cy + h);
-                        float rad = dp(4) + (buttonRadius - dp(4));
+                        if (materialCallPalette != null && !isRtmpStream()) {
+                            float halfWidth = Math.max(0, muteButton.getMeasuredWidth() / 2f - dp(3)) * switchToButtonProgress;
+                            rect.set(cx - halfWidth, cy - h, cx + halfWidth, cy + h);
+                        }
+                        float rad = materialCallPalette == null ? buttonRadius : dp(18);
                         paint.setAlpha((int) (paint.getAlpha() * switchToButtonProgress));
                         canvas.drawRoundRect(rect, rad, rad, paint);
 
@@ -4695,6 +4718,9 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
 
         buttonsContainer.addButton(messageButton);
         buttonsContainer.addButton(leaveButton);
+        if (materialCallPalette != null) {
+            buttonsContainer.setMaterialLeaveButton(leaveButton);
+        }
 
         expandOrMinimizeButton = new ImageView(context);
         expandOrMinimizeButton.setVisibility(View.GONE);
@@ -6652,13 +6678,15 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         float finalColorProgress = colorProgress;
         float finalColorProgress2 = Math.max(colorProgress, renderersContainer == null ? 0 : renderersContainer.progressToFullscreenMode);
         backgroundColor = AndroidUtilities.getOffsetColor(Theme.getColor(Theme.key_voipgroup_actionBarUnscrolled), Theme.getColor(Theme.key_voipgroup_actionBar), finalColorProgress, 1.0f);
+        if (materialCallPalette != null) backgroundColor = materialCallPalette.background();
         actionBarBackground.setBackgroundColor(backgroundColor);
-        otherItem.redrawPopup(0xff232A33);
+        otherItem.redrawPopup(materialCallPalette == null ? 0xff232A33 : materialCallPalette.surface());
         shadowDrawable.setColorFilter(new PorterDuffColorFilter(backgroundColor, PorterDuff.Mode.MULTIPLY));
 
         navBarColor = AndroidUtilities.getOffsetColor(Theme.getColor(Theme.key_voipgroup_actionBarUnscrolled), Theme.getColor(Theme.key_voipgroup_actionBar), finalColorProgress2, 1.0f);
 
         int color = AndroidUtilities.getOffsetColor(Theme.getColor(Theme.key_voipgroup_listViewBackgroundUnscrolled), Theme.getColor(Theme.key_voipgroup_listViewBackground), finalColorProgress, 1.0f);
+        if (materialCallPalette != null) color = materialCallPalette.surface();
         if (encryptionDrawable != null) {
             encryptionDrawable.setPaintBackgroundColor(color);
         }
@@ -6684,6 +6712,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         }
 
         color = AndroidUtilities.getOffsetColor(Theme.getColor(Theme.key_voipgroup_leaveButton), Theme.getColor(Theme.key_voipgroup_leaveButtonScrolled), finalColorProgress, 1.0f);
+        if (materialCallPalette != null) color = materialCallPalette.endCall();
         leaveButton.setBackgroundColor(color, color);
 
         color = AndroidUtilities.getOffsetColor(Theme.getColor(Theme.key_voipgroup_lastSeenTextUnscrolled), Theme.getColor(Theme.key_voipgroup_lastSeenText), finalColorProgress, 1.0f);

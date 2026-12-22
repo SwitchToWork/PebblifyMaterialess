@@ -111,10 +111,13 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     // отдельные круглые подложки под каждую кнопку меню (стиль ChatHeaderUiHelper.isSeparateButtonsStyle)
     private boolean separateGlassButtons;
     private boolean symmetricTitlePill;
+    private boolean reserveTitleMenuSlot;
+    private boolean alignChatMenuToEdge;
     private final ArrayList<BlurredBackgroundDrawable> glassButtonDrawables = new ArrayList<>();
     private final app.exteraless.appearance.HeaderButtonPills headerButtonPills = new app.exteraless.appearance.HeaderButtonPills();
     private final float[] separateCx = new float[16];
     private final float[] separateAlpha = new float[16];
+    private final int[] separateRadius = new int[16];
     private final android.graphics.Paint separatePaint = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
     private final android.graphics.RectF separateRect = new android.graphics.RectF();
 
@@ -315,7 +318,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final int gapL = app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap();
             final int gapR = app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
             final boolean hasBack = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
-            int visibleRight = width - edge - (menuHasVisibleItems() ? s + gapL : 0);
+            int visibleRight = width - edge - (menuHasVisibleItems() || reserveTitleMenuSlot ? s + gapL : 0);
             final int menuW = menu.getVisibility() == VISIBLE ? menu.getMeasuredWidth() : 0;
             if (menuW > 0) {
                 // левый край первого круга: край меню + отступ кнопки 2dp + 1dp зазор круга внутри кнопки
@@ -339,7 +342,7 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final int gapL = app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap();
             final int gapR = app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
             final boolean hasBack = backButtonImageView != null && backButtonImageView.getVisibility() == View.VISIBLE;
-            int visibleRight = width - edge - (menuHasVisibleItems() ? s + gapL : 0);
+            int visibleRight = width - edge - (menuHasVisibleItems() || reserveTitleMenuSlot ? s + gapL : 0);
             final int menuW = menu.getVisibility() == VISIBLE ? menu.getMeasuredWidth() : 0;
             if (menuW > 0) {
                 final int firstCircleLeft = Math.round(width + menu.getTranslationX() - menuW) + dp(3);
@@ -408,17 +411,33 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         final int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
         final int gapL = app.exteraless.appearance.ChatHeaderUiHelper.getLeftGap();
         final int gapR = app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
-        float right = getWidth() - edge - (menuHasVisibleItems() ? s + gapL : 0);
+        float right = getWidth() - edge - (menuHasVisibleItems() || reserveTitleMenuSlot ? s + gapL : 0);
         if (menu != null && menu.getVisibility() == VISIBLE) {
             for (int i = 0, n = menu.getChildCount(); i < n; i++) {
                 final View item = menu.getChildAt(i);
                 if (!(item instanceof ActionBarMenuItem) || item.getVisibility() != VISIBLE
                         || item.getWidth() <= 0 || item.getAlpha() <= 0f && !ActionBarPopupWindow.isReplacedAnchor(item)) continue;
                 final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
-                right = Math.min(right, cx - s / 2f - gapR);
+                right = Math.min(right, cx - menuPillRadius(item.getWidth()) - gapR);
             }
         }
         return right;
+    }
+
+    public void setReserveTitleMenuSlot(boolean reserve) {
+        if (reserveTitleMenuSlot == reserve) return;
+        reserveTitleMenuSlot = reserve;
+        requestLayout();
+        invalidate();
+    }
+
+    public void setAlignChatMenuToEdge(boolean align) {
+        alignChatMenuToEdge = align;
+        requestLayout();
+    }
+
+    private int menuPillRadius(int width) {
+        return Math.min(dp(46), width) / 2;
     }
 
     /** Y центра круга кнопки меню в координатах ActionBar. */
@@ -1015,11 +1034,11 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     private int centeredGlassTitleRight(int width) {
         int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
         if (menu == null || !menuHasVisibleItems() || isSearchFieldVisible) {
-            return width - (symmetricTitlePill ? centeredGlassTitleLeft() : edge);
+            return width - (symmetricTitlePill ? centeredGlassTitleLeft()
+                    : edge + (reserveTitleMenuSlot ? dp(46) + app.exteraless.appearance.ChatHeaderUiHelper.getRightGap() : 0));
         }
         // The menu uses 48dp items, 2dp margins, and the same edge inset as the back button.
-        return width - menu.getMeasuredWidth() - edge + dp(6)
-                - app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
+        return measuredMenuPillLeft(width, false) - app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
     }
 
     private int centeredGlassTitleX(int width) {
@@ -1981,11 +2000,42 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         return width - menu.getVisibleItemsMeasuredWidthForCenterTitle();
     }
 
+    private boolean usesDialogsTitlePill() {
+        return supportsHolidayImage && "materialless".equalsIgnoreCase(String.valueOf(lastTitle));
+    }
+
+    private int measuredMenuPillLeft(int width, boolean skipSearch) {
+        final int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+        final int gap = app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
+        int left = width - edge + gap;
+        if (menu == null || menu.getVisibility() != VISIBLE) return left;
+        int x = Math.round(width + menu.getTranslationX()) - menu.getMeasuredWidth() + menu.getPaddingLeft();
+        final int count = menu.getChildCount();
+        final boolean rtl = menu.getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+        for (int i = 0; i < count; i++) {
+            View child = menu.getChildAt(rtl ? count - 1 - i : i);
+            if (child.getVisibility() == GONE) continue;
+            MarginLayoutParams lp = (MarginLayoutParams) child.getLayoutParams();
+            int w = child.getMeasuredWidth();
+            x += lp.leftMargin;
+            if (child instanceof ActionBarMenuItem item && child.getVisibility() == VISIBLE && w > 0
+                    && (!skipSearch || !item.isSearchField())
+                    && (child.getAlpha() > 0 || ActionBarPopupWindow.isReplacedAnchor(item))) {
+                left = Math.min(left, x + Math.round(child.getTranslationX()) + w / 2 - menuPillRadius(w));
+            }
+            x += w + lp.rightMargin;
+        }
+        return left;
+    }
+
     private boolean useAdaptiveCenterTitle() {
         return isCentered() && menu != null && menu.getVisibleItemsCount() > 2;
     }
 
     private int centeredTitleAvailableWidth(int width) {
+        if (separateGlassButtons && usesDialogsTitlePill() && !isSearchActive()) {
+            return Math.max(0, dialogsTitleRight(width) - dialogsTitleLeft() - dp(20));
+        }
         final int titleLeft = centerTitleLeft();
         final int rightBound = Math.max(titleLeft, centerTitleRightBound(width));
         if (useAdaptiveCenterTitle()) {
@@ -1996,11 +2046,24 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
     }
 
     private int centeredTitleX(int width) {
+        if (separateGlassButtons && usesDialogsTitlePill() && !isSearchActive()) {
+            final int left = dialogsTitleLeft();
+            return (left + Math.max(left, dialogsTitleRight(width))) / 2;
+        }
         if (!useAdaptiveCenterTitle()) {
             return width / 2;
         }
         final int titleLeft = centerTitleLeft();
         return titleLeft + (Math.max(titleLeft, centerTitleRightBound(width)) - titleLeft) / 2;
+    }
+
+    private int dialogsTitleLeft() {
+        return Math.round(getTitlePlateVisibleLeft())
+                + (backButtonImageView != null && backButtonImageView.getVisibility() == VISIBLE ? 0 : additionalTextLeft);
+    }
+
+    private int dialogsTitleRight(int width) {
+        return measuredMenuPillLeft(width, true) - app.exteraless.appearance.ChatHeaderUiHelper.getRightGap();
     }
 
 
@@ -2165,6 +2228,19 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         if (menu != null && menu.getVisibility() != GONE) {
             int menuLeft = menu.searchFieldVisible() ? dp(menuOccupyBack ? 0 : AndroidUtilities.isTablet() ? 74 : 66) : (getMeasuredWidth()) - menu.getMeasuredWidth();
             menu.layout(menuLeft, additionalTop, menuLeft + menu.getMeasuredWidth(), additionalTop + menu.getMeasuredHeight());
+            if (alignChatMenuToEdge && separateGlassButtons && !isSearchActive()) {
+                int pillRight = Integer.MIN_VALUE;
+                for (int i = 0; i < menu.getChildCount(); i++) {
+                    if (menu.getChildAt(i) instanceof ActionBarMenuItem item
+                            && item.getVisibility() == VISIBLE && item.getWidth() > 0) {
+                        pillRight = Math.max(pillRight, menuLeft + Math.round(item.getX())
+                                + item.getWidth() / 2 + menuPillRadius(item.getWidth()));
+                    }
+                }
+                if (pillRight != Integer.MIN_VALUE) {
+                    menu.setTranslationX(getMeasuredWidth() - app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() - pillRight);
+                }
+            }
         }
 
         for (int i = 0; i < 2; i++) {
@@ -3073,22 +3149,23 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         int separateCount = 0;
         int separateMinLeft = Integer.MAX_VALUE;
         int titleSearchRight = -1;
-        final boolean dialogsTitlePill = supportsHolidayImage
-                && "materialless".equalsIgnoreCase(String.valueOf(lastTitle));
+        final boolean dialogsTitlePill = usesDialogsTitlePill();
         if (separate) {
             for (int i = 0, n = menu.getChildCount(); i < n && separateCount < separateCx.length; i++) {
                 final View item = menu.getChildAt(i);
                 if (!(item instanceof ActionBarMenuItem) || item.getVisibility() != VISIBLE
                         || item.getWidth() <= 0 || item.getAlpha() <= 0f && !ActionBarPopupWindow.isReplacedAnchor(item)) continue;
                 final float cx = menu.getX() + item.getX() + item.getWidth() / 2f;
+                final int radius = menuPillRadius(item.getWidth());
                 if (item instanceof ActionBarMenuItem search && search.isSearchField()
                         && dialogsTitlePill) {
-                    titleSearchRight = Math.round(cx) + s / 2 + p;
+                    titleSearchRight = Math.round(cx) + radius + p;
                     continue;
                 }
                 separateCx[separateCount] = cx;
                 separateAlpha[separateCount] = item == openMenuItem ? 0f : item.getAlpha();
-                separateMinLeft = Math.min(separateMinLeft, Math.round(cx) - s / 2 - p);
+                separateRadius[separateCount] = radius;
+                separateMinLeft = Math.min(separateMinLeft, Math.round(cx) - radius - p);
                 separateCount++;
             }
         }
@@ -3099,15 +3176,15 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
         // видимый правый край плашки = видимый левый край первого круга - gapRight (+p на тень)
         // плашка ровно по ширине поля ввода: оно зеркально по краям (отступ + круг + зазор);
         // если справа больше кнопок и они заходят на поле, плашка укорачивается до них
-        final int fieldRightVisible = getWidth() - edgeMargin - (menuHasVisibleItems() ? s + gapLeft : 0);
+        final int fieldRightVisible = getWidth() - edgeMargin - (menuHasVisibleItems() || reserveTitleMenuSlot ? s + gapLeft : 0);
         final int stretchedRight = Math.min(fieldRightVisible, separateCount > 0 ? separateMinLeft + p - gapRight : fieldRightVisible) + p;
         // видимый левый край плашки = правый край круга «назад» + gapLeft (-p на тень)
         final int stretchedLeft = edgeMargin - p + (hasBackButton ? s + gapLeft : additionalTextLeft);
 
         if (!suppressIdlePills && separateStyle && dialogsTitlePill && titleTextView[0] != null
                 && titlesContainer != null && (titlesContainer.getVisibility() == VISIBLE || searchFactor > 0f)) {
-            int left = stretchedLeft;
-            int right = separateCount > 0 ? separateMinLeft + 2 * p - gapRight : getWidth() - edgeMargin + p;
+            int left = dialogsTitleLeft() - p;
+            int right = dialogsTitleRight(getWidth()) + p;
             if (titleSearchRight >= left) right = Math.max(right, titleSearchRight);
             right = Math.max(left, searchPlateRight(right, getWidth() - edgeMargin + p));
             if (right > left) drawSolidShape(canvas, left, t, right, b, p, Math.max(searchFactor, titlesContainer.getAlpha()));
@@ -3201,9 +3278,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
             final float hasItems = animatorHasMenuItems.getFloatValue();
             for (int i = 0; i < separateCount; i++) {
                 final int cx = Math.round(separateCx[i]);
+                final int radius = separateRadius[i];
                 float alpha = separateAlpha[i] * Math.max(hasItems, hasForcedMenuWidth ? 1f : 0f);
-                if (groupHeaderButtons) headerButtonPills.add(cx, s / 2f, alpha);
-                else drawSolidShape(canvas, cx - s / 2 - p, t, cx + s / 2 + p, b, p, alpha);
+                if (groupHeaderButtons) headerButtonPills.add(cx, radius, alpha);
+                else drawSolidShape(canvas, cx - radius, (t + b) / 2 - radius, cx + radius, (t + b) / 2 + radius, 0, alpha);
             }
         }
         // открытие/закрытие поиска: круги под кнопками меню плавно появляются/гаснут вместе с searchFactor,
@@ -3216,9 +3294,10 @@ public class ActionBar extends FrameLayout implements FactorAnimator.Target, The
                 if (!(item instanceof ActionBarMenuItem) || item.getVisibility() != VISIBLE
                         || item.getWidth() <= 0 || item.getAlpha() <= 0f) continue;
                 final int cx = Math.round(menu.getX() + item.getX() + item.getWidth() / 2f);
+                final int radius = menuPillRadius(item.getWidth());
                 float alpha = item.getAlpha() * fadeT * Math.max(hasItemsT, hasForcedMenuWidth ? 1f : 0f);
-                if (groupHeaderButtons) headerButtonPills.add(cx, s / 2f, alpha);
-                else drawSolidShape(canvas, cx - s / 2 - p, t, cx + s / 2 + p, b, p, alpha);
+                if (groupHeaderButtons) headerButtonPills.add(cx, radius, alpha);
+                else drawSolidShape(canvas, cx - radius, (t + b) / 2 - radius, cx + radius, (t + b) / 2 + radius, 0, alpha);
             }
         }
         if (groupHeaderButtons) headerButtonPills.draw(canvas, (t + b) / 2f, 1f, resourcesProvider);

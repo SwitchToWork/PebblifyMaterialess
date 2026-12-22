@@ -52,6 +52,8 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.RadialProgress;
 import org.telegram.ui.ProfileActivity;
 
+import app.exteraless.settingslist.ExpressiveProfile;
+
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.TreeMap;
@@ -66,6 +68,8 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
     private int readPaintAlpha;
     private final Paint readPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint livePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint materialUnreadPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final AnimatedFloat materialUploadProgress = new AnimatedFloat(this, 300, CubicBezierInterpolator.EASE_OUT);
     private final Paint whitePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     private final int currentAccount;
@@ -173,6 +177,10 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
         readPaint.setStrokeWidth(dpf2(1.5f));
         readPaint.setStyle(Paint.Style.STROKE);
         readPaint.setStrokeCap(Paint.Cap.ROUND);
+
+        materialUnreadPaint.setColor(Color.WHITE);
+        materialUnreadPaint.setStyle(Paint.Style.STROKE);
+        materialUnreadPaint.setStrokeCap(Paint.Cap.ROUND);
 
         livePaint.setColor(Theme.getColor(Theme.key_stories_circle_live1, resourcesProvider));
         livePaint.setStrokeWidth(dpf2(1.5f));
@@ -476,8 +484,8 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
         if (progressToUploading > 0) {
             rect2.set(rect1);
             rect2.inset(-dpf2(2.66f + 2.23f / 2), -dpf2(2.66f + 2.23f / 2));
-            unreadPaint = gradientTools.getPaint(rect2);
-            if (radialProgress == null) {
+            unreadPaint = materialStoryRing ? materialUnreadPaint : gradientTools.getPaint(rect2);
+            if (!materialStoryRing && radialProgress == null) {
                 radialProgress = new RadialProgress(this);
                 radialProgress.setBackground(null, true, false);
                 radialProgress.setRoundRectProgress(ChatObject.isForum(UserConfig.selectedAccount, dialogId));
@@ -499,26 +507,32 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
                     uploadingProgress = 0f;
                 }
             }
-            radialProgress.setDiff(0);
             int wasAlpha = unreadPaint.getAlpha();
             unreadPaint.setAlpha((int) (wasAlpha * segmentsAlpha * progressToUploading));
             unreadPaint.setStrokeWidth(dpf2(2.33f));
-            radialProgress.setPaint(unreadPaint);
-            radialProgress.setProgressRect((int) rect2.left, (int) rect2.top, (int) rect2.right, (int) rect2.bottom);
-            radialProgress.setProgress(Utilities.clamp(uploadingProgress, 1f, 0), true);
-            if (avatarImage.drawAvatar) {
-                radialProgress.draw(canvas);
+            float upload = Utilities.clamp(uploadingProgress, 1f, 0);
+            if (materialStoryRing) {
+                upload = materialUploadProgress.set(upload);
+                if (avatarImage.drawAvatar) drawAvatarArc(canvas, rect2, -90, 360f * upload, unreadPaint);
+            } else {
+                radialProgress.setDiff(0);
+                radialProgress.setPaint(unreadPaint);
+                radialProgress.setProgressRect((int) rect2.left, (int) rect2.top, (int) rect2.right, (int) rect2.bottom);
+                radialProgress.setProgress(upload, true);
+                if (avatarImage.drawAvatar) radialProgress.draw(canvas);
+                upload = radialProgress.getAnimatedProgress();
             }
             unreadPaint.setAlpha(wasAlpha);
             progressWasDrawn = true;
             boolean oldIsDone = progressIsDone;
-            progressIsDone = radialProgress.getAnimatedProgress() >= 0.98f;
+            progressIsDone = upload >= 0.98f;
             if (oldIsDone != progressIsDone) {
                 segmentsCountAnimated.set(count, true);
                 segmentsUnreadCountAnimated.set(unreadCount, true);
                 animateBounce();
             }
         } else {
+            if (materialStoryRing) materialUploadProgress.set(0f, true);
             progressWasDrawn = false;
         }
         if (progressToUploading < 1f) {
@@ -533,7 +547,9 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
                 paint.setStrokeWidth(AndroidUtilities.dp(2));
                 paint.setAlpha((int) (255 * segmentsAlpha));
                 boolean isForum = ChatObject.isForum(UserConfig.selectedAccount, dialogId);
-                if (!materialStoryRing && (isForum || useAvatarCornersRing())) {
+                if (materialStoryRing) {
+                    drawAvatarArc(canvas, rect2, 0, 360, paint);
+                } else if (isForum || useAvatarCornersRing()) {
                     float r = avatarCornersRingRadius(rect2, isForum);
                     canvas.drawRoundRect(rect2, r, r, paint);
                 } else {
@@ -562,9 +578,6 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
 
                 final float widthAngle = (360 - Math.max(0, animcount) * separatorAngle) / Math.max(1, animcount);
                 readPaint.setColor(ColorUtils.blendARGB(0x5affffff, 0x3a000000, actionBarProgress));
-                if (materialStoryRing) {
-                    readPaint.setColor(Theme.multAlpha(Theme.getColor(Theme.key_chat_messagePanelSend, resourcesProvider), .65f));
-                }
                 readPaintAlpha = readPaint.getAlpha();
                 float a = -90 - separatorAngle / 2f;
 
@@ -573,7 +586,27 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
                     final boolean isLive = i < circles.size() && circles.get(i).live;
                     if (isLive) hasLive = true;
                 }
-                if (hasLive) {
+                if (materialStoryRing) {
+                    if (hasLive) {
+                        AndroidUtilities.rectTmp.set(rect3);
+                        AndroidUtilities.rectTmp.inset(-dp(12), -dp(12));
+                        canvas.saveLayerAlpha(AndroidUtilities.rectTmp, 0xFF, Canvas.ALL_SAVE_FLAG);
+                    }
+                    rect2.set(rect1);
+                    rect2.inset(-dpf2(5.5f), -dpf2(5.5f));
+                    rect3.set(rect1);
+                    rect3.inset(-dpf2(2.5f), -dpf2(2.5f));
+                    int oldAlpha = materialUnreadPaint.getAlpha();
+                    materialUnreadPaint.setAlpha((int) (255 * segmentsAlpha));
+                    materialUnreadPaint.setStrokeWidth(dpf2(1.6f));
+                    drawAvatarArc(canvas, rect3, 0, 360, materialUnreadPaint);
+                    materialUnreadPaint.setAlpha(oldAlpha);
+                    readPaint.setColor(0xffe6d3b9);
+                    readPaint.setAlpha((int) (255 * segmentsAlpha));
+                    readPaint.setStrokeWidth(dpf2(1.6f));
+                    drawAvatarArc(canvas, rect2, 0, 360, readPaint);
+                    readPaint.setColor(ColorUtils.blendARGB(0x5affffff, 0x3a000000, actionBarProgress));
+                } else if (hasLive) {
                     AndroidUtilities.rectTmp.set(rect3);
                     AndroidUtilities.rectTmp.inset(-dp(12), -dp(12));
                     canvas.saveLayerAlpha(AndroidUtilities.rectTmp, 0xFF, Canvas.ALL_SAVE_FLAG);
@@ -590,7 +623,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
                     AndroidUtilities.rectTmp.set(rect3);
                     AndroidUtilities.rectTmp.inset(-dp(3), -dp(3));
                     livePaint.setStrokeWidth(dpf2(2.5f));
-                    drawArc(canvas, rect3, 0, 360, false, livePaint);
+                    drawAvatarArc(canvas, rect3, 0, 360, livePaint);
                     livePaint.setAlpha(wasAlpha);
 
                     if (bounceScale != 1) {
@@ -613,11 +646,11 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
                     final boolean isLive = i < circles.size() && circles.get(i).live;
                     Paint paint;
                     if (read < 1) {
-                        paint = (isLive ? livePaint : (unreadPaint = gradientTools.getPaint(rect2)));
+                        paint = isLive ? livePaint : (unreadPaint = gradientTools.getPaint(rect2));
                         final int wasAlpha = paint.getAlpha();
                         paint.setAlpha((int) (wasAlpha * (1f - read) * segmentsAlpha));
                         paint.setStrokeWidth(dpf2(isLive ? 3 : 2.33f));
-                        drawArc(canvas, rect2, a, -widthAngle * appear, false, paint);
+                        drawAvatarArc(canvas, rect2, a, -widthAngle * appear, paint);
                         paint.setAlpha(wasAlpha);
                     }
 
@@ -626,7 +659,7 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
                         final int wasAlpha = paint.getAlpha();
                         paint.setAlpha((int) (wasAlpha * read * segmentsAlpha));
                         paint.setStrokeWidth(dpf2(isLive ? 3 : 1.5f));
-                        drawArc(canvas, rect3, a, -widthAngle * appear, false, paint);
+                        drawAvatarArc(canvas, rect3, a, -widthAngle * appear, paint);
                         paint.setAlpha(wasAlpha);
                     }
 
@@ -840,6 +873,47 @@ public class ProfileStoriesView extends View implements NotificationCenter.Notif
         );
         float gap = (oval.width() - avatarWidth) / 2f;
         return avatarRadius + gap;
+    }
+
+    private final MaterialRingPath materialUnreadRing = new MaterialRingPath();
+    private final MaterialRingPath materialReadRing = new MaterialRingPath();
+    private final Path materialRingSegment = new Path();
+
+    private static class MaterialRingPath {
+        final Path path = new Path();
+        final PathMeasure measure = new PathMeasure();
+        final RectF rect = new RectF();
+
+        void update(RectF bounds) {
+            if (rect.equals(bounds)) return;
+            rect.set(bounds);
+            ExpressiveProfile.avatarMask(path, bounds.left, bounds.top, bounds.width(), bounds.height(), 0f, 0f);
+            measure.setPath(path, false);
+        }
+    }
+
+    private void drawAvatarArc(Canvas canvas, RectF bounds, float angle, float sweep, Paint paint) {
+        if (!materialStoryRing) {
+            drawArc(canvas, bounds, angle, sweep, false, paint);
+            return;
+        }
+        MaterialRingPath ring = bounds == rect3 ? materialReadRing : materialUnreadRing;
+        ring.update(bounds);
+        final float coverage = Math.abs(sweep) / 360f;
+        if (coverage >= 1f) {
+            canvas.drawPath(ring.path, paint);
+        } else if (coverage > 0) {
+            final float startAngle = sweep < 0f ? angle + sweep : angle;
+            final float start = ((startAngle % 360f) + 360f) % 360f / 360f;
+            final float end = start + coverage;
+            final float length = ring.measure.getLength();
+            materialRingSegment.rewind();
+            ring.measure.getSegment(start * length, Math.min(1f, end) * length, materialRingSegment, true);
+            if (end > 1f) {
+                ring.measure.getSegment(0, (end - 1f) * length, materialRingSegment, false);
+            }
+            canvas.drawPath(materialRingSegment, paint);
+        }
     }
 
     private void drawArc(Canvas canvas, RectF oval, float startAngle, float sweepAngle, boolean useCenter, Paint paint) {

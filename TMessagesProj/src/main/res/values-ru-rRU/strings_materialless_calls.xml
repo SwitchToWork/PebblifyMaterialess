@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="MateriallessCallBroadcast">Трансляция</string>
+    <string name="MateriallessCallStartBroadcast">Включить трансляцию</string>
+    <string name="MateriallessCallScreen">Экран</string>
+    <string name="MateriallessCallFront">Передняя</string>
+    <string name="MateriallessCallBack">Задняя</string>
+    <string name="MateriallessCallFrontCamera">Передняя камера</string>
+    <string name="MateriallessCallBackCamera">Задняя камера</string>
+</resources>

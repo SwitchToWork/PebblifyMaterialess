@@ -520,6 +520,10 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
         return false;
     }
 
+    protected int getEmojiAccount() {
+        return UserConfig.selectedAccount;
+    }
+
     boolean first = true;
 
     public void updateEmojiPacks(ArrayList<EmojiView.EmojiPack> emojiPacks) {
@@ -527,14 +531,14 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
             return;
         }
         if (first && (emojiPacks == null || emojiPacks.isEmpty())
-                && !MediaDataController.getInstance(UserConfig.selectedAccount).areStickersLoaded(MediaDataController.TYPE_EMOJIPACKS)) {
+                && !MediaDataController.getInstance(getEmojiAccount()).areStickersLoaded(MediaDataController.TYPE_EMOJIPACKS)) {
             return;
         }
         first = false;
         if (emojiPacks == null) {
             return;
         }
-        final boolean isPremium = UserConfig.getInstance(UserConfig.selectedAccount).isPremium() || allowEmojisForNonPremium();
+        final boolean isPremium = UserConfig.getInstance(getEmojiAccount()).isPremium() || allowEmojisForNonPremium();
         boolean hasInstalledUnlockedPacks = false;
         for (int i = 0; i < emojiPacks.size(); ++i) {
             EmojiView.EmojiPack pack = emojiPacks.get(i);
@@ -544,7 +548,7 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
             }
         }
         final boolean hidePacks = currentType != SelectAnimatedEmojiDialog.TYPE_REACTIONS
-                && NekoConfig.disableTrending.Bool() && !isPremium && !hasInstalledUnlockedPacks;
+                && currentType != SelectAnimatedEmojiDialog.TYPE_BADGE && NekoConfig.disableTrending.Bool() && !isPremium && !hasInstalledUnlockedPacks;
         final int childCount = contentView.getChildCount() - packsIndexStart - (settingsTab != null ? 1 : 0);
         final int previous = selected - packsIndexStart;
         final Long selectedId = previous >= 0 && previous < childCount ? ((EmojiTabButton) contentView.getChildAt(selected)).id() : null;
@@ -589,7 +593,7 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
                 if (newPack.forGroup) currentPackButton.id = (long) "forGroup".hashCode();
                 if (currentType == SelectAnimatedEmojiDialog.TYPE_AVATAR_CONSTRUCTOR) {
                     currentPackButton.setLock(!isPremium && !free ? true : null, false);
-                } else if (currentType == SelectAnimatedEmojiDialog.TYPE_FOLDER_ICON || currentType == SelectAnimatedEmojiDialog.TYPE_CHAT_REACTIONS || currentType == SelectAnimatedEmojiDialog.TYPE_SET_REPLY_ICON || currentType == SelectAnimatedEmojiDialog.TYPE_SET_REPLY_ICON_BOTTOM) {
+                } else if (currentType == SelectAnimatedEmojiDialog.TYPE_FOLDER_ICON || currentType == SelectAnimatedEmojiDialog.TYPE_BADGE || currentType == SelectAnimatedEmojiDialog.TYPE_CHAT_REACTIONS || currentType == SelectAnimatedEmojiDialog.TYPE_SET_REPLY_ICON || currentType == SelectAnimatedEmojiDialog.TYPE_SET_REPLY_ICON_BOTTOM) {
                     currentPackButton.setLock(null, false);
                 } else if (!isPremium && !free) {
                     currentPackButton.setLock(true, false);
@@ -848,7 +852,7 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
                 } else if (animatedEmojiDocument != null) {
                     base = MessageObject.findAnimatedEmojiEmoticon(animatedEmojiDocument, null);
                 } else if (animatedEmojiDocumentId != null) {
-                    TLRPC.Document doc = AnimatedEmojiDrawable.findDocument(UserConfig.selectedAccount, animatedEmojiDocumentId);
+                    TLRPC.Document doc = AnimatedEmojiDrawable.findDocument(getEmojiAccount(), animatedEmojiDocumentId);
                     if (doc != null) {
                         base = MessageObject.findAnimatedEmojiEmoticon(doc, null);
                     }
@@ -1327,16 +1331,16 @@ public class EmojiTabsStrip extends ScrollableHorizontalScrollView {
                 if (animatedEmoji == null && (animatedEmojiDocument != null || animatedEmojiDocumentId != null)) {
                     imageView.clearImage();
                     if (animatedEmojiDocument != null) {
-                        animatedEmoji = AnimatedEmojiDrawable.make(UserConfig.selectedAccount, animatedEmojiCacheType, animatedEmojiDocument);
+                        animatedEmoji = AnimatedEmojiDrawable.make(getEmojiAccount(), animatedEmojiCacheType, animatedEmojiDocument);
                     } else {
-                        animatedEmoji = AnimatedEmojiDrawable.make(UserConfig.selectedAccount, animatedEmojiCacheType, animatedEmojiDocumentId);
+                        animatedEmoji = AnimatedEmojiDrawable.make(getEmojiAccount(), animatedEmojiCacheType, animatedEmojiDocumentId);
                     }
                     animatedEmoji.addView(imageView);
                     imageView.setImageDrawable(animatedEmoji);
                 } else if (setObject != null) {
                     imageView.setImage(ImageLocation.getForStickerSet(setObject.set), "24_24", null, null, setObject);
                     if (setObject.needLoadSet != null) {
-                        MediaDataController.getInstance(UserConfig.selectedAccount).getStickerSet(setObject.needLoadSet, false);
+                        MediaDataController.getInstance(getEmojiAccount()).getStickerSet(setObject.needLoadSet, false);
                         setObject.needLoadSet = null;
                     }
                 }

@@ -237,6 +237,14 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         super(args);
     }
 
+    public static SettingsActivity forSearch() {
+        Bundle args = new Bundle();
+        args.putBoolean("searchOnly", true);
+        return new SettingsActivity(args);
+    }
+
+    private boolean searchOnly;
+
     private boolean pendingItemsUpdate;
     private boolean pendingItemsUpdateAnimated;
     private NotificationCenter.ObserversGroup observersGroup;
@@ -256,6 +264,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
         if (arguments != null) {
             hasMainTabs = arguments.getBoolean("hasMainTabs", false);
+            searchOnly = arguments.getBoolean("searchOnly", false);
         }
 
         additionNavigationBarHeight = hasMainTabs ? dp(app.exteraless.appearance.MainTabsUiHelper.getTabsViewHeightDp()) : 0;
@@ -374,6 +383,10 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
 
             @Override
             public void onSearchCollapse() {
+                if (searchOnly) {
+                    finishFragment();
+                    return;
+                }
                 animatorSearchPageVisible.setValue(false, true);
                 updateSettingsBottomPadding();
                 updateActionBarVisible();
@@ -584,7 +597,19 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         updateActionBarVisible(true, false);
 
         ViewCompat.setOnApplyWindowInsetsListener(contentView, this::onApplyWindowInsets);
-        return fragmentView = contentView;
+        fragmentView = contentView;
+        if (searchOnly) {
+            simpleActionBar.openSearchField(false, false);
+        }
+        return fragmentView;
+    }
+
+    @Override
+    public void onTransitionAnimationEnd(boolean isOpen, boolean backward) {
+        super.onTransitionAnimationEnd(isOpen, backward);
+        if (searchOnly && isOpen && !backward && simpleActionBar != null && searchItem.isSearchFieldVisible2()) {
+            AndroidUtilities.showKeyboard(simpleActionBar.getSearchField());
+        }
     }
 
     @Override

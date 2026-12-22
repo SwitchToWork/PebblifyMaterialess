@@ -111,6 +111,8 @@ public final class BadgePicker extends BottomSheet {
         ImageView previewView = new ImageView(context);
         AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable preview =
                 new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(previewView, dp(43));
+        final int account = fragment.getCurrentAccount();
+        preview.setCurrentAccount(account);
         previewView.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         previewView.setImageDrawable(preview);
         previewTile.addView(previewView, LayoutHelper.createFrame(46, 46, Gravity.CENTER));
@@ -156,21 +158,18 @@ public final class BadgePicker extends BottomSheet {
                 ExpressiveStyle.mix(accent, getThemedColor(Theme.key_dialogTextBlack), .12f)));
 
         SelectAnimatedEmojiDialog picker = new SelectAnimatedEmojiDialog(fragment, context, false, null,
-                SelectAnimatedEmojiDialog.TYPE_EMOJI_STATUS, false, fragment.getResourceProvider(), 0) {
-            @Override
-            protected boolean willApplyEmoji(View emojiView, Long id, TLRPC.Document document, TL_stars.TL_starGiftUnique gift, Integer until) {
-                return false;
-            }
-
+                SelectAnimatedEmojiDialog.TYPE_BADGE, false, fragment.getResourceProvider(), 0) {
             @Override
             protected void onEmojiSelected(View emojiView, Long id, TLRPC.Document document, TL_stars.TL_starGiftUnique gift, Integer until) {
                 if (id == null || id == 0 || gift != null) return;
                 selectedDocument = id;
                 if (document != null) {
-                    AnimatedEmojiDrawable.getDocumentFetcher(fragment.getCurrentAccount()).putDocument(document);
+                    AnimatedEmojiDrawable.getDocumentFetcher(account).putDocument(document);
+                    preview.set(document, true);
+                } else {
+                    preview.set(id, true);
                 }
                 setSelected(id);
-                preview.set(id, true);
                 placeholder.setVisibility(View.GONE);
                 confirm.setEnabled(true);
                 confirm.setAlpha(1f);

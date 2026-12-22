@@ -26,14 +26,16 @@ import tw.nekomimi.nekogram.NekoConfig;
 
 public final class LocalPremiumReactions {
     private static final String HEX = "0123456789abcdef";
-    private static final Map<String, Map<String, List<LocalReaction>>> chats = new LinkedHashMap<>(16, .75f, true) {
+    private static final Map<ChatKey, Map<String, List<LocalReaction>>> reactionsByChat = new LinkedHashMap<>(16, .75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Map<String, List<LocalReaction>>> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<ChatKey, Map<String, List<LocalReaction>>> eldest) {
             return size() > 16;
         }
     };
 
     private LocalPremiumReactions() {}
+
+    private record ChatKey(long self, long peer) {}
 
     private record LocalReaction(long actor, long emoji) {}
 
@@ -92,22 +94,18 @@ public final class LocalPremiumReactions {
         }
     }
 
-    private static String chatKey(long self, long peer) {
-        return self + ":" + peer;
-    }
-
     private static List<LocalReaction> entries(int account, MessageObject message) {
-        if (chats.isEmpty()) return null;
-        Map<String, List<LocalReaction>> chat = chats.get(chatKey(
+        if (reactionsByChat.isEmpty()) return null;
+        Map<String, List<LocalReaction>> chat = reactionsByChat.get(new ChatKey(
                 UserConfig.getInstance(account).getClientUserId(), message.getDialogId()));
         return chat == null ? null : chat.get(key(account, message));
     }
 
     public static void refresh(int account, long peer, Consumer<Boolean> result) {
-        long self = UserConfig.getInstance(account).getClientUserId();
+        ChatKey chat = new ChatKey(UserConfig.getInstance(account).getClientUserId(), peer);
         SharedLocalPremium.requestReactions(account, peer, null, (data, error) -> {
-            if (data == null || UserConfig.getInstance(account).getClientUserId() != self) {
-                boolean cleared = "unauthorized".equals(error) && chats.remove(chatKey(self, peer)) != null;
+            if (data == null || UserConfig.getInstance(account).getClientUserId() != chat.self()) {
+                boolean cleared = "unauthorized".equals(error) && reactionsByChat.remove(chat) != null;
                 result.accept(cleared);
                 return;
             }
@@ -116,23 +114,29 @@ public final class LocalPremiumReactions {
                 result.accept(false);
                 return;
             }
-            Map<String, List<LocalReaction>> next = new HashMap<>();
-            for (int i = 0; i < items.length(); i++) {
-                JSONObject item = items.optJSONObject(i);
-                if (item == null) continue;
-                long actor = item.optLong("actor");
-                long emoji;
-                try {
-                    emoji = Long.parseLong(item.optString("emoji"));
-                } catch (NumberFormatException ignored) {
-                    continue;
-                }
-                if ((actor == self || actor == peer) && emoji != 0) {
-                    next.computeIfAbsent(item.optString("message"), key -> new ArrayList<>()).add(new LocalReaction(actor, emoji));
-                }
-            }
-            result.accept(!next.equals(chats.put(chatKey(self, peer), next)));
+            Map<String, List<LocalReaction>> next = readReactions(items, chat);
+            result.accept(!next.equals(reactionsByChat.put(chat, next)));
         });
+    }
+
+    private static Map<String, List<LocalReaction>> readReactions(JSONArray items, ChatKey chat) {
+        Map<String, List<LocalReaction>> reactions = new HashMap<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject item = items.optJSONObject(i);
+            if (item == null) continue;
+            long actor = item.optLong("actor");
+            if (actor != chat.self() && actor != chat.peer()) continue;
+            long emoji;
+            try {
+                emoji = Long.parseLong(item.optString("emoji"));
+            } catch (NumberFormatException ignored) {
+                continue;
+            }
+            if (emoji != 0) {
+                reactions.computeIfAbsent(item.optString("message"), key -> new ArrayList<>()).add(new LocalReaction(actor, emoji));
+            }
+        }
+        return reactions;
     }
 
     public static void toggle(int account, MessageObject message, long emoji, SharedLocalPremium.GiftResult result) {
@@ -142,11 +146,13 @@ public final class LocalPremiumReactions {
             return;
         }
         long self = UserConfig.getInstance(account).getClientUserId();
-        List<LocalReaction> entries = entries(account, message);
+        long peer = message.getDialogId();
+        Map<String, List<LocalReaction>> chat = reactionsByChat.get(new ChatKey(self, peer));
+        List<LocalReaction> entries = chat == null ? null : chat.get(key);
         boolean remove = entries != null && entries.stream().anyMatch(entry -> entry.actor == self && entry.emoji == emoji);
         try {
             JSONObject body = new JSONObject().put("message", key).put("emoji", remove ? JSONObject.NULL : Long.toString(emoji));
-            SharedLocalPremium.requestReactions(account, message.getDialogId(), body, result);
+            SharedLocalPremium.requestReactions(account, peer, body, result);
         } catch (JSONException e) {
             throw new IllegalStateException(e);
         }

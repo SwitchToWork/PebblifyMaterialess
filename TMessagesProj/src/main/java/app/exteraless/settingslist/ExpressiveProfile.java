@@ -9,7 +9,6 @@ import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.ui.Components.ProfileActionsView.*;
 
 import android.content.Context;
-import android.content.res.ColorStateList;
 
 import app.exteraless.features.BuiltInFeatures;
 import android.graphics.Canvas;
@@ -19,7 +18,6 @@ import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -207,6 +205,10 @@ public final class ExpressiveProfile {
     }
 
     public static void avatarMask(Path path, int width, int height, float progress, float collapse) {
+        avatarMask(path, 0f, 0f, width, height, progress, collapse);
+    }
+
+    public static void avatarMask(Path path, float left, float top, float width, float height, float progress, float collapse) {
         path.rewind();
         float t = Math.max(0, Math.min(1, progress));
         float x = width * .5f, y = height * .5f;
@@ -217,8 +219,8 @@ public final class ExpressiveProfile {
             float edge = 1f / Math.max(Math.abs(dx), Math.abs(dy));
             petal += (1f - petal) * collapse;
             float scale = petal + (edge - petal) * t;
-            if (i == 0) path.moveTo(width, y);
-            else path.lineTo(x * (1 + dx * scale), y * (1 + dy * scale));
+            if (i == 0) path.moveTo(left + width, top + y);
+            else path.lineTo(left + x * (1 + dx * scale), top + y * (1 + dy * scale));
         }
         path.close();
     }
@@ -230,16 +232,9 @@ public final class ExpressiveProfile {
         AVATAR_OUTLINE.setColor(0xffffffff);
         AVATAR_OUTLINE.setAlpha(Math.round(255 * visibility));
         AVATAR_OUTLINE.setStyle(Paint.Style.STROKE);
-        if (mask != null) {
-            // The caller clips to the avatar outline, leaving the inside half of the stroke visible.
-            AVATAR_OUTLINE.setStrokeWidth(dp(5));
-            canvas.drawPath(mask, AVATAR_OUTLINE);
-        } else {
-            // The colored story ring sits outside this inner border.
-            AVATAR_OUTLINE.setStrokeWidth(dp(2));
-            float radius = Math.max(0, Math.min(width, height) / 2f - dp(4.5f));
-            canvas.drawCircle(width / 2f, height / 2f, radius, AVATAR_OUTLINE);
-        }
+        // The caller clips to the mask, leaving its inner half visible.
+        AVATAR_OUTLINE.setStrokeWidth(dp(5));
+        canvas.drawPath(mask, AVATAR_OUTLINE);
     }
 
     public int headerColor() {
@@ -686,8 +681,8 @@ public final class ExpressiveProfile {
         }
         LinearLayout tile = new LinearLayout(c);
         tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setBackground(new RippleDrawable(ColorStateList.valueOf((colors.text & 0x00ffffff) | 0x22000000),
-                null, ExpressiveStyle.shape(0xffffffff, 24, 24)));
+        int tileColor = ExpressiveStyle.mix(colors.surface, colors.primary, colors.dark ? .09f : .07f) | 0xff000000;
+        tile.setBackground(ExpressiveStyle.ripple(ExpressiveStyle.shape(tileColor, 24, 24), colors.text));
         tile.setPadding(dp(15), dp(14), dp(12), dp(15));
         tile.addView(profileBadge(c, icon, colors.pastel(shift), outline, 11), row(dp(46), dp(46), 0, 0));
         tile.addView(label(c, title, 16, colors.text, true), row(MATCH_PARENT, WRAP_CONTENT, 0, 11));

@@ -38,6 +38,8 @@ public class VoIPToggleButton extends FrameLayout {
     Paint circlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean drawBackground = true;
     private boolean drawRipple = true;
+    private boolean materialShape;
+    private boolean materialPill;
     private boolean animateBackground;
     Drawable[] icon = new Drawable[2];
 
@@ -113,6 +115,29 @@ public class VoIPToggleButton extends FrameLayout {
         }
     }
 
+    public void setMaterialShape(boolean pill) {
+        if (materialShape && materialPill == pill) return;
+        materialShape = true;
+        materialPill = pill;
+        for (TextView label : textView) {
+            label.setGravity(pill ? Gravity.CENTER : Gravity.CENTER_HORIZONTAL);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, pill ? 15 : 12);
+            label.setTypeface(pill ? AndroidUtilities.bold() : android.graphics.Typeface.DEFAULT);
+            label.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
+                    pill ? diameter : LayoutHelper.WRAP_CONTENT, 0,
+                    pill ? 34 : 0, pill ? 0 : diameter + 6, 0, 0));
+        }
+        rippleDrawable = null;
+        invalidate();
+    }
+
+    public float getIconCenterX() {
+        if (materialPill && currentText != null) {
+            return getWidth() / 2f - textView[0].getPaint().measureText(currentText) / 2f - dp(5);
+        }
+        return getWidth() / 2f;
+    }
+
     public void setDrawBackground(boolean value) {
         drawBackground = value;
     }
@@ -146,18 +171,28 @@ public class VoIPToggleButton extends FrameLayout {
             circlePaint.setColor(backgroundColor);
         }
 
-        float cx = getWidth() / 2f;
+        float cx = getIconCenterX();
         float cy = dp(diameter) / 2f;
         float radius = dp(diameter) / 2f;
+        float shapeWidth = materialShape ? getWidth() / 2f - (materialPill ? 0 : dp(3)) : radius;
+        float round = materialPill ? radius : dp(18);
         if (drawBackground) {
-            canvas.drawCircle(cx, cy, radius, circlePaint);
+            if (materialShape) {
+                canvas.drawRoundRect(getWidth() / 2f - shapeWidth, 0, getWidth() / 2f + shapeWidth, cy + radius,
+                        round, round, circlePaint);
+            } else {
+                canvas.drawCircle(cx, cy, radius, circlePaint);
+            }
         }
         if (rippleDrawable == null) {
-            rippleDrawable = Theme.createSimpleSelectorCircleDrawable(dp(diameter), 0, Color.BLACK);
+            rippleDrawable = materialShape
+                    ? MaterialCallStyle.control(Math.round(materialPill ? diameter / 2f : 18), Color.TRANSPARENT, Color.WHITE)
+                    : Theme.createSimpleSelectorCircleDrawable(dp(diameter), 0, Color.BLACK);
             rippleDrawable.setCallback(this);
         }
         if (drawRipple) {
-            rippleDrawable.setBounds((int) (cx - radius), (int) (cy - radius), (int) (cx + radius), (int) (cy + radius));
+            rippleDrawable.setBounds((int) (getWidth() / 2f - shapeWidth), (int) (cy - radius),
+                    (int) (getWidth() / 2f + shapeWidth), (int) (cy + radius));
             rippleDrawable.draw(canvas);
         }
 

@@ -20,6 +20,7 @@ import android.widget.FrameLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -39,6 +40,7 @@ public class VoIpSwitchLayout extends FrameLayout {
     }
 
     private final VoIPBackgroundProvider backgroundProvider;
+    private final MaterialCallStyle.Palette materialPalette;
     private VoIpButtonView voIpButtonView;
     private Type type;
     private final TextView currentTextView;
@@ -52,25 +54,31 @@ public class VoIpSwitchLayout extends FrameLayout {
     public VoIpSwitchLayout(@NonNull Context context, VoIPBackgroundProvider backgroundProvider) {
         super(context);
         this.backgroundProvider = backgroundProvider;
+        materialPalette = MaterialCallStyle.enabled() ? MaterialCallStyle.palette() : null;
         setWillNotDraw(true);
-        voIpButtonView = new VoIpButtonView(context, backgroundProvider);
-        addView(voIpButtonView, LayoutHelper.createFrame(VoIpButtonView.ITEM_SIZE + 1.5f, VoIpButtonView.ITEM_SIZE + 1.5f, Gravity.CENTER_HORIZONTAL));
+        voIpButtonView = new VoIpButtonView(context, backgroundProvider, materialPalette);
+        addView(voIpButtonView, buttonLayout());
 
         currentTextView = new TextView(context);
         currentTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         currentTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-        currentTextView.setTextColor(Color.WHITE);
+        currentTextView.setTextColor(materialPalette == null ? Color.WHITE : materialPalette.foreground());
         currentTextView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         addView(currentTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, VoIpButtonView.ITEM_SIZE + 6, 0, 2));
 
         newTextView = new TextView(context);
         newTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         newTextView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11);
-        newTextView.setTextColor(Color.WHITE);
+        newTextView.setTextColor(materialPalette == null ? Color.WHITE : materialPalette.foreground());
         newTextView.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         addView(newTextView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, VoIpButtonView.ITEM_SIZE + 6, 0, 2));
         currentTextView.setVisibility(GONE);
         newTextView.setVisibility(GONE);
+    }
+
+    private LayoutParams buttonLayout() {
+        return LayoutHelper.createFrame(materialPalette == null ? VoIpButtonView.ITEM_SIZE + 1.5f : LayoutHelper.MATCH_PARENT,
+                VoIpButtonView.ITEM_SIZE + 1.5f, Gravity.CENTER_HORIZONTAL);
     }
 
     private void setText(Type type, boolean isSelectedState) {
@@ -136,7 +144,7 @@ public class VoIpSwitchLayout extends FrameLayout {
     }
 
     private void attachNewButton(int rawRes, int size, boolean isSelected, Type type) {
-        final VoIpButtonView newVoIpButtonView = new VoIpButtonView(getContext(), backgroundProvider);
+        final VoIpButtonView newVoIpButtonView = new VoIpButtonView(getContext(), backgroundProvider, materialPalette);
         if (rawRes == R.raw.camera_flip2) {
             newVoIpButtonView.singleIcon = new RLottieDrawable(rawRes, size, size, true, null);
             newVoIpButtonView.singleIcon.setMasterParent(newVoIpButtonView);
@@ -148,7 +156,7 @@ public class VoIpSwitchLayout extends FrameLayout {
         newVoIpButtonView.setSelectedState(isSelected, false, type);
         newVoIpButtonView.setAlpha(0f);
         newVoIpButtonView.setOnBtnClickedListener(voIpButtonView.onBtnClickedListener);
-        addView(newVoIpButtonView, LayoutHelper.createFrame(VoIpButtonView.ITEM_SIZE + 1.5f, VoIpButtonView.ITEM_SIZE + 1.5f, Gravity.CENTER_HORIZONTAL));
+        addView(newVoIpButtonView, buttonLayout());
         final VoIpButtonView oldVoIpButton = voIpButtonView;
         voIpButtonView = newVoIpButtonView;
         newVoIpButtonView.animate().alpha(1f).setDuration(250).start();
@@ -270,6 +278,10 @@ public class VoIpSwitchLayout extends FrameLayout {
         private OnBtnClickedListener onBtnClickedListener;
         private ValueAnimator animator;
         private final VoIPBackgroundProvider backgroundProvider;
+        private final MaterialCallStyle.Palette materialPalette;
+        private Paint materialIconPaint;
+        private PorterDuffColorFilter materialIconLight;
+        private PorterDuffColorFilter materialIconDark;
 
         public void setSelectedState(boolean selectedState, boolean animate, Type type) {
             if (animator != null && animator.isRunning()) {
@@ -360,11 +372,18 @@ public class VoIpSwitchLayout extends FrameLayout {
             this.onBtnClickedListener = onBtnClickedListener;
         }
 
-        public VoIpButtonView(@NonNull Context context, VoIPBackgroundProvider backgroundProvider) {
+        private VoIpButtonView(@NonNull Context context, VoIPBackgroundProvider backgroundProvider, MaterialCallStyle.Palette materialPalette) {
             super(context);
             this.backgroundProvider = backgroundProvider;
-            backgroundProvider.attach(this);
-            setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            this.materialPalette = materialPalette;
+            if (materialPalette == null) {
+                backgroundProvider.attach(this);
+                setLayerType(View.LAYER_TYPE_SOFTWARE, null);
+            } else {
+                materialIconPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+                materialIconLight = new PorterDuffColorFilter(materialPalette.foreground(), PorterDuff.Mode.SRC_IN);
+                materialIconDark = new PorterDuffColorFilter(materialPalette.onHighlight(), PorterDuff.Mode.SRC_IN);
+            }
             whiteCirclePaint.setColor(Color.WHITE);
 
             maskPaint.setColor(Color.BLACK);
@@ -397,6 +416,12 @@ public class VoIpSwitchLayout extends FrameLayout {
             canvas.scale(pressedScale, pressedScale, getMeasuredWidth() / 2f, getMeasuredHeight() / 2f);
             float cx = getWidth() / 2f;
             float cy = getHeight() / 2f;
+
+            if (materialPalette != null) {
+                drawMaterialButton(canvas, cx, cy);
+                canvas.restore();
+                return;
+            }
 
             float left = getX() + ((View) getParent()).getX();
             float top = getY() + ((View) ((View) getParent()).getParent()).getY();
@@ -460,6 +485,20 @@ public class VoIpSwitchLayout extends FrameLayout {
                 selectedIcon.draw(canvas); //dimming icons
             }
             canvas.restore();
+        }
+
+        private void drawMaterialButton(Canvas canvas, float cx, float cy) {
+            float selected = singleIcon != null ? Math.max(0, singleIconBackgroundAlphaPercent - 20) / 80f
+                    : isSelectedState ? selectedRadius / (float) maxRadius : 1f - unselectedRadius / (float) maxRadius;
+            whiteCirclePaint.setColor(ColorUtils.blendARGB(materialPalette.control(), materialPalette.highlight(), selected));
+            float radius = AndroidUtilities.dpf2(18);
+            canvas.drawRoundRect(0, 0, getWidth(), getHeight(), radius, radius, whiteCirclePaint);
+            RLottieDrawable drawable = singleIcon != null ? singleIcon : isSelectedState ? selectedIcon : unSelectedIcon;
+            if (drawable == null) return;
+            int half = maxRadius;
+            drawable.setBounds((int) cx - half, (int) cy - half, (int) cx + half, (int) cy + half);
+            materialIconPaint.setColorFilter(selected > .48f ? materialIconDark : materialIconLight);
+            drawable.draw(canvas, materialIconPaint);
         }
 
         private boolean isAnimating() {
