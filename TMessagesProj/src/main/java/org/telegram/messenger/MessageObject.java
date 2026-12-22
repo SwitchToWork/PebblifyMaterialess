@@ -9185,7 +9185,10 @@ public class MessageObject {
         if (!(messageText instanceof Spannable)) {
             messageText = new SpannableStringBuilder(messageText);
         }
-        final boolean hasUrls = addEntitiesToText(messageText, useManualParse);
+        boolean hasUrls = addEntitiesToText(messageText, useManualParse);
+        if (!isRestrictedMessage) {
+            hasUrls |= tw.nekomimi.nekogram.helpers.SettingsHelper.addLocalSettingsLinks((Spannable) messageText);
+        }
         textLinksHidden = shouldHideLinks();
         if (textLinksHidden) {
             removeLinks(messageText);

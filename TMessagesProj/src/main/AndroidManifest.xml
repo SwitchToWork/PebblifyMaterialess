@@ -941,6 +941,8 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="materialless" android:path="/materialless" />
+                <data android:scheme="https" android:host="materialless" android:pathPrefix="/materialless/" />
                 <data android:scheme="https" android:host="materialless.bonanalama.workers.dev" android:path="/materialless" />
                 <data android:scheme="https" android:host="materialless.bonanalama.workers.dev" android:pathPrefix="/materialless/" />
             </intent-filter>

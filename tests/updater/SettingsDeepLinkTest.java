@@ -10,11 +10,12 @@ public class SettingsDeepLinkTest {
     static class Activity {}
     static class Uri {
         final List<String> segments;
-        final String row;
-        Uri(String path,String row){segments=Arrays.asList(path.split("/"));this.row=row;}
+        final String row, host;
+        Uri(String path,String row){this(MATERIALLESS_SETTINGS_DOMAIN,path,row);}
+        Uri(String host,String path,String row){segments=Arrays.asList(path.split("/"));this.row=row;this.host=host;}
         List<String> getPathSegments(){return segments;}
         String getScheme(){return "https";}
-        String getHost(){return "materialless.bonanalama.workers.dev";}
+        String getHost(){return host;}
         String getPath(){return "/"+String.join("/",segments);}
         static String encode(String value){return value.replace(" ", "%20");}
         String getQueryParameter(String key){return "r".equals(key)?row:null;}
@@ -80,7 +81,11 @@ public class SettingsDeepLinkTest {
                 || isTelegramSettingsLink("oppochatt/1234")
                 || isMateriallessSettingsLink(new Uri("v1/profiles","inputPlate"))
                 || !settingsLink("t.me","materialless","inputPlate",null)
-                        .equals("https://t.me/oppochatt/materialless?r=inputPlate")) {
+                        .equals("https://materialless/materialless?r=inputPlate")
+                || !isMateriallessSettingsLink(new Uri("materialless","materialless","hideViaBot"))
+                || isMateriallessSettingsLink(new Uri("materialless.invalid","materialless","hideViaBot"))
+                || !withChannelLink(settingsLink("t.me","materialless","hideViaBot",null))
+                        .equals("https://materialless/materialless?r=hideViaBot\nhttps://t.me/oppochatt")) {
             throw new AssertionError("Wrong materialless settings link");
         }
         BaseFragment[] opened = {null};

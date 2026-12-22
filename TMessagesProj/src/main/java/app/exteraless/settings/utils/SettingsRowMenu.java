@@ -17,6 +17,8 @@ import org.telegram.ui.Components.ItemOptions;
 
 import java.util.ArrayList;
 
+import tw.nekomimi.nekogram.helpers.SettingsHelper;
+
 public final class SettingsRowMenu {
 
     private SettingsRowMenu() {
@@ -36,7 +38,7 @@ public final class SettingsRowMenu {
         }
         options.addGapIf(hasText);
         options.add(R.drawable.msg_link, getString(R.string.CopyLink), () -> {
-            AndroidUtilities.addToClipboard(link);
+            AndroidUtilities.addToClipboard(SettingsHelper.withChannelLink(link));
             BulletinFactory.of(fragment).createCopyLinkBulletin().show();
         });
         options.show();

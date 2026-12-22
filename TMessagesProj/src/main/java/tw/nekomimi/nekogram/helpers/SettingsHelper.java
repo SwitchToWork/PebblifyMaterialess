@@ -5,7 +5,11 @@ import static org.telegram.ui.ProfileActivity.sendLogs;
 
 import android.app.Activity;
 import android.net.Uri;
+import android.text.Spannable;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.ClickableSpan;
+import android.text.style.URLSpan;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
@@ -20,6 +24,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import app.exteraless.ai.ui.AiSettingsActivity;
 import app.exteraless.icons.IconPacksActivity;
@@ -226,14 +231,20 @@ public class SettingsHelper {
 
     public static String settingsLink(String telegramDomain, String key, String row, String value) {
         final String path = linkPathFor(key);
-        final String base = isMateriallessPath(path) ? "https://t.me/" + MATERIALLESS_CHANNEL : "https://" + telegramDomain;
+        final String base = "https://" + (isMateriallessPath(path) ? HOST_MATERIALLESS : telegramDomain);
         final String link = base + "/" + path + "?r=" + Uri.encode(row);
         return value == null ? link : link + "&v=" + Uri.encode(value);
     }
 
+    public static String withChannelLink(String link) {
+        return link.startsWith("https://" + HOST_MATERIALLESS + "/")
+                ? link + "\nhttps://t.me/" + MATERIALLESS_CHANNEL : link;
+    }
+
     public static boolean isMateriallessSettingsLink(Uri uri) {
-        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())
-                || !MATERIALLESS_SETTINGS_DOMAIN.equalsIgnoreCase(uri.getHost())) return false;
+        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())) return false;
+        String host = uri.getHost();
+        if (!HOST_MATERIALLESS.equalsIgnoreCase(host) && !MATERIALLESS_SETTINGS_DOMAIN.equalsIgnoreCase(host)) return false;
         final String path = uri.getPath();
         return path != null && (path.equals("/" + HOST_MATERIALLESS) || path.startsWith("/" + HOST_MATERIALLESS + "/"))
                 && isDeepLink(path.substring(1));
@@ -618,5 +629,22 @@ public class SettingsHelper {
             }
         }
         return items;
+    }
+    private static final Pattern LOCAL_SETTINGS_LINK = Pattern.compile(
+            "(?<![\\p{Alnum}_@/])https://materialless/materialless(?:/[a-z]+)?\\?r=[A-Za-z0-9._%~!()*'-]+(?:&v=[A-Za-z0-9._%~!()*'-]*)?",
+            Pattern.CASE_INSENSITIVE);
+
+    public static boolean addLocalSettingsLinks(Spannable text) {
+        if (TextUtils.indexOf(text, "://") < 0) return false;
+        var matcher = LOCAL_SETTINGS_LINK.matcher(text);
+        boolean added = false;
+        while (matcher.find()) {
+            String link = matcher.group();
+            if (!isMateriallessSettingsLink(Uri.parse(link)) ||
+                    text.getSpans(matcher.start(), matcher.end(), ClickableSpan.class).length != 0) continue;
+            text.setSpan(new URLSpan(link), matcher.start(), matcher.end(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            added = true;
+        }
+        return added;
     }
 }
