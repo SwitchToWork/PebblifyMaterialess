@@ -25,6 +25,7 @@
 - The group creation screen has a redesigned header, search field, contact cards, and Next button.
 - List animation sliders are larger and can also be adjusted with minus and plus buttons.
 - Screen transitions have four presets, playback preview, duration, and travel controls.
+- Fixed a crash when opening Screen transitions.
 
 ## 1.8.8
 - Profile icons use more varied shapes and colors, and the add-contact icon keeps its proportions.

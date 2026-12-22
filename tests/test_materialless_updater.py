@@ -508,6 +508,16 @@ public class SaveHeaderTest {
             harness = harness.replace(f"// PRODUCTION_{marker}", method)
         self.run_java("SettingsSearchNavigationTest", harness)
 
+    def test_section_animation_header_is_hosted_outside_the_scroll_view(self):
+        from java_source import java_block
+        source = (JAVA / "app/exteraless/settings/SectionAnimationSettingsActivity.java").read_text(encoding="utf-8")
+        create = java_block(source, "public View createView(")
+        self.assertIn("FrameLayout root = new FrameLayout(context);", create)
+        self.assertIn("root.addView(scroll,", create)
+        self.assertIn("scroll.addView(content,", create)
+        self.assertIn("applyStandaloneSettingsHeader(scroll);", create)
+        self.assertIn("return fragmentView = root;", create)
+
     def test_unified_settings_keep_routes_and_preferences(self):
         source = (JAVA / "app/exteraless/settings/MateriallessSettingsActivity.java").read_text(encoding="utf-8")
         start = source.index("    public static final int PAGE_MAIN")

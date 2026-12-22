@@ -52,7 +52,9 @@ public final class SectionAnimationSettingsActivity extends BaseFragment {
         scroll.setDrawSectionCorners(false);
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
-        scroll.setBackgroundColor(colors.canvas);
+        FrameLayout root = new FrameLayout(context);
+        root.setBackgroundColor(colors.canvas);
+        root.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
         scroll.addView(content, -1, -2);
         applyStandaloneSettingsHeader(scroll);
 
@@ -112,7 +114,7 @@ public final class SectionAnimationSettingsActivity extends BaseFragment {
                 }, value -> value + " dp");
         content.addView(distance, ExpressiveStyle.row(-1, -2, 0, 8));
         refresh();
-        return fragmentView = scroll;
+        return fragmentView = root;
     }
 
     private TextView button(Context context, String label) {
