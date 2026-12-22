@@ -26,16 +26,16 @@ import tw.nekomimi.nekogram.NekoConfig;
 
 public final class LocalPremiumReactions {
     private static final String HEX = "0123456789abcdef";
-    private static final Map<String, Map<String, List<Entry>>> chats = new LinkedHashMap<>(16, .75f, true) {
+    private static final Map<String, Map<String, List<LocalReaction>>> chats = new LinkedHashMap<>(16, .75f, true) {
         @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Map<String, List<Entry>>> eldest) {
+        protected boolean removeEldestEntry(Map.Entry<String, Map<String, List<LocalReaction>>> eldest) {
             return size() > 16;
         }
     };
 
     private LocalPremiumReactions() {}
 
-    private record Entry(long actor, long emoji) {}
+    private record LocalReaction(long actor, long emoji) {}
 
     public static boolean supportsPeer(int account, long peer) {
         TLRPC.User user = peer > 0 ? MessagesController.getInstance(account).getUser(peer) : null;
@@ -91,9 +91,9 @@ public final class LocalPremiumReactions {
         return self + ":" + peer;
     }
 
-    private static List<Entry> entries(int account, MessageObject message) {
+    private static List<LocalReaction> entries(int account, MessageObject message) {
         if (chats.isEmpty()) return null;
-        Map<String, List<Entry>> chat = chats.get(chatKey(
+        Map<String, List<LocalReaction>> chat = chats.get(chatKey(
                 UserConfig.getInstance(account).getClientUserId(), message.getDialogId()));
         return chat == null ? null : chat.get(key(account, message));
     }
@@ -111,7 +111,7 @@ public final class LocalPremiumReactions {
                 result.accept(false);
                 return;
             }
-            Map<String, List<Entry>> next = new HashMap<>();
+            Map<String, List<LocalReaction>> next = new HashMap<>();
             for (int i = 0; i < items.length(); i++) {
                 JSONObject item = items.optJSONObject(i);
                 if (item == null) continue;
@@ -123,7 +123,7 @@ public final class LocalPremiumReactions {
                     continue;
                 }
                 if ((actor == self || actor == peer) && emoji != 0) {
-                    next.computeIfAbsent(item.optString("message"), key -> new ArrayList<>()).add(new Entry(actor, emoji));
+                    next.computeIfAbsent(item.optString("message"), key -> new ArrayList<>()).add(new LocalReaction(actor, emoji));
                 }
             }
             result.accept(!next.equals(chats.put(chatKey(self, peer), next)));
@@ -137,7 +137,7 @@ public final class LocalPremiumReactions {
             return;
         }
         long self = UserConfig.getInstance(account).getClientUserId();
-        List<Entry> entries = entries(account, message);
+        List<LocalReaction> entries = entries(account, message);
         boolean remove = entries != null && entries.stream().anyMatch(entry -> entry.actor == self && entry.emoji == emoji);
         try {
             JSONObject body = new JSONObject().put("message", key).put("emoji", remove ? JSONObject.NULL : Long.toString(emoji));
@@ -149,11 +149,11 @@ public final class LocalPremiumReactions {
 
     public static boolean isLocalButton(int account, MessageObject message, long emoji) {
         if (hasTelegramEmoji(message.messageOwner.reactions, emoji)) return false;
-        List<Entry> entries = entries(account, message);
+        List<LocalReaction> entries = entries(account, message);
         return entries != null && entries.stream().anyMatch(entry -> entry.emoji == emoji);
     }
 
-    private static boolean hasTelegramEmoji(TLRPC.MessageReactions official, long emoji) {
+    private static boolean hasTelegramEmoji(TLRPC.TL_messageReactions official, long emoji) {
         if (official == null) return false;
         for (TLRPC.ReactionCount count : official.results) {
             if (count.reaction instanceof TLRPC.TL_reactionCustomEmoji custom && custom.document_id == emoji) return true;
@@ -161,9 +161,9 @@ public final class LocalPremiumReactions {
         return false;
     }
 
-    public static TLRPC.MessageReactions forDisplay(int account, MessageObject message) {
-        TLRPC.MessageReactions official = message.messageOwner.reactions;
-        List<Entry> entries = entries(account, message);
+    public static TLRPC.TL_messageReactions forDisplay(int account, MessageObject message) {
+        TLRPC.TL_messageReactions official = message.messageOwner.reactions;
+        List<LocalReaction> entries = entries(account, message);
         if (entries == null || entries.isEmpty()) return official;
         long self = UserConfig.getInstance(account).getClientUserId();
         TLRPC.TL_messageReactions combined = new TLRPC.TL_messageReactions();
@@ -172,7 +172,7 @@ public final class LocalPremiumReactions {
             combined.recent_reactions.addAll(official.recent_reactions);
         }
         Map<Long, TLRPC.ReactionCount> counters = new LinkedHashMap<>();
-        for (Entry entry : entries) {
+        for (LocalReaction entry : entries) {
             if (hasTelegramEmoji(official, entry.emoji)) continue;
             TLRPC.ReactionCount count = counters.get(entry.emoji);
             if (count == null) {

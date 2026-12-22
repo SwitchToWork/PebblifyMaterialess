@@ -186,7 +186,7 @@ public class ReactionsLayoutInBubble {
                 messageObject.messageOwner.reactions = new TLRPC.TL_messageReactions();
             }
 
-            TLRPC.MessageReactions displayReactions = LocalPremiumReactions.forDisplay(currentAccount, messageObject);
+            TLRPC.TL_messageReactions displayReactions = LocalPremiumReactions.forDisplay(currentAccount, messageObject);
             comparator.dialogId = messageObject.getDialogId();
             if (displayReactions != null && displayReactions.results != null) {
                 var result = ReactionFilter.getReactionCountResult(currentAccount, messageObject.getDialogId(), displayReactions);
