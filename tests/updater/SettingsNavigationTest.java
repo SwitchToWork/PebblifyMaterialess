@@ -103,7 +103,13 @@ public class SettingsNavigationTest {
     static class BadgesAdminActivity extends Fragment {}
     static class MateriallessUpdateActivity extends Fragment {}
     static class MateriallessAboutActivity extends Fragment {}
+    static class SharedLocalPremium {
+        static boolean hasGiftSession(int account) { return false; }
+    }
     static class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
+        int currentAccount;
+        boolean linkRequested;
+        void linkLocalPremiumReactions() { linkRequested = true; }
         // PRODUCTION_ROWS
         @Override BaseNekoSettingsActivity getParentLayout(){return null;}
         void changePlate(String key,boolean value){BuiltInFeatures.setBool(key,value);}
@@ -119,6 +125,8 @@ public class SettingsNavigationTest {
         MateriallessSettingsActivity root=new MateriallessSettingsActivity();root.updateRows();root.verifyRows();
         MateriallessSettingsActivity appearance=(MateriallessSettingsActivity)root.open("interface");appearance.updateRows();appearance.verifyRows();
         MateriallessSettingsActivity chats=(MateriallessSettingsActivity)root.open("messages");chats.updateRows();chats.verifyRows();
+        chats.open("localPremiumReactions");
+        expect(chats.linkRequested, "reaction linking is reachable from chat settings");
         MateriallessSettingsActivity notifications=(MateriallessSettingsActivity)root.open("notifications");notifications.updateRows();notifications.verifyRows();
         expect(root.open("privacy") instanceof OpenExteraAyuMomentsActivity,"Ayu privacy features remain reachable");
         expect(root.open("general") instanceof OpenExteraGeneralActivity,"exteraless general features remain reachable");

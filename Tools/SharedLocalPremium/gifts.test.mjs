@@ -17,6 +17,9 @@ function database() {
     sqlite.exec(schema);
     sqlite.exec(chatSchema);
     sqlite.exec(chatSchema);
+    const reactionsSchema = readFileSync(new URL("./reactions.sql", import.meta.url), "utf8");
+    sqlite.exec(reactionsSchema);
+    sqlite.exec(reactionsSchema);
     function statement(query, args) {
         return {
             async run() { return { meta: sqlite.prepare(query).run(...args) }; },
@@ -49,8 +52,8 @@ async function setup() {
         const hash = Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(tokens[id]))).toString("hex");
         sqlite.prepare("INSERT INTO sessions VALUES (?, ?)").run(hash, id);
     }
-    async function call(path, id = 0, body) {
-        const response = await worker.fetch(new Request("https://worker.test/v1/gifts/" + path, {
+    async function call(path, id = 0, body, service = "gifts") {
+        const response = await worker.fetch(new Request("https://worker.test/v1/" + service + "/" + path, {
             method: body ? "POST" : "GET",
             headers: id ? { Authorization: "Bearer " + tokens[id] } : {},
             body: body && JSON.stringify(body),
@@ -264,4 +267,27 @@ test("private bot admin authorizes each operation and shares balances and editio
     assert.equal((await operate(2, "wear", { gift: received[0].id })).ok, true);
     assert.equal((await operate(2, "send", { gift: received[0].id, target: 1 })).ok, true);
     assert.equal((await call("users/1")).gifts.length, 2);
+});
+
+test("local reactions are private to the two linked accounts and can be replaced or removed", async () => {
+    const { call } = await setup();
+    const message = "ab".repeat(32);
+    const react = (peer, id, body) => call(String(peer), id, body, "reactions");
+
+    assert.equal((await react(2, 0)).status, 401);
+    assert.equal((await react(1, 1)).status, 400);
+    assert.equal((await react(2, 1, { message, emoji: "9223372036854775808" })).status, 400);
+    assert.equal((await react(2, 1, { message: "plain text", emoji: "5" })).status, 400);
+    assert.equal((await react(2, 1, { message, emoji: "9223372036854775807", actor: 3 })).ok, true);
+    assert.deepEqual((await react(1, 2)).reactions, [{ actor: 1, message, emoji: "9223372036854775807" }]);
+    assert.deepEqual((await react(2, 3)).reactions, []);
+    assert.deepEqual((await react(1, 3)).reactions, []);
+
+    assert.equal((await react(2, 1, { message, emoji: "-19" })).ok, true);
+    assert.equal((await react(1, 2, { message, emoji: "-19" })).ok, true);
+    const both = (await react(1, 2)).reactions.sort((first, second) => first.actor - second.actor);
+    assert.deepEqual(both, [{ actor: 1, message, emoji: "-19" }, { actor: 2, message, emoji: "-19" }]);
+    assert.equal((await react(2, 1, { message, emoji: null })).ok, true);
+    assert.equal((await react(2, 1, { message, emoji: null })).ok, true);
+    assert.deepEqual((await react(1, 2)).reactions, [{ actor: 2, message, emoji: "-19" }]);
 });

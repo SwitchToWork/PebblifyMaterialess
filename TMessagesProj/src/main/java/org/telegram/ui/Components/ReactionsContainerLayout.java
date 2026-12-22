@@ -2,6 +2,8 @@ package org.telegram.ui.Components;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 
+import app.exteraless.premium.LocalPremiumReactions;
+
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.LayoutTransition;
@@ -590,6 +592,10 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
                 ((ReactionHolderView) child).loopImageView.invalidate();
             }
         }
+    }
+
+    public boolean allowsLocalPremiumReactions() {
+        return type == TYPE_DEFAULT && LocalPremiumReactions.canChoose(currentAccount, messageObject);
     }
 
     public boolean showCustomEmojiReaction() {
@@ -1308,7 +1314,7 @@ public class ReactionsContainerLayout extends FrameLayout implements Notificatio
             visibleReactions.add(ReactionsLayoutInBubble.VisibleReaction.asStar());
         }
         filterReactions(visibleReactions);
-        showExpandableReactions = !hitLimit && (!allReactionsAvailable && visibleReactions.size() > 16 || allReactionsAvailable && !UserConfig.getInstance(currentAccount).isPremium() && MessagesController.getInstance(currentAccount).premiumFeaturesBlocked());
+        showExpandableReactions = !hitLimit && (!allReactionsAvailable && visibleReactions.size() > 16 || allReactionsAvailable && !allowsLocalPremiumReactions() && !UserConfig.getInstance(currentAccount).isPremium() && MessagesController.getInstance(currentAccount).premiumFeaturesBlocked());
         if (compactMessageMenu && !allReactionsAvailable && visibleReactions.size() >= COMPACT_MESSAGE_REACTION_LIMIT) {
             // Restricted chats open the picker populated only with their allowed reactions.
             showExpandableReactions = true;

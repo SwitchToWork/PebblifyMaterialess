@@ -64,7 +64,7 @@ public class SavedDockTransitionTest {
             throw new AssertionError("The dock and its fade must have matching visibility");
         }
         if (visible && (tabsViewWrapper.translationX != translation || fadeView.translationX != translation)) {
-            throw new AssertionError("Dock or fade did not move with the non-Saved page");
+            throw new AssertionError("Dock and fade must be centered on regular tabs");
         }
     }
 
@@ -76,7 +76,7 @@ public class SavedDockTransitionTest {
         pager.pages[1] = new View();
         pager.pages[0].translationX = -120;
         pager.pages[1].translationX = 240;
-        screen.checkLayout(true, -120); // Entering Saved: the old page carries the dock.
+        screen.checkLayout(false, 0); // Hide on the first frame of the transition into Saved.
         pager.current = 1;
         pager.pages[0] = pager.pages[1];
         pager.pages[0].translationX = 0;
@@ -85,7 +85,7 @@ public class SavedDockTransitionTest {
         pager.next = 0;
         pager.pages[1] = new View();
         pager.pages[1].translationX = -250;
-        screen.checkLayout(true, -250); // Dock returns as the incoming page becomes visible.
+        screen.checkLayout(false, 0); // Wait until Saved has left the screen.
         pager.pages[1] = null;
         screen.checkLayout(false, 0); // Canceled swipe.
         pager.current = 0;

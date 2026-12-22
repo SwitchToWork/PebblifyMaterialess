@@ -320,6 +320,41 @@ async function gifts(request, env, url) {
   return json({ ok: true });
 }
 
+async function reactions(request, env, path) {
+  const match = /^\/v1\/reactions\/([1-9][0-9]*)$/.exec(path);
+  if (!match || !["GET", "POST"].includes(request.method)) return json({ error: "not_found" }, 404);
+  const actor = Number(await userFromToken(request, env));
+  if (!validUserId(actor)) return json({ error: "unauthorized" }, 401);
+  const peer = Number(match[1]);
+  if (!validUserId(peer) || peer === actor) return json({ error: "bad_recipient" }, 400);
+
+  if (request.method === "GET") {
+    const { results } = await env.DB.prepare(
+      `SELECT actor, message_key AS message, emoji FROM local_reactions
+        WHERE (actor = ? AND peer = ?) OR (actor = ? AND peer = ?)
+        ORDER BY updated_at DESC, actor, message_key LIMIT 200`
+    ).bind(actor, peer, peer, actor).all();
+    return json({ reactions: results });
+  }
+
+  const body = await request.json().catch(() => null);
+  if (typeof body?.message !== "string" || !/^[0-9a-f]{64}$/.test(body.message) ||
+      (body.emoji !== null && (typeof body.emoji !== "string" || !/^-?[1-9][0-9]{0,18}$/.test(body.emoji) ||
+        BigInt(body.emoji) > 9223372036854775807n || BigInt(body.emoji) < -9223372036854775808n))) {
+    return json({ error: "bad_reaction" }, 400);
+  }
+  if (body.emoji === null) {
+    await env.DB.prepare("DELETE FROM local_reactions WHERE actor = ? AND peer = ? AND message_key = ?")
+      .bind(actor, peer, body.message).run();
+  } else {
+    await env.DB.prepare(
+      `INSERT INTO local_reactions (actor, peer, message_key, emoji, updated_at) VALUES (?, ?, ?, ?, ?)
+        ON CONFLICT (actor, peer, message_key) DO UPDATE SET emoji = excluded.emoji, updated_at = excluded.updated_at`
+    ).bind(actor, peer, body.message, body.emoji, Date.now()).run();
+  }
+  return json({ ok: true });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -327,6 +362,7 @@ export default {
     const method = request.method;
 
     try {
+      if (path.startsWith("/v1/reactions/")) return await reactions(request, env, path);
       if (path.startsWith("/v1/gifts/")) return await gifts(request, env, url);
 
       // Разовая установка вебхука

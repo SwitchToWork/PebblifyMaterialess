@@ -157,6 +157,7 @@ public class SettingsHelper {
     }
 
     private static final String HOST_MATERIALLESS = "materialless";
+    private static final String MATERIALLESS_CHANNEL = "oppochatt";
     private static final String MATERIALLESS_SETTINGS_DOMAIN = "materialless.bonanalama.workers.dev";
 
     private static final Set<String> EXTERALESS_SCREENS = new HashSet<>(Arrays.asList(
@@ -164,8 +165,15 @@ public class SettingsHelper {
             "ayumoments", "navigation", "menus", "media", "hiding", "materialless"));
 
     public static boolean isTelegramSettingsLink(String path) {
-        return path != null && (path.startsWith(HOST_NAGRAM + "/") || path.startsWith(HOST_EXTERALESS + "/"))
-                && isDeepLink(path);
+        if (path == null) return false;
+        if (path.startsWith(MATERIALLESS_CHANNEL + "/" + HOST_MATERIALLESS)) {
+            return isMateriallessPath(path.substring(MATERIALLESS_CHANNEL.length() + 1));
+        }
+        return (path.startsWith(HOST_NAGRAM + "/") || path.startsWith(HOST_EXTERALESS + "/")) && isDeepLink(path);
+    }
+
+    private static boolean isMateriallessPath(String path) {
+        return (HOST_MATERIALLESS.equals(path) || path.startsWith(HOST_MATERIALLESS + "/")) && isDeepLink(path);
     }
 
     public static boolean isDeepLink(String path) {
@@ -218,9 +226,8 @@ public class SettingsHelper {
 
     public static String settingsLink(String telegramDomain, String key, String row, String value) {
         final String path = linkPathFor(key);
-        final String domain = (path.equals(HOST_MATERIALLESS) || path.startsWith(HOST_MATERIALLESS + "/"))
-                ? MATERIALLESS_SETTINGS_DOMAIN : telegramDomain;
-        final String link = "https://" + domain + "/" + path + "?r=" + Uri.encode(row);
+        final String base = isMateriallessPath(path) ? "https://t.me/" + MATERIALLESS_CHANNEL : "https://" + telegramDomain;
+        final String link = base + "/" + path + "?r=" + Uri.encode(row);
         return value == null ? link : link + "&v=" + Uri.encode(value);
     }
 
@@ -238,6 +245,10 @@ public class SettingsHelper {
             return;
         }
         var segments = uri.getPathSegments();
+        if (segments.size() >= 2 && MATERIALLESS_CHANNEL.equals(segments.get(0)) &&
+                HOST_MATERIALLESS.equals(segments.get(1)) && isTelegramSettingsLink(String.join("/", segments))) {
+            segments = segments.subList(1, segments.size());
+        }
         if (segments.isEmpty() || segments.size() > 2) {
             unknown.run();
             return;

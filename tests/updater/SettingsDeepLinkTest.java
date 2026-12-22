@@ -2,6 +2,7 @@ import java.util.*;
 
 public class SettingsDeepLinkTest {
     static final String HOST_NAGRAM="nasettings",HOST_EXTERALESS="exteraless";
+    static final String MATERIALLESS_CHANNEL="oppochatt";
     static final String HOST_MATERIALLESS="materialless",MATERIALLESS_SETTINGS_DOMAIN="materialless.bonanalama.workers.dev";
     static final Map<String,String> TRANSLATOR_ROWS=new HashMap<>(),MOVED_ROWS=new HashMap<>(),NAGRAM_ROWS=new HashMap<>();
     // PRODUCTION_SCREENS
@@ -73,10 +74,20 @@ public class SettingsDeepLinkTest {
         if (!isMateriallessSettingsLink(new Uri("materialless","inputPlate"))
                 || !isTelegramSettingsLink("exteraless/materialless")
                 || isTelegramSettingsLink("materialless")
+                || !isTelegramSettingsLink("oppochatt/materialless")
+                || !isTelegramSettingsLink("oppochatt/materialless/appearance")
+                || isTelegramSettingsLink("oppochatt/materialless/unknown")
+                || isTelegramSettingsLink("oppochatt/1234")
                 || isMateriallessSettingsLink(new Uri("v1/profiles","inputPlate"))
                 || !settingsLink("t.me","materialless","inputPlate",null)
-                        .equals("https://materialless.bonanalama.workers.dev/materialless?r=inputPlate")) {
+                        .equals("https://t.me/oppochatt/materialless?r=inputPlate")) {
             throw new AssertionError("Wrong materialless settings link");
+        }
+        BaseFragment[] opened = {null};
+        processDeepLink(new Activity(), new Uri("oppochatt/materialless", "inputPlate"),
+                screen -> opened[0] = screen, () -> { throw new AssertionError("Channel URL was rejected"); });
+        if (!(opened[0] instanceof MateriallessSettingsActivity screen) || !"inputPlate".equals(screen.target)) {
+            throw new AssertionError("Channel URL lost the target row");
         }
         roundTrip("exteraless_general","pushServiceType",OpenExteraGeneralActivity.class);
         roundTrip("quick_stickers","qsSpeed",QuickStickersSettingsActivity.class);

@@ -720,8 +720,7 @@ public class ActionBarMenu extends LinearLayout {
             // The selection counter has weight 1. Leave space for its digits even with five or six actions.
             int slot = 0;
             if (isActionMode && separateButtons && MeasureSpec.getMode(widthMeasureSpec) != MeasureSpec.UNSPECIFIED) {
-                final boolean grouped = app.exteraless.features.BuiltInFeatures.groupHeaderButtons();
-                final int edge = grouped ? app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin() : 0;
+                final int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
                 if (getPaddingRight() != edge) setPadding(getPaddingLeft(), getPaddingTop(), edge, getPaddingBottom());
                 int available = MeasureSpec.getSize(widthMeasureSpec) - getPaddingLeft() - getPaddingRight();
                 int icons = 0;
@@ -736,7 +735,7 @@ public class ActionBarMenu extends LinearLayout {
                         available -= params.weight > 0 ? dp(42) : Math.max(params.width, child.getMeasuredWidth());
                     }
                 }
-                if (icons > 0) slot = Math.max(dp(24), Math.min(dp(grouped ? 46 : 52), available / icons));
+                if (icons > 0) slot = Math.max(dp(24), Math.min(dp(46), available / icons));
             }
             for (int a = 0, N = getChildCount(); a < N; a++) {
                 final View view = getChildAt(a);

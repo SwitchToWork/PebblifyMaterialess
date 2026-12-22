@@ -254,6 +254,14 @@ public final class SharedLocalPremium {
 
     public static void requestGifts(int account, String path, JSONObject body, boolean authenticated, GiftResult result) {
         if (!path.startsWith("/v1/gifts/")) throw new IllegalArgumentException("Invalid gift path");
+        requestForAccount(account, path, body, authenticated, result);
+    }
+
+    static void requestReactions(int account, long peer, JSONObject body, GiftResult result) {
+        requestForAccount(account, "/v1/reactions/" + peer, body, true, result);
+    }
+
+    private static void requestForAccount(int account, String path, JSONObject body, boolean authenticated, GiftResult result) {
         long userId = UserConfig.getInstance(account).getClientUserId();
         String token = authenticated ? prefs().getString("token_" + userId, "") : null;
         if (authenticated && (userId <= 0 || token.isEmpty())) {

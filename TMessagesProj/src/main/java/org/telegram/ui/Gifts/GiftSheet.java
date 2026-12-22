@@ -770,10 +770,23 @@ public class GiftSheet extends BottomSheetWithRecyclerListView implements Notifi
         simpleActionBar.setBackground(null);
 
         final ResaleGiftsFragment.BalancePill balanceView = new ResaleGiftsFragment.BalancePill(context, currentAccount, resourcesProvider);
-        balanceView.setBackground(glass.factory.create(balanceView)
-            .setColorProvider(BlurredBackgroundProviderImpl.simpleActionBar(resourcesProvider))
-            .setRadius(dp(23))
-            .setPadding(dp(ResaleGiftsFragment.BalancePill.GLASS_PADDING_DP)));
+        if (app.exteraless.features.BuiltInFeatures.expressiveSettings()) {
+            simpleActionBar.setSolidButtons(true);
+            int inset = dp(ResaleGiftsFragment.BalancePill.GLASS_PADDING_DP);
+            int edge = app.exteraless.appearance.ChatHeaderUiHelper.getEdgeMargin();
+            Drawable plate = app.exteraless.settingslist.ExpressiveStyle.shape(
+                    app.exteraless.appearance.ChatHeaderUiHelper.getButtonFillColor(resourcesProvider), 23, 23);
+            int contentLeft = balanceView.getPaddingLeft();
+            int contentRight = balanceView.getPaddingRight();
+            balanceView.setBackground(new android.graphics.drawable.InsetDrawable(plate, inset, inset, inset, inset));
+            balanceView.setPadding(contentLeft, inset, contentRight, inset);
+            balanceView.setTranslationX(inset - edge);
+        } else {
+            balanceView.setBackground(glass.factory.create(balanceView)
+                .setColorProvider(BlurredBackgroundProviderImpl.simpleActionBar(resourcesProvider))
+                .setRadius(dp(23))
+                .setPadding(dp(ResaleGiftsFragment.BalancePill.GLASS_PADDING_DP)));
+        }
         ScaleStateListAnimator.apply(balanceView);
         balanceView.setOnClickListener(v -> {
             if (balanceView.lastBalance <= 0) return;

@@ -47,7 +47,6 @@ import androidx.recyclerview.widget.LinearSmoothScroller;
 import androidx.recyclerview.widget.RecyclerView;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.SharedConfig;
 import org.telegram.messenger.AnimationNotificationsLocker;
 import org.telegram.messenger.Emoji;
 import org.telegram.messenger.MessagesController;
@@ -260,8 +259,8 @@ public class ViewPagerFixed extends FrameLayout {
 
     private ValueAnimator manualScrolling;
     private boolean expressiveTabTransition;
-    private static final long EXPRESSIVE_TAB_DURATION = 500;
-    private static final CubicBezierInterpolator TAB_LOW_TIER_EASING = new CubicBezierInterpolator(.4, 0, .2, 1);
+    private static final long EXPRESSIVE_TAB_DURATION = 300;
+    private static final CubicBezierInterpolator TAB_NAVIGATION_EASING = new CubicBezierInterpolator(.4, 0, .2, 1);
     public boolean scrollToPosition(int page) {
         if (page == currentPosition || (manualScrolling != null && nextPosition == page)) {
             return false;
@@ -277,11 +276,10 @@ public class ViewPagerFixed extends FrameLayout {
         updateViewForIndex(1);
 
         final boolean expressive = expressiveTabTransition = useExpressiveTabTransition();
-        final boolean spring = expressive && SharedConfig.getDevicePerformanceClass() != SharedConfig.PERFORMANCE_CLASS_LOW;
         if (expressive) currentProgress = 0f;
         onTabPageSelected(page, forward);
         final int tX = viewPages[0] != null ? viewPages[0].getMeasuredWidth() : 0;
-        setTranslationX(viewPages[1], expressive || forward ? tX : -tX);
+        setTranslationX(viewPages[1], forward ? tX : -tX);
         if (expressive) {
             viewPages[1].setAlpha(0f);
             viewPages[1].bringToFront();
@@ -295,14 +293,12 @@ public class ViewPagerFixed extends FrameLayout {
             }
             if (expressive) {
                 final int width = viewPages[0].getMeasuredWidth();
-                final float slide = spring ? expressiveSpring(progress, .8f, 380f) : TAB_LOW_TIER_EASING.getInterpolation(progress);
-                // YouGram MainScreen uses an incoming screen above the old one, with 1/3 parallax.
-                setTranslationX(viewPages[1], width * (1f - slide));
-                setTranslationX(viewPages[0], -width * slide / 3f);
-                final float fadeIn = spring ? expressiveSpring(progress, 1f, 1600f) : progress;
-                final float fadeOut = spring ? expressiveSpring(progress, 1f, 3800f) : Math.min(1f, progress * 2f);
-                viewPages[1].setAlpha(fadeIn);
-                viewPages[0].setAlpha(1f - fadeOut);
+                final float slide = TAB_NAVIGATION_EASING.getInterpolation(progress);
+                final float direction = forward ? 1f : -1f;
+                setTranslationX(viewPages[1], direction * width * (1f - slide));
+                setTranslationX(viewPages[0], -direction * width * slide / 3f);
+                viewPages[1].setAlpha(slide);
+                viewPages[0].setAlpha(1f - slide);
                 progress = slide;
             } else if (animatingForward) {
                 setTranslationX(viewPages[1], viewPages[0].getMeasuredWidth() * (1f - progress));
@@ -345,7 +341,7 @@ public class ViewPagerFixed extends FrameLayout {
                 notificationsLocker.unlock();
             }
         });
-        manualScrolling.setDuration(spring ? EXPRESSIVE_TAB_DURATION : getManualScrollDuration());
+        manualScrolling.setDuration(expressive ? EXPRESSIVE_TAB_DURATION : getManualScrollDuration());
         manualScrolling.setInterpolator(expressive ? new LinearInterpolator() : getManualScrollInterpolator());
         manualScrolling.start();
         return true;
@@ -353,19 +349,6 @@ public class ViewPagerFixed extends FrameLayout {
 
     protected boolean useExpressiveTabTransition() {
         return false;
-    }
-
-    private static float expressiveSpring(float timeFraction, float damping, float stiffness) {
-        if (timeFraction >= 1f) return 1f;
-        final double time = timeFraction * EXPRESSIVE_TAB_DURATION / 1000.0;
-        final double frequency = Math.sqrt(stiffness);
-        final double drag = frequency * damping;
-        if (damping == 1f) {
-            return (float) (1 - (1 + drag * time) * Math.exp(-drag * time));
-        }
-        final double oscillation = frequency * Math.sqrt(1 - damping * damping);
-        final double offset = Math.cos(oscillation * time) + drag / oscillation * Math.sin(oscillation * time);
-        return (float) (1 - offset * Math.exp(-drag * time));
     }
 
     protected long getManualScrollDuration() {

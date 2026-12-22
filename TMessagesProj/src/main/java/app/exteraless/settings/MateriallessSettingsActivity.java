@@ -31,6 +31,8 @@ import app.exteraless.chats.ChatsConfig;
 import app.exteraless.features.BuiltInFeatures;
 import app.exteraless.features.MessageMotion;
 import app.exteraless.features.QuickStickers;
+import app.exteraless.premium.LocalPremiumReactions;
+import app.exteraless.premium.SharedLocalPremium;
 import app.exteraless.settingslist.MslConfig;
 import app.exteraless.settingslist.ExpressivePreference;
 import app.exteraless.settingslist.ExpressiveStyle;
@@ -141,7 +143,7 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
                     cardNames()[BuiltInFeatures.largeCards() ? 1 : 0], R.drawable.msg_list, this::chooseCardSize);
             toggle("materialMotion", tr("Анимации Material", "Material animations"), R.drawable.msg_autodelete,
                     BuiltInFeatures::materialMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.MATERIAL_MOTION, !BuiltInFeatures.materialMotion()));
-            toggle("springNavigation", tr("Пружина при навигации", "Navigation spring"), R.drawable.msg_speed,
+            toggle("springNavigation", tr("Плавные переходы вкладок", "Smooth tab transitions"), R.drawable.msg_speed,
                     BuiltInFeatures::springNavigation, () -> BuiltInFeatures.setBool(BuiltInFeatures.SPRING_NAVIGATION, !BuiltInFeatures.springNavigation()));
             toggle("profileDropdownMotion", tr("Анимация открытия профилей", "Profile opening animation"), R.drawable.msg_openprofile,
                     BuiltInFeatures::profileDropdownMotion, () -> BuiltInFeatures.setBool(BuiltInFeatures.PROFILE_DROPDOWN_MOTION, !BuiltInFeatures.profileDropdownMotion()));
@@ -238,6 +240,11 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
             link("chats", tr("Поведение чатов", "Chat behavior"),
                     tr("Сообщения, поиск и поле ввода", "Messages, search and composer"), R.drawable.msg_discussion,
                     () -> presentFragment(new OpenExteraChatsActivity()));
+            link("localPremiumReactions", tr("Реакции materialless", "materialless reactions"),
+                    SharedLocalPremium.hasGiftSession(currentAccount)
+                            ? tr("Аккаунт подключён", "Account linked")
+                            : tr("Подключите аккаунт, чтобы видеть реакции в личных чатах", "Link your account to see reactions in private chats"),
+                    R.drawable.msg_reactions, this::linkLocalPremiumReactions);
             link("menus", tr("Меню и действия", "Menus and actions"),
                     tr("Команды чата и меню сообщений", "Chat actions and message menus"), R.drawable.msg_list,
                     () -> presentFragment(new OpenExteraChatsActivity(OpenExteraChatsActivity.SCREEN_MENUS)));
@@ -341,6 +348,20 @@ public class MateriallessSettingsActivity extends BaseNekoSettingsActivity {
             if (!viewer.isVisibleOrAnimating()) viewer.destroyPhotoViewer();
         }
         refreshDesign();
+    }
+
+    private void linkLocalPremiumReactions() {
+        if (SharedLocalPremium.hasGiftSession(currentAccount)) return;
+        LocalPremiumReactions.confirmLink(this, linked -> {
+            if (isFinished) return;
+            if (linked) {
+                updateRows();
+                if (listAdapter != null) listAdapter.notifyDataSetChanged();
+            } else {
+                BulletinFactory.of(this).createSimpleBulletin(R.raw.e_hand_2,
+                        tr("Не удалось привязать аккаунт", "Could not link the account")).show();
+            }
+        });
     }
 
     private void refreshDesign() {

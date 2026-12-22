@@ -70,4 +70,8 @@
     <string name="AppIconsSelect">Выбрать</string>
     <string name="AppIconsApply">Применить</string>
     <string name="AppIconsKeep">Оставить эту</string>
+    <string name="MateriallessLocalReactionLinkTitle">Привязать аккаунт</string>
+    <string name="MateriallessLocalReactionLinkText">Привяжите Telegram через бота materialless, чтобы собеседник видел вашу реакцию в materialless.</string>
+    <string name="MateriallessLocalReactionLinkAction">Привязать</string>
+    <string name="MateriallessLocalReactionError">Не удалось сохранить реакцию materialless</string>
 </resources>

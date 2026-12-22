@@ -3,6 +3,8 @@ package org.telegram.ui.Components.Reactions;
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
 
+import app.exteraless.premium.LocalPremiumReactions;
+
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -184,9 +186,10 @@ public class ReactionsLayoutInBubble {
                 messageObject.messageOwner.reactions = new TLRPC.TL_messageReactions();
             }
 
+            TLRPC.MessageReactions displayReactions = LocalPremiumReactions.forDisplay(currentAccount, messageObject);
             comparator.dialogId = messageObject.getDialogId();
-            if (messageObject.messageOwner.reactions != null && messageObject.messageOwner.reactions.results != null) {
-                var result = ReactionFilter.getReactionCountResult(currentAccount, messageObject.getDialogId(), messageObject.messageOwner.reactions);
+            if (displayReactions != null && displayReactions.results != null) {
+                var result = ReactionFilter.getReactionCountResult(currentAccount, messageObject.getDialogId(), displayReactions);
                 var visibleReactionCounts = result.counts();
                 int totalCount = result.totalCount();
                 boolean includeEmptyStarButton = false;
@@ -256,7 +259,7 @@ public class ReactionsLayoutInBubble {
                     button.inGroup = messageObject.hasValidGroupId();
                     reactionButtons.add(button);
                     hasPaidReaction = hasPaidReaction || button.paid;
-                    if (!isSmall && !isTag && messageObject.messageOwner.reactions.recent_reactions != null) {
+                    if (!isSmall && !isTag && displayReactions.recent_reactions != null) {
                         ArrayList<TLObject> users = null;
 
                         if (messageObject.getDialogId() > 0 && !UserObject.isReplyUser(messageObject.getDialogId())) {
@@ -287,8 +290,8 @@ public class ReactionsLayoutInBubble {
                                 button.counterDrawable.setCount(0, false);
                             }
                         } else if (reactionCount.count <= 3 && totalCount <= 3) {
-                            for (int j = 0; j < messageObject.messageOwner.reactions.recent_reactions.size(); j++) {
-                                TLRPC.MessagePeerReaction recent = messageObject.messageOwner.reactions.recent_reactions.get(j);
+                            for (int j = 0; j < displayReactions.recent_reactions.size(); j++) {
+                                TLRPC.MessagePeerReaction recent = displayReactions.recent_reactions.get(j);
                                 if (recent != null && ReactionFilter.isBlockedPeer(currentAccount, messageObject.getDialogId(), MessageObject.getPeerId(recent.peer_id))) {
                                     continue;
                                 }

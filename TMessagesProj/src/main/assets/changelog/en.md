@@ -6,6 +6,13 @@
 - Profile gifts grow when pressed and use translucent backgrounds.
 - Long-press profile rows to reorder them. The order is saved per profile.
 
+**v2 updates**
+- The dock hides immediately when opening Saved Messages. Tabs slide and fade with smooth easing.
+- Chat selection buttons align with the chat card edges. The Add Contact and Block panel has equal side spacing and a centered divider.
+- The gift screen has a redesigned back button and Stars balance pill.
+- New settings links use the @oppochatt channel. Previously shared links still open.
+- Added support for Local Premium reactions in regular private chats between linked accounts. Sync requires the materialless Worker update.
+
 ## 1.8.8
 - Profile icons use more varied shapes and colors, and the add-contact icon keeps its proportions.
 - Links render in the Links tab, and shared media sections have a title background again.

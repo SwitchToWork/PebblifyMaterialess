@@ -28,6 +28,9 @@ import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 import static org.telegram.ui.bots.AffiliateProgramFragment.percents;
 
+import app.exteraless.premium.LocalPremiumReactions;
+import app.exteraless.premium.SharedLocalPremium;
+
 import android.Manifest;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
@@ -1345,6 +1348,10 @@ public class ChatActivity extends BaseFragment implements
     private ChatMessageCell dummyMessageCell;
     protected FireworksOverlay fireworksOverlay;
     private app.exteraless.gifts.VisualGiftHistory materiallessGiftHistory;
+
+    private boolean localReactionSyncActive;
+    private boolean localReactionSaving;
+    private final Runnable localReactionSync = this::refreshLocalPremiumReactions;
 
     private boolean swipeBackEnabled = true;
 
@@ -3799,6 +3806,7 @@ public class ChatActivity extends BaseFragment implements
 
     @Override
     public void onFragmentDestroy() {
+        stopLocalPremiumReactionSync();
         if (materiallessGiftHistory != null) materiallessGiftHistory.stop();
         app.exteraless.badges.BadgesRepository.INSTANCE.removeListener(badgesListener);
         app.exteraless.features.MessageMotion.closed(this); // materialless
@@ -33198,8 +33206,9 @@ public class ChatActivity extends BaseFragment implements
         }
 
         if (contactActionsDivider != null) {
-            contactActionsDivider.setVisibility(addToContactsButton.getVisibility() == View.VISIBLE
-                    && reportSpamButton.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
+            boolean paired = addToContactsButton.getVisibility() == View.VISIBLE && reportSpamButton.getVisibility() == View.VISIBLE;
+            contactActionsDivider.setVisibility(paired ? View.VISIBLE : View.GONE);
+            topChatPanelView.setPaddingRelative(dp(paired ? 42 : 6), dp(6), dp(6), dp(6));
         }
         if (userBlocked || ((addToContactsButton == null || addToContactsButton.getVisibility() == View.GONE) && (reportSpamButton == null || reportSpamButton.getVisibility() == View.GONE))) {
             show = false;
@@ -33504,6 +33513,8 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        localReactionSyncActive = true;
+        refreshLocalPremiumReactions();
         refreshMateriallessGiftHistory();
         app.exteraless.features.QuickStickers.attach(this); // materialless: веер стикеров по долгому нажатию
         cachedIsGestureNavigation = AndroidUtil.isGestureNavigation(getContext());
@@ -33747,6 +33758,7 @@ public class ChatActivity extends BaseFragment implements
     @Override
     public void onPause() {
         super.onPause();
+        stopLocalPremiumReactionSync();
         if (materiallessGiftHistory != null) materiallessGiftHistory.stop();
         app.exteraless.features.QuickStickers.close(); // materialless: веер не висит после ухода из чата
         if (!openingNextChat && pullingDownOffset > 0) retractNextChatPreview();
@@ -36892,12 +36904,69 @@ public class ChatActivity extends BaseFragment implements
         }
     }
 
+    private void stopLocalPremiumReactionSync() {
+        localReactionSyncActive = false;
+        AndroidUtilities.cancelRunOnUIThread(localReactionSync);
+    }
+
+    private void refreshLocalPremiumReactions() {
+        AndroidUtilities.cancelRunOnUIThread(localReactionSync);
+        long peer = getDialogId();
+        if (!localReactionSyncActive || isInsideContainer || chatMode != MODE_DEFAULT ||
+                !LocalPremiumReactions.supportsPeer(currentAccount, peer) ||
+                !SharedLocalPremium.hasGiftSession(currentAccount)) return;
+        LocalPremiumReactions.refresh(currentAccount, peer, changed -> {
+            if (changed && localReactionSyncActive && getDialogId() == peer) {
+                for (MessageObject message : messages) {
+                    message.reactionsChanged = true;
+                }
+                updateVisibleRows(message -> message != null && message.getDialogId() == peer);
+            }
+        });
+        AndroidUtilities.runOnUIThread(localReactionSync, 15000);
+    }
+
+    private void toggleLocalPremiumReaction(MessageObject message, long emoji) {
+        if (localReactionSaving || isFinished || !localReactionSyncActive || message.getDialogId() != getDialogId()) return;
+        if (!SharedLocalPremium.hasGiftSession(currentAccount)) {
+            LocalPremiumReactions.confirmLink(this, linked -> {
+                if (linked) {
+                    toggleLocalPremiumReaction(message, emoji);
+                } else {
+                    showLocalReactionError();
+                }
+            });
+            return;
+        }
+        localReactionSaving = true;
+        LocalPremiumReactions.toggle(currentAccount, message, emoji, (data, error) -> {
+            localReactionSaving = false;
+            if (data != null) {
+                refreshLocalPremiumReactions();
+            } else {
+                showLocalReactionError();
+            }
+        });
+    }
+
+    private void showLocalReactionError() {
+        if (!localReactionSyncActive || isFinished) return;
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.e_hand_2,
+                getString(R.string.MateriallessLocalReactionError)).show();
+    }
+
     public void selectReaction(View cell, MessageObject primaryMessage, ReactionsContainerLayout reactionsLayout, View fromView, float x, float y, ReactionsLayoutInBubble.VisibleReaction visibleReaction, boolean fromDoubleTap, boolean bigEmoji, boolean addToRecent, boolean withoutAnimation) {
         if (isInScheduleMode() || primaryMessage == null) {
             return;
         }
         if (getMessagesController().isFrozen()) {
             AccountFrozenAlert.show(currentAccount);
+            return;
+        }
+        if (visibleReaction != null && visibleReaction.documentId != 0 &&
+                LocalPremiumReactions.canChoose(currentAccount, primaryMessage)) {
+            closeMenu();
+            toggleLocalPremiumReaction(primaryMessage, visibleReaction.documentId);
             return;
         }
         if (visibleReaction != null && visibleReaction.isStar) {
@@ -51120,6 +51189,14 @@ public class ChatActivity extends BaseFragment implements
             return;
         }
         if (messageObject == null) return;
+        if (reaction.reaction instanceof TLRPC.TL_reactionCustomEmoji custom &&
+                LocalPremiumReactions.isLocalButton(currentAccount, messageObject, custom.document_id)) {
+            if (!longpress && LocalPremiumReactions.canChoose(currentAccount, messageObject) &&
+                    !getMessagesController().isFrozen()) {
+                toggleLocalPremiumReaction(messageObject, custom.document_id);
+            }
+            return;
+        }
         if (getUserConfig().getClientUserId() == getDialogId() && messageObject.areTags() && !getUserConfig().isPremium()) {
             if (longpress) return;
             new PremiumFeatureBottomSheet(ChatActivity.this, PremiumPreviewFragment.PREMIUM_FEATURE_SAVED_TAGS, true).show();

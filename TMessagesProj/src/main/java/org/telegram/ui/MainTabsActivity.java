@@ -1490,25 +1490,15 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
-    /**
-     * During a Saved Messages transition the dock belongs to the other page.
-     * Moving it with that page keeps both the controls and their bottom fade off Saved Messages.
-     */
+    /** Saved Messages owns the bottom of the screen as soon as its page becomes visible. */
     private float getDockPageTranslation() {
         if (viewPager == null || !usesDockPager()) return 0f;
-        final int savedPosition = dockPagerKeys().indexOf("saved");
-        if (savedPosition < 0) return 0f;
-
-        final View[] pages = viewPager.getViewPages();
-        final View current = pages[0];
-        final View next = pages[1];
-        final boolean nextVisible = next != null && next.getVisibility() == View.VISIBLE;
-        if (viewPager.getCurrentPosition() == savedPosition) {
-            return nextVisible && viewPager.getNextPosition() != savedPosition
-                    ? next.getTranslationX() : Float.NaN;
-        }
-        if (nextVisible && viewPager.getNextPosition() == savedPosition && current != null) {
-            return current.getTranslationX();
+        int saved = dockPagerKeys().indexOf("saved");
+        if (saved < 0) return 0f;
+        View next = viewPager.getViewPages()[1];
+        if (viewPager.getCurrentPosition() == saved
+                || next != null && next.getVisibility() == View.VISIBLE && viewPager.getNextPosition() == saved) {
+            return Float.NaN;
         }
         return 0f;
     }

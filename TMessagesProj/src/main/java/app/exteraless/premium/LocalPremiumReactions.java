@@ -1,0 +1,191 @@
+package app.exteraless.premium;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessageObject;
+import org.telegram.messenger.R;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.UserConfig;
+import org.telegram.tgnet.TLRPC;
+import org.telegram.ui.ActionBar.AlertDialog;
+import org.telegram.ui.ActionBar.BaseFragment;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+
+import tw.nekomimi.nekogram.NekoConfig;
+
+public final class LocalPremiumReactions {
+    private static final String HEX = "0123456789abcdef";
+    private static final Map<String, Map<String, List<Entry>>> chats = new LinkedHashMap<>(16, .75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Map<String, List<Entry>>> eldest) {
+            return size() > 16;
+        }
+    };
+
+    private LocalPremiumReactions() {}
+
+    private record Entry(long actor, long emoji) {}
+
+    public static boolean supportsPeer(int account, long peer) {
+        TLRPC.User user = peer > 0 ? MessagesController.getInstance(account).getUser(peer) : null;
+        return user != null && !user.bot && !user.deleted && peer != UserConfig.getInstance(account).getClientUserId();
+    }
+
+    public static boolean canChoose(int account, MessageObject message) {
+        return NekoConfig.localPremium.Bool() && !UserConfig.getInstance(account).isPremium() && key(account, message) != null;
+    }
+
+    public static void confirmLink(BaseFragment fragment, SharedLocalPremium.Result result) {
+        if (fragment.getParentActivity() == null) return;
+        fragment.showDialog(new AlertDialog.Builder(fragment.getParentActivity(), fragment.getResourceProvider())
+                .setTitle(LocaleController.getString(R.string.MateriallessLocalReactionLinkTitle))
+                .setMessage(LocaleController.getString(R.string.MateriallessLocalReactionLinkText))
+                .setNegativeButton(LocaleController.getString(R.string.Cancel), null)
+                .setPositiveButton(LocaleController.getString(R.string.MateriallessLocalReactionLinkAction),
+                        (dialog, which) -> SharedLocalPremium.linkForGifts(fragment.getCurrentAccount(), result))
+                .create());
+    }
+
+    private static String key(int account, MessageObject message) {
+        if (message == null || !(message.messageOwner instanceof TLRPC.TL_message) ||
+                message.getId() <= 0 || message.scheduled || message.isSecretMedia() || message.isForwardedChannelPost() ||
+                !supportsPeer(account, message.getDialogId())) return null;
+        TLRPC.Message owner = message.messageOwner;
+        TLRPC.MessageMedia media = MessageObject.getMedia(owner);
+        String content;
+        if (media instanceof TLRPC.TL_messageMediaPhoto && media.photo != null && media.photo.id != 0) {
+            content = "photo:" + media.photo.id;
+        } else if (media instanceof TLRPC.TL_messageMediaDocument && media.document != null && media.document.id != 0) {
+            content = "document:" + media.document.id;
+        } else if (message.isMediaEmpty() && owner.message != null && !owner.message.isEmpty()) {
+            content = "text:" + owner.message;
+        } else {
+            return null;
+        }
+        long sender = message.isOut() ? UserConfig.getInstance(account).getClientUserId() : message.getDialogId();
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(
+                    (sender + ":" + owner.date + ":" + content).getBytes(StandardCharsets.UTF_8));
+            StringBuilder result = new StringBuilder(digest.length * 2);
+            for (byte value : digest) {
+                result.append(HEX.charAt((value & 255) >>> 4)).append(HEX.charAt(value & 15));
+            }
+            return result.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String chatKey(long self, long peer) {
+        return self + ":" + peer;
+    }
+
+    private static List<Entry> entries(int account, MessageObject message) {
+        if (chats.isEmpty()) return null;
+        Map<String, List<Entry>> chat = chats.get(chatKey(
+                UserConfig.getInstance(account).getClientUserId(), message.getDialogId()));
+        return chat == null ? null : chat.get(key(account, message));
+    }
+
+    public static void refresh(int account, long peer, Consumer<Boolean> result) {
+        long self = UserConfig.getInstance(account).getClientUserId();
+        SharedLocalPremium.requestReactions(account, peer, null, (data, error) -> {
+            if (data == null || UserConfig.getInstance(account).getClientUserId() != self) {
+                boolean cleared = "unauthorized".equals(error) && chats.remove(chatKey(self, peer)) != null;
+                result.accept(cleared);
+                return;
+            }
+            JSONArray items = data.optJSONArray("reactions");
+            if (items == null) {
+                result.accept(false);
+                return;
+            }
+            Map<String, List<Entry>> next = new HashMap<>();
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject item = items.optJSONObject(i);
+                if (item == null) continue;
+                long actor = item.optLong("actor");
+                long emoji;
+                try {
+                    emoji = Long.parseLong(item.optString("emoji"));
+                } catch (NumberFormatException ignored) {
+                    continue;
+                }
+                if ((actor == self || actor == peer) && emoji != 0) {
+                    next.computeIfAbsent(item.optString("message"), key -> new ArrayList<>()).add(new Entry(actor, emoji));
+                }
+            }
+            result.accept(!next.equals(chats.put(chatKey(self, peer), next)));
+        });
+    }
+
+    public static void toggle(int account, MessageObject message, long emoji, SharedLocalPremium.GiftResult result) {
+        String key = key(account, message);
+        if (key == null || emoji == 0) {
+            result.done(null, "bad_reaction");
+            return;
+        }
+        long self = UserConfig.getInstance(account).getClientUserId();
+        List<Entry> entries = entries(account, message);
+        boolean remove = entries != null && entries.stream().anyMatch(entry -> entry.actor == self && entry.emoji == emoji);
+        try {
+            JSONObject body = new JSONObject().put("message", key).put("emoji", remove ? JSONObject.NULL : Long.toString(emoji));
+            SharedLocalPremium.requestReactions(account, message.getDialogId(), body, result);
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public static boolean isLocalButton(int account, MessageObject message, long emoji) {
+        if (hasTelegramEmoji(message.messageOwner.reactions, emoji)) return false;
+        List<Entry> entries = entries(account, message);
+        return entries != null && entries.stream().anyMatch(entry -> entry.emoji == emoji);
+    }
+
+    private static boolean hasTelegramEmoji(TLRPC.MessageReactions official, long emoji) {
+        if (official == null) return false;
+        for (TLRPC.ReactionCount count : official.results) {
+            if (count.reaction instanceof TLRPC.TL_reactionCustomEmoji custom && custom.document_id == emoji) return true;
+        }
+        return false;
+    }
+
+    public static TLRPC.MessageReactions forDisplay(int account, MessageObject message) {
+        TLRPC.MessageReactions official = message.messageOwner.reactions;
+        List<Entry> entries = entries(account, message);
+        if (entries == null || entries.isEmpty()) return official;
+        long self = UserConfig.getInstance(account).getClientUserId();
+        TLRPC.TL_messageReactions combined = new TLRPC.TL_messageReactions();
+        if (official != null) {
+            combined.results.addAll(official.results);
+            combined.recent_reactions.addAll(official.recent_reactions);
+        }
+        Map<Long, TLRPC.ReactionCount> counters = new LinkedHashMap<>();
+        for (Entry entry : entries) {
+            if (hasTelegramEmoji(official, entry.emoji)) continue;
+            TLRPC.ReactionCount count = counters.get(entry.emoji);
+            if (count == null) {
+                TLRPC.TL_reactionCustomEmoji custom = new TLRPC.TL_reactionCustomEmoji();
+                custom.document_id = entry.emoji;
+                count = new TLRPC.TL_reactionCount();
+                count.reaction = custom;
+                counters.put(entry.emoji, count);
+            }
+            count.count++;
+            count.chosen |= self == entry.actor;
+        }
+        combined.results.addAll(counters.values());
+        return combined;
+    }
+}
