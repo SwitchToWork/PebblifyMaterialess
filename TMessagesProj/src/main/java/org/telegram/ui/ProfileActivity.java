@@ -124,6 +124,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import androidx.recyclerview.widget.DefaultItemAnimator;
+import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
@@ -2637,6 +2638,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
     @Override
     public void onFragmentDestroy() {
         super.onFragmentDestroy();
+        if (profileRowTouchHelper != null) {
+            profileRowTouchHelper.attachToRecyclerView(null);
+            profileRowTouchHelper = null;
+        }
         if (miniPlayer != null) {
             miniPlayer.setOffsetListener(null);
         }
@@ -4537,6 +4542,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         listView.setLayoutManager(layoutManager);
         listView.setGlowColor(0);
         listView.setAdapter(listAdapter);
+        enableProfileRowReordering();
         frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));
         listView.setOnItemClickListener((view, position, x, y) -> {
             if (getParentActivity() == null) {
@@ -5075,6 +5081,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public boolean onItemClick(View view, int position) {
+                if (profileRowTouchHelper != null && isProfileRowDraggable(position)) {
+                    RecyclerView.ViewHolder holder = listView.getChildViewHolder(view);
+                    profileRowTouchHelper.startDrag(holder);
+                    return true;
+                }
                 if (position == versionRow) {
                     pressCount++;
                     if (pressCount >= 2 || BuildVars.DEBUG_PRIVATE_VERSION) {
@@ -11830,6 +11841,154 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         return chatId != 0;
     }
 
+    private ItemTouchHelper profileRowTouchHelper;
+    private String profileRowOrder;
+    private int profileRowsChangedFrom = Integer.MAX_VALUE;
+    private int profileRowsChangedTo = -1;
+
+    // Indices are stored in preferences. Append new row types at the end.
+    private int[] movableProfileRows() {
+        return new int[]{bioRow, channelInfoRow, usernameRow, numberRow, idDcRow, locationRow, subscribersRow,
+                subscribersRequestsRow, administratorsRow, blockedUsersRow, channelBalanceRow, settingsRow, notificationsRow,
+                notificationsSimpleRow};
+    }
+
+    private void setMovableProfileRows(int[] rows) {
+        bioRow = rows[0];
+        channelInfoRow = rows[1];
+        usernameRow = rows[2];
+        numberRow = rows[3];
+        idDcRow = rows[4];
+        locationRow = rows[5];
+        subscribersRow = rows[6];
+        subscribersRequestsRow = rows[7];
+        administratorsRow = rows[8];
+        blockedUsersRow = rows[9];
+        channelBalanceRow = rows[10];
+        settingsRow = rows[11];
+        notificationsRow = rows[12];
+        notificationsSimpleRow = rows[13];
+        userInfoRow = rows[14];
+        phoneRow = rows[15];
+        setUsernameRow = rows[16];
+        birthdayRow = rows[17];
+        bizHoursRow = rows[18];
+        bizLocationRow = rows[19];
+    }
+
+    private String profileRowOrderKey() {
+        return "materialless_profile_row_order_" + getDialogId();
+    }
+
+    private int[] movableProfileRowsByPosition() {
+        final int[] rows = movableProfileRows();
+        final int[] types = new int[rowCount];
+        Arrays.fill(types, -1);
+        for (int type = 0; type < rows.length; type++) {
+            if (rows[type] >= 0 && rows[type] < rowCount) types[rows[type]] = type;
+        }
+        return types;
+    }
+
+    private void applyProfileRowOrder() {
+        if (profileRowOrder == null) profileRowOrder = getMessagesController().getMainSettings().getString(profileRowOrderKey(), "");
+        if (profileRowOrder.isEmpty()) return;
+        final int[] rows = movableProfileRows();
+        final int[] types = movableProfileRowsByPosition();
+        final List<String> order = Arrays.asList(profileRowOrder.split(","));
+        for (int start = 0; start < types.length;) {
+            if (types[start] < 0) {
+                start++;
+                continue;
+            }
+            int end = start;
+            final ArrayList<Integer> section = new ArrayList<>();
+            while (end < types.length && types[end] >= 0) section.add(types[end++]);
+            section.sort((first, second) -> {
+                final int a = order.indexOf(first.toString());
+                final int b = order.indexOf(second.toString());
+                return Integer.compare(a < 0 ? Integer.MAX_VALUE : a, b < 0 ? Integer.MAX_VALUE : b);
+            });
+            for (int i = 0; i < section.size(); i++) rows[section.get(i)] = start + i;
+            start = end;
+        }
+        setMovableProfileRows(rows);
+    }
+
+    private boolean isProfileRowDraggable(int position) {
+        if (expressiveProfile == null || position < 0 || position >= rowCount) return false;
+        final int[] types = movableProfileRowsByPosition();
+        return types[position] >= 0 && (position > 0 && types[position - 1] >= 0
+                || position + 1 < types.length && types[position + 1] >= 0);
+    }
+
+    private void enableProfileRowReordering() {
+        if (expressiveProfile == null) return;
+        profileRowTouchHelper = new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(
+                ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0) {
+            @Override
+            public boolean isLongPressDragEnabled() {
+                return false; // The list dispatches the same hold gesture as its other profile actions.
+            }
+
+            @Override
+            public boolean canDropOver(RecyclerView recyclerView, RecyclerView.ViewHolder current, RecyclerView.ViewHolder target) {
+                final int from = current.getAdapterPosition(), to = target.getAdapterPosition();
+                if (from < 0 || to < 0 || from >= rowCount || to >= rowCount) return false;
+                final int[] types = movableProfileRowsByPosition();
+                for (int position = Math.min(from, to); position <= Math.max(from, to); position++) {
+                    if (types[position] < 0) return false;
+                }
+                return true;
+            }
+
+            @Override
+            public boolean onMove(RecyclerView recyclerView, RecyclerView.ViewHolder current, RecyclerView.ViewHolder target) {
+                if (!canDropOver(recyclerView, current, target)) return false;
+                final int from = current.getAdapterPosition(), to = target.getAdapterPosition();
+                if (from == to) return false;
+                final int[] types = movableProfileRowsByPosition();
+                final int[] rows = movableProfileRows();
+                final int moved = types[from];
+                final int direction = from < to ? 1 : -1;
+                for (int i = from; i != to; i += direction) rows[types[i + direction]] = i;
+                rows[moved] = to;
+                setMovableProfileRows(rows);
+
+                final StringBuilder order = new StringBuilder();
+                for (int type : movableProfileRowsByPosition()) {
+                    if (type >= 0) order.append(type).append(',');
+                }
+                profileRowOrder = order.toString();
+                profileRowsChangedFrom = Math.min(profileRowsChangedFrom, Math.min(from, to));
+                profileRowsChangedTo = Math.max(profileRowsChangedTo, Math.max(from, to));
+                listAdapter.notifyItemMoved(from, to);
+                return true;
+            }
+
+            @Override
+            public void clearView(RecyclerView recyclerView, RecyclerView.ViewHolder viewHolder) {
+                super.clearView(recyclerView, viewHolder);
+                if (profileRowsChangedTo < 0) return;
+                getMessagesController().getMainSettings().edit().putString(profileRowOrderKey(), profileRowOrder).apply();
+                final int first = profileRowsChangedFrom;
+                final int last = profileRowsChangedTo;
+                profileRowsChangedFrom = Integer.MAX_VALUE;
+                profileRowsChangedTo = -1;
+                recyclerView.post(() -> {
+                    if (listAdapter != null && first < rowCount) {
+                        listAdapter.notifyItemRangeChanged(first, Math.min(rowCount - 1, last) - first + 1);
+                    }
+                });
+            }
+
+            @Override
+            public void onSwiped(RecyclerView.ViewHolder viewHolder, int direction) {}
+        });
+        profileRowTouchHelper.attachToRecyclerView(listView);
+        applyProfileRowOrder();
+    }
+
     public void updateRowsIds() {
         updateNotifications(false);
         final int previousHeaderExtraHeight = getHeaderExtraHeight();
@@ -12500,6 +12659,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         if (sharedMediaRow == -1) {
             bottomPaddingRow = rowCount++;
         }
+        if (expressiveProfile != null) applyProfileRowOrder();
         final int actionBarHeight = actionBar != null ? ActionBar.getCurrentActionBarHeight() + (actionBar.getOccupyStatusBar() ? AndroidUtilities.statusBarHeight : 0) : 0;
         if (listView == null || prevRowsCount > rowCount || hadSharedMedia != (sharedMediaRow != -1) || listContentHeight != 0 && listContentHeight + actionBarHeight + getHeaderExtraHeight() < listView.getMeasuredHeight()) {
             lastMeasuredContentWidth = 0;
@@ -12908,12 +13068,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             final SharedLocalPremium.Appearance shared = user.self ? null : SharedLocalPremium.appearance(userId);
             final MessagesController.PeerColor wasPeerColor = peerColor;
-            peerColor = shared != null && shared.color != null ? null : MessagesController.PeerColor.fromCollectible(user.emoji_status);
-            if (peerColor == null) {
-                final int colorId = shared != null && shared.color != null ? shared.color : UserObject.getProfileColorId(user);
-                final MessagesController.PeerColors peerColors = MessagesController.getInstance(currentAccount).profilePeerColors;
-                peerColor = peerColors == null ? null : peerColors.getColor(colorId);
-            }
+            peerColor = ExpressiveProfile.userColor(currentAccount, user, shared == null ? null : shared.color);
             if (wasPeerColor != peerColor) {
                 updatedPeerColor();
             }

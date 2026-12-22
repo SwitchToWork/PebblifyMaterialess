@@ -288,7 +288,13 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 listView.adapter.update(animated);
             }
         } else if (listView != null && listView.adapter != null) {
+            if (expressive != null) setInfo();
             listView.adapter.update(false);
+        }
+        if (expressive != null) {
+            app.exteraless.gifts.MateriallessGifts.loadBadge(currentAccount, getUserConfig().getClientUserId(), () -> {
+                if (expressive != null && !isFinished && !isPaused()) setInfo();
+            });
         }
     }
 
@@ -761,7 +767,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
         if (expressive != null) {
             expressive.avatarDrawable.setInfo(user);
             expressive.avatarView.setImage(null, null, ImageLocation.getForUserOrChat(currentAccount, user, ImageLocation.TYPE_BIG), "90_90", ImageLocation.getForUserOrChat(currentAccount, user, ImageLocation.TYPE_SMALL), "50_50", expressive.avatarDrawable, user);
-            expressive.setTexts(UserObject.getUserName(user), sb, getVersionName());
+            expressive.setProfile(currentAccount, user, sb, getVersionName());
         }
     }
 

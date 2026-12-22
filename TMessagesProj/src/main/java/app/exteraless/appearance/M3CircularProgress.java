@@ -59,6 +59,9 @@ public class M3CircularProgress {
         return style == STYLE_CIRCULAR || style == STYLE_WAVY;
     }
 
+    private static final ThreadLocal<M3CircularProgress> transfer = new ThreadLocal<>();
+    private boolean waveInsideEdge;
+
     public static boolean animateTransfer() {
         return !AppearanceConfig.newLoadingStyle() || MaterialMotion.enabled();
     }
@@ -77,7 +80,17 @@ public class M3CircularProgress {
             return;
         }
         if (oval.isEmpty() || sweep == 0 || !Float.isFinite(sweep)) return;
-        canvas.drawArc(oval, -90f, Math.min(360f, sweep), false, paint);
+        M3CircularProgress wave = transfer.get();
+        if (wave == null) {
+            wave = new M3CircularProgress();
+            wave.waveInsideEdge = true;
+            transfer.set(wave);
+        }
+        final float density = AndroidUtilities.density;
+        final float diameter = Math.min(oval.width(), oval.height());
+        wave.setWavyValues(Math.min(15 * density, diameter * .5f),
+                Math.min(1.55f * density, diameter * .041f), 5 * density);
+        wave.draw(canvas, oval, sweep < 0 ? start : -90f, sweep, paint);
     }
 
     private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -173,12 +186,14 @@ public class M3CircularProgress {
         final int steps = Math.max(8, Math.min(180, (int) Math.ceil(turns * 12)));
         final double phase = waveSpeed <= 0 || !MaterialMotion.enabled()
                 ? 0 : (SystemClock.elapsedRealtime() * .001 * waveSpeed / waveLength) % 1;
+        final float amplitude = Math.min(radius * .22f, waveAmplitude);
+        final float baseRadius = waveInsideEdge ? radius - amplitude : radius;
         for (int i = 0; i <= steps; i++) {
             final float t = i / (float) steps;
             final float angle = startAngle + sweepAngle * t;
-            final float offset = (float) (Math.min(radius * .22f, waveAmplitude) * Math.sin(2 * Math.PI * (turns * t + phase)));
+            final float offset = (float) (amplitude * Math.sin(2 * Math.PI * (turns * t + phase)));
             final double rad = Math.toRadians(angle);
-            final float r = radius + offset;
+            final float r = baseRadius + offset;
             final float x = cx + (float) (r * Math.cos(rad));
             final float y = cy + (float) (r * Math.sin(rad));
             if (i == 0) {

@@ -62,6 +62,7 @@ class ButtonBounce {
     ButtonBounce(View v){}
     void setPressed(boolean value){pressed=value;}
     boolean isPressed(){return pressed;}
+    float isPressedProgress(){return pressed?1f:0f;}
     float getScale(float shift){return 1;}
 }
 class GramWallet {static String formatGramsBalance(long amount,boolean exact){return java.math.BigDecimal.valueOf(amount,9).toPlainString();}}
@@ -76,6 +77,9 @@ class Text {
     void draw(Canvas c,float x,float y,int color,float a){paint.setColor(Theme.multAlpha(color,a));c.drawText(visible.toString(),x,y-(paint.ascent()+paint.descent())/2,paint);}
 }
 class TLRPC {
+    static class User {long id; EmojiStatus emoji_status;}
+    static class EmojiStatus {}
+    static class TL_emojiStatusCollectible extends EmojiStatus {}
     static class PhotoSize {}
     static class DocumentAttribute {String title,performer;boolean voice;}
     static class TL_documentAttributeAudio extends DocumentAttribute {}
@@ -105,10 +109,21 @@ class ViewOutlineProviderImpl {
     static ViewOutlineProvider fromDrawable(android.graphics.drawable.Drawable d){return ViewOutlineProvider.BACKGROUND;}
     static ViewOutlineProvider boundsWithPaddingRoundRect(int inset,float radius){return ViewOutlineProvider.BOUNDS;}
 }
-class AnimatedEmojiDrawable {
-    static final int CACHE_TYPE_ALERT_PREVIEW_STATIC=1;
+class AnimatedEmojiDrawable extends android.graphics.drawable.ColorDrawable {
+    static final int CACHE_TYPE_ALERT_PREVIEW_STATIC=1,CACHE_TYPE_KEYBOARD=2;
+    static AnimatedEmojiDrawable make(int account,int type,TLRPC.Document document){return new AnimatedEmojiDrawable();}
     static class SwapAnimatedEmojiDrawable extends android.graphics.drawable.ColorDrawable {
-        SwapAnimatedEmojiDrawable(View v,boolean b,int w,int mode){} void set(long id,boolean b){}void attach(){}void detach(){}
+        android.graphics.drawable.Drawable drawable;
+        SwapAnimatedEmojiDrawable(View view,boolean invalidateParent,int size,int type){}
+        SwapAnimatedEmojiDrawable(View view,int size,int type){}
+        void attach(){} void detach(){}
+        boolean isEmpty(){return drawable==null;}
+        void setCurrentAccount(int account){}
+        void set(long id,boolean animated){}
+        void set(android.graphics.drawable.Drawable value,boolean animated){drawable=value;}
+        void setParticles(boolean show,boolean animated){}
+        void setColor(Integer color){}
+        android.graphics.drawable.Drawable getDrawable(){return drawable;}
     }
 }
 class ImageReceiver {

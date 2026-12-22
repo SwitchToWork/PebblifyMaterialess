@@ -30,6 +30,9 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.UserObject;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.Theme;
 import app.exteraless.appearance.MaterialMotion;
@@ -92,6 +95,18 @@ public final class ExpressiveProfile {
         wash = null;
         cover.invalidate();
         actions = -1;
+    }
+
+    public static MessagesController.PeerColor userColor(
+            int account, TLRPC.User user, Integer override) {
+        if (user == null) return null;
+        if (override == null) {
+            var collectible = MessagesController.PeerColor.fromCollectible(user.emoji_status);
+            if (collectible != null) return collectible;
+        }
+        var palette = MessagesController.getInstance(account).profilePeerColors;
+        return palette == null ? null : palette.getColor(override != null ? override
+                : UserObject.getProfileColorId(user));
     }
 
     public static int avatarSize(int width) { return Math.max(dp(72), Math.min(dp(92), width - dp(248))); }

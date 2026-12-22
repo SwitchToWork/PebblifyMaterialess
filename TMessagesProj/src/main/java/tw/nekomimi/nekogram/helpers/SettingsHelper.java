@@ -156,21 +156,30 @@ public class SettingsHelper {
         }
     }
 
+    private static final String HOST_MATERIALLESS = "materialless";
+    private static final String MATERIALLESS_SETTINGS_DOMAIN = "materialless.bonanalama.workers.dev";
+
     private static final Set<String> EXTERALESS_SCREENS = new HashSet<>(Arrays.asList(
             "settings", "general", "appearance", "chats", "plugins", "pillstack", "other",
             "ayumoments", "navigation", "menus", "media", "hiding", "materialless"));
+
+    public static boolean isTelegramSettingsLink(String path) {
+        return path != null && (path.startsWith(HOST_NAGRAM + "/") || path.startsWith(HOST_EXTERALESS + "/"))
+                && isDeepLink(path);
+    }
 
     public static boolean isDeepLink(String path) {
         if (path == null) {
             return false;
         }
-        if (path.startsWith(HOST_NAGRAM + "/")) {
+        if (HOST_MATERIALLESS.equals(path) || path.startsWith(HOST_NAGRAM + "/")) {
             return true;
         }
-        if (!path.startsWith(HOST_EXTERALESS + "/")) {
-            return false;
-        }
-        return EXTERALESS_SCREENS.contains(path.substring(HOST_EXTERALESS.length() + 1));
+        final int separator = path.indexOf('/');
+        if (separator <= 0) return false;
+        final String namespace = path.substring(0, separator);
+        return (HOST_MATERIALLESS.equals(namespace) || HOST_EXTERALESS.equals(namespace))
+                && EXTERALESS_SCREENS.contains(path.substring(separator + 1));
     }
 
     public static String linkPathFor(String key) {
@@ -179,32 +188,48 @@ public class SettingsHelper {
         }
         switch (key) {
             case "exteraless":
-                return HOST_EXTERALESS + "/settings";
+                return HOST_MATERIALLESS + "/settings";
             case "exteraless_general":
-                return HOST_EXTERALESS + "/general";
+                return HOST_MATERIALLESS + "/general";
             case "exteraless_appearance":
-                return HOST_EXTERALESS + "/appearance";
+                return HOST_MATERIALLESS + "/appearance";
             case "exteraless_chats":
-                return HOST_EXTERALESS + "/chats";
+                return HOST_MATERIALLESS + "/chats";
             case "exteraless_menus":
-                return HOST_EXTERALESS + "/menus";
+                return HOST_MATERIALLESS + "/menus";
             case "exteraless_media":
-                return HOST_EXTERALESS + "/media";
+                return HOST_MATERIALLESS + "/media";
             case "exteraless_hiding":
-                return HOST_EXTERALESS + "/hiding";
+                return HOST_MATERIALLESS + "/hiding";
             case "exteraless_other":
-                return HOST_EXTERALESS + "/other";
+                return HOST_MATERIALLESS + "/other";
             case "exteraless_ayumoments":
-                return HOST_EXTERALESS + "/ayumoments";
+                return HOST_MATERIALLESS + "/ayumoments";
             case "pillstack":
-                return HOST_EXTERALESS + "/pillstack";
+                return HOST_MATERIALLESS + "/pillstack";
             case "exteraless_navigation":
-                return HOST_EXTERALESS + "/navigation";
+                return HOST_MATERIALLESS + "/navigation";
             case "materialless":
-                return HOST_EXTERALESS + "/materialless";
+                return HOST_MATERIALLESS;
             default:
                 return HOST_NAGRAM + "/" + key;
         }
+    }
+
+    public static String settingsLink(String telegramDomain, String key, String row, String value) {
+        final String path = linkPathFor(key);
+        final String domain = (path.equals(HOST_MATERIALLESS) || path.startsWith(HOST_MATERIALLESS + "/"))
+                ? MATERIALLESS_SETTINGS_DOMAIN : telegramDomain;
+        final String link = "https://" + domain + "/" + path + "?r=" + Uri.encode(row);
+        return value == null ? link : link + "&v=" + Uri.encode(value);
+    }
+
+    public static boolean isMateriallessSettingsLink(Uri uri) {
+        if (uri == null || !"https".equalsIgnoreCase(uri.getScheme())
+                || !MATERIALLESS_SETTINGS_DOMAIN.equalsIgnoreCase(uri.getHost())) return false;
+        final String path = uri.getPath();
+        return path != null && (path.equals("/" + HOST_MATERIALLESS) || path.startsWith("/" + HOST_MATERIALLESS + "/"))
+                && isDeepLink(path.substring(1));
     }
 
     public static void processDeepLink(Activity activity, Uri uri, Callback callback, Runnable unknown) {
@@ -217,12 +242,12 @@ public class SettingsHelper {
             unknown.run();
             return;
         }
-        final boolean exteraless = HOST_EXTERALESS.equals(segments.get(0));
+        final boolean exteraless = HOST_EXTERALESS.equals(segments.get(0)) || HOST_MATERIALLESS.equals(segments.get(0));
         if (!exteraless && !HOST_NAGRAM.equals(segments.get(0))) {
             unknown.run();
             return;
         }
-        if (exteraless && segments.size() < 2) {
+        if (HOST_EXTERALESS.equals(segments.get(0)) && segments.size() < 2) {
             unknown.run();
             return;
         }
@@ -234,7 +259,8 @@ public class SettingsHelper {
         BaseNekoSettingsActivity neko_fragment = null;
         BaseNekoXSettingsActivity nekox_fragment = null;
         OpenExteraAppNavigationActivity navigation_fragment = null;
-        String screen = exteraless ? segments.get(1) : nagramScreen(segments.size() == 1 ? null : segments.get(1), row);
+        String screen = exteraless ? (segments.size() == 1 ? HOST_MATERIALLESS : segments.get(1))
+                : nagramScreen(segments.size() == 1 ? null : segments.get(1), row);
         if (screen == null && segments.size() == 2 && segments.get(1).startsWith("exteraless_")) {
             String base = segments.get(1).substring("exteraless_".length());
             if (row != null && MOVED_ROWS.containsKey(base + ":" + row)) {

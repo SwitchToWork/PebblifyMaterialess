@@ -782,6 +782,7 @@ public class Browser {
     }
 
     public static boolean isInternalUri(Uri uri, boolean all, boolean[] forceBrowser) {
+        if (tw.nekomimi.nekogram.helpers.SettingsHelper.isMateriallessSettingsLink(uri)) return true;
         String host = AndroidUtilities.getHostAuthority(uri);
         host = host != null ? host.toLowerCase() : "";
 

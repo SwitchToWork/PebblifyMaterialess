@@ -267,12 +267,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             canvas.save();
             canvas.translate(cx, cy);
             canvas.rotate(rotate);
-            final float scale = ascale * bounce.getScale(0.1f);
+            final float scale = ascale * giftPressScale(this);
             canvas.scale(scale, scale);
             particles.process();
             particles.draw(canvas, color, alpha);
             if (gradientPaint != null) {
-                gradientPaint.setAlpha((int) (0xFF * alpha * gradientAlpha));
+                gradientPaint.setAlpha((int) (0xFF * alpha * gradientAlpha * .54f));
                 canvas.drawRect(-gsz / 2.0f, -gsz / 2.0f, gsz / 2.0f, gsz / 2.0f, gradientPaint);
             }
             if (emojiDrawable != null) {
@@ -431,8 +431,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             float cx = start + (i + .5f) * step;
             if (rtl) cx = width - cx;
             float alpha = visibility * gift.animatedFloat.set(1f, !animate);
-            shelfPaint.setColor(Theme.multAlpha(material.colors.surface, .92f * alpha));
-            canvas.drawCircle(cx, cy, radius, shelfPaint);
+            shelfPaint.setColor(Theme.multAlpha(material.colors.surface, .52f * alpha));
+            canvas.drawCircle(cx, cy, radius * giftPressScale(gift), shelfPaint);
             gift.draw(canvas, cx, cy, Math.min(1f, radius / dp(15)), 0, alpha, .35f);
             gift.bounds.set(cx - step / 2f, cy - dp(20), cx + step / 2f, cy + dp(20));
         }
@@ -493,8 +493,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         float visibility = alpha * gift.animatedFloat.set(1f, !animate);
         float colorMix = gift == pressedGift && dragging ? .72f : .52f;
         int surface = app.exteraless.settingslist.ExpressiveStyle.mix(material.colors.hero, gift.color, colorMix);
-        shelfPaint.setColor(Theme.multAlpha(surface, .94f * visibility));
-        canvas.drawCircle(body.x, body.y, body.radius, shelfPaint);
+        shelfPaint.setColor(Theme.multAlpha(surface, .52f * visibility));
+        canvas.drawCircle(body.x, body.y, body.radius * giftPressScale(gift), shelfPaint);
         gift.draw(canvas, body.x, body.y, body.radius / dpf2(18), 0, visibility, .35f);
     }
 
@@ -609,6 +609,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     }
 
     private Gift pressedGift;
+
+    private float giftPressScale(Gift gift) {
+        return 1f + .30f * gift.bounce.isPressedProgress();
+    }
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {

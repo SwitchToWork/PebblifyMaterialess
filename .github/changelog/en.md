@@ -172,3 +172,11 @@
 ## 1.8.8 v5
 - Screen and main tab transitions slow down more smoothly and settle with a subtle spring.
 - Added a Navigation spring switch under Appearance and navigation.
+
+## 1.8.9 v1
+- Main tabs use a YouGram-style spring slide with a fade for the outgoing screen.
+- The Settings profile card shows the profile background color, emoji pattern, and Premium status.
+- materialless settings links open without an exteraless channel preview.
+- The wavy Material 3 Expressive transfer indicator follows the button edge.
+- Profile gifts grow when pressed and use translucent backgrounds.
+- Long-press profile rows to reorder them. The order is saved per profile.

@@ -9,6 +9,7 @@ import android.graphics.PixelFormat;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
@@ -26,9 +27,16 @@ import androidx.core.graphics.ColorUtils;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.LocaleController;
+import org.telegram.messenger.MessagesController;
+import org.telegram.messenger.UserObject;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.Theme;
+import org.telegram.ui.ActionBar.SimpleTextView;
+import org.telegram.ui.Components.AnimatedEmojiDrawable;
+import org.telegram.ui.PeerColorActivity;
+import org.telegram.ui.Stars.StarGiftPatterns;
+import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
 import org.telegram.ui.Components.ScaleStateListAnimator;
@@ -38,6 +46,7 @@ import java.util.ArrayList;
 
 import app.exteraless.appearance.FloatingDockConfig;
 import app.exteraless.features.BuiltInFeatures;
+import app.exteraless.gifts.MateriallessGifts;
 import app.exteraless.appearance.MaterialMotion;
 import app.exteraless.updater.GitHubUpdater;
 
@@ -94,7 +103,13 @@ public final class ExpressiveSettings {
     private final TextView titleText;
 
     private final FrameLayout cardSurface;
-    private final TextView nameView;
+    private final SimpleTextView nameView;
+    private final View profilePattern;
+    private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable patternEmoji;
+    private final AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable statusEmoji;
+    private MessagesController.PeerColor profileColor;
+    private int profilePatternColor;
+    private String pendingGiftArtwork;
     private final TextView subView;
     private final FrameLayout cameraButton;
     private final ImageView cameraIcon;
@@ -154,6 +169,40 @@ public final class ExpressiveSettings {
         profileBlock.addView(cardSurface, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP, dp(12), dp(4), dp(12), dp(4)));
         cardSurface.setMinimumHeight(dp(largeCards ? 148 : H_CARD - 8));
+        cardSurface.setClipToOutline(true);
+        profilePattern = new View(context) {
+            private final RectF portrait = new RectF();
+
+            @Override
+            protected void onDraw(Canvas canvas) {
+                if (patternEmoji.isEmpty() || avatarView == null || avatarView.getWidth() == 0) return;
+                float x = avatarView.getX();
+                float y = avatarView.getY();
+                if (avatarView.getParent() != cardSurface && avatarView.getParent() instanceof View column) {
+                    x += column.getX();
+                    y += column.getY();
+                }
+                portrait.set(x, y, x + avatarView.getWidth(), y + avatarView.getHeight());
+                StarGiftPatterns.drawProfileAnimatedPattern(canvas, patternEmoji, getWidth(),
+                        getHeight() * .66f, 1f, portrait, 1f);
+            }
+
+            @Override
+            protected void onAttachedToWindow() {
+                super.onAttachedToWindow();
+                patternEmoji.attach();
+            }
+
+            @Override
+            protected void onDetachedFromWindow() {
+                patternEmoji.detach();
+                super.onDetachedFromWindow();
+            }
+        };
+        patternEmoji = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(profilePattern, false, dp(20),
+                AnimatedEmojiDrawable.CACHE_TYPE_ALERT_PREVIEW_STATIC);
+        cardSurface.addView(profilePattern, fl(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                Gravity.TOP, 0, 0, 0, 0));
 
         avatarView = new CookieAvatarView(context);
         if (!centeredAvatar) cardSurface.addView(avatarView, fl(dp(avatarDp), dp(avatarDp), Gravity.START | Gravity.CENTER_VERTICAL, dp(16), 0, 0, 0));
@@ -178,8 +227,25 @@ public final class ExpressiveSettings {
             column.addView(avatarView, ll(dp(avatarDp), dp(avatarDp), 0, 0, 0, 0, dp(12)));
         }
 
-        nameView = text(largeCards ? 22 : 20, true, largeCards ? 2 : 1);
-        if (centeredAvatar) nameView.setGravity(Gravity.CENTER);
+        nameView = new SimpleTextView(context) {
+            @Override
+            protected void onAttachedToWindow() {
+                super.onAttachedToWindow();
+                statusEmoji.attach();
+            }
+
+            @Override
+            protected void onDetachedFromWindow() {
+                statusEmoji.detach();
+                super.onDetachedFromWindow();
+            }
+        };
+        nameView.setTextSize(largeCards ? 22 : 20);
+        nameView.setTypeface(AndroidUtilities.bold());
+        nameView.setMaxLines(largeCards ? 2 : 1);
+        nameView.setGravity(centeredAvatar ? Gravity.CENTER : Gravity.START);
+        nameView.setDrawablePadding(dp(5));
+        statusEmoji = new AnimatedEmojiDrawable.SwapAnimatedEmojiDrawable(nameView, dp(24), AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD);
         column.addView(nameView, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
         subView = text(13, false, 1);
         if (centeredAvatar) subView.setGravity(Gravity.CENTER);
@@ -345,10 +411,54 @@ public final class ExpressiveSettings {
         }
     }
 
-    public void setTexts(CharSequence name, CharSequence subtitle, String version) {
+    void setTexts(CharSequence name, CharSequence subtitle, String version) {
         nameView.setText(name);
         subView.setText(subtitle);
         aboutSub.setText(version);
+    }
+
+    public void setProfile(int account, TLRPC.User user, CharSequence subtitle, String version) {
+        setTexts(UserObject.getUserName(user), subtitle, version);
+
+        profileColor = ExpressiveProfile.userColor(account, user, null);
+        applyColors();
+        patternEmoji.setCurrentAccount(account);
+        final long pattern = UserObject.getProfileEmojiId(user);
+        if (pattern != 0 && pattern != -1) patternEmoji.set(pattern, false);
+        else patternEmoji.set((Drawable) null, false);
+        profilePattern.invalidate();
+
+        statusEmoji.setCurrentAccount(account);
+        final var badge = user == null ? null : MateriallessGifts.badge(user.id);
+        final Long status = UserObject.getEmojiStatusDocumentId(user);
+        statusEmoji.setParticles(badge == null && user != null && status != null
+                && user.emoji_status instanceof TLRPC.TL_emojiStatusCollectible, false);
+        if (badge != null) {
+            final TLRPC.Document artwork = MateriallessGifts.cachedArtwork(account, badge);
+            if (artwork != null) {
+                statusEmoji.set(AnimatedEmojiDrawable.make(account, AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD, artwork), false);
+            } else {
+                statusEmoji.set(MateriallessGifts.icon(badge.optString("icon", "🎁"), dp(24)), false);
+                final String slug = MateriallessGifts.artworkKey(badge);
+                if (!slug.isEmpty() && !slug.equals(pendingGiftArtwork)) {
+                    pendingGiftArtwork = slug;
+                    MateriallessGifts.loadArtworkDocument(account, badge, ready -> {
+                        if (ready != null && MateriallessGifts.artworkKey(MateriallessGifts.badge(user.id)).equals(slug)) {
+                            statusEmoji.set(AnimatedEmojiDrawable.make(account, AnimatedEmojiDrawable.CACHE_TYPE_KEYBOARD, ready), false);
+                        }
+                    });
+                }
+            }
+        } else if (status != null && status != 0 && !MessagesController.isSupportUser(user)) {
+            statusEmoji.set(status, false);
+        } else if (MessagesController.getInstance(account).isPremiumUser(user)) {
+            statusEmoji.set(context.getDrawable(R.drawable.msg_premium_prolfilestar).mutate(), false);
+        } else {
+            statusEmoji.set((Drawable) null, false);
+        }
+        statusEmoji.setColor(badge == null && statusEmoji.getDrawable() != null
+                && !(statusEmoji.getDrawable() instanceof AnimatedEmojiDrawable) ? profilePatternColor : null);
+        nameView.setRightDrawable(statusEmoji.isEmpty() ? null : statusEmoji);
     }
 
     // ---------------------------------------------------------------- цвета
@@ -365,11 +475,23 @@ public final class ExpressiveSettings {
         titleText.setTextColor(text);
 
         // карточка профиля
-        final int cardBg = blend(bg, primary, dark ? 0.45f : 0.22f);
+        final int cardBg = profileColor == null
+                ? new ExpressiveStyle(bg, colors.get(Theme.key_featuredStickers_addButton)).hero
+                : profileColor.getBgColor1(dark);
         final int onCard = on(cardBg);
         final int onButton = text | 0xff000000;
         final int buttonBg = ExpressiveStyle.actionSurface(surface, primary, onButton);
-        cardSurface.setBackground(round(cardBg, 32));
+        final GradientDrawable backdrop = round(cardBg, 32);
+        if (profileColor != null) {
+            backdrop.setColors(new int[]{profileColor.getBgColor2(dark), cardBg});
+            backdrop.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+            backdrop.setGradientCenter(.5f, .34f);
+            backdrop.setGradientRadius(dp(192));
+        }
+        cardSurface.setBackground(backdrop);
+        profilePatternColor = profileColor != null && profileColor.patternColor != 0
+                ? profileColor.patternColor : PeerColorActivity.adaptProfileEmojiColor(cardBg);
+        patternEmoji.setColor(profilePatternColor);
         nameView.setTextColor(onCard);
         subView.setTextColor(onCard);
         // «разрезная» кнопка как на референсе: внешние углы круглые, внутренние маленькие

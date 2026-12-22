@@ -38,7 +38,7 @@ public final class ExpressiveStyle {
         return new ExpressiveStyle(0xff141418, Theme.getColor(Theme.key_featuredStickers_addButton, provider));
     }
 
-    private ExpressiveStyle(int background, int accent) {
+    ExpressiveStyle(int background, int accent) {
         background |= 0xff000000;
         accent |= 0xff000000;
         dark = ColorUtils.calculateLuminance(background) < .35;

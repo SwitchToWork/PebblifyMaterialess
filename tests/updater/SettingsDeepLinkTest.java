@@ -2,6 +2,7 @@ import java.util.*;
 
 public class SettingsDeepLinkTest {
     static final String HOST_NAGRAM="nasettings",HOST_EXTERALESS="exteraless";
+    static final String HOST_MATERIALLESS="materialless",MATERIALLESS_SETTINGS_DOMAIN="materialless.bonanalama.workers.dev";
     static final Map<String,String> TRANSLATOR_ROWS=new HashMap<>(),MOVED_ROWS=new HashMap<>(),NAGRAM_ROWS=new HashMap<>();
     // PRODUCTION_SCREENS
     // PRODUCTION_ROUTES
@@ -11,6 +12,10 @@ public class SettingsDeepLinkTest {
         final String row;
         Uri(String path,String row){segments=Arrays.asList(path.split("/"));this.row=row;}
         List<String> getPathSegments(){return segments;}
+        String getScheme(){return "https";}
+        String getHost(){return "materialless.bonanalama.workers.dev";}
+        String getPath(){return "/"+String.join("/",segments);}
+        static String encode(String value){return value.replace(" ", "%20");}
         String getQueryParameter(String key){return "r".equals(key)?row:null;}
     }
     static class TextUtils {static boolean isEmpty(String value){return value==null||value.isEmpty();}}
@@ -65,6 +70,14 @@ public class SettingsDeepLinkTest {
     }
     public static void main(String[] args) {
         roundTrip("materialless","inputPlate",MateriallessSettingsActivity.class);
+        if (!isMateriallessSettingsLink(new Uri("materialless","inputPlate"))
+                || !isTelegramSettingsLink("exteraless/materialless")
+                || isTelegramSettingsLink("materialless")
+                || isMateriallessSettingsLink(new Uri("v1/profiles","inputPlate"))
+                || !settingsLink("t.me","materialless","inputPlate",null)
+                        .equals("https://materialless.bonanalama.workers.dev/materialless?r=inputPlate")) {
+            throw new AssertionError("Wrong materialless settings link");
+        }
         roundTrip("exteraless_general","pushServiceType",OpenExteraGeneralActivity.class);
         roundTrip("quick_stickers","qsSpeed",QuickStickersSettingsActivity.class);
         roundTrip("message_motion","message_motion_in_style",MessageMotionSettingsActivity.class);

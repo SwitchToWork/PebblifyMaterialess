@@ -1,3 +1,11 @@
+## 1.8.9
+- Main tabs use a YouGram-style spring slide with a fade for the outgoing screen.
+- The Settings profile card shows the profile background color, emoji pattern, and Premium status.
+- materialless settings links open without an exteraless channel preview.
+- The wavy Material 3 Expressive transfer indicator follows the button edge.
+- Profile gifts grow when pressed and use translucent backgrounds.
+- Long-press profile rows to reorder them. The order is saved per profile.
+
 ## 1.8.8
 - Profile icons use more varied shapes and colors, and the add-contact icon keeps its proportions.
 - Links render in the Links tab, and shared media sections have a title background again.

@@ -130,7 +130,7 @@ def generate(out):
     about = source('app/exteraless/settings/MateriallessAboutActivity.java')
     gifts = source('org/telegram/ui/Stars/ProfileGiftsView.java')
     gift_methods = '\n'.join(java_block(gifts, sig) for sig in ('public void setMaterialRow(', 'private boolean rowVisible()',
-                       'private void drawMaterialRow(', 'public Gift getGiftUnder(', 'public boolean onTouchEvent('))
+                       'private void drawMaterialRow(', 'public Gift getGiftUnder(', 'public boolean onTouchEvent(', 'private float giftPressScale('))
     gift_methods = re.sub(r'(?:org.telegram.messenger|app.exteraless.\w+)\.', '', gift_methods)
     profile_bar = source('org/telegram/ui/ActionBar/SimpleActionBar.java')
     header = source('app/exteraless/appearance/ChatHeaderUiHelper.java')
@@ -312,6 +312,7 @@ class BuiltInFeatures {
     static boolean centeredProfile(){return enabled&&centered;}
     static boolean expressiveSettings(){return enabled;}
     static boolean materialMotion(){return animated;}
+    static boolean springNavigation(){return true;}
     static boolean scrollAppear(){return true;}
     static boolean scrollBlur(){return true;}
     static int scrollAppearSpeed(){return 100;}
@@ -332,10 +333,43 @@ class TypefaceHelper {static Typeface createTypeface(String ignored){return Type
 class LiteMode {static boolean saver;static boolean isPowerSaverApplied(){return saver;}}
 class FileLog {static void e(Throwable error){throw new AssertionError(error);}}
 class MessagesController {
-    static class PeerColor {int getBgColor1(boolean dark){return 0;} int getBgColor2(boolean dark){return 0;}}
+    static class PeerColor {
+        int patternColor;
+        int getBgColor1(boolean dark){return 0;}
+        int getBgColor2(boolean dark){return 0;}
+        static PeerColor fromCollectible(TLRPC.EmojiStatus status){return null;}
+    }
+    static class PeerColors { PeerColor getColor(int id){return null;} }
+    PeerColors profilePeerColors;
     static boolean animated=true;
     static MessagesController getGlobalMainSettings(){return new MessagesController();}
+    static MessagesController getInstance(int account){return new MessagesController();}
+    static boolean isSupportUser(TLRPC.User user){return false;}
+    boolean isPremiumUser(TLRPC.User user){return false;}
     boolean getBoolean(String key,boolean def){return animated;}
+}
+class UserObject {
+    static String getUserName(TLRPC.User user){return "";}
+    static int getProfileColorId(TLRPC.User user){return -1;}
+    static long getProfileEmojiId(TLRPC.User user){return 0;}
+    static Long getEmojiStatusDocumentId(TLRPC.User user){return null;}
+}
+class SimpleTextView extends android.widget.TextView {
+    SimpleTextView(android.content.Context context){super(context);}
+    void setDrawablePadding(int padding){setCompoundDrawablePadding(padding);}
+    void setRightDrawable(android.graphics.drawable.Drawable drawable){setCompoundDrawablesWithIntrinsicBounds(null,null,drawable,null);}
+}
+class MateriallessGifts {
+    static org.json.JSONObject badge(long id){return null;}
+    static TLRPC.Document cachedArtwork(int account,org.json.JSONObject badge){return null;}
+    static android.graphics.drawable.Drawable icon(String icon,int size){return null;}
+    static String artworkKey(org.json.JSONObject badge){return "";}
+    static void loadArtworkDocument(int account,org.json.JSONObject badge,java.util.function.Consumer<TLRPC.Document> callback){}
+}
+class PeerColorActivity {static int adaptProfileEmojiColor(int color){return color;}}
+class StarGiftPatterns {
+    static void drawProfileAnimatedPattern(Canvas canvas,android.graphics.drawable.Drawable pattern,
+            int width,float height,float progress,RectF avatar,float alpha){}
 }
 class AppearanceConfig extends PlayerOptions {static boolean newLoadingStyle(){return true;}static int sectionRadius(){return 20;}}
 class Utilities {

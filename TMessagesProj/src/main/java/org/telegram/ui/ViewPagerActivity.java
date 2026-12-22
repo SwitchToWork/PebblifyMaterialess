@@ -541,18 +541,11 @@ public abstract class ViewPagerActivity extends BaseFragment {
 
         @Override
         protected long getManualScrollDuration() {
-            return springNavigation() ? MaterialMotion.NAVIGATION_SPRING_DURATION : 320L;
+            return 320L;
         }
 
         @Override
-        protected android.view.animation.Interpolator getManualScrollInterpolator() {
-            if (springNavigation()) {
-                return MaterialMotion.SECTION_OPEN;
-            }
-            return super.getManualScrollInterpolator();
-        }
-
-        private boolean springNavigation() {
+        protected boolean useExpressiveTabTransition() {
             return ViewPagerActivity.this instanceof MainTabsActivity && MaterialMotion.springNavigation();
         }
 

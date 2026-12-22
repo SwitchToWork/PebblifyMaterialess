@@ -2365,6 +2365,10 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                     return false;
                                 case "http":
                                 case "https": {
+                                    if (SettingsHelper.isMateriallessSettingsLink(data)) {
+                                        openClientSettingsLink(data);
+                                        break;
+                                    }
                                     String host = data.getHost().toLowerCase();
                                     Matcher prefixMatcher = PREFIX_T_ME_PATTERN.matcher(host);
                                     boolean isPrefix = prefixMatcher.find();
@@ -2496,14 +2500,8 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                                                 conferenceSlug = path.replace("call/", "");
                                             } else if (path.startsWith("addemoji/")) {
                                                 emoji = path.replace("addemoji/", "");
-                                            } else if (SettingsHelper.isDeepLink(path)) {
-                                                SettingsHelper.processDeepLink(this, data, fragment -> {
-                                                    AndroidUtilities.runOnUIThread(() -> presentFragment(fragment, false, false));
-                                                    if (AndroidUtilities.isTablet()) {
-                                                        actionBarLayout.showLastFragment();
-                                                        rightActionBarLayout.showLastFragment();
-                                                    }
-                                                }, () -> showBulletin(factory -> factory.createErrorBulletin(LocaleController.getString(R.string.OEUnknownSettingsOption))));
+                                            } else if (SettingsHelper.isTelegramSettingsLink(path)) {
+                                                openClientSettingsLink(data);
                                             } else if (path.startsWith("msg/") || path.startsWith("share/")) {
                                                 message = data.getQueryParameter("url");
                                                 if (message == null) {
@@ -4506,6 +4504,16 @@ public class LaunchActivity extends BasePermissionsActivity implements INavigati
                 BulletinFactory.of(chatActivity).createSimpleBulletin(R.raw.contact_check, AndroidUtilities.replaceTags(LocaleController.formatString(R.string.NoPaidMessagesTokenImported, UserObject.getFirstName(user)))).show();
             }
         }, 300);
+    }
+
+    private void openClientSettingsLink(Uri uri) {
+        SettingsHelper.processDeepLink(this, uri, fragment -> {
+            AndroidUtilities.runOnUIThread(() -> presentFragment(fragment, false, false));
+            if (AndroidUtilities.isTablet()) {
+                actionBarLayout.showLastFragment();
+                rightActionBarLayout.showLastFragment();
+            }
+        }, () -> showBulletin(factory -> factory.createErrorBulletin(LocaleController.getString(R.string.OEUnknownSettingsOption))));
     }
 
     private void runLinkRequest(
