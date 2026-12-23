@@ -244,7 +244,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                 if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
                     return dp(48);
                 } else {
-                    return dp(callColors == null ? 54 : 68);
+                    return dp(callColors == null ? 54 : callHeight());
                 }
             }
         };
@@ -261,7 +261,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
             @Override
             protected void onLayout(boolean changed, int l, int t, int r, int b) {
                 super.onLayout(changed, l, t, r, b);
-                listPaddingTop = getMeasuredHeight() + dp(64);
+                listPaddingTop = getMeasuredHeight() + (callColors == null ? dp(64) : headerView.getMeasuredHeight() + dp(12));
                 selectorAdapter.notifyChangedLast();
                 if (isKeyboardVisible != isKeyboardVisible()) {
                     isKeyboardVisible = isKeyboardVisible();
@@ -274,6 +274,9 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
         if (callColors == null) {
             ThemeBind.backgroundColor(searchField, Theme.key_dialogBackground, resourcesProvider);
         } else {
+            searchField.getEditText().setCompoundDrawablesWithIntrinsicBounds(org.telegram.messenger.R.drawable.ic_ab_search, 0, 0, 0);
+            searchField.getEditText().setCompoundDrawablePadding(dp(8));
+            searchField.getEditText().setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(callColors.foreground()));
             searchField.setBackground(new android.graphics.drawable.InsetDrawable(
                     Theme.createRoundRectDrawable(dp(28), callColors.control()), dp(14), dp(2), dp(14), dp(2)));
         }
@@ -551,11 +554,19 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
     protected void onPreDraw(Canvas canvas, int top, float progressToFullView) {
         final float minTop = AndroidUtilities.statusBarHeight - dp(8);
         final float fromY = Math.max(top, minTop) + dp(8);
-        if (callColors != null) headerView.setCallExpanded(progressToFullView > .85f);
+        if (callColors != null) {
+            boolean portrait = getContext().getResources().getConfiguration().orientation != Configuration.ORIENTATION_LANDSCAPE;
+            headerView.setCallExpanded(portrait && (progressToFullView > .85f || top <= minTop + dp(8)));
+            if (actionBar != null && portrait) {
+                actionBar.setTranslationX(-getContext().getResources().getDisplayMetrics().widthPixels);
+            } else if (actionBar != null) {
+                actionBar.setTranslationX(0);
+            }
+        }
         headerView.setTranslationY(fromY);
         searchField.setTranslationY(headerView.getTranslationY() + headerView.getMeasuredHeight());
         sectionCell.setTranslationY(searchField.getTranslationY() + searchField.getMeasuredHeight());
-        recyclerListView.setTranslationY(headerView.getMeasuredHeight() + searchField.getMeasuredHeight() + sectionCell.getMeasuredHeight() - AndroidUtilities.dp(8));
+        recyclerListView.setTranslationY(headerView.getMeasuredHeight() + searchField.getMeasuredHeight() + sectionCell.getMeasuredHeight() + (callColors == null ? -dp(8) : dp(2)));
     }
 
     private void next() {

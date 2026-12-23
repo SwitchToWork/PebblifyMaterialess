@@ -40,12 +40,16 @@ public class VoIPEllipsizeSpan extends ReplacementSpan {
             stroke.setColor(paint.getColor());
             float center = y + (paint.ascent() + paint.descent()) / 2;
             wave.rewind();
-            wave.moveTo(x + dp(8), center);
-            for (int i = 0; i < 6; i++) {
-                float dy = dpf2(i % 2 == 0 ? -5 : 5);
-                wave.rCubicTo(dp(3), dy, dp(6), dy, dp(9), 0);
+            boolean animate = app.exteraless.appearance.MaterialMotion.enabled();
+            double phase = animate ? SystemClock.uptimeMillis() % 960L / 960.0 * Math.PI * 2 : 0;
+            for (int i = 0; i <= 108; i++) {
+                float px = x + dpf2(8 + i * .5f);
+                float py = center + dpf2(4) * (float) Math.sin(i * Math.PI / 18 - phase);
+                if (i == 0) wave.moveTo(px, py);
+                else wave.lineTo(px, py);
             }
             canvas.drawPath(wave, stroke);
+            if (animate) for (View parent : parents) parent.postInvalidateOnAnimation();
             return;
         }
         canvas.save();

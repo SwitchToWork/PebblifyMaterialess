@@ -77,6 +77,42 @@ public final class MaterialCallStyle {
         }
     }
 
+    public static void alignBackButton(View button, Palette palette) {
+        button.setScaleX(1);
+        button.setScaleY(1);
+        int side = dp(42);
+        int x = Math.max(0, (button.getWidth() - side) / 2);
+        int y = Math.max(0, (button.getHeight() - side) / 2);
+        button.setTranslationX(dp(14) - button.getLeft() - x);
+        button.setBackground(new android.graphics.drawable.InsetDrawable(
+                control(21, palette.surface(), palette.foreground()), x, y, x, y));
+    }
+
+    static void attachBroadcastControls(android.widget.FrameLayout host, LinearLayout sources,
+                                        TextView start, Palette palette) {
+        host.removeView(sources);
+        host.removeView(start);
+        LinearLayout footer = new LinearLayout(host.getContext());
+        footer.setOrientation(LinearLayout.VERTICAL);
+        footer.addView(sources, new LinearLayout.LayoutParams(-1, dp(92)));
+        LinearLayout.LayoutParams action = new LinearLayout.LayoutParams(-1, dp(BUTTON_HEIGHT));
+        action.topMargin = dp(10);
+        start.setBackground(control(34, palette.highlight(), palette.onHighlight()));
+        start.setVisibility(View.VISIBLE);
+        start.setAlpha(1f);
+        footer.addView(start, action);
+        android.widget.FrameLayout.LayoutParams layout = new android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        layout.setMargins(dp(12), 0, dp(12), dp(12));
+        host.addView(footer, layout);
+    }
+
+    static void positionFooter(TextView start, View preview, int padding) {
+        View footer = (View) start.getParent();
+        ((android.widget.FrameLayout.LayoutParams) footer.getLayoutParams()).bottomMargin = dp(12) + padding;
+        ((android.widget.FrameLayout.LayoutParams) preview.getLayoutParams()).bottomMargin = dp(196) + padding;
+        footer.requestLayout();
+    }
+
     public static void topButton(View view, Palette palette) {
         view.setBackground(new android.graphics.drawable.InsetDrawable(
                 control(24, palette.surface(), palette.foreground()), dp(3)));
@@ -195,7 +231,7 @@ public final class MaterialCallStyle {
         label.setCompoundDrawablesWithIntrinsicBounds(0, sourceIcon(source), 0, 0);
         label.setCompoundDrawablePadding(dp(27));
         label.setText(LocaleController.getString(sourceTitle(source, true)));
-        row.addView(label, org.telegram.ui.Components.LayoutHelper.createLinear(0, -1, 1f, 2, 0, 2, 0));
+        row.addView(label, org.telegram.ui.Components.LayoutHelper.createLinear(0, -1, 1f, row.getChildCount() == 0 ? 0 : 4, 0, 0, 0));
     }
 
     static void selectSource(TextView control, boolean selected, Palette palette) {

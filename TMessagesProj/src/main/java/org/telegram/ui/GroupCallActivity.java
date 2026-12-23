@@ -1822,7 +1822,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             titleLayout.requestLayout();
         }
 
-        ((FrameLayout.LayoutParams) menuItemsContainer.getLayoutParams()).rightMargin = 0;
+        ((FrameLayout.LayoutParams) menuItemsContainer.getLayoutParams()).rightMargin = largeCallHeader() ? dp(11) : 0;
         actionBar.setTitleRightMargin(dp(48) * 2);
     }
 
@@ -1995,6 +1995,9 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             protected void onLayout(boolean changed, int l, int t, int r, int b) {
                 super.onLayout(changed, l, t, r, b);
                 if (!largeCallHeader()) return;
+                if (changed || getBackButton().getScaleX() != 1f) {
+                    MaterialCallStyle.alignBackButton(getBackButton(), materialCallPalette);
+                }
                 for (SimpleTextView label : new SimpleTextView[]{getTitleTextView(), getSubtitleTextView(), getAdditionalSubtitleTextView()}) {
                     if (label == null) continue;
                     int y = ActionBar.getCurrentActionBarHeight() + (label == getTitleTextView() ? 0 : dp(40));
@@ -2706,6 +2709,8 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     fullscreenUsersListView.setPadding(dp(9), 0, dp(9), 0);
                 }
 
+                speakerImageView.setTranslationY(materialCallPalette != null && !isRtmpStream()
+                        && (!isLandscapeMode || isTabletMode) ? dp(8) : 0);
                 muteButtonIcon.setTranslationY(materialCallPalette != null && !isRtmpStream()
                         && (!isLandscapeMode || isTabletMode) ? dp(9) : 0);
                 // buttonsContainer
@@ -2739,7 +2744,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     layoutParams = (LayoutParams) actionBar.getLayoutParams();
                     layoutParams.rightMargin = 0;
                     layoutParams = (LayoutParams) menuItemsContainer.getLayoutParams();
-                    layoutParams.rightMargin = 0;
+                    layoutParams.rightMargin = largeCallHeader() ? dp(11) : 0;
                     layoutParams = (LayoutParams) actionBarBackground.getLayoutParams();
                     layoutParams.rightMargin = 0;
                     layoutParams = (LayoutParams) actionBarShadow.getLayoutParams();
@@ -4364,10 +4369,11 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
 
                         rect.set(cx - w, cy - h, cx + w, cy + h);
                         if (materialCallPalette != null && !isRtmpStream()) {
-                            float halfWidth = Math.max(0, muteButton.getMeasuredWidth() / 2f - dp(3)) * switchToButtonProgress;
-                            rect.set(cx - halfWidth, cy - h, cx + halfWidth, cy + h);
+                            float halfWidth = Math.max(0, muteButton.getMeasuredWidth() / 2f - dp(2)) * switchToButtonProgress;
+                            float halfHeight = muteButton.getMeasuredHeight() > dp(76) ? dp(34) * switchToButtonProgress : h;
+                            rect.set(cx - halfWidth, cy - halfHeight, cx + halfWidth, cy + halfHeight);
                         }
-                        float rad = materialCallPalette == null ? buttonRadius : dp(18);
+                        float rad = materialCallPalette == null ? buttonRadius : dp(currentState.currentState == MUTE_BUTTON_STATE_UNMUTE ? 22 : 8);
                         paint.setAlpha((int) (paint.getAlpha() * switchToButtonProgress));
                         canvas.drawRoundRect(rect, rad, rad, paint);
 
@@ -7015,7 +7021,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             }
             setUseLightStatusBar(actionBar.getTag() == null);
 
-            actionBar.getBackButton().animate()
+            if (!largeCallHeader()) actionBar.getBackButton().animate()
                     .scaleX(show ? 1.0f : 0.9f)
                     .scaleY(show ? 1.0f : 0.9f)
                     .translationX(show ? 0.0f : -dp(14))
@@ -7117,7 +7123,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         }
         checkGroupCallUiPositions_MessagesList();
 
-        menuItemsContainer.setTranslationY(Math.max(dp(4), scrollOffsetY - dp(53) - diff));
+        menuItemsContainer.setTranslationY(largeCallHeader() ? (ActionBar.getCurrentActionBarHeight() - dp(48)) / 2f : Math.max(dp(4), scrollOffsetY - dp(53) - diff));
         titleLayout.setTranslationY(Math.max(dp(4), scrollOffsetY - dp(44) - diff));
         if (textureLightningView != null) {
             textureLightningView.setTranslationY(Math.max(dp(4), scrollOffsetY - dp(37)));
@@ -9069,7 +9075,8 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                             super.onLayout(changed, l, t, r, b);
                             if (materialCallPalette != null) {
                                 for (int i = 0; i < getChildCount(); i++) {
-                                    getChildAt(i).offsetTopAndBottom(dp(12));
+                                    View child = getChildAt(i);
+                                    if (child.getMeasuredHeight() < dp(58)) child.offsetTopAndBottom(dp(12));
                                 }
                             }
                         }

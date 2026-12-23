@@ -170,7 +170,7 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
                     12, 62 + AndroidUtilities.statusBarHeight / AndroidUtilities.density, 12, 0));
         }
 
-        positiveButton = new TextView(getContext()) {
+        positiveButton = material != null ? new TextView(context) : new TextView(getContext()) {
 
             private Paint[] gradientPaint = new Paint[titles.length];
             {
@@ -227,7 +227,7 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
             }
         };
         positiveButton.setMinWidth(AndroidUtilities.dp(64));
-        positiveButton.setTag(Dialog.BUTTON_POSITIVE);
+        if (material == null) positiveButton.setTag(Dialog.BUTTON_POSITIVE);
         positiveButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, material == null ? 14 : 18);
         if (material == null) ThemeBind.textColor(positiveButton, Theme.key_voipgroup_nameText);
         positiveButton.setGravity(Gravity.CENTER);
@@ -290,6 +290,14 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
             titles[a].setOnClickListener(view -> viewPager.setCurrentItem(num, true));
         }
 
+        if (material != null) {
+            MaterialCallStyle.attachBroadcastControls(this, titlesLayout, positiveButton, material);
+            actionBar.getBackButton().addOnLayoutChangeListener((button, l, t, r, b, ol, ot, or, ob) -> {
+                if (r - l != or - ol || b - t != ob - ot || l != ol) {
+                    MaterialCallStyle.alignBackButton(button, material);
+                }
+            });
+        }
         setAlpha(0);
         setTranslationX(AndroidUtilities.dp(32));
         animate().alpha(1f).translationX(0).setDuration(150).start();
@@ -339,17 +347,14 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
     }
 
     public void setBottomPadding(int padding) {
-        FrameLayout.LayoutParams layoutParams = (FrameLayout.LayoutParams) positiveButton.getLayoutParams();
-        layoutParams.bottomMargin = AndroidUtilities.dp(material == null ? 64 : 12) + padding;
-
-        layoutParams = (FrameLayout.LayoutParams) titlesLayout.getLayoutParams();
-        layoutParams.bottomMargin = (material == null ? 0 : AndroidUtilities.dp(90)) + padding;
-        if (materialPreview != null) {
-            ((FrameLayout.LayoutParams) materialPreview.getLayoutParams()).bottomMargin = AndroidUtilities.dp(196) + padding;
+        if (material != null) {
+            MaterialCallStyle.positionFooter(positiveButton, materialPreview, padding);
+        } else {
+            ((FrameLayout.LayoutParams) positiveButton.getLayoutParams()).bottomMargin = AndroidUtilities.dp(64) + padding;
+            ((FrameLayout.LayoutParams) titlesLayout.getLayoutParams()).bottomMargin = padding;
         }
         if (micIconView != null) {
-            layoutParams = (FrameLayout.LayoutParams) micIconView.getLayoutParams();
-            layoutParams.bottomMargin = AndroidUtilities.dp(material == null ? 136 : 208) + padding;
+            ((FrameLayout.LayoutParams) micIconView.getLayoutParams()).bottomMargin = AndroidUtilities.dp(material == null ? 136 : 208) + padding;
         }
         requestLayout();
     }
@@ -514,11 +519,10 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         boolean isLandscape = MeasureSpec.getSize(widthMeasureSpec) > MeasureSpec.getSize(heightMeasureSpec);
-        MarginLayoutParams marginLayoutParams = (MarginLayoutParams) positiveButton.getLayoutParams();
-        if (isLandscape) {
-            marginLayoutParams.rightMargin = marginLayoutParams.leftMargin = AndroidUtilities.dp(80);
-        } else {
-            marginLayoutParams.rightMargin = marginLayoutParams.leftMargin = AndroidUtilities.dp(material == null ? 16 : 12);
+        MarginLayoutParams marginLayoutParams;
+        if (material == null) {
+            marginLayoutParams = (MarginLayoutParams) positiveButton.getLayoutParams();
+            marginLayoutParams.rightMargin = marginLayoutParams.leftMargin = AndroidUtilities.dp(isLandscape ? 80 : 16);
         }
         if (micIconView != null) {
             marginLayoutParams = (MarginLayoutParams) micIconView.getLayoutParams();

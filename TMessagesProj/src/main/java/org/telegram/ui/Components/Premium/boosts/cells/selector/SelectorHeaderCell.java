@@ -97,18 +97,23 @@ public class SelectorHeaderCell extends FrameLayout implements Theme.Colorable {
 
     private Boolean callExpanded;
 
+    public int callHeight() {
+        return Boolean.TRUE.equals(callExpanded) ? 148 : 68;
+    }
+
     public void setCallExpanded(boolean expanded) {
         if (callExpanded != null && callExpanded == expanded) return;
         callExpanded = expanded;
         setCloseImageVisible(expanded);
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, expanded ? 28 : 23);
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, expanded ? 34 : 23);
+        textView.setIncludeFontPadding(false);
         textView.setMaxLines(2);
         textView.setEllipsize(android.text.TextUtils.TruncateAt.END);
         textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
-                Gravity.CENTER_VERTICAL, expanded && !LocaleController.isRTL ? 68 : 18, 0,
-                expanded && LocaleController.isRTL ? 68 : 18, 0));
-        closeView.setLayoutParams(LayoutHelper.createFrame(48, 48, Gravity.CENTER_VERTICAL | Gravity.START, 12, 0, 12, 0));
-        closeView.setPadding(dp(12), dp(12), dp(12), dp(12));
+                expanded ? Gravity.TOP : Gravity.CENTER_VERTICAL, 18, expanded ? 58 : 0, 18, 0));
+        closeView.setLayoutParams(LayoutHelper.createFrame(46, 46, Gravity.TOP | Gravity.START, 14, 6, 14, 0));
+        closeView.setPadding(dp(11), dp(11), dp(11), dp(11));
+        requestLayout();
         if (resourcesProvider instanceof MaterialCallStyle.CallResources themed) {
             closeView.setBackground(MaterialCallStyle.control(24, themed.colors.control(), themed.colors.foreground()));
         }

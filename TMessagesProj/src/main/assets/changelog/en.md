@@ -1,4 +1,7 @@
 ## 1.9.0
+- Aligned call headers, participant microphones and audio device icons.
+- Moved the broadcast action into its own row below the video sources.
+- Refined participant picker cards and headers and animated the waiting wave.
 - Calls, encryption details, reactions and the message field now follow the app theme.
 - Aligned controls and emoji, rounded the participant list and fixed the broadcast button layout.
 - Updated the call link sheet and both sizes of the participant picker.

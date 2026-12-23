@@ -49,7 +49,23 @@ public class SelectorUserCell extends BaseCell implements Theme.Colorable {
     private final ImageView audioView;
     private boolean hasVideoView;
     private final ImageView videoView;
+    private boolean callCard;
     private boolean showCallButtons = true;
+
+    @Override
+    protected int getFullHeight() {
+        return callCard ? 64 : super.getFullHeight();
+    }
+
+    @Override
+    public void setCellBackgroundVisible(boolean visible) {
+        super.setCellBackgroundVisible(!callCard && visible);
+    }
+
+    @Override
+    public void setDivider(boolean divider) {
+        super.setDivider(!callCard && divider);
+    }
     private TLRPC.User user;
     private TLRPC.Chat chat;
     private TL_stories.TL_myBoost boost;
@@ -109,14 +125,23 @@ public class SelectorUserCell extends BaseCell implements Theme.Colorable {
         addView(videoView, LayoutHelper.createFrame(32, 32, Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT), 12, 0, 12, 0));
         videoView.setVisibility(View.GONE);
         if (resourcesProvider instanceof MaterialCallStyle.CallResources themed) {
+            callCard = true;
+            setCellBackgroundVisible(false);
             MaterialCallStyle.Palette colors = themed.colors;
+            titleTextView.setTextSize(15);
+            subtitleTextView.setTextSize(13);
+            for (View text : new View[]{titleTextView, subtitleTextView}) {
+                android.widget.FrameLayout.LayoutParams lp = (android.widget.FrameLayout.LayoutParams) text.getLayoutParams();
+                lp.leftMargin = LocaleController.isRTL ? 98 : 64;
+                lp.rightMargin = LocaleController.isRTL ? 64 : 98;
+            }
             setBackground(new android.graphics.drawable.InsetDrawable(
-                    Theme.createRoundRectDrawable(dp(16), colors.control()), 0, dp(1), 0, dp(1)));
+                    Theme.createRoundRectDrawable(dp(14), androidx.core.graphics.ColorUtils.blendARGB(colors.surface(), colors.highlight(), .10f)), 0, dp(1), 0, dp(1)));
             for (ImageView button : new ImageView[]{audioView, videoView}) {
                 int left = dp((button == audioView) != LocaleController.isRTL ? 20 : 6);
                 int right = dp((button == audioView) != LocaleController.isRTL ? 6 : 20);
                 button.setBackground(Theme.createSimpleSelectorRoundRectDrawable(left, right, right, left,
-                        colors.surface(), colors.control(), android.graphics.Color.WHITE));
+                        colors.control(), colors.highlight(), android.graphics.Color.WHITE));
                 button.setColorFilter(colors.foreground(), PorterDuff.Mode.SRC_IN);
                 int end = button == audioView ? 50 : 8;
                 button.setLayoutParams(LayoutHelper.createFrame(40, 42, Gravity.CENTER_VERTICAL |

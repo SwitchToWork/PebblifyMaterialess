@@ -193,7 +193,7 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
                     12, 62 + AndroidUtilities.statusBarHeight / AndroidUtilities.density, 12, 0));
         }
 
-        positiveButton = new TextView(getContext()) {
+        positiveButton = material != null ? new TextView(context) : new TextView(getContext()) {
             private final Paint whitePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Paint themedButton = new Paint(Paint.ANTI_ALIAS_FLAG);
             private final Paint[] gradientPaint = new Paint[titles.length];
@@ -262,7 +262,7 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
         positiveButton.setMaxLines(1);
         positiveButton.setEllipsize(null);
         positiveButton.setMinWidth(AndroidUtilities.dp(64));
-        positiveButton.setTag(Dialog.BUTTON_POSITIVE);
+        if (material == null) positiveButton.setTag(Dialog.BUTTON_POSITIVE);
         positiveButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, material == null ? 14 : 18);
         if (material == null) ThemeBind.textColor(positiveButton, Theme.key_voipgroup_nameText);
         positiveButton.setGravity(Gravity.CENTER);
@@ -360,6 +360,14 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
             });
         }
 
+        if (material != null) {
+            MaterialCallStyle.attachBroadcastControls(this, titlesLayout, positiveButton, material);
+            actionBar.getBackButton().addOnLayoutChangeListener((button, l, t, r, b, ol, ot, or, ob) -> {
+                if (r - l != or - ol || b - t != ob - ot || l != ol) {
+                    MaterialCallStyle.alignBackButton(button, material);
+                }
+            });
+        }
         setWillNotDraw(false);
 
         VoIPService service = VoIPService.getSharedInstance();
@@ -692,15 +700,13 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
     }
 
     public void setBottomPadding(int padding) {
-        LayoutParams layoutParams = (LayoutParams) positiveButton.getLayoutParams();
-        layoutParams.bottomMargin = AndroidUtilities.dp(material == null ? 80 : 12) + padding;
-
-        layoutParams = (LayoutParams) titlesLayout.getLayoutParams();
-        layoutParams.bottomMargin = (material == null ? 0 : AndroidUtilities.dp(90)) + padding;
-        if (materialPreview != null) {
-            ((LayoutParams) materialPreview.getLayoutParams()).bottomMargin = AndroidUtilities.dp(196) + padding;
-            requestLayout();
+        if (material != null) {
+            MaterialCallStyle.positionFooter(positiveButton, materialPreview, padding);
+        } else {
+            ((FrameLayout.LayoutParams) positiveButton.getLayoutParams()).bottomMargin = AndroidUtilities.dp(80) + padding;
+            ((FrameLayout.LayoutParams) titlesLayout.getLayoutParams()).bottomMargin = padding;
         }
+        requestLayout();
     }
 
     private void updateTitlesLayout() {
