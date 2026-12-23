@@ -19,6 +19,7 @@ import org.telegram.ui.ActionBar.BackDrawable;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.voip.MaterialCallStyle;
 
 @SuppressLint("ViewConstructor")
 public class SelectorHeaderCell extends FrameLayout implements Theme.Colorable {
@@ -92,6 +93,25 @@ public class SelectorHeaderCell extends FrameLayout implements Theme.Colorable {
     public void setCloseImageVisible(boolean visible) {
         closeView.setVisibility(visible ? View.VISIBLE : View.GONE);
         textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL, LocaleController.isRTL || !visible ? 22 : 53, 0, LocaleController.isRTL && visible ? 53 : 22, 0));
+    }
+
+    private Boolean callExpanded;
+
+    public void setCallExpanded(boolean expanded) {
+        if (callExpanded != null && callExpanded == expanded) return;
+        callExpanded = expanded;
+        setCloseImageVisible(expanded);
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, expanded ? 28 : 23);
+        textView.setMaxLines(2);
+        textView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        textView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT,
+                Gravity.CENTER_VERTICAL, expanded && !LocaleController.isRTL ? 68 : 18, 0,
+                expanded && LocaleController.isRTL ? 68 : 18, 0));
+        closeView.setLayoutParams(LayoutHelper.createFrame(48, 48, Gravity.CENTER_VERTICAL | Gravity.START, 12, 0, 12, 0));
+        closeView.setPadding(dp(12), dp(12), dp(12), dp(12));
+        if (resourcesProvider instanceof MaterialCallStyle.CallResources themed) {
+            closeView.setBackground(MaterialCallStyle.control(24, themed.colors.control(), themed.colors.foreground()));
+        }
     }
 
     public void setBackImage(int resId) {

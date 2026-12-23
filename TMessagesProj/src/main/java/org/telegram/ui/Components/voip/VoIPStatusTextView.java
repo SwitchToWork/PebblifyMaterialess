@@ -52,7 +52,7 @@ public class VoIPStatusTextView extends FrameLayout {
         for (int i = 0; i < 2; i++) {
             textView[i] = new TextView(context);
             textView[i].setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
-            textView[i].setTextColor(MaterialCallStyle.enabled() ? 0xff52132f : Color.WHITE);
+            textView[i].setTextColor(MaterialCallStyle.enabled() ? MaterialCallStyle.palette().onHighlight() : Color.WHITE);
             textView[i].setGravity(Gravity.CENTER_HORIZONTAL);
             addView(textView[i]);
         }

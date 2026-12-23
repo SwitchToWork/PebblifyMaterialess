@@ -28,6 +28,7 @@ import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Components.CheckBox2;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.voip.MaterialCallStyle;
 import org.telegram.ui.Components.Premium.boosts.cells.BaseCell;
 import org.telegram.ui.Components.RecyclerListView;
 import org.telegram.ui.Components.StatusBadgeComponent;
@@ -107,6 +108,22 @@ public class SelectorUserCell extends BaseCell implements Theme.Colorable {
         ThemeBind.colorFilter(videoView, Theme.key_featuredStickers_addButton, resourcesProvider, PorterDuff.Mode.SRC_IN);
         addView(videoView, LayoutHelper.createFrame(32, 32, Gravity.CENTER_VERTICAL | (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT), 12, 0, 12, 0));
         videoView.setVisibility(View.GONE);
+        if (resourcesProvider instanceof MaterialCallStyle.CallResources themed) {
+            MaterialCallStyle.Palette colors = themed.colors;
+            setBackground(new android.graphics.drawable.InsetDrawable(
+                    Theme.createRoundRectDrawable(dp(16), colors.control()), 0, dp(1), 0, dp(1)));
+            for (ImageView button : new ImageView[]{audioView, videoView}) {
+                int left = dp((button == audioView) != LocaleController.isRTL ? 20 : 6);
+                int right = dp((button == audioView) != LocaleController.isRTL ? 6 : 20);
+                button.setBackground(Theme.createSimpleSelectorRoundRectDrawable(left, right, right, left,
+                        colors.surface(), colors.control(), android.graphics.Color.WHITE));
+                button.setColorFilter(colors.foreground(), PorterDuff.Mode.SRC_IN);
+                int end = button == audioView ? 50 : 8;
+                button.setLayoutParams(LayoutHelper.createFrame(40, 42, Gravity.CENTER_VERTICAL |
+                        (LocaleController.isRTL ? Gravity.LEFT : Gravity.RIGHT), LocaleController.isRTL ? end : 0,
+                        0, LocaleController.isRTL ? 0 : end, 0));
+            }
+        }
     }
 
     public void setOptions(View.OnClickListener listener) {

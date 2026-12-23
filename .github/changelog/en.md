@@ -217,3 +217,8 @@
 - Redesigned call screens, participant cards and broadcast source selection with larger controls.
 - Reduced the label size for single actions below chats.
 - Fixed clipping of the Material 3 wave in Downloads.
+
+## 1.9.0 v2
+- Calls, encryption details, reactions and the message field now follow the app theme.
+- Aligned controls and emoji, rounded the participant list and fixed the broadcast button layout.
+- Updated the call link sheet and both sizes of the participant picker.

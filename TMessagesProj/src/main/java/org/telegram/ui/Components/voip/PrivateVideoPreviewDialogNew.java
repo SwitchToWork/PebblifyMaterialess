@@ -157,7 +157,7 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
             materialPreview.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(30), material.surface()));
             materialPreview.setClipToOutline(true);
             addView(materialPreview, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT,
-                    Gravity.TOP, 12, 136 + AndroidUtilities.statusBarHeight / AndroidUtilities.density, 12, 210));
+                    Gravity.TOP, 12, 136 + AndroidUtilities.statusBarHeight / AndroidUtilities.density, 12, 196));
         }
         FrameLayout host = materialPreview == null ? this : materialPreview;
         host.addView(viewPager, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
@@ -288,7 +288,9 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
             }
         });
 
-        addView(positiveButton, LayoutHelper.createFrame(52, material == null ? 52 : 82, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, material == null ? 80 : 12));
+        addView(positiveButton, material == null
+                ? LayoutHelper.createFrame(52, 52, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, 0, 80)
+                : LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, MaterialCallStyle.BUTTON_HEIGHT, Gravity.BOTTOM, 12, 0, 12, 12));
 
         titlesLayout = new LinearLayout(context) {
 
@@ -328,7 +330,7 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
         };
         titlesLayout.setClipChildren(false);
         addView(titlesLayout, material == null ? LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 64, Gravity.BOTTOM)
-                : LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 92, Gravity.BOTTOM, 12, 0, 12, 104));
+                : LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 92, Gravity.BOTTOM, 12, 0, 12, 90));
 
         for (int i = 0; i < titles.length; i++) {
             String text;
@@ -399,7 +401,7 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
         openAnimator2.addUpdateListener(animation -> {
             openProgress2 = (float) animation.getAnimatedValue();
             int w = AndroidUtilities.displaySize.x - AndroidUtilities.dp(36) - AndroidUtilities.dp(52);
-            positiveButton.getLayoutParams().width = AndroidUtilities.dp(52) + (int) (w * openProgress2);
+            if (material == null) positiveButton.getLayoutParams().width = AndroidUtilities.dp(52) + (int) (w * openProgress2);
             positiveButton.requestLayout();
         });
         int openAnimationTime = 320;
@@ -414,10 +416,11 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
         titlesLayout.setScaleY(0.8f);
         titlesLayout.setScaleX(0.8f);
         titlesLayout.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(120).setDuration(250).start();
-        positiveButton.setTranslationY(AndroidUtilities.dp(53));
-        positiveButton.setTranslationX(startLocationX - (AndroidUtilities.displaySize.x / 2f) + AndroidUtilities.dp(8) + AndroidUtilities.dp(26));
+        if (material == null) positiveButton.setTranslationY(AndroidUtilities.dp(53));
+        if (material == null) positiveButton.setTranslationX(startLocationX - (AndroidUtilities.displaySize.x / 2f) + AndroidUtilities.dp(8) + AndroidUtilities.dp(26));
         positiveButton.animate().translationY(0).translationX(0).setDuration(openAnimationTime).start();
         positiveButtonDrawText = true;
+        positiveButton.invalidate();
         setCurrentPage(1, false);
     }
 
@@ -666,7 +669,7 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
                 openAnimator2.addUpdateListener(animation -> {
                     openProgress2 = (float) animation.getAnimatedValue();
                     int w = AndroidUtilities.displaySize.x - AndroidUtilities.dp(36) - AndroidUtilities.dp(52);
-                    positiveButton.getLayoutParams().width = AndroidUtilities.dp(52) + (int) (w * openProgress2);
+                    if (material == null) positiveButton.getLayoutParams().width = AndroidUtilities.dp(52) + (int) (w * openProgress2);
                     positiveButton.requestLayout();
                 });
                 int closeAnimationTime = 320;
@@ -693,9 +696,10 @@ public abstract class PrivateVideoPreviewDialogNew extends FrameLayout implement
         layoutParams.bottomMargin = AndroidUtilities.dp(material == null ? 80 : 12) + padding;
 
         layoutParams = (LayoutParams) titlesLayout.getLayoutParams();
-        layoutParams.bottomMargin = (material == null ? 0 : AndroidUtilities.dp(104)) + padding;
+        layoutParams.bottomMargin = (material == null ? 0 : AndroidUtilities.dp(90)) + padding;
         if (materialPreview != null) {
-            ((LayoutParams) materialPreview.getLayoutParams()).bottomMargin = AndroidUtilities.dp(210) + padding;
+            ((LayoutParams) materialPreview.getLayoutParams()).bottomMargin = AndroidUtilities.dp(196) + padding;
+            requestLayout();
         }
     }
 

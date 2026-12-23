@@ -1,4 +1,7 @@
 ## 1.9.0
+- Calls, encryption details, reactions and the message field now follow the app theme.
+- Aligned controls and emoji, rounded the participant list and fixed the broadcast button layout.
+- Updated the call link sheet and both sizes of the participant picker.
 - Added rounded backgrounds to profile details and personal channels.
 - Redesigned call screens, participant cards and broadcast source selection with larger controls.
 - Reduced the label size for single actions below chats.

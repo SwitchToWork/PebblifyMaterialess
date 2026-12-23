@@ -81,6 +81,7 @@ import org.telegram.ui.Components.FragmentFloatingButton;
 import org.telegram.ui.Components.FragmentContextView;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.voip.MaterialCallStyle;
 import org.telegram.ui.Components.LinkSpanDrawable;
 import org.telegram.ui.Components.ProgressButton;
 import org.telegram.ui.Components.QRCodeBottomSheet;
@@ -1500,6 +1501,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 	}
 
 	public static void showCallLinkSheet(Context context, int currentAccount, TLRPC.InputGroupCall inputGroupCall, String link, Theme.ResourcesProvider resourcesProvider, boolean withJoinButton, boolean creator) {
+		final MaterialCallStyle.Palette colors = resourcesProvider instanceof MaterialCallStyle.CallResources themed ? themed.colors : null;
 		final BottomSheet.Builder b = new BottomSheet.Builder(context, false, resourcesProvider, Theme.getColor(Theme.key_dialogBackground, resourcesProvider));
 		b.bottomSheet.setBackgroundColorKey(Theme.key_dialogBackground);
 		b.bottomSheet.fixNavigationBarKey(Theme.key_dialogBackground);
@@ -1512,17 +1514,25 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		final FrameLayout topView = new FrameLayout(context);
 		topView.setClipChildren(false);
 		topView.setClipToPadding(false);
-		linearLayout.addView(topView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 92, Gravity.CENTER, 0, 0, 0, 0));
+		linearLayout.addView(topView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, colors == null ? 92 : 116, Gravity.CENTER, 0, 0, 0, 0));
 
-		final FrameLayout circle = new FrameLayout(context);
+		final FrameLayout circle = new FrameLayout(context) {
+			private final MaterialCallStyle.Flowers badge = colors == null ? null : new MaterialCallStyle.Flowers();
+			@Override
+			protected void dispatchDraw(android.graphics.Canvas canvas) {
+				if (badge != null) badge.drawAvatar(this, canvas, getWidth() / 2f, getHeight() / 2f, getWidth() * .46f, colors.highlight());
+				super.dispatchDraw(canvas);
+			}
+		};
 		ImageView imageView = new ImageView(context);
 		imageView.setScaleType(ImageView.ScaleType.CENTER);
 		imageView.setImageResource(R.drawable.story_link);
 		imageView.setScaleX(2f);
 		imageView.setScaleY(2f);
 		circle.addView(imageView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.CENTER));
-		ThemeBind.fillBackground(circle, Theme.createCircleDrawable(dp(80), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
-		topView.addView(circle, LayoutHelper.createFrame(80, 80, Gravity.CENTER_HORIZONTAL, 0, 12, 0, 0));
+		if (colors != null) imageView.setColorFilter(colors.onHighlight());
+		else ThemeBind.fillBackground(circle, Theme.createCircleDrawable(dp(80), Theme.getColor(Theme.key_featuredStickers_addButton, resourcesProvider)), ThemeBind.of(Theme.key_featuredStickers_addButton), resourcesProvider);
+		topView.addView(circle, LayoutHelper.createFrame(colors == null ? 80 : 104, colors == null ? 80 : 104, Gravity.CENTER_HORIZONTAL, 0, 12, 0, 0));
 
 		final ImageView optionsView = new ImageView(context);
 		optionsView.setScaleType(ImageView.ScaleType.CENTER);
@@ -1533,7 +1543,7 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 			topView.addView(optionsView, LayoutHelper.createFrame(56, 56, Gravity.RIGHT | Gravity.TOP, 0, 0, 0, 0));
 		}
 
-		LinkSpanDrawable.LinksTextView textView = TextHelper.makeLinkTextView(context, 20, Theme.key_windowBackgroundWhiteBlackText, true, resourcesProvider);
+		LinkSpanDrawable.LinksTextView textView = TextHelper.makeLinkTextView(context, colors == null ? 20 : 25, Theme.key_windowBackgroundWhiteBlackText, true, resourcesProvider);
 		textView.setText(getString(R.string.GroupCallCreatedLinkTitle));
 		textView.setGravity(Gravity.CENTER);
 		linearLayout.addView(textView, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER, 32, 16, 32, 8));
@@ -1553,7 +1563,12 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		linearLayout.addView(linkContainer, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.FILL_HORIZONTAL, 16, 0, 16, 0));
 
 		LinkSpanDrawable.LinksTextView linkText = TextHelper.makeLinkTextView(context, 13, Theme.key_windowBackgroundWhiteBlackText, false, resourcesProvider);
-		linkText.setPadding(dp(16), dp(14), 0, dp(14));
+		int vertical = dp(colors == null ? 14 : 20);
+		linkText.setPadding(dp(16), vertical, 0, vertical);
+		if (colors != null) {
+			linkContainer.setBackground(MaterialCallStyle.control(18, colors.control(), colors.foreground()));
+			MaterialCallStyle.topButton(optionsView, colors);
+		}
 		linkText.setText(formattedLink);
 		linkContainer.addView(linkText, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.FILL, 0, 0, 30, 0));
 
@@ -1573,14 +1588,22 @@ public class CallLogActivity extends BaseFragment implements NotificationCenter.
 		sb.append(getString(R.string.GroupCallCreatedLinkCopy));
 		sb.setSpan(new ColoredImageSpan(R.drawable.msg_copy_filled), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 		copyButton.setText(sb, false);
-		buttonsLayout.addView(copyButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 1, Gravity.LEFT | Gravity.TOP, 0, 0, 6, 0));
+		buttonsLayout.addView(copyButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, colors == null ? 48 : 60, 1, Gravity.LEFT | Gravity.TOP, 0, 0, 6, 0));
 
 		ButtonWithCounterView shareButton = new ButtonWithCounterView(context, resourcesProvider);
 		sb = new SpannableStringBuilder("c ");
 		sb.append(getString(R.string.GroupCallCreatedLinkShare));
 		sb.setSpan(new ColoredImageSpan(R.drawable.msg_share_filled), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
 		shareButton.setText(sb, false);
-		buttonsLayout.addView(shareButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 48, 1, Gravity.LEFT | Gravity.TOP, 6, 0, 0, 0));
+		if (colors != null) {
+			copyButton.setRoundRadius(18);
+			copyButton.setColor(colors.control());
+			copyButton.setTextColor(colors.foreground());
+			shareButton.setRoundRadius(30);
+			shareButton.setColor(colors.highlight());
+			shareButton.setTextColor(colors.onHighlight());
+		}
+		buttonsLayout.addView(shareButton, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, colors == null ? 48 : 60, 1, Gravity.LEFT | Gravity.TOP, 6, 0, 0, 0));
 
 		final BottomSheet[] _sheet = new BottomSheet[1];
 		if (withJoinButton) {

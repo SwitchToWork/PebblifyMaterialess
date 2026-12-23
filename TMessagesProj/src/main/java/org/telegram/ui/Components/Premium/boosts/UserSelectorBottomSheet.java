@@ -61,6 +61,7 @@ import org.telegram.ui.Components.CheckBox2;
 import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.Components.ItemOptions;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.voip.MaterialCallStyle;
 import org.telegram.ui.Components.Premium.boosts.adapters.SelectorAdapter.Item;
 import org.telegram.ui.Components.Premium.boosts.adapters.SelectorAdapter;
 import org.telegram.ui.Components.Premium.boosts.cells.selector.SelectorBtnCell;
@@ -100,6 +101,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
     private static final int BOTTOM_HEIGHT_DP = 60;
 
     private final ButtonWithCounterView actionButton;
+    private MaterialCallStyle.Palette callColors;
     private final SelectorSearchCell searchField;
     private final View sectionCell;
     private final SelectorHeaderCell headerView;
@@ -216,6 +218,9 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
         drawDoubleNavigationBar = false;
 
         this.type = type;
+        if (type == TYPE_CALL && resourcesProvider instanceof MaterialCallStyle.CallResources themed) {
+            callColors = themed.colors;
+        }
         this.birthdays = state;
         if (selectorAdapter != null) {
             selectorAdapter.setNeedChecks2(needChecks());
@@ -239,7 +244,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                 if (getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE) {
                     return dp(48);
                 } else {
-                    return dp(54);
+                    return dp(callColors == null ? 54 : 68);
                 }
             }
         };
@@ -266,14 +271,19 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                 }
             }
         };
-        ThemeBind.backgroundColor(searchField, Theme.key_dialogBackground, resourcesProvider);
+        if (callColors == null) {
+            ThemeBind.backgroundColor(searchField, Theme.key_dialogBackground, resourcesProvider);
+        } else {
+            searchField.setBackground(new android.graphics.drawable.InsetDrawable(
+                    Theme.createRoundRectDrawable(dp(28), callColors.control()), dp(14), dp(2), dp(14), dp(2)));
+        }
         searchField.setOnSearchTextChange(this::onSearch);
         searchField.setHintText(getString(!selectedIds.isEmpty() || type == TYPE_STARS || type == TYPE_STAR_GIFT || type == TYPE_CALL ? R.string.Search : R.string.GiftPremiumUsersSearchHint), false);
 
         sectionCell = new View(getContext()) {
             @Override
             protected void onDraw(Canvas canvas) {
-                canvas.drawColor(getThemedColor(Theme.key_graySection));
+                canvas.drawColor(callColors == null ? getThemedColor(Theme.key_graySection) : callColors.surface());
             }
         };
 
@@ -335,7 +345,8 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
         containerView.addView(bulletinContainer, LayoutHelper.createFrameMarginPx(LayoutHelper.MATCH_PARENT, 300, Gravity.BOTTOM | Gravity.FILL_HORIZONTAL, backgroundPaddingLeft, 0, backgroundPaddingLeft, dp(68)));
 
         selectorAdapter.setData(items, recyclerListView);
-        recyclerListView.setPadding(backgroundPaddingLeft, 0, backgroundPaddingLeft, dp(type != TYPE_STARS ? BOTTOM_HEIGHT_DP : 0));
+        int inset = backgroundPaddingLeft + (callColors == null ? 0 : dp(14));
+        recyclerListView.setPadding(inset, 0, inset, dp(type != TYPE_STARS ? BOTTOM_HEIGHT_DP : 0));
         recyclerListView.addOnScrollListener(new RecyclerView.OnScrollListener() {
             @Override
             public void onScrollStateChanged(@NonNull RecyclerView recyclerView, int newState) {
@@ -540,6 +551,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
     protected void onPreDraw(Canvas canvas, int top, float progressToFullView) {
         final float minTop = AndroidUtilities.statusBarHeight - dp(8);
         final float fromY = Math.max(top, minTop) + dp(8);
+        if (callColors != null) headerView.setCallExpanded(progressToFullView > .85f);
         headerView.setTranslationY(fromY);
         searchField.setTranslationY(headerView.getTranslationY() + headerView.getMeasuredHeight());
         sectionCell.setTranslationY(searchField.getTranslationY() + searchField.getMeasuredHeight());
@@ -824,6 +836,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
                 items.add(Item.asButton(1, R.drawable.menu_birthday, getString(R.string.GiftsBirthdaySetup)));
             }
             if (onShareCallLinkListener != null && type == TYPE_CALL) {
+                if (callColors != null) h += dp(56);
                 items.add(Item.asButton(3, R.drawable.msg2_link2, getString(R.string.VoipConferenceShareLink)));
             }
             if (birthdays != null) {

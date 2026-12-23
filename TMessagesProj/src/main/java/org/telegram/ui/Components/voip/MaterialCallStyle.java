@@ -45,8 +45,36 @@ public final class MaterialCallStyle {
     }
 
     public static Palette palette() {
-        return new Palette(0xff1b103e, 0xff302259, 0xff4a3985, 0xffcebaff,
-                0xfff6eeff, 0xff231540, 0xffff554c);
+        int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText);
+        int base = Theme.getColor(Theme.key_windowBackgroundWhite);
+        // Keep white video controls legible even with a light app theme.
+        int dark = ColorUtils.blendARGB(base, Color.BLACK,
+                ColorUtils.calculateLuminance(base) > .22 ? .84f : .25f);
+        int background = ColorUtils.blendARGB(dark, accent, .09f);
+        int highlight = ColorUtils.blendARGB(accent, Color.WHITE, .62f);
+        return new Palette(background, ColorUtils.blendARGB(dark, accent, .20f),
+                ColorUtils.blendARGB(dark, accent, .34f), highlight,
+                ColorUtils.blendARGB(Color.WHITE, highlight, .15f), background,
+                ColorUtils.blendARGB(Theme.getColor(Theme.key_text_RedRegular), 0xffd43535, .50f));
+    }
+
+    public static final int BUTTON_HEIGHT = 68;
+
+    public static final class CallResources extends org.telegram.ui.DarkBlueThemeResourcesProvider {
+        public final Palette colors = palette();
+
+        public CallResources() {
+            sparseIntArray.put(Theme.key_dialogBackground, colors.surface());
+            sparseIntArray.put(Theme.key_windowBackgroundWhite, colors.surface());
+            sparseIntArray.put(Theme.key_windowBackgroundGray, colors.control());
+            sparseIntArray.put(Theme.key_graySection, colors.surface());
+            sparseIntArray.put(Theme.key_graySectionText, colors.highlight());
+            sparseIntArray.put(Theme.key_groupcreate_spanBackground, colors.control());
+            sparseIntArray.put(Theme.key_featuredStickers_addButton, colors.highlight());
+            sparseIntArray.put(Theme.key_windowBackgroundWhiteBlueIcon, colors.highlight());
+            sparseIntArray.put(Theme.key_windowBackgroundWhiteBlueButton, colors.highlight());
+            sparseIntArray.put(Theme.key_actionBarDefaultSubmenuBackground, colors.surface());
+        }
     }
 
     public static void topButton(View view, Palette palette) {
@@ -181,7 +209,7 @@ public final class MaterialCallStyle {
         int right = dp(selected ? 22 : row.indexOfChild(control) == row.getChildCount() - 1 ? 34 : 8);
         control.setBackground(new android.graphics.drawable.InsetDrawable(
                 Theme.createSimpleSelectorRoundRectDrawable(left, right, right, left,
-                        selected ? 0xfff5e7ff : palette.control(), ColorUtils.setAlphaComponent(ink, 46), Color.WHITE),
+                        selected ? palette.highlight() : palette.control(), ColorUtils.setAlphaComponent(ink, 46), Color.WHITE),
                 0, 0, 0, dp(24)));
         control.setPadding(0, dp(22), 0, 0);
     }
@@ -205,7 +233,7 @@ public final class MaterialCallStyle {
             float scale = Math.min(width, height);
             canvas.save();
             canvas.clipRect(left, top, right, bottom);
-            draw(canvas, cookie, left + width * .5f, top + height * .35f, scale * .62f, phase, 0xff25194c);
+            draw(canvas, cookie, left + width * .5f, top + height * .35f, scale * .62f, phase, palette.surface());
             canvas.restore();
         }
 

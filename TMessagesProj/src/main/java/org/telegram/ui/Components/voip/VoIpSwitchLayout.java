@@ -488,6 +488,8 @@ public class VoIpSwitchLayout extends FrameLayout {
             canvas.restore();
         }
 
+        private final Paint cameraStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+
         private void drawMaterialButton(Canvas canvas, float cx, float cy) {
             float selected = singleIcon != null ? Math.max(0, singleIconBackgroundAlphaPercent - 20) / 80f
                     : isSelectedState ? selectedRadius / (float) maxRadius : 1f - unselectedRadius / (float) maxRadius;
@@ -499,6 +501,16 @@ public class VoIpSwitchLayout extends FrameLayout {
             drawable.setBounds((int) cx - half, (int) cy - half, (int) cx + half, (int) cy + half);
             materialIconPaint.setColorFilter(selected > .48f ? materialIconDark : materialIconLight);
             drawable.draw(canvas, materialIconPaint);
+            if (isSelectedState && ((VoIpSwitchLayout) getParent()).type == Type.VIDEO) {
+                float extent = AndroidUtilities.dpf2(11);
+                cameraStroke.setStrokeCap(Paint.Cap.ROUND);
+                cameraStroke.setColor(whiteCirclePaint.getColor());
+                cameraStroke.setStrokeWidth(AndroidUtilities.dpf2(4));
+                canvas.drawLine(cx - extent, cy - extent, cx + extent, cy + extent, cameraStroke);
+                cameraStroke.setColor(selected > .48f ? materialPalette.onHighlight() : materialPalette.foreground());
+                cameraStroke.setStrokeWidth(AndroidUtilities.dpf2(2));
+                canvas.drawLine(cx - extent, cy - extent, cx + extent, cy + extent, cameraStroke);
+            }
         }
 
         private boolean isAnimating() {

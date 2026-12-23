@@ -128,14 +128,14 @@ public class VoIPButtonsLayout extends FrameLayout {
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
             if (child == materialEndCall || child.getVisibility() == View.GONE) continue;
-            child.measure(MeasureSpec.makeMeasureSpec(cellWidth, MeasureSpec.EXACTLY), heightMeasureSpec);
+            child.measure(MeasureSpec.makeMeasureSpec(cellWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(92), MeasureSpec.EXACTLY));
             materialRowHeight = Math.max(materialRowHeight, child.getMeasuredHeight());
         }
         int height = materialRowHeight;
         if (materialEndCall.getVisibility() != View.GONE) {
             materialEndCall.measure(MeasureSpec.makeMeasureSpec(contentWidth, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(82), MeasureSpec.EXACTLY));
-            materialRowHeight += AndroidUtilities.dp(12);
+                    MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(MaterialCallStyle.BUTTON_HEIGHT), MeasureSpec.EXACTLY));
+            materialRowHeight += AndroidUtilities.dp(10);
             height = materialRowHeight + materialEndCall.getMeasuredHeight();
         }
         setMeasuredDimension(width, Math.max(height, AndroidUtilities.dp(80)));

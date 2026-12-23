@@ -26,6 +26,7 @@ import org.telegram.ui.ActionBar.ThemeBind;
 import org.telegram.ui.Cells.GraySectionCell;
 import org.telegram.ui.Cells.TextCell;
 import org.telegram.ui.Components.LayoutHelper;
+import org.telegram.ui.Components.voip.MaterialCallStyle;
 import org.telegram.ui.Components.ListView.AdapterWithDiffUtils;
 import org.telegram.ui.Components.Premium.boosts.BoostRepository;
 import org.telegram.ui.Components.Premium.boosts.cells.selector.SelectorCountryCell;
@@ -266,6 +267,12 @@ public class SelectorAdapter extends AdapterWithDiffUtils {
             TextCell cell = (TextCell) holder.itemView;
             cell.setColors(Theme.key_windowBackgroundWhiteBlueIcon, Theme.key_windowBackgroundWhiteBlueButton);
             cell.setTextAndIcon(item.text, item.resId, false);
+            if (item.id == 3 && resourcesProvider instanceof MaterialCallStyle.CallResources themed) {
+                cell.setBackground(MaterialCallStyle.control(18, themed.colors.highlight(), themed.colors.onHighlight()));
+                cell.setTextColor(themed.colors.onHighlight());
+                cell.getImageView().setColorFilter(themed.colors.onHighlight(), android.graphics.PorterDuff.Mode.SRC_IN);
+                cell.getTextView().setTypeface(AndroidUtilities.bold());
+            }
         } else if (viewType == VIEW_TYPE_CUSTOM) {
             FrameLayout frameLayout = (FrameLayout) holder.itemView;
             if (frameLayout.getChildCount() != 1 || frameLayout.getChildAt(0) != item.view) {

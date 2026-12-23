@@ -134,7 +134,7 @@ public class VoIPToggleButton extends FrameLayout {
             label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, pill ? 19 : 11);
             label.setTypeface(pill ? AndroidUtilities.bold() : android.graphics.Typeface.DEFAULT);
             label.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
-                    pill ? 82 : LayoutHelper.WRAP_CONTENT, 0,
+                    pill ? MaterialCallStyle.BUTTON_HEIGHT : LayoutHelper.WRAP_CONTENT, 0,
                     pill ? 34 : 0, pill ? 0 : materialCompact ? diameter + 6 : 75, 0, 0));
         }
         rippleDrawable = null;
@@ -182,7 +182,7 @@ public class VoIPToggleButton extends FrameLayout {
         }
 
         float cx = getIconCenterX();
-        float face = materialShape && !materialCompact ? (materialPill ? 82 : 68) : diameter;
+        float face = materialShape && !materialCompact ? MaterialCallStyle.BUTTON_HEIGHT : diameter;
         float cy = dp(face) / 2f;
         float radius = dp(face) / 2f;
         float shapeWidth = materialShape ? getWidth() / 2f - (materialPill ? 0 : dp(2)) : radius;
@@ -244,11 +244,11 @@ public class VoIPToggleButton extends FrameLayout {
                     int left = (int) (cx - icon[0].getIntrinsicWidth() / 2f);
                     int top = (int) (cy - icon[0].getIntrinsicHeight() / 2f);
 
-                    float startX = left + AndroidUtilities.dpf2(8) + crossOffset;
-                    float startY = top + AndroidUtilities.dpf2(8);
+                    float startX = materialShape ? cx - dp(12) : left + AndroidUtilities.dpf2(8) + crossOffset;
+                    float startY = materialShape ? cy - dp(12) : top + AndroidUtilities.dpf2(8);
 
-                    float endX = startX - dp(1) + dp(17) * CubicBezierInterpolator.DEFAULT.getInterpolation(crossProgress);
-                    float endY = startY + dp(17) * CubicBezierInterpolator.DEFAULT.getInterpolation(crossProgress);
+                    float endX = startX - (materialShape ? 0 : dp(1)) + dp(materialShape ? 24 : 17) * CubicBezierInterpolator.DEFAULT.getInterpolation(crossProgress);
+                    float endY = startY + dp(materialShape ? 24 : 17) * CubicBezierInterpolator.DEFAULT.getInterpolation(crossProgress);
 
                     canvas.saveLayerAlpha(0, 0, getMeasuredWidth(), getMeasuredHeight(), 255, Canvas.ALL_SAVE_FLAG);
                     icon[0].setBounds(
