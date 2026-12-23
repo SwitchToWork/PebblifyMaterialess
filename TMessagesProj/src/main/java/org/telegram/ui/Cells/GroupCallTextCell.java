@@ -37,11 +37,19 @@ public class GroupCallTextCell extends FrameLayout implements Theme.Colorable {
     private boolean needDivider;
     private int offsetFromImage = 67;
     private int imageLeft = 18;
+    private org.telegram.ui.Components.voip.MaterialCallStyle.Palette material;
 
     private Paint dividerPaint;
 
     public GroupCallTextCell(Context context) {
         this(context, 23, false);
+        if (org.telegram.ui.Components.voip.MaterialCallStyle.enabled()) {
+            material = org.telegram.ui.Components.voip.MaterialCallStyle.palette();
+            imageLeft = 14;
+            offsetFromImage = 74;
+            imageView.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(16), material.control()));
+            textView.setTypeface(AndroidUtilities.bold());
+        }
     }
 
     public GroupCallTextCell(Context context, int left, boolean dialog) {
@@ -98,12 +106,17 @@ public class GroupCallTextCell extends FrameLayout implements Theme.Colorable {
         valueTextView.measure(MeasureSpec.makeMeasureSpec(width - AndroidUtilities.dp(leftPadding), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(20), MeasureSpec.EXACTLY));
         textView.measure(MeasureSpec.makeMeasureSpec(width - AndroidUtilities.dp(71 + leftPadding) - valueTextView.getTextWidth(), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(20), MeasureSpec.EXACTLY));
         if (imageView.getVisibility() == VISIBLE) {
-            imageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
+            if (material != null) {
+                int spec = MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(46), MeasureSpec.EXACTLY);
+                imageView.measure(spec, spec);
+            } else {
+                imageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
+            }
         }
         if (valueImageView.getVisibility() == VISIBLE) {
             valueImageView.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(height, MeasureSpec.AT_MOST));
         }
-        setMeasuredDimension(width, AndroidUtilities.dp(50) + (needDivider ? 1 : 0));
+        setMeasuredDimension(width, AndroidUtilities.dp(material == null ? 50 : 70) + (needDivider ? 1 : 0));
     }
 
     @Override
@@ -124,7 +137,7 @@ public class GroupCallTextCell extends FrameLayout implements Theme.Colorable {
         textView.layout(viewLeft, viewTop, viewLeft + textView.getMeasuredWidth(), viewTop + textView.getMeasuredHeight());
 
         if (imageView.getVisibility() == VISIBLE) {
-            viewTop = AndroidUtilities.dp(5);
+            viewTop = material == null ? AndroidUtilities.dp(5) : (height - imageView.getMeasuredHeight()) / 2;
             viewLeft = !LocaleController.isRTL ? AndroidUtilities.dp(imageLeft) : width - imageView.getMeasuredWidth() - AndroidUtilities.dp(imageLeft);
             imageView.layout(viewLeft, viewTop, viewLeft + imageView.getMeasuredWidth(), viewTop + imageView.getMeasuredHeight());
         }
@@ -154,9 +167,9 @@ public class GroupCallTextCell extends FrameLayout implements Theme.Colorable {
         // caller-owned (lerped) colors: drop the constructor's key bindings so a theme switch does not overwrite them
         ThemeBind.clear(textView);
         ThemeBind.clear(imageView);
-        textView.setTextColor(text);
+        textView.setTextColor(material == null ? text : material.foreground());
         textView.setTag(null);
-        imageView.setColorFilter(new PorterDuffColorFilter(icon, PorterDuff.Mode.MULTIPLY));
+        imageView.setColorFilter(new PorterDuffColorFilter(material == null ? icon : material.highlight(), material == null ? PorterDuff.Mode.MULTIPLY : PorterDuff.Mode.SRC_IN));
         imageView.setTag(null);
     }
 
@@ -177,7 +190,7 @@ public class GroupCallTextCell extends FrameLayout implements Theme.Colorable {
         imageView.setVisibility(VISIBLE);
         valueTextView.setVisibility(GONE);
         valueImageView.setVisibility(GONE);
-        imageView.setPadding(0, AndroidUtilities.dp(7), 0, 0);
+        imageView.setPadding(0, material == null ? AndroidUtilities.dp(7) : 0, 0, 0);
         needDivider = divider;
         setWillNotDraw(!needDivider);
     }
@@ -217,7 +230,7 @@ public class GroupCallTextCell extends FrameLayout implements Theme.Colorable {
         valueTextView.setVisibility(VISIBLE);
         valueImageView.setVisibility(GONE);
         imageView.setVisibility(VISIBLE);
-        imageView.setPadding(0, AndroidUtilities.dp(7), 0, 0);
+        imageView.setPadding(0, material == null ? AndroidUtilities.dp(7) : 0, 0, 0);
         imageView.setImageResource(resId);
         needDivider = divider;
         setWillNotDraw(!needDivider);
@@ -230,7 +243,7 @@ public class GroupCallTextCell extends FrameLayout implements Theme.Colorable {
         valueImageView.setImageDrawable(drawable);
         valueTextView.setVisibility(GONE);
         imageView.setVisibility(GONE);
-        imageView.setPadding(0, AndroidUtilities.dp(7), 0, 0);
+        imageView.setPadding(0, material == null ? AndroidUtilities.dp(7) : 0, 0, 0);
         needDivider = divider;
         setWillNotDraw(!needDivider);
     }

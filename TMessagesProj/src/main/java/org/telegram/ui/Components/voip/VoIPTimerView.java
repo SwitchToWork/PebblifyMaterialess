@@ -39,9 +39,10 @@ public class VoIPTimerView extends View {
     public VoIPTimerView(Context context) {
         super(context);
         textPaint.setTextSize(AndroidUtilities.dp(15));
-        textPaint.setColor(Color.WHITE);
-        activePaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, (int) (255 * 0.9f)));
-        inactivePaint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, (int) (255 * 0.4f)));
+        int ink = MaterialCallStyle.enabled() ? 0xff52132f : Color.WHITE;
+        textPaint.setColor(ink);
+        activePaint.setColor(ColorUtils.setAlphaComponent(ink, (int) (255 * 0.9f)));
+        inactivePaint.setColor(ColorUtils.setAlphaComponent(ink, (int) (255 * 0.4f)));
         callsDeclineDrawable = ContextCompat.getDrawable(context, R.drawable.calls_decline);
         callsDeclineDrawable.setBounds(0, 0, AndroidUtilities.dp(24), AndroidUtilities.dp(24));
     }

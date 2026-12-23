@@ -267,6 +267,10 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
 
     private final AccountInstance accountInstance;
 
+    private boolean largeCallHeader() {
+        return materialCallPalette != null && !isLandscapeMode && !isTabletMode && !isRtmpStream() && call != null && !call.isScheduled();
+    }
+
     private final MaterialCallStyle.Palette materialCallPalette = MaterialCallStyle.enabled() ? MaterialCallStyle.palette() : null;
     private final GroupCallActivityButtonsLayout buttonsContainer;
 
@@ -1972,6 +1976,32 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         recordStatusDrawable.setColor(Theme.getColor(Theme.key_voipgroup_speakingText));
         recordStatusDrawable.start();
         actionBar = new ActionBar(context) {
+            @Override
+            protected void onMeasure(int widthSpec, int heightSpec) {
+                setExtraHeight(largeCallHeader() ? dp(70) : 0);
+                super.onMeasure(widthSpec, heightSpec);
+                if (!largeCallHeader()) return;
+                int width = MeasureSpec.makeMeasureSpec(Math.max(0, getMeasuredWidth() - dp(36)), MeasureSpec.EXACTLY);
+                for (SimpleTextView label : new SimpleTextView[]{getTitleTextView(), getSubtitleTextView(), getAdditionalSubtitleTextView()}) {
+                    if (label == null) continue;
+                    boolean title = label == getTitleTextView();
+                    label.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+                    label.setTextSize(title ? 30 : 15);
+                    label.measure(width, MeasureSpec.makeMeasureSpec(dp(title ? 42 : 22), MeasureSpec.EXACTLY));
+                }
+            }
+
+            @Override
+            protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                super.onLayout(changed, l, t, r, b);
+                if (!largeCallHeader()) return;
+                for (SimpleTextView label : new SimpleTextView[]{getTitleTextView(), getSubtitleTextView(), getAdditionalSubtitleTextView()}) {
+                    if (label == null) continue;
+                    int y = ActionBar.getCurrentActionBarHeight() + (label == getTitleTextView() ? 0 : dp(40));
+                    label.layout(dp(18), y, getWidth() - dp(18), y + label.getMeasuredHeight());
+                }
+            }
+
 
             @Override
             public void setAlpha(float alpha) {
@@ -2488,7 +2518,6 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         handDrawables = new RLottieDrawable(R.raw.hand_2, dp(46), dp(46), true, null);
 
         containerView = sizeNotifierFrameLayout = new SizeNotifierFrameLayout(context) {
-            private final MaterialCallStyle.Flowers callFlowers = materialCallPalette == null ? null : new MaterialCallStyle.Flowers();
             private boolean ignoreLayout = false;
             private RectF rect = new RectF();
             private int lastSize;
@@ -2617,7 +2646,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     layoutParams.gravity = Gravity.BOTTOM;
                 }
 
-                int buttonsGradientSize = dp(isRtmpStream() ? 40 : materialCallPalette == null ? 90 : 148);
+                int buttonsGradientSize = dp(isRtmpStream() ? 40 : materialCallPalette == null ? 90 : 198);
                 //listView layoutParams
                 layoutParams = (LayoutParams) listView.getLayoutParams();
                 if (isTabletMode) {
@@ -2640,7 +2669,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     layoutParams.width = LayoutHelper.MATCH_PARENT;
                     listViewPaddingBottom = dp(60);
                     layoutParams.bottomMargin = buttonsGradientSize;
-                    layoutParams.topMargin = ActionBar.getCurrentActionBarHeight() + dp(14);
+                    layoutParams.topMargin = ActionBar.getCurrentActionBarHeight() + dp(largeCallHeader() ? 84 : 14);
                     layoutParams.rightMargin = layoutParams.leftMargin = dp(14);
                 }
                 //
@@ -2677,11 +2706,13 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     fullscreenUsersListView.setPadding(dp(9), 0, dp(9), 0);
                 }
 
+                muteButtonIcon.setTranslationY(materialCallPalette != null && !isRtmpStream()
+                        && (!isLandscapeMode || isTabletMode) ? dp(9) : 0);
                 // buttonsContainer
                 layoutParams = (LayoutParams) buttonsContainer.getLayoutParams();
                 if (isTabletMode) {
                     layoutParams.width = dp(TABLET_LIST_SIZE);
-                    layoutParams.height = dp(materialCallPalette == null || isRtmpStream() ? 120 : 150);
+                    layoutParams.height = dp(materialCallPalette == null || isRtmpStream() ? 120 : 200);
                     layoutParams.gravity = hasVideo ? Gravity.RIGHT | Gravity.BOTTOM : Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM;
                     layoutParams.rightMargin = 0;
                 } else if (isLandscapeMode) {
@@ -2690,7 +2721,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     layoutParams.gravity = Gravity.RIGHT | Gravity.TOP;
                 } else {
                     layoutParams.width = LayoutHelper.MATCH_PARENT;
-                    layoutParams.height = dp(materialCallPalette == null || isRtmpStream() ? 120 : 150);
+                    layoutParams.height = dp(materialCallPalette == null || isRtmpStream() ? 120 : 200);
                     layoutParams.gravity = Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM;
                     layoutParams.rightMargin = 0;
                 }
@@ -2753,7 +2784,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
 
 
                 int contentSize = Math.max(dp(64 + 50 + 58 * 2.5f), availableHeight / 5 * 3);
-                int padding = isTabletMode ? 0 : Math.max(0, availableHeight - contentSize + dp(8));
+                int padding = isTabletMode || largeCallHeader() ? 0 : Math.max(0, availableHeight - contentSize + dp(8));
                 if (listView.getPaddingTop() != padding || listView.getPaddingBottom() != listViewPaddingBottom) {
                     listView.setPadding(0, padding, 0, listViewPaddingBottom);
                 }
@@ -2921,11 +2952,6 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 if (renderersContainer.progressToFullscreenMode != 1f) {
                     shadowDrawable.setBounds(0, (int) top, getMeasuredWidth(), height);
                     shadowDrawable.draw(canvas);
-                    if (callFlowers != null && previewDialog == null) {
-                        callFlowers.drawBackground(this, canvas, backgroundPaddingLeft, Math.max(0, backgroundPaddingTop + top),
-                                getWidth() - backgroundPaddingLeft, getHeight(), materialCallPalette);
-                    }
-
                     if (rad != 1.0f) {
                         Theme.dialogs_onlineCirclePaint.setColor(backgroundColor);
                         rect.set(backgroundPaddingLeft, backgroundPaddingTop + top, getMeasuredWidth() - backgroundPaddingLeft, backgroundPaddingTop + top + dp(24));
@@ -4186,7 +4212,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     paintTmp.setColor(AndroidUtilities.getOffsetColor(Theme.getColor(Theme.key_voipgroup_listViewBackgroundUnscrolled), Theme.getColor(Theme.key_voipgroup_disabledButton), colorProgress, 1.0f));
 
                     int cx = (int) (muteButton.getX() + muteButton.getMeasuredWidth() / 2f);
-                    int cy = (int) (muteButton.getY() + dp(25));
+                    int cy = (int) (muteButton.getY() + dp(muteButton.getMeasuredHeight() > dp(76) ? 34 : 25));
                     radialMatrix.setTranslate(cx, cy);
                     radialGradient.setLocalMatrix(radialMatrix);
 
@@ -4239,7 +4265,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 } else {
                     for (int i = 0; i < 2; i++) {
                         float alpha;
-                        float buttonRadius = dp(57 * (25f / 55f));
+                        float buttonRadius = muteButton.getMeasuredHeight() > dp(76) ? dp(34) : dp(57 * (25f / 55f));
                         if (i == 0 && prevState != null) {
                             if (!isRtmpStream()) {
                                 paint.setShader(prevState.shader);
@@ -4278,7 +4304,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                         }
 
                         int cx = (int) (muteButton.getX() + muteButton.getMeasuredWidth() / 2f);
-                        int cy = (int) (muteButton.getY() + dp(25));
+                        int cy = (int) (muteButton.getY() + dp(muteButton.getMeasuredHeight() > dp(76) ? 34 : 25));
                         radialMatrix.setTranslate(cx, cy);
                         radialGradient.setLocalMatrix(radialMatrix);
 
@@ -4893,6 +4919,12 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
 
         menuItemsContainer = new LinearLayout(context);
         menuItemsContainer.setOrientation(LinearLayout.HORIZONTAL);
+        if (materialCallPalette != null) {
+            MaterialCallStyle.topButton(actionBar.getBackButton(), materialCallPalette);
+            MaterialCallStyle.topButton(screenShareItem, materialCallPalette);
+            MaterialCallStyle.topButton(pipItem, materialCallPalette);
+            MaterialCallStyle.topButton(otherItem, materialCallPalette);
+        }
         menuItemsContainer.addView(screenShareItem, LayoutHelper.createLinear(48, 48));
         menuItemsContainer.addView(pipItem, LayoutHelper.createLinear(48, 48));
         menuItemsContainer.addView(otherItem, LayoutHelper.createLinear(48, 48));
@@ -9019,6 +9051,16 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 case VIEW_TYPE_PARTICIPANT:
                     view = new GroupCallUserCell(mContext) {
                         @Override
+                        protected void onLayout(boolean changed, int l, int t, int r, int b) {
+                            super.onLayout(changed, l, t, r, b);
+                            if (materialCallPalette != null) {
+                                for (int i = 0; i < getChildCount(); i++) {
+                                    getChildAt(i).offsetTopAndBottom(dp(12));
+                                }
+                            }
+                        }
+
+                        @Override
                         protected void onMuteClick(GroupCallUserCell cell) {
                             showMenuForCell(cell);
                         }
@@ -9031,6 +9073,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                             } else {
                                 super.onMeasure(widthMeasureSpec, heightMeasureSpec);
                             }
+                            if (materialCallPalette != null) setMeasuredDimension(getMeasuredWidth(), dp(82));
                         }
                     };
                     break;
@@ -10074,6 +10117,9 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         private final EmojiSlot[] slots = new EmojiSlot[4];
         private final Text text1, text2, closeText;
 
+        private float labelWidth;
+        private final MaterialCallStyle.Palette material = MaterialCallStyle.enabled() ? MaterialCallStyle.palette() : null;
+
         public CallEncryptionCellDrawable(Context context) {
             for (int i = 0; i < slots.length; ++i) {
                 slots[i] = new EmojiSlot(i);
@@ -10081,6 +10127,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
 
             backgroundPaint.setColor(Theme.getColor(Theme.key_voipgroup_listViewBackground));
             text1 = new Text(getString(R.string.ConferenceEncrypted), 12, AndroidUtilities.bold());
+            if (material != null) text1.multiline(2);
             text2 = new Text(getString(R.string.ConferenceEncryptedInfo), 11)
                 .multiline(99).setMaxWidth(dp(200)).lineSpacing(dp(2.66f));
             closeText = new Text(getString(R.string.ConferenceEncryptedClose), 14, AndroidUtilities.bold());
@@ -10133,12 +10180,17 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         public boolean draw(Canvas canvas, final float totalWidth, float alertProgress) {
             boolean invalidate = false;
             canvas.save();
-            text1.ellipsize(totalWidth - dp(80 + 6 + 14 + 32));
-            backgroundPaint.setColor(ColorUtils.blendARGB(listBackgroundColor, Theme.getColor(Theme.key_voipgroup_listViewBackground), alertProgress));
+            if (material == null) {
+                text1.ellipsize(totalWidth - dp(80 + 6 + 14 + 32));
+            } else if (labelWidth != totalWidth) {
+                labelWidth = totalWidth;
+                text1.setMaxWidth(Math.max(dp(40), totalWidth - dp(144)));
+            }
+            backgroundPaint.setColor(ColorUtils.blendARGB(material == null ? listBackgroundColor : material.highlight(), Theme.getColor(Theme.key_voipgroup_listViewBackground), alertProgress));
 
             final float loading = this.loadingAlpha.set(this.loading);
-            final float width1 = dp(14) + dp(80 + 6) + text1.getWidth();//lerp(, loading1.getWidth(), loading);
-            final float height1 = dp(28);
+            final float width1 = material != null ? totalWidth : dp(14) + dp(80 + 6) + text1.getWidth();//lerp(, loading1.getWidth(), loading);
+            final float height1 = dp(material == null ? 28 : 62);
 
             final float width2 = dp(200 + 32);
             final float height2 = dp(54) + text2.getHeight() + dp(50);
@@ -10146,7 +10198,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             final float width = lerp(width1, width2, alertProgress);
             final float height = lerp(height1, height2, alertProgress);
 
-            final float r = lerp(dp(14), dp(16), alertProgress);
+            final float r = lerp(dp(material == null ? 14 : 24), dp(16), alertProgress);
 
             AndroidUtilities.rectTmp.set(
                 (totalWidth - width) / 2.0f,
@@ -10161,14 +10213,14 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 canvas.clipPath(clipPath);
 //            }
 
-            final int es = dp(18), es2p = (int) ((width2 - dp(32)) / 4), es2 = dp(30);
+            final int es = dp(material == null ? 18 : 21), es2p = (int) ((width2 - dp(32)) / 4), es2 = dp(30);
             final int et = (int) AndroidUtilities.rectTmp.centerY() - es / 2;
             final int eb = (int) AndroidUtilities.rectTmp.centerY() + es / 2;
             {
                 fromRect.set(
-                    (int) AndroidUtilities.rectTmp.left + dp(7) + dp(10) - es / 2f,
+                    (material == null ? (int) AndroidUtilities.rectTmp.left + dp(7) + dp(10) : (int) AndroidUtilities.rectTmp.right - dp(104)) - es / 2f,
                     et,
-                    (int) AndroidUtilities.rectTmp.left + dp(7) + dp(10) + es / 2f,
+                    (material == null ? (int) AndroidUtilities.rectTmp.left + dp(7) + dp(10) : (int) AndroidUtilities.rectTmp.right - dp(104)) + es / 2f,
                     eb
                 );
                 final int toCX = (int) (totalWidth / 2.0f - 2 * es2p + es2p * .5f);
@@ -10185,9 +10237,9 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             }
             {
                 fromRect.set(
-                    (int) AndroidUtilities.rectTmp.left + dp(7 + 20) + dp(10) - es / 2f,
+                    (material == null ? (int) AndroidUtilities.rectTmp.left + dp(7 + 20) + dp(10) : (int) AndroidUtilities.rectTmp.right - dp(78)) - es / 2f,
                     et,
-                    (int) AndroidUtilities.rectTmp.left + dp(7 + 20) + dp(10) + es / 2f,
+                    (material == null ? (int) AndroidUtilities.rectTmp.left + dp(7 + 20) + dp(10) : (int) AndroidUtilities.rectTmp.right - dp(78)) + es / 2f,
                     eb
                 );
                 final int toCX = (int) (totalWidth / 2.0f - 2 * es2p + es2p * 1.5f);
@@ -10205,12 +10257,12 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
 //            if (loading > 0) {
 //                loading1.draw(canvas, totalWidth / 2.0f - loading1.getWidth() / 2.0f, height1 / 2.0f, 0xFFFFFFFF, .75f * (1.0f - alertProgress) * loading);
 //            }
-            text1.draw(canvas, totalWidth / 2.0f - text1.getWidth() / 2.0f, height1 / 2.0f, 0xFFFFFFFF, (1.0f - alertProgress) * lerp(1.0f, .75f, loading));
+            text1.draw(canvas, material == null ? totalWidth / 2.0f - text1.getWidth() / 2.0f : dp(16), height1 / 2.0f, material == null ? 0xFFFFFFFF : material.onHighlight(), (1.0f - alertProgress) * lerp(1.0f, .75f, loading));
             {
                 fromRect.set(
-                    (int) AndroidUtilities.rectTmp.right - dp(7 + 40) + dp(10) - es / 2f,
+                    (material == null ? (int) AndroidUtilities.rectTmp.right - dp(7 + 40) + dp(10) : (int) AndroidUtilities.rectTmp.right - dp(52)) - es / 2f,
                     et,
-                    (int) AndroidUtilities.rectTmp.right - dp(7 + 40) + dp(10) + es / 2f,
+                    (material == null ? (int) AndroidUtilities.rectTmp.right - dp(7 + 40) + dp(10) : (int) AndroidUtilities.rectTmp.right - dp(52)) + es / 2f,
                     eb
                 );
                 final int toCX = (int) (totalWidth / 2.0f - 2 * es2p + es2p * 2.5f);
@@ -10227,9 +10279,9 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             }
             {
                 fromRect.set(
-                    (int) AndroidUtilities.rectTmp.right - dp(7 + 20) + dp(10) - es / 2f,
+                    (material == null ? (int) AndroidUtilities.rectTmp.right - dp(7 + 20) + dp(10) : (int) AndroidUtilities.rectTmp.right - dp(26)) - es / 2f,
                     et,
-                    (int) AndroidUtilities.rectTmp.right - dp(7 + 20) + dp(10) + es / 2f,
+                    (material == null ? (int) AndroidUtilities.rectTmp.right - dp(7 + 20) + dp(10) : (int) AndroidUtilities.rectTmp.right - dp(26)) + es / 2f,
                     eb
                 );
                 final int toCX = (int) (totalWidth / 2.0f - 2 * es2p + es2p * 3.5f);
@@ -10293,7 +10345,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         @Override
         protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
             final int width = MeasureSpec.getSize(widthMeasureSpec);
-            final int height = dp(38);
+            final int height = dp(drawable != null && drawable.material != null ? 74 : 38);
             setMeasuredDimension(width, height);
         }
 

@@ -32,7 +32,7 @@ public class ImageWithWavesView extends FrameLayout {
         avatarWavesDrawable.setAmplitude(3f);
         avatarWavesDrawable.setShowWaves(true, this);
         backupImageView = new BackupImageView(context);
-        addView(backupImageView, LayoutHelper.createFrame(135, 135, Gravity.CENTER));
+        addView(backupImageView, LayoutHelper.createFrame(MaterialCallStyle.enabled() ? LayoutHelper.MATCH_PARENT : 135, MaterialCallStyle.enabled() ? LayoutHelper.MATCH_PARENT : 135, Gravity.CENTER));
         setWillNotDraw(false);
         animatorSet = new AnimatorSet();
         animatorSet.playTogether(

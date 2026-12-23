@@ -236,7 +236,7 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
         progressView.setProgressColor(getThemedColor(Theme.key_sharedMedia_startStopLoadIcon));
         int transferHeight = LineProgressView.transferHeightDp(2);
         int endInset = transferHeight > 2 ? 8 : 0;
-        addView(progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, transferHeight, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, LocaleController.isRTL ? endInset : 72, 0, LocaleController.isRTL ? 72 : endInset, 0));
+        addView(progressView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, transferHeight, (LocaleController.isRTL ? Gravity.RIGHT : Gravity.LEFT) | Gravity.BOTTOM, LocaleController.isRTL ? endInset : 72, 0, LocaleController.isRTL ? 72 : endInset, transferHeight > 2 ? 2 : 0));
 
         checkBox = new CheckBox2(context, 21, resourcesProvider);
         checkBox.setVisibility(INVISIBLE);
@@ -631,8 +631,9 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
         } else {
             super.onMeasure(MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(56), MeasureSpec.EXACTLY));
             int transferSpace = progressView.getVisibility() == VISIBLE
-                    ? Math.max(0, LineProgressView.transferHeightDp(2) - 2) : 0;
-            int h = AndroidUtilities.dp(5 + 29 + transferSpace) + nameTextView.getMeasuredHeight() + (needDivider ? 1 : 0);
+                    ? Math.max(0, progressView.getMeasuredHeight() - AndroidUtilities.dp(2))
+                    + ((LayoutParams) progressView.getLayoutParams()).bottomMargin : 0;
+            int h = AndroidUtilities.dp(5 + 29) + transferSpace + nameTextView.getMeasuredHeight() + (needDivider ? 1 : 0);
             if (caption != null && captionTextView != null && message.hasHighlightedWords()) {
                 ignoreRequestLayout = true;
                 captionTextView.setText(AndroidUtilities.ellipsizeCenterEnd(caption, message.highlightedWords.get(0), captionTextView.getMeasuredWidth(), captionTextView.getPaint(), 130));
@@ -665,7 +666,8 @@ public class SharedDocumentCell extends FrameLayout implements Theme.Colorable, 
             }
             dateTextView.layout(dateTextView.getLeft(), y + dateTextView.getTop(), dateTextView.getRight(), y + dateTextView.getBottom());
             statusImageView.layout(statusImageView.getLeft(), y + statusImageView.getTop(), statusImageView.getRight(), y + statusImageView.getBottom());
-            progressView.layout(progressView.getLeft(), getMeasuredHeight() - progressView.getMeasuredHeight() - (needDivider ? 1 : 0), progressView.getRight(), getMeasuredHeight() - (needDivider ? 1 : 0));
+            int trackBottom = getMeasuredHeight() - (needDivider ? 1 : 0) - ((LayoutParams) progressView.getLayoutParams()).bottomMargin;
+            progressView.layout(progressView.getLeft(), trackBottom - progressView.getMeasuredHeight(), progressView.getRight(), trackBottom);
         }
     }
 

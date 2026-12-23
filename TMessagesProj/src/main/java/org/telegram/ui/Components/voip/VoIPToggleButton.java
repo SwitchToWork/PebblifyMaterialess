@@ -115,17 +115,27 @@ public class VoIPToggleButton extends FrameLayout {
         }
     }
 
+    private final MaterialCallStyle.ButtonShape shape = new MaterialCallStyle.ButtonShape();
+    private boolean materialCompact;
+
+    public void setMaterialCompact(boolean compact) {
+        if (materialCompact == compact) return;
+        materialCompact = compact;
+        materialShape = false;
+        setMaterialShape(materialPill);
+    }
+
     public void setMaterialShape(boolean pill) {
         if (materialShape && materialPill == pill) return;
         materialShape = true;
         materialPill = pill;
         for (TextView label : textView) {
             label.setGravity(pill ? Gravity.CENTER : Gravity.CENTER_HORIZONTAL);
-            label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, pill ? 15 : 12);
+            label.setTextSize(TypedValue.COMPLEX_UNIT_DIP, pill ? 19 : 11);
             label.setTypeface(pill ? AndroidUtilities.bold() : android.graphics.Typeface.DEFAULT);
             label.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT,
-                    pill ? diameter : LayoutHelper.WRAP_CONTENT, 0,
-                    pill ? 34 : 0, pill ? 0 : diameter + 6, 0, 0));
+                    pill ? 82 : LayoutHelper.WRAP_CONTENT, 0,
+                    pill ? 34 : 0, pill ? 0 : materialCompact ? diameter + 6 : 75, 0, 0));
         }
         rippleDrawable = null;
         invalidate();
@@ -172,12 +182,15 @@ public class VoIPToggleButton extends FrameLayout {
         }
 
         float cx = getIconCenterX();
-        float cy = dp(diameter) / 2f;
-        float radius = dp(diameter) / 2f;
-        float shapeWidth = materialShape ? getWidth() / 2f - (materialPill ? 0 : dp(3)) : radius;
+        float face = materialShape && !materialCompact ? (materialPill ? 82 : 68) : diameter;
+        float cy = dp(face) / 2f;
+        float radius = dp(face) / 2f;
+        float shapeWidth = materialShape ? getWidth() / 2f - (materialPill ? 0 : dp(2)) : radius;
         float round = materialPill ? radius : dp(18);
         if (drawBackground) {
-            if (materialShape) {
+            if (materialShape && !materialCompact && !materialPill) {
+                shape.draw(canvas, this, dp(2), cy + radius, false, circlePaint);
+            } else if (materialShape) {
                 canvas.drawRoundRect(getWidth() / 2f - shapeWidth, 0, getWidth() / 2f + shapeWidth, cy + radius,
                         round, round, circlePaint);
             } else {
@@ -186,7 +199,7 @@ public class VoIPToggleButton extends FrameLayout {
         }
         if (rippleDrawable == null) {
             rippleDrawable = materialShape
-                    ? MaterialCallStyle.control(Math.round(materialPill ? diameter / 2f : 18), Color.TRANSPARENT, Color.WHITE)
+                    ? MaterialCallStyle.control(Math.round(materialPill ? face / 2f : 18), Color.TRANSPARENT, Color.WHITE)
                     : Theme.createSimpleSelectorCircleDrawable(dp(diameter), 0, Color.BLACK);
             rippleDrawable.setCallback(this);
         }

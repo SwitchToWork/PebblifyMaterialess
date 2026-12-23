@@ -19,6 +19,8 @@ public class VoIPEllipsizeSpan extends ReplacementSpan {
     private final CubicBezierInterpolator interpolator = new CubicBezierInterpolator(0.33, 0.00, 0.67, 1.00);
 
     private final View[] parents;
+    private final android.graphics.Path wave = MaterialCallStyle.enabled() ? new android.graphics.Path() : null;
+    private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     public VoIPEllipsizeSpan(View... parents) {
         this.parents = parents;
@@ -26,11 +28,26 @@ public class VoIPEllipsizeSpan extends ReplacementSpan {
 
     @Override
     public int getSize(@NonNull Paint paint, CharSequence text, int start, int end, @Nullable Paint.FontMetricsInt fm) {
-        return dp(20);
+        return dp(wave == null ? 20 : 66);
     }
 
     @Override
     public void draw(@NonNull Canvas canvas, CharSequence text, int start, int end, float x, int top, int y, int bottom, @NonNull Paint paint) {
+        if (wave != null) {
+            stroke.setStyle(Paint.Style.STROKE);
+            stroke.setStrokeWidth(dp(4));
+            stroke.setStrokeCap(Paint.Cap.ROUND);
+            stroke.setColor(paint.getColor());
+            float center = y + (paint.ascent() + paint.descent()) / 2;
+            wave.rewind();
+            wave.moveTo(x + dp(8), center);
+            for (int i = 0; i < 6; i++) {
+                float dy = dpf2(i % 2 == 0 ? -5 : 5);
+                wave.rCubicTo(dp(3), dy, dp(6), dy, dp(9), 0);
+            }
+            canvas.drawPath(wave, stroke);
+            return;
+        }
         canvas.save();
         canvas.translate(x + dp(4), y / 2f);
         long time = SystemClock.uptimeMillis() % 250 + 500;

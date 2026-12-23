@@ -90,7 +90,7 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
             materialPreview.setBackground(Theme.createRoundRectDrawable(AndroidUtilities.dp(24), material.surface()));
             materialPreview.setClipToOutline(true);
             addView(materialPreview, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT,
-                    Gravity.TOP, 12, 72 + AndroidUtilities.statusBarHeight / AndroidUtilities.density, 12, 136));
+                    Gravity.TOP, 12, 136 + AndroidUtilities.statusBarHeight / AndroidUtilities.density, 12, 210));
         }
         final FrameLayout previewHost = materialPreview == null ? this : materialPreview;
         viewPager = new ViewPager(context);
@@ -164,9 +164,10 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
         addView(actionBar);
         if (material != null) {
             actionBar.setItemsColor(material.foreground(), false);
+            MaterialCallStyle.topButton(actionBar.getBackButton(), material);
             materialHeader = new MaterialCallStyle.BroadcastHeader(context, material);
             addView(materialHeader, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP,
-                    67, 5 + AndroidUtilities.statusBarHeight / AndroidUtilities.density, 12, 0));
+                    12, 62 + AndroidUtilities.statusBarHeight / AndroidUtilities.density, 12, 0));
         }
 
         positiveButton = new TextView(getContext()) {
@@ -227,15 +228,14 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
         };
         positiveButton.setMinWidth(AndroidUtilities.dp(64));
         positiveButton.setTag(Dialog.BUTTON_POSITIVE);
-        positiveButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
-        ThemeBind.textColor(positiveButton, Theme.key_voipgroup_nameText);
+        positiveButton.setTextSize(TypedValue.COMPLEX_UNIT_DIP, material == null ? 14 : 18);
+        if (material == null) ThemeBind.textColor(positiveButton, Theme.key_voipgroup_nameText);
         positiveButton.setGravity(Gravity.CENTER);
         positiveButton.setTypeface(AndroidUtilities.bold());
         positiveButton.setText(LocaleController.getString(R.string.VoipShareVideo));
         if (material != null) {
-            positiveButton.setTextColor(material.onHighlight());
-            positiveButton.setText(LocaleController.getString(R.string.MateriallessCallStartBroadcast));
-            positiveButton.setBackground(MaterialCallStyle.control(28, material.highlight(), material.onHighlight()));
+            MaterialCallStyle.configureBroadcastButton(positiveButton, material);
+            positiveButton.setBackground(MaterialCallStyle.control(41, material.highlight(), material.onHighlight()));
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             positiveButton.setForeground(Theme.createSimpleSelectorRoundRectDrawable(AndroidUtilities.dp(6), Color.TRANSPARENT, ColorUtils.setAlphaComponent(Theme.getColor(Theme.key_voipgroup_nameText), (int) (255 * 0.3f))));
         }
@@ -252,13 +252,13 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
             }
         });
 
-        addView(positiveButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, material == null ? 48 : 54,
+        addView(positiveButton, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, material == null ? 48 : 82,
                 Gravity.BOTTOM, 0, 0, 0, material == null ? 64 : 12));
 
         titlesLayout = new LinearLayout(context);
         if (material != null) {
             titlesLayout.setGravity(Gravity.CENTER);
-            addView(titlesLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 46, Gravity.BOTTOM, 12, 0, 12, 75));
+            addView(titlesLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 92, Gravity.BOTTOM, 12, 0, 12, 104));
         } else {
             addView(titlesLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 64, Gravity.BOTTOM));
         }
@@ -273,13 +273,7 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
             titles[a].setSingleLine(true);
             if (material != null) {
                 int source = a + (needScreencast ? 0 : 1);
-                titles[a].setGravity(Gravity.CENTER);
-                titles[a].setEllipsize(android.text.TextUtils.TruncateAt.END);
-                titles[a].setPadding(0, AndroidUtilities.dp(4), 0, AndroidUtilities.dp(3));
-                titles[a].setCompoundDrawablesWithIntrinsicBounds(0, MaterialCallStyle.sourceIcon(source), 0, 0);
-                titlesLayout.addView(titles[a], LayoutHelper.createLinear(0, LayoutHelper.MATCH_PARENT,
-                        1f, 3, 0, 3, 0));
-                titles[a].setText(LocaleController.getString(MaterialCallStyle.sourceTitle(source, true)));
+                MaterialCallStyle.addSource(titlesLayout, titles[a], source);
             } else {
                 titlesLayout.addView(titles[a], LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.MATCH_PARENT));
             }
@@ -340,7 +334,7 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
                 }
                 micIcon.start();
             });
-            addView(micIconView, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.BOTTOM, 24, 0, 0, 136));
+            addView(micIconView, LayoutHelper.createFrame(48, 48, Gravity.LEFT | Gravity.BOTTOM, 24, 0, 0, material == null ? 136 : 222));
         }
     }
 
@@ -349,13 +343,13 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
         layoutParams.bottomMargin = AndroidUtilities.dp(material == null ? 64 : 12) + padding;
 
         layoutParams = (FrameLayout.LayoutParams) titlesLayout.getLayoutParams();
-        layoutParams.bottomMargin = (material == null ? 0 : AndroidUtilities.dp(75)) + padding;
+        layoutParams.bottomMargin = (material == null ? 0 : AndroidUtilities.dp(104)) + padding;
         if (materialPreview != null) {
-            ((FrameLayout.LayoutParams) materialPreview.getLayoutParams()).bottomMargin = AndroidUtilities.dp(136) + padding;
+            ((FrameLayout.LayoutParams) materialPreview.getLayoutParams()).bottomMargin = AndroidUtilities.dp(210) + padding;
         }
         if (micIconView != null) {
             layoutParams = (FrameLayout.LayoutParams) micIconView.getLayoutParams();
-            layoutParams.bottomMargin = AndroidUtilities.dp(136) + padding;
+            layoutParams.bottomMargin = AndroidUtilities.dp(material == null ? 136 : 222) + padding;
         }
         requestLayout();
     }
@@ -533,6 +527,9 @@ public abstract class PrivateVideoPreviewDialog extends FrameLayout implements V
             } else {
                 marginLayoutParams.rightMargin = marginLayoutParams.leftMargin = AndroidUtilities.dp(24);
             }
+        }
+        if (materialPreview != null) {
+            MaterialCallStyle.fitPreview(materialPreview, materialHeader, MeasureSpec.getSize(heightMeasureSpec));
         }
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
         if (material == null) measureChildWithMargins(titlesLayout, MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), 0, MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(64), MeasureSpec.EXACTLY), 0);

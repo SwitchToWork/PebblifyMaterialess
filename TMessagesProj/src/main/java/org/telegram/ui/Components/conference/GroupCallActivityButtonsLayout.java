@@ -46,7 +46,7 @@ public class GroupCallActivityButtonsLayout extends ViewGroup {
 
         setMeasuredDimension(width, height);
 
-        materialRows = materialLeaveButton != null && width > height && height >= dp(148);
+        materialRows = materialLeaveButton != null && width > height && height >= dp(194);
         int controls = 0;
         if (materialRows) {
             materialLeaveButton.setMaterialShape(true);
@@ -58,10 +58,13 @@ public class GroupCallActivityButtonsLayout extends ViewGroup {
         }
         final int innerWidth = Math.max(0, width - dp(24));
         final int controlWidth = materialRows ? innerWidth / Math.max(1, controls) : dp(76);
-        final int viewHeightSpec = MeasureSpec.makeMeasureSpec(dp(76), MeasureSpec.EXACTLY);
+        final int viewHeightSpec = MeasureSpec.makeMeasureSpec(dp(materialRows ? 94 : 76), MeasureSpec.EXACTLY);
         for (int a = 0, N = getChildCount(); a < N; a++) {
             View view = getChildAt(a);
             int childWidth = materialRows && view == materialLeaveButton ? innerWidth : controlWidth;
+            if (materialLeaveButton != null && view instanceof VoIPToggleButton button) {
+                button.setMaterialCompact(!materialRows);
+            }
             view.measure(MeasureSpec.makeMeasureSpec(childWidth, MeasureSpec.EXACTLY), viewHeightSpec);
         }
 
@@ -153,7 +156,7 @@ public class GroupCallActivityButtonsLayout extends ViewGroup {
                 final int l, t;
                 if (materialRows) {
                     l = holder.view == materialLeaveButton ? dp(12) : dp(12) + holder.view.getMeasuredWidth() * index;
-                    t = height - (holder.view == materialLeaveButton ? dp(62) : dp(140));
+                    t = height - (holder.view == materialLeaveButton ? dp(94) : dp(196));
                 } else if (orientation == LinearLayout.HORIZONTAL) {
                     l = paddingStart + viewWidth * index + (viewWidth - holder.view.getMeasuredWidth()) / 2;
                     t = getMeasuredHeight() - dp(BUTTON_HEIGHT);

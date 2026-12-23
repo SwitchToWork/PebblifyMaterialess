@@ -211,3 +211,9 @@
 - Profile action cards are back, and story outlines follow the shape of the avatar.
 - Call screens and broadcast selection use colors from the active theme and slowly rotating background shapes.
 - Materialless settings search opens full-screen. The in-chat badge picker loads animated emoji and pack tabs.
+
+## 1.9.0 v1
+- Added rounded backgrounds to profile details and personal channels.
+- Redesigned call screens, participant cards and broadcast source selection with larger controls.
+- Reduced the label size for single actions below chats.
+- Fixed clipping of the Material 3 wave in Downloads.

@@ -4428,7 +4428,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         listView.setLegacySections(false);
         if (expressiveProfile != null) {
             listView.setSections(dp(14), dp(24), false);
-            listView.setSectionFillVisible(false);
         } else {
             listView.setSections();
         }

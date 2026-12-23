@@ -31786,7 +31786,7 @@ public class ChatActivity extends BaseFragment implements
                 && !bottomChannelButtonsLayout.isButtonVisible(ChatActivityChannelButtonsLayout.BUTTON_DIRECT)
                 && !bottomChannelButtonsLayout.isButtonVisible(ChatActivityChannelButtonsLayout.BUTTON_GIFT)
                 && !bottomChannelButtonsLayout.isButtonVisible(ChatActivityChannelButtonsLayout.BUTTON_GIGA_GROUP_INFO);
-        bottomOverlayChatText.setLabelTextSize(bottomOverlayChatWaitsReply ? 14 : singlePlate ? 21 : 15);
+        bottomOverlayChatText.setLabelTextSize(bottomOverlayChatWaitsReply ? 14 : singlePlate ? 16 : 15);
 
         checkRaiseSensors();
     }

@@ -75,7 +75,7 @@ public class VoIPButtonsLayout extends FrameLayout {
                             AndroidUtilities.dp(12) + child.getMeasuredWidth(), materialRowHeight + child.getMeasuredHeight());
                 } else {
                     child.layout(x, 0, x + child.getMeasuredWidth(), child.getMeasuredHeight());
-                    x += child.getMeasuredWidth() + AndroidUtilities.dp(5);
+                    x += child.getMeasuredWidth() + AndroidUtilities.dp(4);
                 }
             }
             return;
@@ -123,7 +123,7 @@ public class VoIPButtonsLayout extends FrameLayout {
             if (child != materialEndCall && child.getVisibility() != View.GONE) count++;
         }
         int cellWidth = count == 0 ? 0
-                : Math.max(0, contentWidth - AndroidUtilities.dp(5) * (count - 1)) / count;
+                : Math.max(0, contentWidth - AndroidUtilities.dp(4) * (count - 1)) / count;
         materialRowHeight = 0;
         for (int i = 0; i < getChildCount(); i++) {
             View child = getChildAt(i);
@@ -134,8 +134,8 @@ public class VoIPButtonsLayout extends FrameLayout {
         int height = materialRowHeight;
         if (materialEndCall.getVisibility() != View.GONE) {
             materialEndCall.measure(MeasureSpec.makeMeasureSpec(contentWidth, MeasureSpec.EXACTLY),
-                    MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(52), MeasureSpec.EXACTLY));
-            materialRowHeight += AndroidUtilities.dp(6);
+                    MeasureSpec.makeMeasureSpec(AndroidUtilities.dp(82), MeasureSpec.EXACTLY));
+            materialRowHeight += AndroidUtilities.dp(12);
             height = materialRowHeight + materialEndCall.getMeasuredHeight();
         }
         setMeasuredDimension(width, Math.max(height, AndroidUtilities.dp(80)));

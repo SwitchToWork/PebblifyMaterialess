@@ -175,6 +175,13 @@ public class VoIPFragment implements
     private VoIpGradientLayout gradientLayout;
     private VoIpCoverView voIpCoverView;
     private VoIpSnowView voIpSnowView;
+    private int avatarSizeDp() {
+        if (materialPalette == null) return 204;
+        int width = (int) (AndroidUtilities.displaySize.x / AndroidUtilities.density);
+        int height = (int) (AndroidUtilities.displaySize.y / AndroidUtilities.density);
+        return Math.max(120, Math.min(328, Math.min(width - 32, height - 504)));
+    }
+
     private ImageWithWavesView callingUserPhotoViewMini;
 
     private TextView callingUserTitle;
@@ -1029,13 +1036,13 @@ public class VoIPFragment implements
             @Override
             protected void onDraw(Canvas canvas) {
                 super.onDraw(canvas);
-                flower.drawAvatar(this, canvas, getWidth() / 2f, getHeight() / 2f, dp(91), materialPalette.highlight());
+                flower.drawAvatar(this, canvas, getWidth() / 2f, getHeight() / 2f, getWidth() * .46f, materialPalette.highlight());
             }
 
             @Override
             protected void dispatchDraw(Canvas canvas) {
                 int save = canvas.save();
-                flower.clipAvatar(canvas, getWidth() / 2f, getHeight() / 2f, dp(135) / 2f);
+                flower.clipAvatar(canvas, getWidth() / 2f, getHeight() / 2f, getWidth() * .375f);
                 super.dispatchDraw(canvas);
                 canvas.restoreToCount(save);
             }
@@ -1055,7 +1062,7 @@ public class VoIPFragment implements
         callingUserTitle.setTextColor(materialPalette == null ? Color.WHITE : materialPalette.foreground());
         if (materialPalette != null) {
             callingUserTitle.setTypeface(AndroidUtilities.bold());
-            callingUserTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 32);
+            callingUserTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, avatarSizeDp() >= 260 ? 42 : 32);
         }
         callingUserTitle.setGravity(Gravity.CENTER_HORIZONTAL);
         callingUserTitle.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
@@ -1063,8 +1070,8 @@ public class VoIPFragment implements
 
         statusTextView = new VoIPStatusTextView(context, backgroundProvider);
         if (materialPalette != null) {
-            statusTextView.setBackground(Theme.createRoundRectDrawable(dp(16), materialPalette.control()));
-            statusTextView.setPadding(dp(13), dp(3), dp(13), dp(3));
+            statusTextView.setBackground(Theme.createRoundRectDrawable(dp(24), 0xffffb1d0));
+            statusTextView.setPadding(dp(20), dp(8), dp(20), dp(8));
         }
         ViewCompat.setImportantForAccessibility(statusTextView, ViewCompat.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         statusLayout.addView(statusTextView, LayoutHelper.createLinear(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 6));
@@ -1084,7 +1091,7 @@ public class VoIPFragment implements
         endCloseLayout.setAlpha(0f);
         rateCallLayout.setVisibility(View.GONE);
 
-        frameLayout.addView(callingUserPhotoViewMini, LayoutHelper.createFrame(204, 204, Gravity.CENTER_HORIZONTAL, 0, 93, 0, 0));
+        frameLayout.addView(callingUserPhotoViewMini, LayoutHelper.createFrame(avatarSizeDp(), avatarSizeDp(), Gravity.CENTER_HORIZONTAL, 0, 93, 0, 0));
         frameLayout.addView(statusLayout, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 0, 135, 0, 0));
         frameLayout.addView(hideEmojiLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL, 0, 0, 0, 0));
         frameLayout.addView(emojiRationalLayout, LayoutHelper.createFrame(304, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, 118, 0, 0));
@@ -1189,20 +1196,32 @@ public class VoIPFragment implements
         addIcon = new ImageView(context);
         addIcon.setBackground(materialPalette == null
                 ? Theme.createSelectorDrawable(ColorUtils.setAlphaComponent(Color.WHITE, (int) (255 * 0.3f)))
-                : MaterialCallStyle.control(19, materialPalette.control(), materialPalette.foreground()));
+                : MaterialCallStyle.control(28, materialPalette.surface(), materialPalette.foreground()));
         addIcon.setImageResource(R.drawable.msg_addcontact);
         addIcon.setPadding(dp(16), dp(16), dp(16), dp(16));
         frameLayout.addView(addIcon, LayoutHelper.createFrame(56, 56, Gravity.TOP | Gravity.RIGHT));
+        if (materialPalette != null) {
+            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) addIcon.getLayoutParams();
+            params.width = params.height = dp(48);
+            params.leftMargin = params.rightMargin = dp(14);
+            addIcon.setPadding(dp(12), dp(12), dp(12), dp(12));
+        }
         ScaleStateListAnimator.apply(addIcon);
 
         backIcon = new ImageView(context);
         backIcon.setBackground(materialPalette == null
                 ? Theme.createSelectorDrawable(ColorUtils.setAlphaComponent(Color.WHITE, (int) (255 * 0.3f)))
-                : MaterialCallStyle.control(19, materialPalette.control(), materialPalette.foreground()));
+                : MaterialCallStyle.control(28, materialPalette.surface(), materialPalette.foreground()));
         backIcon.setImageResource(R.drawable.msg_call_minimize_shadow);
         backIcon.setPadding(dp(16), dp(16), dp(16), dp(16));
         backIcon.setContentDescription(LocaleController.getString(R.string.Back));
         frameLayout.addView(backIcon, LayoutHelper.createFrame(56, 56, Gravity.TOP | Gravity.LEFT));
+        if (materialPalette != null) {
+            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) backIcon.getLayoutParams();
+            params.width = params.height = dp(48);
+            params.leftMargin = params.rightMargin = dp(14);
+            backIcon.setPadding(dp(12), dp(12), dp(12), dp(12));
+        }
         ScaleStateListAnimator.apply(backIcon);
 
         speakerPhoneIcon = new ImageView(context) {
@@ -1220,7 +1239,7 @@ public class VoIPFragment implements
         speakerPhoneIcon.setContentDescription(LocaleController.getString(R.string.VoipSpeaker));
         speakerPhoneIcon.setBackground(materialPalette == null
                 ? Theme.createSelectorDrawable(ColorUtils.setAlphaComponent(Color.WHITE, (int) (255 * 0.3f)))
-                : MaterialCallStyle.control(19, materialPalette.control(), materialPalette.foreground()));
+                : MaterialCallStyle.control(28, materialPalette.surface(), materialPalette.foreground()));
         speakerPhoneIcon.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12));
         frameLayout.addView(speakerPhoneIcon, LayoutHelper.createFrame(56, 56, Gravity.TOP | Gravity.RIGHT, 0, 56, 0, 0));
         speakerPhoneIcon.setAlpha(0f);
@@ -2083,7 +2102,7 @@ public class VoIPFragment implements
         final boolean showCallingUserVideoMini = currentUserIsVideo && cameraForceExpanded && !AndroidUtilities.isInPictureInPictureMode(activity);
 
         showCallingUserAvatarMini(animated, wasVideo);
-        statusLayoutOffset = callingUserPhotoViewMini.getTag() == null ? 0 : AndroidUtilities.dp(135) + AndroidUtilities.dp(12);
+        statusLayoutOffset = callingUserPhotoViewMini.getTag() == null ? 0 : dp(materialPalette == null ? 147 : avatarSizeDp() - 24);
         showAcceptDeclineView(showAcceptDeclineView, animated);
         windowView.setLockOnScreen(lockOnScreen || deviceIsLocked);
         canHideUI = (currentState == VoIPService.STATE_ESTABLISHED) && (currentUserIsVideo || callingUserIsVideo);
@@ -2117,13 +2136,13 @@ public class VoIPFragment implements
                 }
                 addIcon.animate().alpha(0f).start();
             }
-            notificationsLayout.animate().translationY(-AndroidUtilities.dp(16) - (uiVisible ? AndroidUtilities.dp(materialPalette == null ? 80 : 143) : 0)).setDuration(150).setInterpolator(CubicBezierInterpolator.DEFAULT).start();
+            notificationsLayout.animate().translationY(-AndroidUtilities.dp(16) - (uiVisible ? AndroidUtilities.dp(materialPalette == null ? 80 : 184) : 0)).setDuration(150).setInterpolator(CubicBezierInterpolator.DEFAULT).start();
         } else {
             backIcon.setVisibility(showBack ? View.VISIBLE : View.GONE);
             backIcon.setAlpha(showBack ? 1f : 0);
             addIcon.setVisibility(showAdd ? View.VISIBLE : View.GONE);
             addIcon.setAlpha(showAdd ? 1f : 0);
-            notificationsLayout.setTranslationY(-AndroidUtilities.dp(16) - (uiVisible ? AndroidUtilities.dp(materialPalette == null ? 80 : 143) : 0));
+            notificationsLayout.setTranslationY(-AndroidUtilities.dp(16) - (uiVisible ? AndroidUtilities.dp(materialPalette == null ? 80 : 184) : 0));
         }
 
         if (currentState != VoIPService.STATE_HANGING_UP && currentState != VoIPService.STATE_ENDED) {
@@ -2360,7 +2379,7 @@ public class VoIPFragment implements
 
         uiVisible = show;
         windowView.requestFullscreen(!show);
-        notificationsLayout.animate().translationY(-AndroidUtilities.dp(16) - (uiVisible ? AndroidUtilities.dp(materialPalette == null ? 80 : 143) : 0)).setDuration(150).setStartDelay(notificationsLayoutStartDelay).setInterpolator(CubicBezierInterpolator.DEFAULT).start();
+        notificationsLayout.animate().translationY(-AndroidUtilities.dp(16) - (uiVisible ? AndroidUtilities.dp(materialPalette == null ? 80 : 184) : 0)).setDuration(150).setStartDelay(notificationsLayoutStartDelay).setInterpolator(CubicBezierInterpolator.DEFAULT).start();
     }
 
     private void showFloatingLayout(int state, boolean animated) {

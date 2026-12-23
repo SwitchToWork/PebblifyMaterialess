@@ -75,7 +75,15 @@ public class LineProgressView extends FrameLayout {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        if (useM3()) ensureM3Indicator();
+        if (useM3()) {
+            ensureM3Indicator();
+            // The indicator measures its drawable using the current wave amplitude.
+            // Set it before measuring, including the first layout of a recycled row.
+            if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.EXACTLY) {
+                int height = MeasureSpec.getSize(heightMeasureSpec);
+                if (height != getHeight()) applyM3Config(height);
+            }
+        }
         if (m3Indicator != null) m3Indicator.setVisibility(useM3() ? VISIBLE : GONE);
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
@@ -103,7 +111,11 @@ public class LineProgressView extends FrameLayout {
         if (m3Indicator == null) {
             return;
         }
-        final int h = getHeight();
+        applyM3Config(getHeight());
+    }
+
+    private void applyM3Config(int h) {
+        if (m3Indicator == null) return;
         final int thickness = Math.min(h > 0 ? h : AndroidUtilities.dp(4), AndroidUtilities.dp(4));
         m3Indicator.setTrackThickness(thickness);
         m3Indicator.setTrackCornerRadius(thickness / 2);

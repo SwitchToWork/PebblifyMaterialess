@@ -1,3 +1,9 @@
+## 1.9.0
+- Added rounded backgrounds to profile details and personal channels.
+- Redesigned call screens, participant cards and broadcast source selection with larger controls.
+- Reduced the label size for single actions below chats.
+- Fixed clipping of the Material 3 wave in Downloads.
+
 ## 1.8.9
 - Main tabs use a spring slide with a fade for the outgoing screen.
 - The Settings profile card shows the profile background color, emoji pattern, and Premium status.

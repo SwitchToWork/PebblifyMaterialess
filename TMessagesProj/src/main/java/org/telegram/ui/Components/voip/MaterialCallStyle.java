@@ -45,19 +45,13 @@ public final class MaterialCallStyle {
     }
 
     public static Palette palette() {
-        int accent = Theme.getColor(Theme.key_windowBackgroundWhiteBlueText);
-        int themeSurface = Theme.getColor(Theme.key_windowBackgroundWhite);
-        // Keep a dark companion to the active tint so that the call overlay remains legible
-        // both over a camera feed and when the main theme is light.
-        int base = ColorUtils.blendARGB(themeSurface, Color.BLACK,
-                ColorUtils.calculateLuminance(themeSurface) > .25 ? .82f : .07f);
-        int background = ColorUtils.blendARGB(base, accent, .15f);
-        int surface = ColorUtils.blendARGB(base, accent, .22f);
-        int control = ColorUtils.blendARGB(base, accent, .40f);
-        int highlight = ColorUtils.blendARGB(accent, Color.WHITE, .62f);
-        int foreground = ColorUtils.blendARGB(Color.WHITE, highlight, .22f);
-        int red = ColorUtils.blendARGB(0xffb91b36, Theme.getColor(Theme.key_text_RedRegular), .34f);
-        return new Palette(background, surface, control, highlight, foreground, background, red);
+        return new Palette(0xff1b103e, 0xff302259, 0xff4a3985, 0xffcebaff,
+                0xfff6eeff, 0xff231540, 0xffff554c);
+    }
+
+    public static void topButton(View view, Palette palette) {
+        view.setBackground(new android.graphics.drawable.InsetDrawable(
+                control(24, palette.surface(), palette.foreground()), dp(3)));
     }
 
     public static Drawable control(int radiusDp, int color, int ink) {
@@ -89,7 +83,7 @@ public final class MaterialCallStyle {
     static int sourceIcon(int source) {
         return switch (source) {
             case 0 -> R.drawable.msg_screencast;
-            case 1 -> R.drawable.calls_video;
+            case 1 -> R.drawable.msg_contacts;
             default -> R.drawable.msg_camera;
         };
     }
@@ -101,22 +95,22 @@ public final class MaterialCallStyle {
         BroadcastHeader(Context context, Palette palette) {
             super(context);
             setOrientation(VERTICAL);
-            setGravity(Gravity.CENTER);
-            setPadding(dp(13), dp(6), dp(13), dp(7));
-            setBackground(Theme.createRoundRectDrawable(dp(24), palette.background()));
+            setGravity(Gravity.START);
+            setPadding(dp(6), 0, dp(6), 0);
+
             TextView title = new TextView(context);
-            title.setGravity(Gravity.CENTER);
+            title.setGravity(Gravity.START);
             title.setTypeface(AndroidUtilities.bold());
-            title.setTextSize(20);
+            title.setTextSize(30);
             title.setTextColor(palette.foreground());
             title.setSingleLine(true);
             title.setEllipsize(TextUtils.TruncateAt.END);
             title.setText(LocaleController.getString(R.string.MateriallessCallBroadcast));
             addView(title, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
             subtitle = new TextView(context);
-            subtitle.setGravity(Gravity.CENTER);
+            subtitle.setGravity(Gravity.START);
             subtitle.setTextColor(palette.highlight());
-            subtitle.setTextSize(13);
+            subtitle.setTextSize(15);
             subtitle.setSingleLine(true);
             subtitle.setEllipsize(TextUtils.TruncateAt.END);
             addView(subtitle, new LinearLayout.LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
@@ -129,25 +123,76 @@ public final class MaterialCallStyle {
         }
     }
 
+    static void configureBroadcastButton(TextView button, Palette palette) {
+        Drawable icon = button.getContext().getDrawable(R.drawable.calls_video).mutate();
+        icon.setTint(palette.onHighlight());
+        icon.setBounds(0, 0, dp(24), dp(24));
+        android.text.SpannableString label = new android.text.SpannableString(
+                "  " + LocaleController.getString(R.string.MateriallessCallStartBroadcast));
+        label.setSpan(new android.text.style.ImageSpan(icon), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        button.setSingleLine(true);
+        button.setEllipsize(TextUtils.TruncateAt.END);
+        button.setTextColor(palette.onHighlight());
+        button.setText(label);
+    }
+
+    static void fitPreview(View preview, View header, int availableHeight) {
+        android.widget.FrameLayout.LayoutParams params = (android.widget.FrameLayout.LayoutParams) preview.getLayoutParams();
+        boolean compact = availableHeight - params.bottomMargin < dp(260) + AndroidUtilities.statusBarHeight;
+        params.topMargin = (compact ? dp(8) : dp(136)) + AndroidUtilities.statusBarHeight;
+        header.setVisibility(compact ? View.GONE : View.VISIBLE);
+    }
+
+    static final class ButtonShape {
+        private final Path path = new Path();
+        private final float[] radii = new float[8];
+
+        void draw(Canvas canvas, View cell, float inset, float height, boolean active, Paint paint) {
+            View row = (View) cell.getParent();
+            float left = active ? dp(22) : cell.getX() < dp(20) ? height / 2 : dp(8);
+            float right = active ? dp(22) : cell.getX() + cell.getWidth() > row.getWidth() - dp(20) ? height / 2 : dp(8);
+            radii[0] = radii[1] = radii[6] = radii[7] = left;
+            radii[2] = radii[3] = radii[4] = radii[5] = right;
+            path.rewind();
+            path.addRoundRect(inset, 0, cell.getWidth() - inset, height, radii, Path.Direction.CW);
+            canvas.drawPath(path, paint);
+        }
+    }
+
+    static void addSource(LinearLayout row, TextView label, int source) {
+        label.setSingleLine(true);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 11);
+        label.setGravity(Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        label.setCompoundDrawablesWithIntrinsicBounds(0, sourceIcon(source), 0, 0);
+        label.setCompoundDrawablePadding(dp(27));
+        label.setText(LocaleController.getString(sourceTitle(source, true)));
+        row.addView(label, org.telegram.ui.Components.LayoutHelper.createLinear(0, -1, 1f, 2, 0, 2, 0));
+    }
+
     static void selectSource(TextView control, boolean selected, Palette palette) {
-        if (control.getBackground() != null && control.isSelected() == selected) return;
+        if (control.getBackground() != null && control.isSelected() == selected && control.isLaidOut()) return;
         control.setSelected(selected);
         int ink = selected ? palette.onHighlight() : palette.foreground();
-        control.setTextColor(ink);
+        control.setTextColor(palette.foreground());
         control.setCompoundDrawableTintList(ColorStateList.valueOf(ink));
-        control.setBackground(control(18, selected ? palette.highlight() : palette.control(),
-                selected ? palette.onHighlight() : palette.foreground()));
+        LinearLayout row = (LinearLayout) control.getParent();
+        int left = dp(selected ? 22 : row.indexOfChild(control) == 0 ? 34 : 8);
+        int right = dp(selected ? 22 : row.indexOfChild(control) == row.getChildCount() - 1 ? 34 : 8);
+        control.setBackground(new android.graphics.drawable.InsetDrawable(
+                Theme.createSimpleSelectorRoundRectDrawable(left, right, right, left,
+                        selected ? 0xfff5e7ff : palette.control(), ColorUtils.setAlphaComponent(ink, 46), Color.WHITE),
+                0, 0, 0, dp(24)));
+        control.setPadding(0, dp(22), 0, 0);
     }
 
     public static final class Flowers {
-        private final Path flower = new Path();
         private final Path cookie = new Path();
         private final Path avatarClip = new Path();
         private final Matrix avatarMatrix = new Matrix();
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
         public Flowers() {
-            ExpressiveSettings.cookie(flower, 0, 0, 1, 6, .13f);
             ExpressiveSettings.cookie(cookie, 0, 0, 1, 9, .06f);
         }
 
@@ -160,8 +205,7 @@ public final class MaterialCallStyle {
             float scale = Math.min(width, height);
             canvas.save();
             canvas.clipRect(left, top, right, bottom);
-            draw(canvas, flower, left + width * .10f, top + height * .21f, scale * .58f, phase, palette.surface());
-            draw(canvas, cookie, left + width * .88f, top + height * .59f, scale * .57f, 20f - phase, palette.surface());
+            draw(canvas, cookie, left + width * .5f, top + height * .35f, scale * .62f, phase, 0xff25194c);
             canvas.restore();
         }
 
