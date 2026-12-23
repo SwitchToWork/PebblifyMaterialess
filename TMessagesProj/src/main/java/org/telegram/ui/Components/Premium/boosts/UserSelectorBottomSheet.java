@@ -274,7 +274,7 @@ public class UserSelectorBottomSheet extends BottomSheetWithRecyclerListView imp
         if (callColors == null) {
             ThemeBind.backgroundColor(searchField, Theme.key_dialogBackground, resourcesProvider);
         } else {
-            searchField.getEditText().setCompoundDrawablesWithIntrinsicBounds(org.telegram.messenger.R.drawable.ic_ab_search, 0, 0, 0);
+            searchField.getEditText().setCompoundDrawablesWithIntrinsicBounds(org.telegram.messenger.R.drawable.msg_search, 0, 0, 0);
             searchField.getEditText().setCompoundDrawablePadding(dp(8));
             searchField.getEditText().setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(callColors.foreground()));
             searchField.setBackground(new android.graphics.drawable.InsetDrawable(
