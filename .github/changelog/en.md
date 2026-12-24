@@ -227,3 +227,14 @@
 - Aligned call headers, participant microphones and audio device icons.
 - Moved the broadcast action into its own row below the video sources.
 - Refined participant picker cards and headers and animated the waiting wave.
+
+## 1.9.0 v4
+- Moved the AI button into its own slot in the media edit panel so it no longer overlaps the Edit and Replace buttons.
+- Aligned the edit panel with the composer pill and collapse button labels to icons on narrow screens. The AI button returns to the composer after leaving edit mode.
+
+## 1.9.0 v5
+- Fixed the download speed boost slider in Network and downloads: Fast and Ultra can now be selected by tap or drag and are saved.
+
+## 1.9.0 v6
+- Added an opaque themed background to the chat mini-player so messages no longer show through it.
+- The mini-player now applies appearance settings for shape, cover, colors, compact mode, artist visibility and buttons.
