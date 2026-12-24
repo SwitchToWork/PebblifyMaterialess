@@ -84,6 +84,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
+import android.view.ViewParent;
 import android.view.ViewPropertyAnimator;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
@@ -9577,6 +9578,82 @@ public class ChatActivityEnterView extends FrameLayout implements
             parentFragment.applyDraftMaybe(false);
         }
         updateFieldRight(lastAttachVisible);
+    }
+
+    private ViewGroup aiButtonHomeParent;
+    private ViewGroup.LayoutParams aiButtonHomeParams;
+    private int aiButtonHomeIndex = -1;
+    private Drawable aiButtonHomeBackground;
+    private boolean aiButtonHomeSaved;
+
+    /**
+     * Hosts the AI button inside the media edit panel row while editing media, so it occupies its own
+     * slot instead of floating over the "Edit" / "Replace" buttons. Pass {@code null} to move it back
+     * to the composer's text field container.
+     */
+    public void hostAiButtonInEditPanel(ViewGroup host, boolean hostInEditPanel) {
+        if (aiButton == null || textFieldContainer == null) {
+            return;
+        }
+        if (hostInEditPanel && host != null && app.exteraless.appearance.InputPlate.enabled()) {
+            if (aiButton.getParent() == host) {
+                return;
+            }
+            if (!aiButtonHomeSaved) {
+                ViewParent parent = aiButton.getParent();
+                aiButtonHomeParent = parent instanceof ViewGroup ? (ViewGroup) parent : textFieldContainer;
+                aiButtonHomeParams = aiButton.getLayoutParams();
+                aiButtonHomeIndex = aiButtonHomeParent.indexOfChild(aiButton);
+                aiButtonHomeBackground = aiButton.getBackground();
+                aiButtonHomeSaved = true;
+            }
+            ViewParent oldParent = aiButton.getParent();
+            if (oldParent instanceof ViewGroup) {
+                ((ViewGroup) oldParent).removeView(aiButton);
+            }
+            aiButton.setTranslationX(0f);
+            aiButton.setTranslationY(0f);
+            float appear = 0.6f + 0.4f * Math.max(0f, Math.min(1f, aiButton.getAlpha()));
+            aiButton.setScaleX(appear);
+            aiButton.setScaleY(appear);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    AndroidUtilities.dp(DEFAULT_HEIGHT), AndroidUtilities.dp(DEFAULT_HEIGHT));
+            lp.gravity = Gravity.TOP;
+            host.addView(aiButton, 0, lp);
+            if (host instanceof ChatActivityEnterTopView.EditView) {
+                ((ChatActivityEnterTopView.EditView) host).setAiView(aiButton);
+            }
+            return;
+        }
+        if (aiButton.getParent() != textFieldContainer) {
+            ViewParent oldParent = aiButton.getParent();
+            if (oldParent instanceof ViewGroup) {
+                if (oldParent instanceof ChatActivityEnterTopView.EditView) {
+                    ((ChatActivityEnterTopView.EditView) oldParent).setAiView(null);
+                }
+                ((ViewGroup) oldParent).removeView(aiButton);
+            }
+            if (aiButtonHomeParams != null) {
+                int index = aiButtonHomeIndex >= 0
+                        ? Math.min(aiButtonHomeIndex, textFieldContainer.getChildCount())
+                        : textFieldContainer.getChildCount();
+                textFieldContainer.addView(aiButton, index, aiButtonHomeParams);
+                if (aiButtonHomeBackground != null) {
+                    aiButton.setBackground(aiButtonHomeBackground);
+                }
+            } else {
+                textFieldContainer.addView(aiButton, LayoutHelper.createFrame(DEFAULT_HEIGHT, DEFAULT_HEIGHT, Gravity.TOP | Gravity.LEFT, 0, 1, 0, 0));
+            }
+            aiButton.setTranslationX(0f);
+            aiButton.setTranslationY(0f);
+            aiButton.setScaleX(1f);
+            aiButton.setScaleY(1f);
+        }
+        aiButtonHomeSaved = false;
+        aiButtonHomeParent = null;
+        aiButtonHomeParams = null;
+        aiButtonHomeIndex = -1;
+        aiButtonHomeBackground = null;
     }
 
     private boolean shownAiButton;

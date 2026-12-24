@@ -280,6 +280,14 @@ public final class InputPlate {
         return Math.round((1080f - RIGHT_CX - DIAM / 2f) * scale(viewWidth));
     }
 
+    /** Right inset of the edit media panel row: buttons end at the input pill edge, clear of the close circle. */
+    public static int editPanelRightMarginPx(int viewWidth) {
+        if (viewWidth <= 0) {
+            return AndroidUtilities.dp(48);
+        }
+        return Math.max(AndroidUtilities.dp(48), Math.round(210f * scale(viewWidth)));
+    }
+
     /** Цвет круглой подложки кнопок (как под скрепкой): затемнённый цвет подложки панели. */
     public static int circleColor() {
         return headerFill();
@@ -1043,7 +1051,7 @@ public final class InputPlate {
         float top = cy - PLATE_R * s;
         st.visiblePillTop = cy - D / 2f;
         if (st.cont != null && st.cont.getHeight() > 0) {
-            float buttons = Math.max(buttonAlpha(st.ai), buttonAlpha(st.rich));
+            float buttons = Math.max(composerButtonAlpha(st, st.ai), composerButtonAlpha(st, st.rich));
             int measured = Math.max(AndroidUtilities.dp(44), st.cont.getHeight());
             float visibleHeight = measured - view.getInputFieldTopOffset();
             st.visiblePillTop = pillTop(s, cy, visibleHeight, singleLineHeight(view, st, measured), buttons);
@@ -1317,6 +1325,7 @@ public final class InputPlate {
 
         placeTopButton(view, st, st.ai, false, s, cy, busy);
         placeTopButton(view, st, st.rich, true, s, cy, busy);
+        placeEditPanelAi(view, st, s);
 
         // предпросмотр голосового: мусорка на подложке слева, ползунок размером с «таблетку», отправка в баре на том же уровне
         placePreview(view, st, s, cy, preview);
@@ -1418,6 +1427,10 @@ public final class InputPlate {
                 ? clamp(button.getAlpha(), 0f, 1f) : 0f;
     }
 
+    private static float composerButtonAlpha(State st, View button) {
+        return isComposerTopButton(st, button) ? buttonAlpha(button) : 0f;
+    }
+
     private static int singleLineHeight(ChatActivityEnterView view, State st, int measured) {
         EditText edit = view.getEditField();
         if (edit == null || edit.getVisibility() != View.VISIBLE) {
@@ -1450,9 +1463,13 @@ public final class InputPlate {
     }
 
     /** Кнопки «Ai» и «развернуть» сейчас на экране (поле выросло больше чем на две строки). */
+    private static boolean isComposerTopButton(State st, View button) {
+        return button != null && button.getVisibility() == View.VISIBLE
+                && st.tfc != null && button.getParent() == st.tfc;
+    }
+
     private static boolean topButtonsShown(State st) {
-        return (st.ai != null && st.ai.getVisibility() == View.VISIBLE)
-                || (st.rich != null && st.rich.getVisibility() == View.VISIBLE);
+        return isComposerTopButton(st, st.ai) || isComposerTopButton(st, st.rich);
     }
 
     /**
@@ -1461,6 +1478,10 @@ public final class InputPlate {
      */
     private static void placeTopButton(ChatActivityEnterView view, State st, ImageView b, boolean right, float s, float cy, boolean busy) {
         if (b == null) {
+            return;
+        }
+        // The AI button hosted by the media edit panel is laid out by that row, not above the composer pill.
+        if (b.getParent() != st.tfc) {
             return;
         }
         if (b.getVisibility() != View.VISIBLE || b.getWidth() <= 0 || busy) {
@@ -1599,6 +1620,7 @@ public final class InputPlate {
         float D = DIAM * s;
         final float cy = rowCenter(view, emo, s);
         st.cy = cy;
+        adjustTopViewRoom(view, st, s, cy);
         updatePlateTop(view, st, s, cy);
         ensurePill(view, st, s);
 
@@ -1646,7 +1668,55 @@ public final class InputPlate {
 
         placeDone(view, st, s, cy);
         placeRight(view, st, s, cy);
+        placeEditPanelAi(view, st, s);
         st.noattActive = true;
+    }
+
+    /**
+     * The AI button hosted by the media edit panel gets the same circular plate as the floating AI circle
+     * and is sized/placed in the left slot of the panel row; the edit buttons are laid out to its right.
+     */
+    private static void placeEditPanelAi(ChatActivityEnterView view, State st, float s) {
+        ImageView b = st.ai;
+        if (b == null || b.getParent() == null || b.getParent() == st.tfc) {
+            return;
+        }
+        final float D = DIAM * s;
+        final int size = Math.round(D);
+        final int left = Math.round(32f * s);
+        final int right = Math.round(TOP_BTN_GAP * s);
+        final int top = Math.round(32f * s);
+        ViewGroup.LayoutParams lp = b.getLayoutParams();
+        if (lp instanceof LinearLayout.LayoutParams) {
+            LinearLayout.LayoutParams llp = (LinearLayout.LayoutParams) lp;
+            if (llp.width != size || llp.height != size
+                    || llp.leftMargin != left || llp.topMargin != top || llp.rightMargin != right
+                    || llp.gravity != Gravity.TOP) {
+                llp.width = size;
+                llp.height = size;
+                llp.setMargins(left, top, right, 0);
+                llp.gravity = Gravity.TOP;
+                b.setLayoutParams(llp);
+            }
+        }
+        if (st.aiCircle == null) {
+            st.aiCircle = new GradientDrawable();
+            st.aiCircle.setShape(GradientDrawable.OVAL);
+        }
+        st.aiCircle.setColor(st.dark);
+        if (b.getBackground() != st.aiCircle) {
+            b.setBackground(st.aiCircle);
+        }
+        unclip(b, view);
+        if (b.getTranslationX() != 0f) b.setTranslationX(0f);
+        if (b.getTranslationY() != 0f) b.setTranslationY(0f);
+        float appear = 0.6f + 0.4f * clamp(b.getAlpha(), 0f, 1f);
+        if (Math.abs(b.getScaleX() - appear) > 0.001f) {
+            b.setPivotX(b.getWidth() / 2f);
+            b.setPivotY(b.getHeight() / 2f);
+            b.setScaleX(appear);
+            b.setScaleY(appear);
+        }
     }
 
     private static void placeDone(ChatActivityEnterView view, State st, float s, float cy) {

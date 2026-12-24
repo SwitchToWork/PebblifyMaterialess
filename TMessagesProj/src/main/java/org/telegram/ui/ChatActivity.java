@@ -13454,6 +13454,22 @@ public class ChatActivity extends BaseFragment implements
         return Math.max(48, (int) Math.ceil((margin + d) / AndroidUtilities.density) + 3);
     }
 
+    /** Правый отступ кнопок панели правки медиа в px: в InputPlate они заканчиваются на грани «таблетки» ввода. */
+    private int editPanelRightMarginPx() {
+        if (app.exteraless.appearance.InputPlate.enabled() && chatActivityEnterView != null
+                && chatActivityEnterView.getWidth() > 0) {
+            return app.exteraless.appearance.InputPlate.editPanelRightMarginPx(chatActivityEnterView.getWidth());
+        }
+        return dp(48);
+    }
+
+    private void setEditViewNormalLayoutParams() {
+        final FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.NO_GRAVITY);
+        lp.rightMargin = editPanelRightMarginPx();
+        chatActivityEnterTopView.getEditView().setLayoutParams(lp);
+    }
+
     /** Правый отступ текстов панели ответа, dp: тексты кончаются на правой грани «таблетки» ввода (210 из 1080 от правого края), левее круга ✕. */
     private int replyRightMarginDp() {
         if (!app.exteraless.appearance.InputPlate.enabled()) {
@@ -17471,9 +17487,12 @@ public class ChatActivity extends BaseFragment implements
 //            }
 
             chatActivityEnterTopView.getReplyView().setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.NO_GRAVITY, 0, 0, replyRightMarginDp(), 0));
-            chatActivityEnterTopView.getEditView().setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.NO_GRAVITY, 0, 0, 48, 0));
+            setEditViewNormalLayoutParams();
             chatActivityEnterTopView.setEditSuggestionMode(false);
             chatActivityEnterTopView.setEditMode(false);
+            if (chatActivityEnterView != null) {
+                chatActivityEnterView.hostAiButtonInEditPanel(null, false);
+            }
             messageSuggestionParams = null;
             if (messageObjectToEdit != null) {
                 fieldPanelShown = 1;
@@ -17537,6 +17556,9 @@ public class ChatActivity extends BaseFragment implements
                         buttons[1].getTextView().setText(replaceButtonText);
                     }
                     chatActivityEnterTopView.setEditMode(true);
+                    if (chatActivityEnterView != null) {
+                        chatActivityEnterView.hostAiButtonInEditPanel(chatActivityEnterTopView.getEditView(), true);
+                    }
                 } else {
                     replyIconImageView.setImageResource(canEditMedia ? R.drawable.nav_edit_attach : R.drawable.group_edit);
                     replyIconImageView.setContentDescription(LocaleController.getString(R.string.AccDescrEditing));
@@ -17563,6 +17585,9 @@ public class ChatActivity extends BaseFragment implements
                 }
 
                 if (editingMessageObject.needResendWhenEdit()) {
+                    if (chatActivityEnterView != null) {
+                        chatActivityEnterView.hostAiButtonInEditPanel(null, false);
+                    }
                     replyIconImageView.setImageResource(R.drawable.filled_paid_suggest_24);
                     replyNameTextView.setText(LocaleController.getString(R.string.PostSuggestionsOfferChangeTitle));
 
@@ -18213,6 +18238,9 @@ public class ChatActivity extends BaseFragment implements
             replyLayout.current().setImageShown(replyImageView.getVisibility() == View.VISIBLE);
             chatActivityEnterView.showTopView(true, openKeyboard);
         } else {
+            if (chatActivityEnterView != null) {
+                chatActivityEnterView.hostAiButtonInEditPanel(null, false);
+            }
             fieldPanelShown = 0;
             if (replyingMessageObject == null && messagePreviewParams == null && foundWebPage == null && editingMessageObject == null && !chatActivityEnterView.isTopViewVisible() && topicsTabs == null) {
                 messagePreviewParams = null;
