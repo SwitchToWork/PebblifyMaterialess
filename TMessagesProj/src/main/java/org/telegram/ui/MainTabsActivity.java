@@ -12,6 +12,7 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.PorterDuff;
 import android.graphics.RectF;
 import android.graphics.drawable.ShapeDrawable;
 import android.os.Build;
@@ -29,6 +30,7 @@ import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -46,6 +48,7 @@ import app.exteraless.appearance.MainTabsUiHelper;
 import app.exteraless.feed.FeedController;
 import app.exteraless.feed.ui.FeedActivity;
 import app.exteraless.feed.ui.FeedChannelsActivity;
+import app.exteraless.features.BuiltInFeatures;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
@@ -66,6 +69,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenuSubItem;
+import org.telegram.ui.ActionBar.ActionBarPopupWindow;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.EdgeToEdgeSupportMode;
 import org.telegram.ui.ActionBar.Theme;
@@ -815,6 +819,28 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         }
     }
 
+    private static final int ACCOUNT_MENU_WIDTH_DP = 280;
+    private static final int ACCOUNT_ROW_HEIGHT_DP = 48;
+    private static final int ACCOUNT_SLOT_SIZE_DP = 36;
+    private static final int ACCOUNT_AVATAR_SIZE_DP = 32;
+    private static final int ACCOUNT_ROW_PADDING_DP = 12;
+    private static final int ACCOUNT_TEXT_GAP_DP = 12;
+    private static final int ACCOUNT_ROW_RADIUS_DP = 14;
+    private static final float ACCOUNT_RING_INSET_DP = 1.0f;
+
+    private static final class AccountMenuContentView extends LinearLayout
+            implements ActionBarPopupWindow.ExpressiveMenuContent {
+        AccountMenuContentView(Context context) {
+            super(context);
+            setOrientation(VERTICAL);
+        }
+
+        @Override
+        public boolean hasExpressiveMenuSurface() {
+            return BuiltInFeatures.expressiveSettings();
+        }
+    }
+
     public boolean openAccountSelector(View button) {
         final ArrayList<Integer> accountNumbers = new ArrayList<>();
 
@@ -836,9 +862,19 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
             return 0;
         });
 
-        ItemOptions o = ItemOptions.makeOptions(this, button);
-        if (UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT) {
-            o.add(R.drawable.msg_addbot, getString(R.string.AddAccount), () -> {
+        final ItemOptions o = ItemOptions.makeOptions(this, button);
+
+        if (BuildConfig.DEBUG) {
+            o.add(R.drawable.menu_download_round, "Dump Canvas", () -> AndroidUtilities.runOnUIThread(this::dumpCanvas, 1000));
+            o.add(R.drawable.menu_feature_paid, "Test", () -> presentFragment(new NestedRecyclerCoordinatorTestActivity()));
+        }
+
+        final AccountMenuContentView content = new AccountMenuContentView(getContext());
+        content.setPadding(dp(4), dp(4), dp(4), dp(4));
+
+        final boolean canAddAccount = UserConfig.getActivatedAccountsCount() < UserConfig.MAX_ACCOUNT_COUNT;
+        if (canAddAccount) {
+            final Runnable addAccountAction = () -> {
                 int freeAccounts = 0;
                 Integer availableAccount = null;
                 for (int a = UserConfig.MAX_ACCOUNT_COUNT - 1; a >= 0; a--) {
@@ -857,34 +893,36 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
                 } else if (!UserConfig.hasPremiumOnAccounts()) {
                     showDialog(new LimitReachedBottomSheet(this, getContext(), TYPE_ACCOUNTS, currentAccount, null));
                 }
+            };
+            final LinearLayout addRow = accountActionView(R.drawable.msg_addbot, getString(R.string.AddAccount));
+            addRow.setOnClickListener(v -> {
+                addAccountAction.run();
+                o.dismiss();
             });
+            content.addView(addRow);
         }
 
-        if (BuildConfig.DEBUG) {
-            o.add(R.drawable.menu_download_round, "Dump Canvas", () -> AndroidUtilities.runOnUIThread(this::dumpCanvas, 1000));
-            o.add(R.drawable.menu_feature_paid, "Test", () -> presentFragment(new NestedRecyclerCoordinatorTestActivity()));
-        }
-
-        if (accountNumbers.size() > 0) {
-            if (o.getItemsCount() > 0) o.addGap();
+        if (!accountNumbers.isEmpty()) {
+            if (canAddAccount) {
+                content.addView(createAccountMenuDivider());
+            }
             for (int acc : accountNumbers) {
                 final int account = acc;
-                final View btn = accountView(acc, currentAccount == acc);
-                btn.setOnClickListener(v -> {
+                final LinearLayout row = accountView(acc, currentAccount == acc);
+                row.setOnClickListener(v -> {
                     if (currentAccount == account) return;
                     o.dismiss();
                     if (LaunchActivity.instance != null) {
                         LaunchActivity.instance.switchToAccount(account, true);
                     }
                 });
-                o.addView(btn, LayoutHelper.createLinear(230, 48));
+                content.addView(row);
             }
         }
 
-        o.setBlur(true);
-        o.translate(0, -dp(4));
-        final android.graphics.drawable.Drawable bg = MainTabsUiHelper.createMainTabsScrimBackground(resourceProvider, false);
-        o.setScrimViewBackground(bg);
+        o.addView(content, LayoutHelper.createLinear(ACCOUNT_MENU_WIDTH_DP, LayoutHelper.WRAP_CONTENT));
+        setupPopupMenuStyle(o);
+        o.setGravity(Gravity.RIGHT);
         o.show();
 
         HintsController.Hint.AccountSwitchHint.doNotShowAgain();
@@ -892,50 +930,128 @@ public class MainTabsActivity extends ViewPagerActivity implements NotificationC
         return true;
     }
 
-    public LinearLayout accountView(int account, boolean selected) {
-        final LinearLayout btn = new LinearLayout(getContext());
-        btn.setOrientation(LinearLayout.HORIZONTAL);
-        ThemeBind.selectorBackground(btn, Theme.createRadSelectorDrawable(getThemedColor(Theme.key_listSelector), 0, 0), null, ThemeBind.of(Theme.key_listSelector), getResourceProvider());
+    private View createAccountMenuDivider() {
+        final View divider = new View(getContext());
+        final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
+        lp.setMarginStart(dp(ACCOUNT_ROW_PADDING_DP));
+        lp.setMarginEnd(dp(ACCOUNT_ROW_PADDING_DP));
+        lp.topMargin = dp(4);
+        lp.bottomMargin = dp(4);
+        divider.setLayoutParams(lp);
+        ThemeBind.backgroundColor(divider,
+                ThemeBind.multAlpha(Theme.key_actionBarDefaultSubmenuItem, 0.12f),
+                getResourceProvider());
+        return divider;
+    }
 
+    private LinearLayout createAccountMenuRow(boolean selected) {
+        final LinearLayout row = new LinearLayout(getContext());
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPaddingRelative(dp(ACCOUNT_ROW_PADDING_DP), 0, dp(ACCOUNT_ROW_PADDING_DP), 0);
+        row.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(ACCOUNT_ROW_HEIGHT_DP)));
+
+        final int selectorColor = getThemedColor(Theme.key_listSelector);
+        if (selected) {
+            ThemeBind.selectorBackground(row,
+                    Theme.createRadSelectorDrawable(
+                            Theme.multAlpha(getThemedColor(Theme.key_featuredStickers_addButton), 0.16f),
+                            selectorColor,
+                            ACCOUNT_ROW_RADIUS_DP, ACCOUNT_ROW_RADIUS_DP),
+                    ThemeBind.multAlpha(Theme.key_featuredStickers_addButton, 0.16f),
+                    ThemeBind.of(Theme.key_listSelector),
+                    getResourceProvider());
+        } else {
+            ThemeBind.selectorBackground(row,
+                    Theme.createRadSelectorDrawable(selectorColor,
+                            ACCOUNT_ROW_RADIUS_DP, ACCOUNT_ROW_RADIUS_DP),
+                    null,
+                    ThemeBind.of(Theme.key_listSelector),
+                    getResourceProvider());
+        }
+        return row;
+    }
+
+    private TextView createAccountMenuTextView(CharSequence text) {
+        final TextView textView = new TextView(getContext());
+        textView.setText(text);
+        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
+        textView.setTypeface(BuiltInFeatures.expressiveSettings()
+                ? AndroidUtilities.bold() : AndroidUtilities.regular());
+        textView.setIncludeFontPadding(false);
+        textView.setSingleLine(true);
+        textView.setMaxLines(1);
+        textView.setEllipsize(TextUtils.TruncateAt.END);
+        textView.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        ThemeBind.textColor(textView, Theme.key_actionBarDefaultSubmenuItem, getResourceProvider());
+        return textView;
+    }
+
+    private LinearLayout.LayoutParams createAccountMenuTextParams() {
+        final LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        lp.gravity = Gravity.CENTER_VERTICAL;
+        lp.setMarginStart(dp(ACCOUNT_TEXT_GAP_DP));
+        return lp;
+    }
+
+    private LinearLayout accountActionView(int iconResId, CharSequence text) {
+        final LinearLayout row = createAccountMenuRow(false);
+        final FrameLayout slot = new FrameLayout(getContext());
+        row.addView(slot, LayoutHelper.createLinear(
+                ACCOUNT_SLOT_SIZE_DP, ACCOUNT_SLOT_SIZE_DP, Gravity.CENTER_VERTICAL));
+
+        final ImageView icon = new ImageView(getContext());
+        icon.setScaleType(ImageView.ScaleType.CENTER);
+        icon.setImageResource(iconResId);
+        ThemeBind.colorFilter(icon, Theme.key_featuredStickers_addButton,
+                getResourceProvider(), PorterDuff.Mode.SRC_IN);
+        slot.addView(icon, LayoutHelper.createFrame(24, 24, Gravity.CENTER));
+
+        final TextView textView = createAccountMenuTextView(text);
+        row.addView(textView, createAccountMenuTextParams());
+        return row;
+    }
+
+    public LinearLayout accountView(int account, boolean selected) {
+        final LinearLayout row = createAccountMenuRow(selected);
         final TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
 
         final AvatarDrawable avatarDrawable = new AvatarDrawable();
         avatarDrawable.setInfo(user);
 
-        final FrameLayout avatarContainer = new FrameLayout(getContext()) {
-            private final Paint selectedPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        final FrameLayout avatarSlot = new FrameLayout(getContext()) {
+            private final Paint ringPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
             @Override
             protected void dispatchDraw(@NonNull Canvas canvas) {
-                if (selected) {
-                    selectedPaint.setStyle(Paint.Style.STROKE);
-                    selectedPaint.setStrokeWidth(dp(1.33f));
-                    selectedPaint.setColor(getThemedColor(Theme.key_featuredStickers_addButton));
-                    canvas.drawCircle(getWidth() / 2.0f, getHeight() / 2.0f, dp(16), selectedPaint);
-                }
                 super.dispatchDraw(canvas);
+                if (!selected) {
+                    return;
+                }
+                final float cx = getWidth() / 2f;
+                final float cy = getHeight() / 2f;
+                ringPaint.setStyle(Paint.Style.STROKE);
+                ringPaint.setStrokeWidth(dp(1.5f));
+                ringPaint.setColor(MainTabsActivity.this.getThemedColor(Theme.key_featuredStickers_addButton));
+                canvas.drawCircle(cx, cy, Math.min(cx, cy) - dp(ACCOUNT_RING_INSET_DP), ringPaint);
             }
         };
-        btn.addView(avatarContainer, LayoutHelper.createLinear(34, 34, Gravity.CENTER_VERTICAL, 12, 0, 0, 0));
+        row.addView(avatarSlot, LayoutHelper.createLinear(
+                ACCOUNT_SLOT_SIZE_DP, ACCOUNT_SLOT_SIZE_DP, Gravity.CENTER_VERTICAL));
 
         final BackupImageView avatarView = new BackupImageView(getContext());
-        if (selected) {
-            avatarView.setScaleX(0.833f);
-            avatarView.setScaleY(0.833f);
-        }
-        avatarView.setRoundRadius(dp(16));
+        avatarView.setRoundRadius(dp(ACCOUNT_AVATAR_SIZE_DP / 2.0f));
         avatarView.getImageReceiver().setCurrentAccount(account);
         avatarView.setForUserOrChat(user, avatarDrawable);
-        avatarContainer.addView(avatarView, LayoutHelper.createLinear(32, 32, Gravity.CENTER, 1, 1, 1, 1));
+        avatarSlot.addView(avatarView, LayoutHelper.createFrame(
+                ACCOUNT_AVATAR_SIZE_DP, ACCOUNT_AVATAR_SIZE_DP, Gravity.CENTER));
 
-        final TextView textView = new TextView(getContext());
-        textView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16);
-        ThemeBind.textColor(textView, Theme.key_dialogTextBlack, getResourceProvider());
-        textView.setText(UserObject.getUserName(user));
-        textView.setMaxLines(2);
-        textView.setEllipsize(TextUtils.TruncateAt.END);
-        btn.addView(textView, LayoutHelper.createLinear(0, LayoutHelper.WRAP_CONTENT, 1f, Gravity.CENTER_VERTICAL, 13, 0, 14, 0));
-
-        return btn;
+        final TextView textView = createAccountMenuTextView(UserObject.getUserName(user));
+        row.addView(textView, createAccountMenuTextParams());
+        return row;
     }
 
     @Override
