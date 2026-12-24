@@ -1125,6 +1125,17 @@ public class OpenExteraGeneralActivity extends BaseNekoSettingsActivity {
         }
 
         @Override
+        public boolean isEnabled(RecyclerView.ViewHolder holder) {
+            // RecyclerListView выключает строки неизвестных ему типов, а SlideChooseView
+            // проверяет isEnabled() перед обработкой касаний. Ползунок должен оставаться
+            // активным, иначе тапы и свайпы по режиму ускорения загрузки игнорируются.
+            if (holder.getItemViewType() == TYPE_SLIDE) {
+                return true;
+            }
+            return super.isEnabled(holder);
+        }
+
+        @Override
         public int getItemViewType(int position) {
             if (position == botPrivacyHeaderRow || position == mapsHeaderRow || position == notificationsHeaderRow
                     || position == translateHeaderRow
