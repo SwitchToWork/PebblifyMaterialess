@@ -341,6 +341,7 @@ public class PlayerStyleEditor extends LinearLayout {
             miniPreview.applyStyle(true);
         }
         PlayerMiniView.styleChanged();
+        PlayerBarView.styleChanged();
     }
 
     private void changed() {
