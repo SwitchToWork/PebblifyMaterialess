@@ -59,6 +59,11 @@ private fun CouiSettingsScreen() {
                     }) {
                         Text("Appearance", kind = CouiTextKind.ItemTitle)
                     }
+                    Item(onClick = {
+                        context.startActivity(android.content.Intent(context, CouiGeneralActivity::class.java))
+                    }) {
+                        Text("General", kind = CouiTextKind.ItemTitle)
+                    }
                 }
             }
             item {
