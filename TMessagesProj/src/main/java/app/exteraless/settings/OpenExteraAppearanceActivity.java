@@ -633,7 +633,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             app.exteraless.player.PlayerSheet.openStyleEditor(this);
             return;
         } else if (position == couiRow) {
-            startActivity(new android.content.Intent(getParentActivity(), app.exteraless.coui.CouiSettingsActivity.class));
+            getParentActivity().startActivity(new android.content.Intent(getParentActivity(), app.exteraless.coui.CouiSettingsActivity.class));
             return;
         } else if (position == appNavigationRow) {
             presentFragment(new OpenExteraAppNavigationActivity());
