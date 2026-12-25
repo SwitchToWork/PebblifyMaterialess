@@ -1476,6 +1476,9 @@
             <activity
             android:name="app.exteraless.coui.CouiSettingsActivity"
             android:exported="false" />
+        <activity
+            android:name="app.exteraless.coui.CouiAppearanceActivity"
+            android:exported="false" />
 </application>
 
 </manifest>

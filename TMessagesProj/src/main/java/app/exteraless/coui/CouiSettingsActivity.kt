@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import com.itos.coui.layout.Group
 import com.itos.coui.layout.Item
 import com.itos.coui.layout.Scaffold
@@ -38,6 +39,7 @@ class CouiSettingsActivity : ComponentActivity() {
 
 @Composable
 private fun CouiSettingsScreen() {
+    val context = LocalContext.current
     var reachability by remember { mutableStateOf(true) }
     var haptics by remember { mutableStateOf(true) }
 
@@ -50,6 +52,15 @@ private fun CouiSettingsScreen() {
             modifier = Modifier.fillMaxSize().consumeWindowInsets(padding),
             contentPadding = padding,
         ) {
+            item {
+                Group(title = "Screens") {
+                    Item(onClick = {
+                        context.startActivity(android.content.Intent(context, CouiAppearanceActivity::class.java))
+                    }) {
+                        Text("Appearance", kind = CouiTextKind.ItemTitle)
+                    }
+                }
+            }
             item {
                 Group(title = "Interaction") {
                     Item {
