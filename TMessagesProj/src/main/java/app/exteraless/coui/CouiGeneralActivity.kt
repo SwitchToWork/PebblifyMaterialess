@@ -39,11 +39,11 @@ class CouiGeneralActivity : ComponentActivity() {
 private fun CouiGeneralScreen() {
     var showSeconds by remember { mutableStateOf(NekoConfig.showSeconds.Bool()) }
     var noRounding by remember { mutableStateOf(NekoConfig.disableNumberRounding.Bool()) }
-    var zalgo by remember { mutableStateOf(NaConfig.INSTANCE.getZalgoFilter().Bool()) }
+    var zalgo by remember { mutableStateOf(NaConfig.zalgoFilter.Bool()) }
     var vibration by remember { mutableStateOf(!NekoConfig.disableVibration.Bool()) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("General", kind = CouiTextKind.TopBar) }) }
+        topBar = { TopAppBar(title = { Text(text = "General", kind = CouiTextKind.TopBar) }) }
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().consumeWindowInsets(padding),
@@ -52,24 +52,24 @@ private fun CouiGeneralScreen() {
             item {
                 Group(title = "Messages") {
                     Item {
-                        Text("Show seconds", kind = CouiTextKind.ItemTitle)
+                        Text(text = "Show seconds", kind = CouiTextKind.ItemTitle)
                         Switch(checked = showSeconds, onCheckedChange = {
                             showSeconds = it
                             NekoConfig.showSeconds.setConfigBool(it)
                         })
                     }
                     Item {
-                        Text("Disable number rounding", kind = CouiTextKind.ItemTitle)
+                        Text(text = "Disable number rounding", kind = CouiTextKind.ItemTitle)
                         Switch(checked = noRounding, onCheckedChange = {
                             noRounding = it
                             NekoConfig.disableNumberRounding.setConfigBool(it)
                         })
                     }
                     Item {
-                        Text("Zalgo filter", kind = CouiTextKind.ItemTitle)
+                        Text(text = "Zalgo filter", kind = CouiTextKind.ItemTitle)
                         Switch(checked = zalgo, onCheckedChange = {
                             zalgo = it
-                            NaConfig.INSTANCE.getZalgoFilter().setConfigBool(it)
+                            NaConfig.zalgoFilter.setConfigBool(it)
                         })
                     }
                 }
@@ -77,7 +77,7 @@ private fun CouiGeneralScreen() {
             item {
                 Group(title = "Feedback") {
                     Item {
-                        Text("In-app vibration", kind = CouiTextKind.ItemTitle)
+                        Text(text = "In-app vibration", kind = CouiTextKind.ItemTitle)
                         Switch(checked = vibration, onCheckedChange = {
                             vibration = it
                             NekoConfig.disableVibration.setConfigBool(!it)

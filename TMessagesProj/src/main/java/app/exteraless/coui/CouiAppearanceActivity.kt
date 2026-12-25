@@ -45,7 +45,7 @@ private fun CouiAppearanceScreen() {
     var reachability by remember { mutableStateOf(AppearanceConfig.oneHandedReachability()) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Appearance", kind = CouiTextKind.TopBar) }) }
+        topBar = { TopAppBar(title = { Text(text = "Appearance", kind = CouiTextKind.TopBar) }) }
     ) { padding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().consumeWindowInsets(padding),
@@ -54,21 +54,21 @@ private fun CouiAppearanceScreen() {
             item {
                 Group(title = "Material 3") {
                     Item {
-                        Text("M3 navigation bar", kind = CouiTextKind.ItemTitle)
+                        Text(text = "M3 navigation bar", kind = CouiTextKind.ItemTitle)
                         Switch(checked = m3Bar, onCheckedChange = {
                             m3Bar = it
                             AppearanceConfig.newNavigationBarStyle.setConfigBool(it)
                         })
                     }
                     Item {
-                        Text("M3 chat header", kind = CouiTextKind.ItemTitle)
+                        Text(text = "M3 chat header", kind = CouiTextKind.ItemTitle)
                         Switch(checked = m3Header, onCheckedChange = {
                             m3Header = it
                             AppearanceConfig.newChatHeaderStyle.setConfigBool(it)
                         })
                     }
                     Item {
-                        Text("M3 list items", kind = CouiTextKind.ItemTitle)
+                        Text(text = "M3 list items", kind = CouiTextKind.ItemTitle)
                         Switch(checked = m3List, onCheckedChange = {
                             m3List = it
                             AppearanceConfig.m3ListItems.setConfigBool(it)
@@ -79,7 +79,7 @@ private fun CouiAppearanceScreen() {
             item {
                 Group(title = "One-handed") {
                     Item {
-                        Text("Reachability gesture", kind = CouiTextKind.ItemTitle)
+                        Text(text = "Reachability gesture", kind = CouiTextKind.ItemTitle)
                         Switch(checked = reachability, onCheckedChange = {
                             reachability = it
                             AppearanceConfig.oneHandedReachability.setConfigBool(it)

@@ -45,7 +45,7 @@ private fun CouiSettingsScreen() {
 
     Scaffold(
         topBar = {
-            TopAppBar(title = { Text("COUI", kind = CouiTextKind.TopBar) })
+            TopAppBar(title = { Text(text = "COUI", kind = CouiTextKind.TopBar) })
         }
     ) { padding ->
         LazyColumn(
@@ -57,23 +57,23 @@ private fun CouiSettingsScreen() {
                     Item(onClick = {
                         context.startActivity(android.content.Intent(context, CouiAppearanceActivity::class.java))
                     }) {
-                        Text("Appearance", kind = CouiTextKind.ItemTitle)
+                        Text(text = "Appearance", kind = CouiTextKind.ItemTitle)
                     }
                     Item(onClick = {
                         context.startActivity(android.content.Intent(context, CouiGeneralActivity::class.java))
                     }) {
-                        Text("General", kind = CouiTextKind.ItemTitle)
+                        Text(text = "General", kind = CouiTextKind.ItemTitle)
                     }
                 }
             }
             item {
                 Group(title = "Interaction") {
                     Item {
-                        Text("One-handed reachability", kind = CouiTextKind.ItemTitle)
+                        Text(text = "One-handed reachability", kind = CouiTextKind.ItemTitle)
                         Switch(checked = reachability, onCheckedChange = { reachability = it })
                     }
                     Item {
-                        Text("Haptic feedback", kind = CouiTextKind.ItemTitle)
+                        Text(text = "Haptic feedback", kind = CouiTextKind.ItemTitle)
                         Switch(checked = haptics, onCheckedChange = { haptics = it })
                     }
                 }
