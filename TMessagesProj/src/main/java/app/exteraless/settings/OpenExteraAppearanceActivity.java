@@ -148,6 +148,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
     // Links
     private int linksHeaderRow;
     private int appNavigationRow;
+    private int couiRow;
     private int iconPacksRow;
     private int emojiSetsRow;
     private int pillStackRow;
@@ -209,6 +210,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
         // до секции общего вида.
         linksHeaderRow = addRow("linksHeader");
         appNavigationRow = addRow("appNavigation");
+        couiRow = addRow("coui");
         iconPacksRow = addRow("iconPacks");
         emojiSetsRow = addRow("emojiSets", "EmojiSets");
         pillStackRow = addRow("pillStack");
@@ -629,6 +631,9 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
             return;
         } else if (position == playerStyleRow) {
             app.exteraless.player.PlayerSheet.openStyleEditor(this);
+            return;
+        } else if (position == couiRow) {
+            startActivity(new android.content.Intent(this, app.exteraless.coui.CouiSettingsActivity.class));
             return;
         } else if (position == appNavigationRow) {
             presentFragment(new OpenExteraAppNavigationActivity());
@@ -1134,6 +1139,8 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                     TextDetailSettingsCell cell = (TextDetailSettingsCell) holder.itemView;
                     if (position == snowParticlesRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OESnowParticles), getString(R.string.OESnowParticlesSub), R.drawable.msg_settings, true);
+                    } else if (position == couiRow) {
+                        cell.setTextAndValueAndIcon("COUI", "ColorOS 17 style", R.drawable.msg_theme, true);
                     } else if (position == appNavigationRow) {
                         cell.setTextAndValueAndIcon(getString(R.string.OEAppearanceNavigation), getString(R.string.OEAppearanceNavigationSub), R.drawable.msg_newphone, true);
                     } else if (position == iconPacksRow) {
@@ -1215,7 +1222,7 @@ public class OpenExteraAppearanceActivity extends BaseNekoSettingsActivity {
                 return TYPE_INFO_PRIVACY;
             } else if (position == fabShapeRow) {
                 return TYPE_FAB_SHAPE;
-            } else if (position == snowParticlesRow || position == appNavigationRow || position == iconPacksRow
+            } else if (position == snowParticlesRow || position == appNavigationRow || position == couiRow || position == iconPacksRow
                     || position == emojiSetsRow || position == pillStackRow || position == playerStyleRow || position == hidingRow) {
                 return TYPE_DETAIL_SETTINGS;
             } else if (position == md3GroupRow || position == iosGroupRow) {
