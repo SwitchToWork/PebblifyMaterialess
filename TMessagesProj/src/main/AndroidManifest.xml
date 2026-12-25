@@ -1473,6 +1473,9 @@
 
         <meta-data android:name="firebase_crashlytics_collection_enabled" android:value="false" />
 
-    </application>
+            <activity
+            android:name="app.exteraless.coui.CouiSettingsActivity"
+            android:exported="false" />
+</application>
 
 </manifest>
