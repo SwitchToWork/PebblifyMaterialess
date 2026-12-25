@@ -162,6 +162,23 @@ public class ChatActivityActionsButtonsLayout extends LinearLayout {
         replyButton.button.setEnabled(enabled);
     }
 
+    /**
+     * Dims the reply button when its configured action is temporarily unavailable, but keeps it
+     * clickable so a tap can explain why the action cannot run and a long press can still change
+     * the configured action.
+     */
+    public void setReplyButtonActionEnabled(boolean enabled, boolean animated) {
+        replyButton.enabledAnimator.setValue(enabled, animated);
+        replyButton.button.setVisualEnabled(enabled, animated);
+    }
+
+    public void setReplyButtonContentDescription(CharSequence description) {
+        replyButton.button.setContentDescription(description);
+        if (replyButton.textView != null) {
+            replyButton.textView.setContentDescription(description);
+        }
+    }
+
     public void showForwardButton(boolean visible, boolean animated) {
         forwardButton.visibilityAnimator.setValue(visible, animated);
     }

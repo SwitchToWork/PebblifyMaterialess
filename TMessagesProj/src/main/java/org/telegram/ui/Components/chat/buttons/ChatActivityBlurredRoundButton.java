@@ -161,6 +161,11 @@ public class ChatActivityBlurredRoundButton extends FrameLayout implements Facto
         animatorIsEnabled.setValue(enabled, animated);
     }
 
+    /** Changes only the visual enabled state while keeping the button clickable. */
+    public void setVisualEnabled(boolean enabled, boolean animated) {
+        animatorIsEnabled.setValue(enabled, animated);
+    }
+
     private BlurredBackgroundDrawable backgroundDrawable;
     public void setBlurredBackgroundDrawable(BlurredBackgroundDrawable drawable) {
         backgroundDrawable = drawable;

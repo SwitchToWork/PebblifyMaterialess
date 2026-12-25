@@ -81,6 +81,8 @@
     <string name="AutoPauseVideoAbout">When lock screen/switch to background.</string>
     <string name="DisableProximityEvents">Disable Proximity Events</string>
     <string name="SelectBetween">Select Range</string>
+    <string name="SelectBetweenNeedsTwo">Select at least two messages to select a range.</string>
+    <string name="SelectBetweenNeedsGap">Select two messages with at least one message between them to select a range.</string>
     <string name="ProviderDeepLTranslate">DeepL Translate</string>
     <string name="ProviderMicrosoftTranslator">Bing Translator</string>
     <string name="DontSendGreetingSticker">Disable Greeting Sticker</string>

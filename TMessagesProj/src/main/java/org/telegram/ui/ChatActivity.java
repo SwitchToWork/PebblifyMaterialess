@@ -8956,8 +8956,9 @@ public class ChatActivity extends BaseFragment implements
         // left button action start
         boolean noForwards = getMessagesController().isChatNoForwards(currentChat) || currentChat != null && currentChat.noforwards;
         boolean currentLeftButtonNoForwards = isCurrentLeftButtonNoForwards();
-        int leftButtonAction = ChatsHelper.getLeftButtonAction(this, currentLeftButtonNoForwards);
-        actionsButtonsLayout.setReplyButtonTextAndIcon(ChatsHelper.getLeftButtonText(leftButtonAction), ChatsHelper.getLeftButtonDrawable(leftButtonAction));
+        int configuredLeftButtonAction = NaConfig.INSTANCE.getLeftBottomButton().Int();
+        boolean initialCanSelectBetween = configuredLeftButtonAction == ChatsHelper.LEFT_BUTTON_SELECT_BETWEEN && canSelectBetweenMessages();
+        updateLeftBottomButton(configuredLeftButtonAction, currentLeftButtonNoForwards, initialCanSelectBetween);
         actionsButtonsLayout.setForwardButtonTextAndIcon(LocaleController.getString(R.string.Forward), R.drawable.input_forward, true);
         actionsButtonsLayout.setReplyButtonOnClickListener(v -> {
             chatsHelper.makeReplyButtonClick(this, isCurrentLeftButtonNoForwards());
@@ -10581,17 +10582,37 @@ public class ChatActivity extends BaseFragment implements
         return isPeerNoForwards() || hasSelectedNoforwardsMessage() || hasSelectedAyuDeletedMessage();
     }
 
-    private void updateLeftBottomButton(int leftButtonAction) {
+    private void updateLeftBottomButton(int configuredAction, boolean noForwards, boolean canSelectBetween) {
         if (actionsButtonsLayout != null) {
+            int displayAction = ChatsHelper.getLeftButtonDisplayAction(configuredAction, noForwards, canSelectBetween);
+            boolean enabled = ChatsHelper.isLeftButtonActionEnabled(configuredAction, canSelectBetween);
+            String text = ChatsHelper.getLeftButtonText(displayAction);
             actionsButtonsLayout.setReplyButtonTextAndIcon(
-                ChatsHelper.getLeftButtonText(leftButtonAction),
-                ChatsHelper.getLeftButtonDrawable(leftButtonAction)
+                text,
+                ChatsHelper.getLeftButtonDrawable(displayAction)
             );
+            actionsButtonsLayout.setReplyButtonActionEnabled(enabled, true);
+            CharSequence description = text;
+            if (!enabled && configuredAction == ChatsHelper.LEFT_BUTTON_SELECT_BETWEEN) {
+                description = text + ", " + getSelectBetweenUnavailableHint();
+            }
+            actionsButtonsLayout.setReplyButtonContentDescription(description);
         }
     }
 
     public void updateLeftBottomButton(boolean noForwards) {
-        updateLeftBottomButton(ChatsHelper.getLeftButtonAction(this, noForwards));
+        int configuredAction = NaConfig.INSTANCE.getLeftBottomButton().Int();
+        boolean canSelectBetween = configuredAction == ChatsHelper.LEFT_BUTTON_SELECT_BETWEEN && canSelectBetweenMessages();
+        updateLeftBottomButton(configuredAction, noForwards, canSelectBetween);
+    }
+
+    public String getSelectBetweenUnavailableHint() {
+        int selectedCount = selectedMessagesIds[0].size() + selectedMessagesIds[1].size();
+        return LocaleController.getString(selectedCount < 2 ? R.string.SelectBetweenNeedsTwo : R.string.SelectBetweenNeedsGap);
+    }
+
+    public void showSelectBetweenHint() {
+        BulletinFactory.of(this).createSimpleBulletin(R.raw.chats_infotip, getSelectBetweenUnavailableHint()).show();
     }
 
     private boolean isSelectableBetweenMessage(MessageObject message, int begin, int end) {
@@ -22289,9 +22310,10 @@ public class ChatActivity extends BaseFragment implements
                         canSelectBetweenComputed = true;
                     }
                     int leftButtonAction = ChatsHelper.getLeftButtonAction(configuredLeftButtonAction, noforwards, canSelectBetween);
-                    updateLeftBottomButton(leftButtonAction);
+                    int displayLeftButtonAction = ChatsHelper.getLeftButtonDisplayAction(configuredLeftButtonAction, noforwards, canSelectBetween);
+                    updateLeftBottomButton(configuredLeftButtonAction, noforwards, canSelectBetween);
 
-                    if (leftButtonAction == ChatsHelper.LEFT_BUTTON_SELECT_BETWEEN) {
+                    if (displayLeftButtonAction == ChatsHelper.LEFT_BUTTON_SELECT_BETWEEN) {
                         newVisibility = View.VISIBLE;
                     } else if ((chatMode == MODE_SCHEDULED || !allowChatActions || selectedMessagesIds[0].size() != 0 && selectedMessagesIds[1].size() != 0) && (leftButtonAction == ChatsHelper.LEFT_BUTTON_REPLY || noforwards)) {
                         newVisibility = View.GONE;
@@ -22322,7 +22344,7 @@ public class ChatActivity extends BaseFragment implements
                             }
                         }
                     }
-                    if (threadMessageObjects != null && newVisibility == View.VISIBLE && leftButtonAction != ChatsHelper.LEFT_BUTTON_SELECT_BETWEEN) {
+                    if (threadMessageObjects != null && newVisibility == View.VISIBLE && displayLeftButtonAction != ChatsHelper.LEFT_BUTTON_SELECT_BETWEEN) {
                         for (int b = 0, N = selectedMessagesIds[0].size(); b < N; b++) {
                             MessageObject message = selectedMessagesIds[0].valueAt(b);
                             if (threadMessageObjects.contains(message)) {

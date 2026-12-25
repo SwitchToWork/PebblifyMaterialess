@@ -84,8 +84,26 @@ public class ChatsHelper extends BaseController {
         return getLeftButtonAction(action, noForwards, canSelectBetweenMessages);
     }
 
+    /**
+     * Action to display on the left button. Select Range stays visible as its own action even when
+     * it is temporarily unavailable (for example, only one message is selected), so choosing it in
+     * the menu does not silently turn the button back into Reply.
+     */
+    public static int getLeftButtonDisplayAction(int action, boolean noForwards, boolean canSelectBetweenMessages) {
+        if (action == LEFT_BUTTON_SELECT_BETWEEN) {
+            return LEFT_BUTTON_SELECT_BETWEEN;
+        }
+        return getLeftButtonAction(action, noForwards, canSelectBetweenMessages);
+    }
+
+    public static boolean isLeftButtonActionEnabled(int action, boolean canSelectBetweenMessages) {
+        return action != LEFT_BUTTON_SELECT_BETWEEN || canSelectBetweenMessages;
+    }
+
     public static String getLeftButtonText(ChatActivity chatActivity, boolean noForwards) {
-        return getLeftButtonText(getLeftButtonAction(chatActivity, noForwards));
+        int action = NaConfig.INSTANCE.getLeftBottomButton().Int();
+        boolean canSelectBetweenMessages = action == LEFT_BUTTON_SELECT_BETWEEN && chatActivity.canSelectBetweenMessages();
+        return getLeftButtonText(getLeftButtonDisplayAction(action, noForwards, canSelectBetweenMessages));
     }
 
     public static String getLeftButtonText(int action) {
@@ -93,14 +111,16 @@ public class ChatsHelper extends BaseController {
             case LEFT_BUTTON_REPLY -> getString(R.string.Reply);
             case LEFT_BUTTON_SAVE_MESSAGE -> getString(R.string.AddToSavedMessages);
             case LEFT_BUTTON_DIRECT_SHARE -> getString(R.string.ShareMessages);
-            case LEFT_BUTTON_SELECT_BETWEEN -> getString(R.string.Select);
+            case LEFT_BUTTON_SELECT_BETWEEN -> getString(R.string.SelectBetween);
             case LEFT_BUTTON_NOCAPTION -> getString(R.string.NoCaptionForwardShort);
             default -> getString(R.string.NoQuoteForwardShort);
         };
     }
 
     public static int getLeftButtonDrawable(ChatActivity chatActivity, boolean noForwards) {
-        return getLeftButtonDrawable(getLeftButtonAction(chatActivity, noForwards));
+        int action = NaConfig.INSTANCE.getLeftBottomButton().Int();
+        boolean canSelectBetweenMessages = action == LEFT_BUTTON_SELECT_BETWEEN && chatActivity.canSelectBetweenMessages();
+        return getLeftButtonDrawable(getLeftButtonDisplayAction(action, noForwards, canSelectBetweenMessages));
     }
 
     public static int getLeftButtonDrawable(int action) {
@@ -132,6 +152,11 @@ public class ChatsHelper extends BaseController {
     }
 
     public void makeReplyButtonClick(ChatActivity chatActivity, boolean noForwards) {
+        int configuredAction = NaConfig.INSTANCE.getLeftBottomButton().Int();
+        if (configuredAction == LEFT_BUTTON_SELECT_BETWEEN && !chatActivity.canSelectBetweenMessages()) {
+            chatActivity.showSelectBetweenHint();
+            return;
+        }
         switch (getLeftButtonAction(chatActivity, noForwards)) {
             case LEFT_BUTTON_REPLY:
                 createReplyAction(chatActivity);
@@ -190,8 +215,12 @@ public class ChatsHelper extends BaseController {
         configValues.add(LEFT_BUTTON_NOQUOTE);
 
         PopupHelper.show(configStringKeys, getString(R.string.LeftBottomButtonAction), configValues.indexOf(NaConfig.INSTANCE.getLeftBottomButton().Int()), chatActivity.getContext(), i -> {
-            NaConfig.INSTANCE.getLeftBottomButton().setConfigInt(configValues.get(i));
+            int selectedAction = configValues.get(i);
+            NaConfig.INSTANCE.getLeftBottomButton().setConfigInt(selectedAction);
             chatActivity.updateLeftBottomButton(noForwards);
+            if (selectedAction == LEFT_BUTTON_SELECT_BETWEEN && !chatActivity.canSelectBetweenMessages()) {
+                chatActivity.showSelectBetweenHint();
+            }
             chatActivity.showLeftBottomButtonRipple();
         }, resourcesProvider);
     }
