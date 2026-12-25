@@ -6,13 +6,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:9.4.1'
-    }
-    configurations.classpath {
-        resolutionStrategy {
-            force 'org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.20'
-            force 'org.jetbrains.kotlin:kotlin-compiler-embeddable:2.4.20'
-        }
+        classpath 'com.android.tools.build:gradle:9.6.0-rc01'
     }
 }
 
