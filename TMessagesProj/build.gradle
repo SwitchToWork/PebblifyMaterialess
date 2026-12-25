@@ -8,7 +8,6 @@ plugins {
     id 'com.chaquo.python'
     id 'org.telegram.lottie-meta'
     id 'org.jetbrains.kotlin.plugin.compose'
-    id 'org.jetbrains.kotlin.android'
     id 'idea'
 }
 
