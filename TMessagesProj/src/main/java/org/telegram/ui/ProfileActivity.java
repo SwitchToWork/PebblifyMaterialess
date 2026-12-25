@@ -4952,7 +4952,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         currentChannel += getString(R.string.AutoCheckUpdateOFF);
                         break;
                     case UpdateHelper.UPDATE_CHANNEL_RELEASE:
-                        currentChannel += getString(R.string.AutoCheckUpdateRelease);
+                        currentChannel += app.exteraless.updater.GitHubUpdater.betaUpdates()
+                                ? getString(R.string.AutoCheckUpdateBeta) : getString(R.string.AutoCheckUpdateRelease);
                         break;
                     case UpdateHelper.UPDATE_CHANNEL_BETA:
                         currentChannel += getString( R.string.AutoCheckUpdateBeta);
@@ -4964,6 +4965,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                     switchBuilder.addTitle(getString(R.string.AutoCheckUpdateSwitch));
                     switchBuilder.addRadioItem(getString(R.string.AutoCheckUpdateOFF), NaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_OFF, (radioButtonCell) -> {
                         NaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(UpdateHelper.UPDATE_OFF);
+                        app.exteraless.updater.GitHubUpdater.setBetaUpdates(false);
                         switchBuilder.doRadioCheck(radioButtonCell);
                         AndroidUtilities.runOnUIThread(() -> {
                             switchBuilder.dismiss();
@@ -4971,8 +4973,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         }, 500);
                         return Unit.INSTANCE;
                     });
-                    switchBuilder.addRadioItem(getString(R.string.AutoCheckUpdateRelease), NaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_CHANNEL_RELEASE, (radioButtonCell) -> {
+                    switchBuilder.addRadioItem(getString(R.string.AutoCheckUpdateRelease), NaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_CHANNEL_RELEASE && !app.exteraless.updater.GitHubUpdater.betaUpdates(), (radioButtonCell) -> {
                         NaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(UpdateHelper.UPDATE_CHANNEL_RELEASE);
+                        app.exteraless.updater.GitHubUpdater.setBetaUpdates(false);
                         switchBuilder.doRadioCheck(radioButtonCell);
                         AndroidUtilities.runOnUIThread(() -> {
                             switchBuilder.dismiss();
@@ -4980,8 +4983,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         }, 500);
                         return Unit.INSTANCE;
                     });
-                    switchBuilder.addRadioItem(getString(R.string.AutoCheckUpdateBeta), NaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_CHANNEL_BETA, (radioButtonCell) -> {
-                        NaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(UpdateHelper.UPDATE_CHANNEL_BETA);
+                    switchBuilder.addRadioItem(getString(R.string.AutoCheckUpdateBeta), NaConfig.INSTANCE.getAutoUpdateChannel().Int() != UpdateHelper.UPDATE_OFF && app.exteraless.updater.GitHubUpdater.betaUpdates(), (radioButtonCell) -> {
+                        NaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(UpdateHelper.UPDATE_CHANNEL_RELEASE);
+                        app.exteraless.updater.GitHubUpdater.setBetaUpdates(true);
                         switchBuilder.doRadioCheck(radioButtonCell);
                         AndroidUtilities.runOnUIThread(() -> {
                             switchBuilder.dismiss();

@@ -51,7 +51,7 @@ final class ExpressiveChangelog extends FrameLayout {
     private final FrameLayout footer;
     private PlateStyle footerPlate;
     private int headerInset, navigationInset;
-    private final TextView subtitle, number;
+    private final TextView subtitle, number, betaBadge;
     private final Stamp stamp;
     private int page;
     private boolean restorePage, animateTab;
@@ -111,7 +111,17 @@ final class ExpressiveChangelog extends FrameLayout {
         titles.addView(title);
         subtitle = label(context, "", 13, colors.secondary, false);
         subtitle.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
-        titles.addView(subtitle, row(MATCH_PARENT, WRAP_CONTENT, 0, 5));
+        LinearLayout subtitleRow = new LinearLayout(context);
+        subtitleRow.setOrientation(HORIZONTAL);
+        subtitleRow.setGravity(Gravity.CENTER_VERTICAL);
+        subtitleRow.addView(subtitle, row(WRAP_CONTENT, WRAP_CONTENT, 0, 0));
+        betaBadge = label(context, "Beta", 11, ExpressiveStyle.ink(colors.primary), true);
+        betaBadge.setTextDirection(TEXT_DIRECTION_LTR);
+        betaBadge.setPadding(dp(8), dp(3), dp(8), dp(3));
+        LinearLayout.LayoutParams betaParams = row(WRAP_CONTENT, WRAP_CONTENT, 0, 0);
+        betaParams.setMarginStart(dp(7));
+        subtitleRow.addView(betaBadge, betaParams);
+        titles.addView(subtitleRow, row(MATCH_PARENT, WRAP_CONTENT, 0, 5));
         header.addView(titles, row(0, WRAP_CONTENT, 1, 0));
         content.addView(header);
 
@@ -259,6 +269,10 @@ final class ExpressiveChangelog extends FrameLayout {
         String base = ReleaseChangelog.base(version);
         boolean russian = tr("ru", "en").equals("ru");
         subtitle.setText(tr("Версия ", "Version ") + org.telegram.messenger.BuildVars.displayVersion(version) + ChangelogEntries.date(base, russian));
+        final boolean beta = ReleaseChangelog.isBeta(version);
+        betaBadge.setVisibility(beta ? VISIBLE : GONE);
+        betaBadge.setTextColor(ExpressiveStyle.ink(colors.primary));
+        betaBadge.setBackground(ExpressiveStyle.shape(colors.primary, 11, 11));
         number.setText(base);
         stamp.change(bases.indexOf(base), animate);
         styleChips(tabs, bases.indexOf(base));
@@ -269,7 +283,11 @@ final class ExpressiveChangelog extends FrameLayout {
             if (!ReleaseChangelog.base(choice).equals(base) || choice.equals(base)) continue;
             int target = i;
             if (page == i) revisionSelection = revisions.getChildCount();
-            revisions.addView(chip(getContext(), choice.substring(base.length()).trim(), () -> select(target)), chipLayout());
+            String chipTitle = ReleaseChangelog.isBeta(choice)
+                    ? (ReleaseChangelog.betaNumber(choice) > 0
+                        ? "Beta " + ReleaseChangelog.betaNumber(choice) : "Beta")
+                    : choice.substring(base.length()).trim();
+            revisions.addView(chip(getContext(), chipTitle, () -> select(target)), chipLayout());
         }
         revisionStrip.setVisibility(revisions.getChildCount() > 1 ? VISIBLE : GONE);
         styleChips(revisions, revisionSelection);

@@ -266,21 +266,20 @@ public class UpdaterSheet extends BottomSheet {
     }
 
     private static int currentChannelIndex() {
-        int channel = NaConfig.INSTANCE.getAutoUpdateChannel().Int();
-        for (int i = 0; i < CHANNELS.length; i++) {
-            if (CHANNELS[i] == channel) {
-                return i;
-            }
+        if (NaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_OFF) {
+            return 0;
         }
-        return 0;
+        return GitHubUpdater.betaUpdates() ? 2 : 1;
     }
 
     private void selectChannel(int index) {
         if (index == currentChannelIndex()) {
             return;
         }
-        NaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(CHANNELS[index]);
-        if (CHANNELS[index] == UpdateHelper.UPDATE_OFF) {
+        int channel = index == 0 ? UpdateHelper.UPDATE_OFF : UpdateHelper.UPDATE_CHANNEL_RELEASE;
+        NaConfig.INSTANCE.getAutoUpdateChannel().setConfigInt(channel);
+        GitHubUpdater.setBetaUpdates(index == 2);
+        if (channel == UpdateHelper.UPDATE_OFF) {
             UpdateHelper.cleanAppUpdate();
         }
         animateLayout();

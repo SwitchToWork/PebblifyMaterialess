@@ -90,6 +90,10 @@ public class MateriallessUpdateActivity extends BaseFragment {
     private TextView autoTitle;
     private TextView autoSub;
     private final TextView[] chips = new TextView[GitHubUpdater.AUTO_HOURS.length];
+    private LinearLayout betaRow;
+    private TextView betaTitle;
+    private TextView betaSub;
+    private org.telegram.ui.Components.Switch betaSwitch;
 
     private TextView installButton;
     private TextView checkButton;
@@ -268,6 +272,38 @@ public class MateriallessUpdateActivity extends BaseFragment {
             chips[i] = chip;
             chipRow.addView(chip, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, i == 0 ? 0 : dp(6), 0, 0, 0));
         }
+
+        betaRow = new LinearLayout(context);
+        betaRow.setOrientation(LinearLayout.HORIZONTAL);
+        betaRow.setGravity(Gravity.CENTER_VERTICAL);
+        betaRow.setPadding(0, dp(14), 0, 0);
+        betaRow.setClickable(true);
+        betaRow.setFocusable(true);
+        betaTitle = text(context, 16, true, 2);
+        betaTitle.setText(tr("Получать бета-обновления", "Get beta updates"));
+        betaSub = text(context, 13, false, 3);
+        final LinearLayout betaCopy = new LinearLayout(context);
+        betaCopy.setOrientation(LinearLayout.VERTICAL);
+        betaCopy.addView(betaTitle, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
+        betaCopy.addView(betaSub, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, dp(2), 0, 0));
+        betaRow.addView(betaCopy, ll(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f, 0, 0, dp(12), 0));
+        betaSwitch = new org.telegram.ui.Components.Switch(context, getResourceProvider());
+        betaSwitch.setClickable(false);
+        betaSwitch.setFocusable(false);
+        betaRow.addView(betaSwitch, ll(dp(52), dp(36), 0, 0, 0, 0, 0));
+        betaRow.setOnClickListener(v -> {
+            GitHubUpdater.setBetaUpdates(!GitHubUpdater.betaUpdates());
+            refresh();
+            if (!GitHubUpdater.isChecking() && !GitHubUpdater.isDownloading()) {
+                GitHubUpdater.checkNow(() -> {
+                    if (!destroyed) {
+                        refresh();
+                    }
+                });
+                refresh();
+            }
+        });
+        autoCard.addView(betaRow, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
         content.addView(autoCard, ll(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 0, 0, 0, 0, 0));
 
         // ------------------------------------------------------------ кнопки внизу
@@ -577,6 +613,15 @@ public class MateriallessUpdateActivity extends BaseFragment {
             chips[i].setTextColor(selected ? on(chipOn) : text);
             chips[i].setSelected(selected);
         }
+        final boolean betaEnabled = GitHubUpdater.betaUpdates();
+        betaTitle.setTextColor(text);
+        betaSub.setTextColor(textVar);
+        betaSub.setText(betaEnabled
+                ? tr("Стабильные и бета-релизы (pre-release)", "Stable and beta releases (pre-release)")
+                : tr("Только стабильные релизы", "Stable releases only"));
+        betaSwitch.setChecked(betaEnabled, false);
+        betaRow.setContentDescription(tr("Получать бета-обновления", "Get beta updates") + ", "
+                + betaSub.getText());
 
         // кнопки
         final int buttonMain = dark ? blend(primary, 0xFFFFFFFF, 0.28f) : primary;

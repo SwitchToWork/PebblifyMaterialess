@@ -57,6 +57,7 @@ public final class GitHubUpdater {
     private static final String PREFS = "exteraless_updater";
     private static final String KEY_LAST_CHECK = "last_check";
     private static final String KEY_AUTO_HOURS = "auto_hours";
+    private static final String KEY_BETA_UPDATES = "beta_updates";
     private static final String KEY_SKIPPED = "skipped_tag";
     private static final Pattern VERSION = Pattern.compile("(?<![\\d.])(\\d+)\\.(\\d+)\\.(\\d+)(?!\\d|\\.\\d)");
     private static final Pattern APK_ABI = Pattern.compile("(?:^|[^a-z0-9])(arm64-v8a|armeabi-v7a|armeabi|x86_64|x86)(?=$|[^a-z0-9])");
@@ -113,6 +114,23 @@ public final class GitHubUpdater {
 
     public static void setAutoHours(int hours) {
         prefs().edit().putInt(KEY_AUTO_HOURS, hours).apply();
+    }
+
+    /** Получать ли beta/pre-release сборки; по умолчанию только стабильные релизы. */
+    public static boolean betaUpdates() {
+        return prefs().getBoolean(KEY_BETA_UPDATES, false);
+    }
+
+    public static void setBetaUpdates(boolean enabled) {
+        if (betaUpdates() == enabled) {
+            return;
+        }
+        prefs().edit().putBoolean(KEY_BETA_UPDATES, enabled).apply();
+        available = null;
+        availableChecked = false;
+        availableAt = 0;
+        problem = null;
+        notifyChanged();
     }
 
     private static long autoInterval() {
@@ -207,6 +225,8 @@ public final class GitHubUpdater {
         public String apkName;
         public long apkSize;
         public long published;
+        public boolean prerelease;
+        public boolean beta;
         public String changelog;
         public String revisionNotes;
         private String revisionNotesEn, revisionNotesRu;
@@ -298,13 +318,13 @@ public final class GitHubUpdater {
     }
 
     public static void fetch(CheckCallback callback) {
-        final boolean prerelease = NaConfig.INSTANCE.getAutoUpdateChannel().Int() == UpdateHelper.UPDATE_CHANNEL_BETA;
+        final boolean includePrerelease = betaUpdates();
         new Thread(() -> {
             Release release = null;
             Boolean newer = null;
             boolean failed = false;
             try {
-                release = latest(prerelease);
+                release = latest(includePrerelease);
                 if (release != null) {
                     newer = isNewer(release);
                     if (Boolean.TRUE.equals(newer)) {
@@ -413,7 +433,7 @@ public final class GitHubUpdater {
         return "ru".equals(lang) ? ru : en;
     }
 
-    private static Release latest(boolean prerelease) throws Exception {
+    private static Release latest(boolean includePrerelease) throws Exception {
         problem = null;
         JSONObject wrapper = getJson(API + "/releases?per_page=10");
         JSONArray releases = wrapper == null ? null : wrapper.optJSONArray("items");
@@ -423,8 +443,8 @@ public final class GitHubUpdater {
             return null;
         }
         if (releases.length() == 0) {
-            problem = tr("В репозитории нет ни одного GitHub Release: дождись, пока сборка в Actions опубликует релиз ci-…",
-                    "The repository has no GitHub Release yet: wait until the Actions build publishes a ci-… release");
+            problem = tr("В репозитории нет ни одного GitHub Release: дождись, пока релизный workflow опубликует релиз",
+                    "The repository has no GitHub Release yet: wait until the release workflow publishes one");
             return null;
         }
         boolean skippedPre = false;
@@ -435,9 +455,8 @@ public final class GitHubUpdater {
             if (item == null || item.optBoolean("draft")) {
                 continue;
             }
-            // сборки из Actions выходят как pre-release с тегом ci-<коммит>: это единственный канал обновлений
-            boolean ciBuild = item.optString("tag_name").startsWith("ci-");
-            if (item.optBoolean("prerelease") && !prerelease && !ciBuild) {
+            final boolean prerelease = item.optBoolean("prerelease");
+            if (prerelease && !includePrerelease) {
                 skippedPre = true;
                 continue;
             }
@@ -450,6 +469,8 @@ public final class GitHubUpdater {
             release.tag = item.optString("tag_name");
             release.name = item.optString("name", release.tag);
             release.body = item.optString("body", "");
+            release.prerelease = prerelease;
+            release.beta = prerelease || isBetaVersion(release.tag, release.name);
             release.apkUrl = asset.optString("browser_download_url");
             release.apkName = asset.optString("name");
             release.apkSize = asset.optLong("size");
@@ -477,21 +498,20 @@ public final class GitHubUpdater {
             problem = tr("У релизов нет файла .apk или .zip: прикрепи его к релизу (Assets)",
                     "The releases have no .apk or .zip file: attach it to the release (Assets)");
         } else if (skippedPre) {
-            problem = tr("Все релизы помечены как pre-release: сними пометку или включи канал бета-обновлений",
-                    "All releases are marked pre-release: unmark them or enable the beta update channel");
+            problem = tr("Доступны только pre-release сборки: включи «Получать бета-обновления»",
+                    "Only pre-release builds are available: enable “Get beta updates”");
         }
         return null;
     }
 
     /** Новее ли релиз a, чем b: по версии, а при равных версиях по времени публикации. */
     private static boolean isBetter(Release a, Release b) {
-        int[] va = version(a.tag, a.name, a.apkName);
-        int[] vb = version(b.tag, b.name, b.apkName);
+        VersionInfo va = parseVersion(a.tag, a.name, a.apkName);
+        VersionInfo vb = parseVersion(b.tag, b.name, b.apkName);
         if (va != null && vb != null) {
-            for (int i = 0; i < 3; i++) {
-                if (va[i] != vb[i]) {
-                    return va[i] > vb[i];
-                }
+            int order = compareVersionInfo(va, vb);
+            if (order != 0) {
+                return order > 0;
             }
         }
         return a.published > b.published;
@@ -598,18 +618,76 @@ public final class GitHubUpdater {
         return null;
     }
 
+    private static final Pattern BETA_VERSION = Pattern.compile("(?i)(\\d+)\\.(\\d+)\\.(\\d+)-beta\\.(\\d+)");
+
+    private static final class VersionInfo {
+        final int major, minor, patch, betaNumber;
+        final boolean beta;
+
+        VersionInfo(int major, int minor, int patch, boolean beta, int betaNumber) {
+            this.major = major;
+            this.minor = minor;
+            this.patch = patch;
+            this.beta = beta;
+            this.betaNumber = betaNumber;
+        }
+    }
+
+    private static VersionInfo parseVersion(String... sources) {
+        for (String source : sources) {
+            if (source == null) {
+                continue;
+            }
+            Matcher beta = BETA_VERSION.matcher(source);
+            while (beta.find()) {
+                try {
+                    return new VersionInfo(
+                            Integer.parseInt(beta.group(1)),
+                            Integer.parseInt(beta.group(2)),
+                            Integer.parseInt(beta.group(3)),
+                            true,
+                            Integer.parseInt(beta.group(4)));
+                } catch (NumberFormatException ignored) {
+                    // Invalid metadata must not hide a valid version in another source.
+                }
+            }
+            Matcher stable = VERSION.matcher(source);
+            while (stable.find()) {
+                try {
+                    return new VersionInfo(
+                            Integer.parseInt(stable.group(1)),
+                            Integer.parseInt(stable.group(2)),
+                            Integer.parseInt(stable.group(3)),
+                            false,
+                            0);
+                } catch (NumberFormatException ignored) {
+                    // Invalid metadata must not hide a valid version in another source.
+                }
+            }
+        }
+        return null;
+    }
+
+    private static int compareVersionInfo(VersionInfo a, VersionInfo b) {
+        if (a.major != b.major) return Integer.compare(a.major, b.major);
+        if (a.minor != b.minor) return Integer.compare(a.minor, b.minor);
+        if (a.patch != b.patch) return Integer.compare(a.patch, b.patch);
+        if (a.beta != b.beta) return a.beta ? -1 : 1;
+        return a.beta ? Integer.compare(a.betaNumber, b.betaNumber) : 0;
+    }
+
+    private static boolean isBetaVersion(String... sources) {
+        VersionInfo info = parseVersion(sources);
+        return info != null && info.beta;
+    }
+
     private static Integer compareVersion(Release release) {
-        int[] remote = version(release.tag, release.name, release.apkName);
-        int[] local = version(BuildVars.BUILD_VERSION_STRING);
+        VersionInfo remote = parseVersion(release.tag, release.name, release.apkName);
+        VersionInfo local = parseVersion(BuildVars.BUILD_VERSION_STRING);
         if (remote == null || local == null) {
             return null;
         }
-        for (int i = 0; i < 3; i++) {
-            if (remote[i] != local[i]) {
-                return Integer.compare(remote[i], local[i]);
-            }
-        }
-        return 0;
+        return compareVersionInfo(remote, local);
     }
 
     private static Boolean isNewer(Release release) throws Exception {
@@ -649,10 +727,9 @@ public final class GitHubUpdater {
             return;
         }
         String size = release.apkSize > 0 ? AndroidUtilities.formatFileSize(release.apkSize) : "";
-        int[] remote = version(release.tag, release.name, release.apkName);
         StringBuilder subtitle = new StringBuilder(TextUtils.isEmpty(release.name) ? release.tag : release.name);
-        if (remote != null) {
-            subtitle.append(" · ").append(remote[0]).append('.').append(remote[1]).append('.').append(remote[2]);
+        if (release.beta) {
+            subtitle.append(" · Beta");
         }
         if (!size.isEmpty()) {
             subtitle.append(" · ").append(size);

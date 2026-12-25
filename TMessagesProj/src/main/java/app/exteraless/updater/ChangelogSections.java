@@ -126,7 +126,22 @@ public final class ChangelogSections extends LinearLayout {
             if (!group.version.isEmpty()) {
                 TextView version = label(getContext(), group.version, 18, colors.text, true);
                 version.setTextDirection(TEXT_DIRECTION_LTR);
-                addView(version, row(WRAP_CONTENT, WRAP_CONTENT, 0, i == 0 ? 0 : 16));
+                if (ReleaseChangelog.isBeta(group.version)) {
+                    LinearLayout headingRow = new LinearLayout(getContext());
+                    headingRow.setOrientation(HORIZONTAL);
+                    headingRow.setGravity(Gravity.CENTER_VERTICAL);
+                    headingRow.addView(version, row(WRAP_CONTENT, WRAP_CONTENT, 0, 0));
+                    TextView badge = label(getContext(), "Beta", 12, ExpressiveStyle.ink(colors.primary), true);
+                    badge.setTextDirection(TEXT_DIRECTION_LTR);
+                    badge.setPadding(dp(9), dp(4), dp(9), dp(4));
+                    badge.setBackground(ExpressiveStyle.shape(colors.primary, 12, 12));
+                    LinearLayout.LayoutParams badgeParams = row(WRAP_CONTENT, WRAP_CONTENT, 0, 0);
+                    badgeParams.setMarginStart(dp(8));
+                    headingRow.addView(badge, badgeParams);
+                    addView(headingRow, row(WRAP_CONTENT, WRAP_CONTENT, 0, i == 0 ? 0 : 16));
+                } else {
+                    addView(version, row(WRAP_CONTENT, WRAP_CONTENT, 0, i == 0 ? 0 : 16));
+                }
             }
             String key = page + "/" + i;
             int kind = group.kind();

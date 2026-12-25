@@ -29,6 +29,12 @@ public class ReleaseChangelogTest {
         expect(revisions.get(1).number == 10 && revisions.get(1).body.equals("- Tenth"), "sort revisions numerically and keep distinct notes");
         expect(revisions.get(3).body.equals("- First"), "later revision notes do not replace earlier notes");
         expect(ReleaseChangelog.base("1.8.2 v10").equals("1.8.2"), "revision selector base label");
+        expect(ReleaseChangelog.isBeta("1.9.1-beta.2") && !ReleaseChangelog.isBeta("1.9.1"), "beta version detection");
+        expect(ReleaseChangelog.betaNumber("1.9.1-beta.12") == 12, "beta number parsing");
+        expect(ReleaseChangelog.base("1.9.1-beta.2").equals("1.9.1"), "beta base label");
+        expect(ReleaseChangelog.base("1.9.1-beta.2 v3").equals("1.9.1"), "beta revision base label");
+        expect(ReleaseChangelog.collect("## 1.9.1-beta.1\n- Beta fix", "1.9.0", "1.9.1-beta.1").contains("Beta fix"),
+                "beta changelog sections");
         System.out.println("Release changelog: all checks passed");
     }
 }

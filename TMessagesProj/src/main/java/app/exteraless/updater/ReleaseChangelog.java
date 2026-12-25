@@ -8,7 +8,8 @@ import java.util.regex.Pattern;
 /** Selects human-written release notes from the repository's versioned Markdown file. */
 public final class ReleaseChangelog {
     private static final Pattern VERSION = Pattern.compile("(?<![\\d.])(\\d+)\\.(\\d+)\\.(\\d+)(?![\\d.])");
-    private static final Pattern HEADING = Pattern.compile("^#{1,2}\\s+(?:(?:Версия|Version)\\s+)?[vV]?(\\d+\\.\\d+\\.\\d+)\\s*#*\\s*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern BETA = Pattern.compile("(?i)(\\d+\\.\\d+\\.\\d+)-beta\\.(\\d+)");
+    private static final Pattern HEADING = Pattern.compile("^#{1,2}\\s+(?:(?:Версия|Version)\\s+)?[vV]?(\\d+\\.\\d+\\.\\d+(?:-beta\\.\\d+)?)\\s*#*\\s*$", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     private ReleaseChangelog() {
     }
@@ -61,7 +62,7 @@ public final class ReleaseChangelog {
         return result.toString();
     }
 
-    private static final Pattern REVISION = Pattern.compile("^##\\s+(\\d+\\.\\d+\\.\\d+) v(\\d+)\\s*$");
+    private static final Pattern REVISION = Pattern.compile("^##\\s+(\\d+\\.\\d+\\.\\d+(?:-beta\\.\\d+)?)\\s+v(\\d+)\\s*$");
 
     public static final class Revision {
         public final String base, label, body;
@@ -105,10 +106,28 @@ public final class ReleaseChangelog {
         return result;
     }
 
+    public static boolean isBeta(String version) {
+        return version != null && BETA.matcher(version).find();
+    }
+
+    public static int betaNumber(String version) {
+        if (version == null) return 0;
+        Matcher matcher = BETA.matcher(version);
+        if (!matcher.find()) return 0;
+        try {
+            return Integer.parseInt(matcher.group(2));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
     public static String base(String label) {
         if (label == null) return "";
         int suffix = label.indexOf(" v");
-        return suffix < 0 ? label : label.substring(0, suffix);
+        String value = suffix < 0 ? label : label.substring(0, suffix);
+        Matcher beta = BETA.matcher(value);
+        if (beta.find()) value = beta.group(1);
+        return value;
     }
 
     private static int[] version(String text) {

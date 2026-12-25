@@ -56,10 +56,13 @@ try {
     if (transitions.size() % 2 == 0) total++
     appSubVersion = Math.max(1, total)
 } catch (Exception ignored) {}
-def verName = "${appVersionName}${shortCommit ? "-${shortCommit}" : ''}"
+def buildVersionBase = System.getenv('BUILD_VERSION_BASE')?.trim() ?: appVersionName
+def buildVersionSuffix = System.getenv('BUILD_VERSION_SUFFIX')?.trim() ?: ''
+def buildVersionName = buildVersionBase + buildVersionSuffix
+def verName = "${buildVersionName}${shortCommit ? "-${shortCommit}" : ''}"
 def verCode = 1347
 
-def releaseVersionLabel = "${appVersionName} v${appSubVersion}"
+def releaseVersionLabel = buildVersionSuffix ? buildVersionName : "${buildVersionBase} v${appSubVersion}"
 tasks.register('writeReleaseMetadata') {
     def versionFile = layout.buildDirectory.file('release-version.txt')
     inputs.property('versionLabel', releaseVersionLabel)
@@ -227,7 +230,7 @@ android {
 
         manifestPlaceholders += [MAPS_API_KEY: mapsKey, GLYPH_API_KEY: glyphKey]
 
-        buildConfigField 'String', 'BUILD_VERSION_STRING', '"' + appVersionName + '"'
+        buildConfigField 'String', 'BUILD_VERSION_STRING', '"' + buildVersionName + '"'
         buildConfigField 'int', 'BUILD_SUB_VERSION', appSubVersion.toString()
         buildConfigField 'String', 'BUILD_COMMIT_ID', '"' + shortCommit + '"'
         buildConfigField 'String', 'OFFICIAL_VERSION', '"' + officialVer + '"'

@@ -31,6 +31,8 @@ public class BuildVars {
     }
 
     public static String displayVersion(String version) {
+        if (version == null) return null;
+        if (version.contains("-beta.")) return version;
         return BUILD_VERSION_STRING.equals(version)
                 ? version + " v" + BuildConfig.BUILD_SUB_VERSION : version;
     }
